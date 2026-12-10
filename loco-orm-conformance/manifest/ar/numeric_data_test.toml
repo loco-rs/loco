@@ -41,5 +41,5 @@ class = "NumericDataTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["spec:type-guaranteed:decimal-no-nan"]
 dialects = ["postgres"]
+tags = ["spec:type-guaranteed:decimal-no-nan"]

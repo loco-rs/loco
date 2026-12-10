@@ -1,0 +1,6556 @@
+{
+  "file": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_add_column_with_custom_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_add_column_with_custom_primary_key",
+      "line": 911,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 918,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"dummy\" integer)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcodes\" (\"dummy\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcodes\" (\"dummy\")\n                     SELECT \"dummy\" FROM \"barcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"dummy\" integer, \"id\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcodes\" (\"dummy\")\n                     SELECT \"dummy\" FROM \"abarcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcodes\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 922,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 923,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_add_column_with_not_null",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_add_column_with_not_null",
+      "line": 650,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 652,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 651,
+          "expected": {
+            "args": []
+          },
+          "value": [
+            "aex"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT, number integer not null)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"aex\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"number\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"aex\" (\"id\",\"number\")\n                     SELECT \"id\",\"number\" FROM \"ex\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"ex\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ex\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"number\" integer NOT NULL, \"name\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"ex\" (\"id\",\"number\")\n                     SELECT \"id\",\"number\" FROM \"aex\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"aex\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 654,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 651,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table",
+      "line": 1202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"groups\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"users\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"username\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"reports\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"group_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"areports\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"group_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"areports\" (\"id\",\"title\",\"group_id\")\n                     SELECT \"id\",\"title\",\"group_id\" FROM \"reports\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"reports\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"reports\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"group_id\" integer NOT NULL, CONSTRAINT \"fk_rails_35400ea47f\"\nFOREIGN KEY (\"group_id\")\n  REFERENCES \"groups\" (\"id\")\n ON DELETE CASCADE)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"reports\" (\"id\",\"title\",\"group_id\")\n                     SELECT \"id\",\"title\",\"group_id\" FROM \"areports\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"areports\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO groups (id, name) VALUES (1, 'Admin Group');",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO users (id, username) VALUES (1, 'alice');",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO reports (id, title, group_id) VALUES (1, 'Report A', 1);",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO reports (id, title, group_id) VALUES (2, 'Report B', 1);",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM reports",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1233,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"groups\" ADD \"owner_id\" integer",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"agroups\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL, \"owner_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"agroups\" (\"id\",\"name\",\"owner_id\")\n                     SELECT \"id\",\"name\",\"owner_id\" FROM \"groups\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"groups\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"groups\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL, \"owner_id\" integer, CONSTRAINT \"fk_rails_5447bdb9c5\"\nFOREIGN KEY (\"owner_id\")\n  REFERENCES \"users\" (\"id\")\n)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"groups\" (\"id\",\"name\",\"owner_id\")\n                     SELECT \"id\",\"name\",\"owner_id\" FROM \"agroups\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"agroups\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM reports",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM groups",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1234,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_alter_table_with_fk_preserves_rows_when_referenced_table_altered",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_alter_table_with_fk_preserves_rows_when_referenced_table_altered",
+      "line": 1171,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"authors\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abooks\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abooks\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"books\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"books\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL, CONSTRAINT \"fk_rails_53d51ce16a\"\nFOREIGN KEY (\"author_id\")\n  REFERENCES \"authors\" (\"id\")\n ON DELETE CASCADE)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"abooks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abooks\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams');",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO books (id, title, author_id) VALUES (42, 'The Hitchhiker''s Guide', 1);",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO books (id, title, author_id) VALUES (43, 'Restaurant at the End', 1);",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM books",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"authors\" ADD \"email\" varchar",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM books",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM authors",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 19
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_alter_table_with_multiple_cascade_fks_preserves_all_data",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_alter_table_with_multiple_cascade_fks_preserves_all_data",
+      "line": 1239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1267,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"authors\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abooks\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abooks\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"books\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"books\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL, CONSTRAINT \"fk_rails_53d51ce16a\"\nFOREIGN KEY (\"author_id\")\n  REFERENCES \"authors\" (\"id\")\n ON DELETE CASCADE)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"abooks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abooks\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"articles\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"headline\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"aarticles\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"headline\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"aarticles\" (\"id\",\"headline\",\"author_id\")\n                     SELECT \"id\",\"headline\",\"author_id\" FROM \"articles\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"articles\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"articles\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"headline\" varchar NOT NULL, \"author_id\" integer NOT NULL, CONSTRAINT \"fk_rails_e74ce85cbc\"\nFOREIGN KEY (\"author_id\")\n  REFERENCES \"authors\" (\"id\")\n ON DELETE CASCADE)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"articles\" (\"id\",\"headline\",\"author_id\")\n                     SELECT \"id\",\"headline\",\"author_id\" FROM \"aarticles\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"aarticles\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams');",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO books (id, title, author_id) VALUES (1, 'HHGTTG', 1);",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO articles (id, headline, author_id) VALUES (1, 'Towel Day', 1);",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"authors\" ADD \"bio\" text",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM books",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM articles",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1268,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_auto_increment_preserved_on_table_changes",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_auto_increment_preserved_on_table_changes",
+      "line": 955,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 964,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "auto_increment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "SELECT sql FROM sqlite_master WHERE tbl_name='barcodes'",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 965,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 972,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "auto_increment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcodes\" (\"id\",\"code\")\n                     SELECT \"id\",\"code\" FROM \"barcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcodes\" (\"id\",\"code\")\n                     SELECT \"id\",\"code\" FROM \"abarcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcodes\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT sql FROM sqlite_master WHERE tbl_name='barcodes'",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 973,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_bad_timeout",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_bad_timeout",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "TypeError: timeout must be integer, not usa"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "TypeError",
+          "value": "TypeError: timeout must be integer, not usa",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__class": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_column_types",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_column_types",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"owners\" (\"name\", \"updated_at\") VALUES (?, ?) RETURNING \"owner_id\"",
+              "name": "Owner Create",
+              "binds": [
+                "hello",
+                "2026-12-10 19:41:06.032874"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT typeof(owner_id), typeof(name), typeof(updated_at), typeof(happy_at), typeof(essay_id)\nFROM   owners\nWHERE  owner_id = 2\n",
+              "name": "SQL"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_columns",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_columns",
+      "line": 624,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 627,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 625,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 628,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 625,
+          "expected": [
+            "id",
+            "number"
+          ],
+          "value": [
+            "id",
+            "number"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 629,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 625,
+          "expected": [
+            null,
+            null
+          ],
+          "value": [
+            null,
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 630,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 625,
+          "expected": [
+            true,
+            true
+          ],
+          "value": [
+            true,
+            true
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_columns_with_default",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_columns_with_default",
+      "line": 634,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 639,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 635,
+          "expected": "10",
+          "value": "10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT, number integer default 10)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_columns_with_not_null",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_columns_with_not_null",
+      "line": 643,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 646,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 644,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT, number integer not null)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_complicated_expression",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_complicated_expression",
+      "line": 795,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 799,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 796,
+          "expected": "id % 10, (CASE WHEN number > 0 THEN max(id, number) END)",
+          "value": "id % 10, (CASE WHEN number > 0 THEN max(id, number) END)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX expression ON ex (id % 10, (CASE WHEN number > 0 THEN max(id, number) END))WHERE(id > 1000)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 800,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 796,
+          "expected": "(id > 1000)",
+          "value": "(id > 1000)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_compound_index",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_compound_index",
+      "line": 699,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 703,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 700,
+          "expected": [
+            "id",
+            "number"
+          ],
+          "value": [
+            "id",
+            "number"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"fun\" ON \"ex\" (\"id\", \"number\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_connect",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_connect",
+      "line": 157,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_connect_memory_with_url",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_connect_memory_with_url",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_connect_with_url",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_connect_with_url",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_connection_no_db",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_connection_no_db",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No database file specified. Missing argument: database"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_copy_table_with_composite_primary_keys",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_copy_table_with_composite_primary_keys",
+      "line": 854,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 867,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "region",
+            "code"
+          ],
+          "value": [
+            "region",
+            "code"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcode_cpks\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcode_cpks\" (\"region\" varchar, \"code\" varchar, \"other_attr\" text, PRIMARY KEY (\"region\", \"code\"))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"barcode_cpks\" (\"region\", \"code\", \"other_attr\") VALUES (?, ?, ?) RETURNING \"region\", \"code\"",
+              "name": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::BarcodeCpk Create",
+              "binds": [
+                "US",
+                "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+                "xxx"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcode_cpks\" (\"region\" varchar, \"code\" varchar, \"other_attr\" text, PRIMARY KEY (\"region\", \"code\"))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcode_cpks\" (\"region\",\"code\",\"other_attr\")\n                     SELECT \"region\",\"code\",\"other_attr\" FROM \"barcode_cpks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcode_cpks\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcode_cpks\" (\"region\" varchar, \"code\" varchar, PRIMARY KEY (\"region\", \"code\"))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcode_cpks\" (\"region\",\"code\")\n                     SELECT \"region\",\"code\" FROM \"abarcode_cpks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcode_cpks\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 870,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "US",
+          "value": "US",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"barcode_cpks\".* FROM \"barcode_cpks\" ORDER BY \"barcode_cpks\".\"region\" ASC, \"barcode_cpks\".\"code\" ASC LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::BarcodeCpk Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 871,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+          "value": "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 23
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_copy_table_with_existing_records_have_custom_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_copy_table_with_existing_records_have_custom_primary_key",
+      "line": 835,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 845,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+          "value": "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcode_custom_pks\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcode_custom_pks\" (\"code\" varchar(42) NOT NULL PRIMARY KEY, \"other_attr\" text)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"barcode_custom_pks\" (\"code\", \"other_attr\") VALUES (?, ?) RETURNING \"code\"",
+              "name": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::BarcodeCustomPk Create",
+              "binds": [
+                "214fe0c2-dd47-46df-b53b-66090b3c1d40",
+                "xxx"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcode_custom_pks\" (\"code\" varchar(42) NOT NULL PRIMARY KEY, \"other_attr\" text)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcode_custom_pks\" (\"code\",\"other_attr\")\n                     SELECT \"code\",\"other_attr\" FROM \"barcode_custom_pks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcode_custom_pks\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcode_custom_pks\" (\"code\" varchar(42) NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcode_custom_pks\" (\"code\")\n                     SELECT \"code\" FROM \"abarcode_custom_pks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcode_custom_pks\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"barcode_custom_pks\".* FROM \"barcode_custom_pks\" ORDER BY \"barcode_custom_pks\".\"code\" ASC LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::BarcodeCustomPk Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_custom_primary_key_in_change_table",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_custom_primary_key_in_change_table",
+      "line": 892,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 901,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"dummy\" integer)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcodes\" (\"dummy\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcodes\" (\"dummy\")\n                     SELECT \"dummy\" FROM \"barcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"dummy\" integer, \"id\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcodes\" (\"dummy\")\n                     SELECT \"dummy\" FROM \"abarcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcodes\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 905,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 906,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_custom_primary_key_in_create_table",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_custom_primary_key_in_create_table",
+      "line": 876,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 882,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"id\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 886,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 887,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_database_exists_returns_false_when_the_database_does_not_exist",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_database_exists_returns_false_when_the_database_does_not_exist",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_database_exists_returns_true_for_an_in_memory_db",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_database_exists_returns_true_for_an_in_memory_db",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_database_exists_returns_true_when_database_exists",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_database_exists_returns_true_when_database_exists",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_database_should_get_created_when_missing_parent_directories_for_database_path",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_database_should_get_created_when_missing_parent_directories_for_database_path",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            "ex"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"ex\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_db_is_not_readonly_when_readonly_option_is_false",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_db_is_not_readonly_when_readonly_option_is_false",
+      "line": 1008,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1016,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "readonly?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_db_is_not_readonly_when_readonly_option_is_unspecified",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_db_is_not_readonly_when_readonly_option_is_unspecified",
+      "line": 1019,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1026,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "readonly?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_db_is_readonly_when_readonly_option_is_true",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_db_is_readonly_when_readonly_option_is_true",
+      "line": 1029,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1037,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "readonly?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_default_pragmas",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_default_pragmas",
+      "line": 166,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "foreign_keys": 1
+            }
+          ],
+          "value": [
+            {
+              "foreign_keys": 1
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "journal_mode": "wal"
+            }
+          ],
+          "value": [
+            {
+              "journal_mode": "wal"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "synchronous": 1
+            }
+          ],
+          "value": [
+            {
+              "synchronous": 1
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "journal_size_limit": 67108864
+            }
+          ],
+          "value": [
+            {
+              "journal_size_limit": 67108864
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "mmap_size": 134217728
+            }
+          ],
+          "value": [
+            {
+              "mmap_size": 134217728
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 175,
+          "expected": [
+            {
+              "cache_size": 2000
+            }
+          ],
+          "value": [
+            {
+              "cache_size": 2000
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_encoding",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_encoding",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UTF-8",
+          "value": "UTF-8",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_insert",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_insert",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 97,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "insert into ex (number) VALUES (?) RETURNING \"id\"",
+              "name": "SQL",
+              "binds": [
+                10
+              ]
+            },
+            {
+              "sql": "select number from ex where number = ?",
+              "name": "SQL",
+              "binds": [
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 97,
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_insert_default_values_with_returning_disabled",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_insert_default_values_with_returning_disabled",
+      "line": 546,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 556,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 553,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "insert into ex DEFAULT VALUES RETURNING \"id\"",
+              "name": null
+            },
+            {
+              "sql": "select max(id) from ex",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_insert_with_quote",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_insert_with_quote",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 110,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "insert into \"ex\" (number) VALUES (?) RETURNING \"id\"",
+              "name": "SQL",
+              "binds": [
+                10
+              ]
+            },
+            {
+              "sql": "select number from \"ex\" where number = ?",
+              "name": "SQL",
+              "binds": [
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 110,
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_insert_with_returning_disabled",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_insert_with_returning_disabled",
+      "line": 531,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 541,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 538,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "insert into ex (number) VALUES ('foo') RETURNING \"id\"",
+              "name": null
+            },
+            {
+              "sql": "select max(id) from ex",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_no_binds",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_no_binds",
+      "line": 429,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 432,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id int, data string)",
+              "name": null
+            },
+            {
+              "sql": "SELECT id, data FROM ex",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 433,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 434,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": [
+            "id",
+            "data"
+          ],
+          "value": [
+            "id",
+            "data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 438,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 439,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 441,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 430,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_query_typecasts_bind_vals",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_query_typecasts_bind_vals",
+      "line": 458,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 459,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id int, data string)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex WHERE id = ?",
+              "name": null,
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 466,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 459,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 459,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_exec_query_with_binds",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_exec_query_with_binds",
+      "line": 445,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 451,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 446,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id int, data string)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex WHERE id = ?",
+              "name": null,
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 452,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 446,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 454,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 446,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_execute",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_execute",
+      "line": 496,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 500,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 497,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (10)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM ex",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 503,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 497,
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 504,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 497,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_expression_index",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_expression_index",
+      "line": 731,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 735,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 732,
+          "expected": "max(id, number)",
+          "value": "max(id, number)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"expression\" ON \"ex\" (max(id, number))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_expression_index_with_trailing_comment",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_expression_index_with_trailing_comment",
+      "line": 747,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 751,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 748,
+          "expected": "number % 10",
+          "value": "number % 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX expression on ex (number % 10) /* comment */",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_expression_index_with_trailing_newline",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_expression_index_with_trailing_newline",
+      "line": 739,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 743,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 740,
+          "expected": "number % 10",
+          "value": "number % 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX expression ON ex (number % 10)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_expression_index_with_where",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_expression_index_with_where",
+      "line": 755,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 759,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 756,
+          "expected": "id % 10, max(id, number)",
+          "value": "id % 10, max(id, number)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"expression\" ON \"ex\" (id % 10, max(id, number)) WHERE id > 1000",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 760,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 756,
+          "expected": "id > 1000",
+          "value": "id > 1000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_generated_type_changes_column_equality",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_generated_type_changes_column_equality",
+      "line": 1161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1168,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_index",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_index",
+      "line": 670,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 675,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 671,
+          "expected": "ex",
+          "value": "ex",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"fun\" ON \"ex\" (\"id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 676,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 671,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 677,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 671,
+          "expected": [
+            "id"
+          ],
+          "value": [
+            "id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_index_with_if_not_exists",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_index_with_if_not_exists",
+      "line": 681,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 685,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 682,
+          "expected": {
+            "args": []
+          },
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_ex_on_id\" ON \"ex\" (\"id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX IF NOT EXISTS \"index_ex_on_id\" ON \"ex\" (\"id\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_indexes_logs",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_indexes_logs",
+      "line": 658,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 659,
+          "expected": [
+            [
+              "PRAGMA index_list(\"ex\")",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "value": [
+            [
+              "PRAGMA index_list(\"ex\")",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_insert_id_value_returned",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_insert_id_value_returned",
+      "line": 522,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 527,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 523,
+          "expected": "vuvuzela",
+          "value": "vuvuzela",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (10) RETURNING \"id\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_insert_logged",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_insert_logged",
+      "line": 508,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 509,
+          "expected": [
+            [
+              "PRAGMA table_xinfo(\"ex\")",
+              "SCHEMA",
+              []
+            ],
+            [
+              "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'ex'",
+              "SCHEMA",
+              []
+            ],
+            [
+              "INSERT INTO ex (number) VALUES (10) RETURNING \"id\"",
+              "foo",
+              []
+            ]
+          ],
+          "value": [
+            [
+              "PRAGMA table_xinfo(\"ex\")",
+              "SCHEMA",
+              []
+            ],
+            [
+              "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'ex'",
+              "SCHEMA",
+              []
+            ],
+            [
+              "INSERT INTO ex (number) VALUES (10) RETURNING \"id\"",
+              "foo",
+              []
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (10) RETURNING \"id\"",
+              "name": "foo"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_integer_cpk_column_returns_false_for_rowid",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_integer_cpk_column_returns_false_for_rowid",
+      "line": 1145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1147,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 1146,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE cpk_table(id integer, shop_id integer, PRIMARY KEY (shop_id, id))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_lowercase_rowid_column",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_lowercase_rowid_column",
+      "line": 1121,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1123,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1122,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id_lowercase integer PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_mixed_case_integer_column_returns_true_for_rowid",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_mixed_case_integer_column_returns_true_for_rowid",
+      "line": 1133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1135,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1134,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id_mixed_case InTeGeR PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_multiline_expression_index_with_where",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_multiline_expression_index_with_where",
+      "line": 764,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 774,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 765,
+          "expected": "id % 10,\n  max(id, number)",
+          "value": "id % 10,\n  max(id, number)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX expression\nON ex (id % 10,\n  max(id, number))\nWHERE number > 0\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 775,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 765,
+          "expected": "number > 0",
+          "value": "number > 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_nil_timeout",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_nil_timeout",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_no_indexes",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_no_indexes",
+      "line": 666,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 667,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_no_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_no_primary_key",
+      "line": 822,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 824,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 823,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(number integer not null)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_non_integer_column_returns_false_for_rowid",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_non_integer_column_returns_false_for_rowid",
+      "line": 1127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1129,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 1128,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id_int_short int PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_non_unique_index",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_non_unique_index",
+      "line": 691,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 695,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 692,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"fun\" ON \"ex\" (\"id\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_not_everything_an_expression",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_not_everything_an_expression",
+      "line": 804,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 808,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 805,
+          "expected": "id, max(id, number)",
+          "value": "id, max(id, number)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"expression\" ON \"ex\" (id, max(id, number))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_cache_size_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_cache_size_pragma",
+      "line": 361,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 365,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 364,
+          "expected": [
+            {
+              "cache_size": 100
+            }
+          ],
+          "value": [
+            {
+              "cache_size": 100
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 369,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 368,
+          "expected": [
+            {
+              "cache_size": 200
+            }
+          ],
+          "value": [
+            {
+              "cache_size": 200
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for an instance of Symbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 384,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for an instance of Symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_foreign_keys_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_foreign_keys_pragma",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 189,
+          "expected": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "value": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 193,
+          "expected": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "value": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 197,
+          "expected": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "value": [
+            {
+              "foreign_keys": 0
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::Exception: unrecognized pragma parameter :false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "unrecognized pragma parameter :false"
+          },
+          "value": "SQLite3::Exception: unrecognized pragma parameter :false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 20
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_journal_mode_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_journal_mode_pragma",
+      "line": 209,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 235,
+          "expected": [
+            {
+              "journal_mode": "delete"
+            }
+          ],
+          "value": [
+            {
+              "journal_mode": "delete"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 235,
+          "expected": [
+            {
+              "journal_mode": "delete"
+            }
+          ],
+          "value": [
+            {
+              "journal_mode": "delete"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 235,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::Exception: unrecognized journal_mode 0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 235,
+          "expected": {
+            "__regexp": "unrecognized journal_mode 0"
+          },
+          "value": "SQLite3::Exception: unrecognized journal_mode 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 20
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 235,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::Exception: unrecognized journal_mode false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 235,
+          "expected": {
+            "__regexp": "unrecognized journal_mode false"
+          },
+          "value": "SQLite3::Exception: unrecognized journal_mode false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 20
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_journal_size_limit_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_journal_size_limit_pragma",
+      "line": 286,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 289,
+          "expected": [
+            {
+              "journal_size_limit": 100
+            }
+          ],
+          "value": [
+            {
+              "journal_size_limit": 100
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 293,
+          "expected": [
+            {
+              "journal_size_limit": 200
+            }
+          ],
+          "value": [
+            {
+              "journal_size_limit": 200
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 302,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for an instance of Symbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for an instance of Symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_mmap_size_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_mmap_size_pragma",
+      "line": 312,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 338,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 337,
+          "expected": [
+            {
+              "mmap_size": 100
+            }
+          ],
+          "value": [
+            {
+              "mmap_size": 100
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 342,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 341,
+          "expected": [
+            {
+              "mmap_size": 200
+            }
+          ],
+          "value": [
+            {
+              "mmap_size": 200
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 345,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 350,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "NoMethodError: undefined method `to_i' for an instance of Symbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "undefined method [`']to_i'"
+          },
+          "value": "NoMethodError: undefined method `to_i' for an instance of Symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_overriding_default_synchronous_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_overriding_default_synchronous_pragma",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 266,
+          "expected": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "value": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 270,
+          "expected": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "value": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 274,
+          "expected": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "value": [
+            {
+              "synchronous": 2
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::Exception: unrecognized synchronous false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "unrecognized synchronous false"
+          },
+          "value": "SQLite3::Exception: unrecognized synchronous false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 20
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_partial_index_with_comment",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_partial_index_with_comment",
+      "line": 707,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 711,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 708,
+          "expected": [
+            "id"
+          ],
+          "value": [
+            "id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"fun\" ON \"ex\" (\"id\") WHERE number > 0 /*tag:test*/",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 712,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 708,
+          "expected": "number > 0",
+          "value": "number > 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_partial_index_with_multiline_where",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_partial_index_with_multiline_where",
+      "line": 716,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 725,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 717,
+          "expected": [
+            "id"
+          ],
+          "value": [
+            "id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"fun\" ON \"ex\" (\"id\") WHERE number > 0 AND\n  'two  spaces' = 'two  spaces'\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 726,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 717,
+          "expected": "number > 0 AND\n  'two  spaces' = 'two  spaces'",
+          "value": "number > 0 AND\n  'two  spaces' = 'two  spaces'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_primary_key",
+      "line": 813,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 815,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 814,
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 817,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 814,
+          "expected": "internet",
+          "value": "internet",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE foos(internet integer PRIMARY KEY AUTOINCREMENT, number integer not null)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_primary_key_returns_nil_for_no_pk",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_primary_key_returns_nil_for_no_pk",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 123,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id int, data string)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_quote_binary_column_escapes_it",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_quote_binary_column_escapes_it",
+      "line": 472,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 483,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "gA=="
+          },
+          "value": {
+            "__binary": "gA=="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE IF NOT EXISTS dual_encodings (\n  id integer PRIMARY KEY AUTOINCREMENT,\n  name varchar(255),\n  data binary\n)\n",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dual_encodings\" (\"name\", \"data\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::DualEncoding Create",
+              "binds": [
+                "いただきます！",
+                {
+                  "__binary": "gA=="
+                }
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_remove_column_preserves_index_options",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_remove_column_preserves_index_options",
+      "line": 928,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 944,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bool_attr",
+          "value": "bool_attr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" varchar, \"region\" varchar, \"bool_attr\" boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"unique\" ON \"barcodes\" (\"code\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"partial\" ON \"barcodes\" (\"code\") WHERE bool_attr",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"ordered\" ON \"barcodes\" (\"code\" DESC)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abarcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" varchar, \"region\" varchar, \"bool_attr\" boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"tordered\" ON \"abarcodes\" (\"code\" DESC)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"tpartial\" ON \"abarcodes\" (\"code\") WHERE bool_attr",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"tunique\" ON \"abarcodes\" (\"code\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abarcodes\" (\"id\",\"code\",\"region\",\"bool_attr\")\n                     SELECT \"id\",\"code\",\"region\",\"bool_attr\" FROM \"barcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"barcodes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"barcodes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"code\" varchar, \"bool_attr\" boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"unique\" ON \"barcodes\" (\"code\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"partial\" ON \"barcodes\" (\"code\") WHERE bool_attr",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"ordered\" ON \"barcodes\" (\"code\" DESC)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"barcodes\" (\"id\",\"code\",\"bool_attr\")\n                     SELECT \"id\",\"code\",\"bool_attr\" FROM \"abarcodes\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abarcodes\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 947,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 950,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "desc"
+          },
+          "value": {
+            "__sym": "desc"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 49
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_rename_table_with_cascade_fk_preserves_referencing_data",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_rename_table_with_cascade_fk_preserves_referencing_data",
+      "line": 1273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1292,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"authors\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"abooks\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"abooks\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"books\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"books\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"books\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"title\" varchar NOT NULL, \"author_id\" integer NOT NULL, CONSTRAINT \"fk_rails_53d51ce16a\"\nFOREIGN KEY (\"author_id\")\n  REFERENCES \"authors\" (\"id\")\n ON DELETE CASCADE)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"id\",\"title\",\"author_id\")\n                     SELECT \"id\",\"title\",\"author_id\" FROM \"abooks\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"abooks\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams');",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO books (id, title, author_id) VALUES (1, 'HHGTTG', 1);",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"authors\" RENAME TO \"writers\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM books",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_respond_to_disable_extension",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_respond_to_disable_extension",
+      "line": 984,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 985,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "disable_extension",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_respond_to_enable_extension",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_respond_to_enable_extension",
+      "line": 980,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 981,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "enable_extension",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_rowid_changes_column_equality",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_rowid_changes_column_equality",
+      "line": 1151,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1158,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_rowid_column",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_rowid_column",
+      "line": 1115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1117,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1116,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id_uppercase INTEGER PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_rowid_column_with_autoincrement_returns_true_for_rowid",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_rowid_column_with_autoincrement_returns_true_for_rowid",
+      "line": 1139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1141,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1140,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id_autoincrement integer PRIMARY KEY AUTOINCREMENT)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_schema_dump_with_multiline_expression_index",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_schema_dump_with_multiline_expression_index",
+      "line": 779,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 789,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 780,
+          "expected": {
+            "__regexp": "create_table \"ex\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define() do\n  create_table \"ex\", force: :cascade do |t|\n    t.integer \"number\"\n    t.index \"number % 10\", name: \"expression\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 750
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX expression\nON ex (number % 10)\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 790,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 780,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define() do\n  create_table \"ex\", force: :cascade do |t|\n    t.integer \"number\"\n    t.index \"number % 10\", name: \"expression\"\n  end\nend\n",
+          "expected": "t.index \"number % 10\", name: \"expression\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define() do\n  create_table \"ex\", force: :cascade do |t|\n    t.integer \"number\"\n    t.index \"number % 10\", name: \"expression\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "at": 780,
+          "expected": {
+            "__regexp": "Could not dump table \"ex\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define() do\n  create_table \"ex\", force: :cascade do |t|\n    t.integer \"number\"\n    t.index \"number % 10\", name: \"expression\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "Could not dump table \"ex\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_select_rows",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_select_rows",
+      "line": 561,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 567,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 562,
+          "expected": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "value": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (0) RETURNING \"id\"",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (1) RETURNING \"id\"",
+              "name": null
+            },
+            {
+              "sql": "select number, id from ex",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_select_rows_logged",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_select_rows_logged",
+      "line": 571,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 572,
+          "expected": [
+            [
+              "select * from ex",
+              "foo",
+              []
+            ]
+          ],
+          "value": [
+            [
+              "select * from ex",
+              "foo",
+              []
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "select * from ex",
+              "name": "foo"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_setting_invalid_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_setting_invalid_pragma",
+      "line": 411,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Unknown SQLite pragma: invalid"
+          },
+          "value": "Unknown SQLite pragma: invalid\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_setting_new_pragma",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_setting_new_pragma",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 400,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "foreign_keys": 1
+            }
+          ],
+          "value": [
+            {
+              "foreign_keys": 1
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 401,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "journal_mode": "wal"
+            }
+          ],
+          "value": [
+            {
+              "journal_mode": "wal"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_mode",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "synchronous": 1
+            }
+          ],
+          "value": [
+            {
+              "synchronous": 1
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA synchronous",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "journal_size_limit": 67108864
+            }
+          ],
+          "value": [
+            {
+              "journal_size_limit": 67108864
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA journal_size_limit",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "mmap_size": 134217728
+            }
+          ],
+          "value": [
+            {
+              "mmap_size": 134217728
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA mmap_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 405,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "cache_size": 2000
+            }
+          ],
+          "value": [
+            {
+              "cache_size": 2000
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA cache_size",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 399,
+          "expected": [
+            {
+              "temp_store": 2
+            }
+          ],
+          "value": [
+            {
+              "temp_store": 2
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA temp_store",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_sqlite_extensions_are_constantized_for_the_client_constructor",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_sqlite_extensions_are_constantized_for_the_client_constructor",
+      "line": 1297,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "/string/literal/path",
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::SQLiteExtensionSpec"
+            }
+          ],
+          "value": [
+            "/string/literal/path",
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest::SQLiteExtensionSpec"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_statement_closed",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_statement_closed",
+      "line": 988,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 999,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 996,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementTimeout"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementTimeout",
+            "message": "SQLite3::BusyException: busy"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "select * from statement_test",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 1002,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 996,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 997,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 996,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_strict_strings_by_default",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_strict_strings_by_default",
+      "line": 1055,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1059,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1067,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 1063,
+          "expected": {
+            "args": [
+              {
+                "__class": "StandardError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::SQLException: no such column: \"non_existent2\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")\n                                                              ^"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1070,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 1063,
+          "expected": {
+            "__regexp": "no such column: \"?non_existent2\"?"
+          },
+          "value": "SQLite3::SQLException: no such column: \"non_existent2\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")\n                                                              ^",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 1071,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1063,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_strict_strings_by_default_and_false_in_database_yml",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_strict_strings_by_default_and_false_in_database_yml",
+      "line": 1097,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1101,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1109,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 1105,
+          "expected": {
+            "args": []
+          },
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_strict_strings_by_default_and_true_in_database_yml",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_strict_strings_by_default_and_true_in_database_yml",
+      "line": 1075,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1079,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "StandardError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::SQLException: no such column: \"non_existent\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")\n                                                             ^"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1082,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "no such column: \"?non_existent\"?"
+          },
+          "value": "SQLite3::SQLException: no such column: \"non_existent\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent\" ON \"testings\" (\"non_existent\")\n                                                             ^",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 1083,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 1089,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 1085,
+          "expected": {
+            "args": [
+              {
+                "__class": "StandardError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::SQLException: no such column: \"non_existent2\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")\n                                                              ^"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"testings\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1092,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 1085,
+          "expected": {
+            "__regexp": "no such column: \"?non_existent2\"?"
+          },
+          "value": "SQLite3::SQLException: no such column: \"non_existent2\" - should this be a string literal in single-quotes?:\nCREATE INDEX \"index_testings_on_non_existent2\" ON \"testings\" (\"non_existent2\")\n                                                              ^",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 1093,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1085,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_supports_extensions",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_supports_extensions",
+      "line": 976,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 977,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_table_exists_logs_name",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_table_exists_logs_name",
+      "line": 613,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 619,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 614,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 614,
+          "expected": [
+            [
+              "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema') AND name = 'ex' AND type IN ('table')",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "value": [
+            [
+              "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema') AND name = 'ex' AND type IN ('table')",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_tables",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_tables",
+      "line": 594,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 596,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 595,
+          "expected": [
+            "ex"
+          ],
+          "value": [
+            "ex"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 598,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 595,
+          "expected": [
+            "ex",
+            "people"
+          ],
+          "value": [
+            "ex",
+            "people"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE people(id integer PRIMARY KEY AUTOINCREMENT, number integer)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_tables_logs_name",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_tables_logs_name",
+      "line": 603,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 608,
+          "expected": [
+            [
+              "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema') AND type IN ('table')",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "value": [
+            [
+              "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema') AND type IN ('table')",
+              "SCHEMA",
+              []
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_transaction",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_transaction",
+      "line": 581,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 588,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 582,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer PRIMARY KEY AUTOINCREMENT,\nnumber integer\n)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (10) RETURNING \"id\"",
+              "name": null
+            },
+            {
+              "sql": "select count(*) from ex",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 590,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 582,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "select count(*) from ex",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_type_cast_should_not_mutate_encoding",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_type_cast_should_not_mutate_encoding",
+      "line": 488,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 491,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Encoding"
+          },
+          "value": {
+            "__opaque": "Encoding"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"owners\" (\"name\", \"updated_at\") VALUES (?, ?) RETURNING \"owner_id\"",
+              "name": "Owner Create",
+              "binds": [
+                "hello",
+                "2026-12-10 19:41:05.959240"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_adapter_test.rb::ActiveRecord::ConnectionAdapters::SQLite3AdapterTest#test_writes_are_not_permitted_to_readonly_databases",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest",
+      "name": "test_writes_are_not_permitted_to_readonly_databases",
+      "line": 1040,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1048,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::ReadOnlyException: attempt to write a readonly database"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE test(id integer)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 1051,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SQLite3::ReadOnlyException",
+          "value": "SQLite3::ReadOnlyException: attempt to write a readonly database",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 1052,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,266 @@
+{
+  "file": "test/cases/encryption/scheme_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/scheme_test.rb::ActiveRecord::Encryption::SchemeTest#test_should_create_a_encryptor_well_when_compress_is_false",
+      "class": "ActiveRecord::Encryption::SchemeTest",
+      "name": "test_should_create_a_encryptor_well_when_compress_is_false",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/encryption/scheme_test.rb::ActiveRecord::Encryption::SchemeTest#test_should_create_a_encryptor_well_when_compressor_is_given",
+      "class": "ActiveRecord::Encryption::SchemeTest",
+      "name": "test_should_create_a_encryptor_well_when_compressor_is_given",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::Encryption::SchemeTest::MyCompressor"
+          },
+          "value": {
+            "__class": "ActiveRecord::Encryption::SchemeTest::MyCompressor"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/scheme_test.rb::ActiveRecord::Encryption::SchemeTest#test_validates_config_options_when_using_encrypted_attributes",
+      "class": "ActiveRecord::Encryption::SchemeTest",
+      "name": "test_validates_config_options_when_using_encrypted_attributes",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 8,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Configuration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Configuration",
+            "message": "ignore_case: can only be used with deterministic encryption"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 9,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Configuration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Configuration",
+            "message": "key_provider: and key: can't be used simultaneously"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 2,
+          "kind": "assert_raises",
+          "at": 10,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Configuration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Configuration",
+            "message": "compressor: can't be used with compress: false"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 3,
+          "kind": "assert_raises",
+          "at": 11,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Configuration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Configuration",
+            "message": "compressor: can't be used with encryptor"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 13,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 48,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 14,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 48,
+          "occurrence": 2,
+          "kind": "assert_nothing_raised",
+          "at": 15,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::EncryptedAttributeType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}
