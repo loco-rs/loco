@@ -1,45 +1,15 @@
-error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it or use a relation condition
  --> tests/ui/p3_column_pair_unjoined.rs:5:26
   |
 5 |     let _ = Post::filter(Post::user_id.eq(User::id));
-  |             ------------ ^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
-  |             |
-  |             required by a bound introduced by this call
+  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
   |
-help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
- --> tests/ui/support/models.rs
+  = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+ --> src/expr.rs
   |
-  | pub struct User {
-  | ^^^^^^^^^^^^^^^
-help: the following other types implement trait `loco_orm::scope::Within<S, I>`
- --> src/scope.rs
-  |
-  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |____________________^ `(X, Y)` implements `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>`
-...
-  | / impl<S, X, I> Within<S, One<I>> for (X,)
-  | | where
-  | |     X: Within<S, I>,
-  | |____________________^ `(X,)` implements `loco_orm::scope::Within<S, loco_orm::scope::One<I>>`
-...
-  | / impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |     Z: Within<S, K>,
-  | |____________________^ `(X, Y, Z)` implements `loco_orm::scope::Within<S, loco_orm::scope::Three<I, J, K>>`
-...
-  | / impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
-  | | where
-  | |     X: Within<S, I>,
-  | |     Y: Within<S, J>,
-  | |     Z: Within<S, K>,
-  | |     V: Within<S, L>,
-  | |____________________^ `(X, Y, Z, V)` implements `loco_orm::scope::Within<S, loco_orm::scope::Four<I, J, K, L>>`
-  = note: required for `(Post, User)` to implement `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
+  | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = note: required for `Cond<(Post, User)>` to implement `loco_orm::expr::IntoCond<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
 note: required by a bound in `loco_orm::Model::filter`
  --> src/model.rs

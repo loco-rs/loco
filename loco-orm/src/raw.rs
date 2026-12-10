@@ -16,6 +16,31 @@ use crate::exec::{Executor, Primary};
 use crate::model::Model;
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
+/// Take a session-level PostgreSQL advisory lock without waiting (`pg_try_advisory_lock`):
+/// `true` when this connection now holds it. The lock belongs to the one connection, so it
+/// needs a pinned [`Connection`] (`Db::acquire`), and stays held until [`advisory_unlock`] or
+/// the connection closes. `Error::Unsupported` on SQLite.
+pub async fn try_advisory_lock(conn: &crate::exec::Connection, key: i64) -> Result<bool> {
+    advisory(conn, "SELECT pg_try_advisory_lock($1)", key).await
+}
+
+/// Release a session-level advisory lock this connection holds (`pg_advisory_unlock`): `true`
+/// when it was held, `false` when it was not. `Error::Unsupported` on SQLite.
+pub async fn advisory_unlock(conn: &crate::exec::Connection, key: i64) -> Result<bool> {
+    advisory(conn, "SELECT pg_advisory_unlock($1)", key).await
+}
+
+async fn advisory(conn: &crate::exec::Connection, sql: &str, key: i64) -> Result<bool> {
+    if conn.dialect() != crate::error::Dialect::Postgres {
+        return Err(Error::Unsupported {
+            feature: "advisory locks",
+            dialect: conn.dialect(),
+        });
+    }
+    let (held,): (bool,) = query::<(bool,)>(sql).bind(key).one(conn).await?;
+    Ok(held)
+}
+
 /// A raw statement that returns no rows; built by [`execute`].
 #[derive(Clone, Debug)]
 pub struct RawExecute {
@@ -37,8 +62,8 @@ pub fn execute(text: &str) -> RawExecute {
 impl RawExecute {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<T: SqlType>(mut self, value: T) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<T: crate::types::IntoBind>(mut self, value: T) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 
@@ -250,8 +275,8 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
 impl<T: FromRow> RawQuery<T> {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: SqlType>(mut self, value: V) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 
@@ -623,8 +648,8 @@ pub fn select_all(text: &str) -> SelectAll {
 impl SelectAll {
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: SqlType>(mut self, value: V) -> Self {
-        self.binds.push(value.to_bind());
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
         self
     }
 

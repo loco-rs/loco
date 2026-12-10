@@ -7,7 +7,7 @@ error[E0277]: column `binary::data` is `Vec<u8>` and NOT NULL; it cannot take `&
    |                                 required by a bound introduced by this call
    |
 help: the trait `Value<binary::data, Vec<u8>>` is not implemented for `&str`
-      but trait `Value<binary::data, String>` is implemented for it
+      but trait `Value<binary::data, std::string::String>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -21,7 +21,7 @@ help: the trait `Value<binary::data, Vec<u8>>` is not implemented for `&str`
    | |     serde_json::Value => [serde_json::Value];
    | | }
    | |_- in this macro invocation
-   = help: for that trait implementation, expected `String`, found `Vec<u8>`
+   = help: for that trait implementation, expected `std::string::String`, found `Vec<u8>`
 note: required by a bound in `loco_orm::Compare::in_list`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
