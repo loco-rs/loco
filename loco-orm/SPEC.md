@@ -1425,7 +1425,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); counting one relation twice in one query is not supported.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); `with_count_as::<Alias, _, _>(rel.filter(..))` counts the same relation a second time under its own accessor `count_as::<Alias, _, _>()` (D1348).
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.

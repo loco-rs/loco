@@ -6844,27 +6844,21 @@ impl<'a> Generator<'a> {
         let key = format!("{}_count", name.unraw());
         // A model with a column of that name already serializes it (a counter cache).
         let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
-        let serialize = if taken {
-            quote! {
-                fn __ser<S: #p::serde::ser::SerializeMap>(
-                    _value: &<Self as #p::Load<#model>>::Value,
-                    _map: &mut S,
-                ) -> ::core::result::Result<(), S::Error> {
-                    ::core::result::Result::Ok(())
+        let serialize = quote! {
+            fn __ser<S: #p::serde::ser::SerializeMap>(
+                value: &<Self as #p::Load<#model>>::Value,
+                map: &mut S,
+            ) -> ::core::result::Result<(), S::Error> {
+                // An alias (`with_count_as`, D1348) names its own key; the default is the
+                // relation's `<name>_count`, unless a column of that name is there already.
+                if !<A as #p::CountName>::ALIASED && #taken {
+                    return ::core::result::Result::Ok(());
                 }
-            }
-        } else {
-            quote! {
-                fn __ser<S: #p::serde::ser::SerializeMap>(
-                    value: &<Self as #p::Load<#model>>::Value,
-                    map: &mut S,
-                ) -> ::core::result::Result<(), S::Error> {
-                    map.serialize_entry(#key, value)
-                }
+                map.serialize_entry(<A as #p::CountName>::key(#key), value)
             }
         };
         quote! {
-            impl __ser_head for #p::WithCount<#name> {
+            impl<A: #p::CountName> __ser_head for #p::WithCount<#name, A> {
                 #serialize
             }
 
@@ -6874,7 +6868,7 @@ impl<'a> Generator<'a> {
                 fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64;
             }
 
-            impl<T> #has<#p::Here> for (#p::WithCount<#name>, T)
+            impl<T> #has<#p::Here> for (#p::WithCount<#name, ()>, T)
             where
                 T: #p::LoadSet<#model>,
             {
@@ -9801,6 +9795,17 @@ impl<'a> Generator<'a> {
                 });
             }
         }
+
+        accessors.push(quote! {
+            /// The count a `with_count_as::<A, _, _>(..)` loaded under the marker `A` (D1348).
+            pub fn count_as<A, I, W>(&self) -> i64
+            where
+                L: #p::SameSet<#model, Me = W>,
+                W: #p::CountedAs<#model, A, I>,
+            {
+                <W as #p::CountedAs<#model, A, I>>::__counted(<L as #p::SameSet<#model>>::same(&self.values))
+            }
+        });
 
         quote! {
             /// A record together with the relations the query loaded. It dereferences

@@ -122,9 +122,9 @@ pub use filter::{AttrFilter, DefaultFilters};
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
-    inverse_of, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow, Nested, OverRows,
-    Participant, Preloader, RelColumn, Relation, RelationInfo, RelationOps, Row, ThroughScope,
-    With,
+    inverse_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow,
+    Nested, OverRows, Participant, Preloader, RelColumn, Relation, RelationInfo, RelationOps, Row,
+    ThroughScope, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -248,13 +248,14 @@ pub mod __private {
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, Counted, Declared,
-        DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf,
-        KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, Many,
-        MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant, MorphView,
-        MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached,
-        Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded, SingleCard, StrictMark,
-        There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
+        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
+        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
+        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant,
+        MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse,
+        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
+        SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With,
+        WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

@@ -9005,8 +9005,32 @@ null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and P
 
 **A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
-statement count is unchanged. The accessor is the relation's `comments_count()`; counting one relation twice
-(whole and filtered) in one query is not supported, as both would answer the same accessor.
+statement count is unchanged. The accessor is the relation's `comments_count()`.
+
+**The same relation counted twice (D1348).** A second count of one relation takes a name of its own:
+declare a marker with `count_alias!`, pass it to `with_count_as`, and read it with `count_as`. Each count is
+its own statement and its own accessor, the plain one still `comments_count()`; the alias is also the key
+the count serializes under. It works at the top level and on an include (`Post::comments.with_count_as::<..>(..)`).
+
+```rust
+# use loco_orm::{count_alias, prelude::*};
+# fn main() {}
+# #[model(table = "cc3_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc3_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+count_alias!(Approved = "approved_comments");
+# async fn guide_count_twice(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments)                                                         // comments_count()
+    .with_count_as::<Approved, _, _>(Post::comments.filter(Comment::approved.eq(true))) // count_as::<Approved>()
+    .all(db).await?;
+let (all, approved) = (posts[0].comments_count(), posts[0].count_as::<Approved, _, _>());
+# let _ = (all, approved);
+# Ok(()) }
+```
 
 **A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
 reads, in one more statement for all of them, and the accessor is on those rows:
@@ -9037,7 +9061,7 @@ for post in &posts {
 # Ok(()) }
 ```
 
-`tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
+`tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
 
 

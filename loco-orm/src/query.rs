@@ -1253,6 +1253,29 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// [`with_count`](Self::with_count) under a name of its own (D1348): the same relation can be
+    /// counted whole and filtered in one query, each count answered by its own accessor. `A` is a
+    /// marker declared with [`count_alias!`](crate::count_alias); the count is read with
+    /// `row.count_as::<A, _, _>()` and serializes as `A`'s name.
+    ///
+    /// `Post::query().with_count(Post::comments).with_count_as::<Open, _, _>(Post::comments.filter(..))`
+    #[allow(clippy::type_complexity)]
+    pub fn with_count_as<A, X, I>(
+        self,
+        relation: X,
+    ) -> Query<M, S, (crate::load::WithCount<X::Rel, A>, L)>
+    where
+        A: crate::load::CountAlias,
+        X: crate::load::CountArg<M, I>,
+    {
+        Query {
+            ast: self.ast,
+            loads: (relation.into_count().named::<A>(), self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
     /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
     /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.

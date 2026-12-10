@@ -1980,18 +1980,94 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 /// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
 /// counted by the same rules as [`RelationOps::related_count`].
 #[doc(hidden)]
-pub struct WithCount<R: Relation> {
+pub struct WithCount<R: Relation, A = ()> {
     /// Count only the related rows matching this condition (`with_count(rel.filter(..))`, D1342).
     filter: Option<Node>,
-    _relation: PhantomData<fn() -> R>,
+    _relation: PhantomData<fn() -> (R, A)>,
 }
 
-impl<R: Relation> WithCount<R> {
+/// The name a counted relation is answered under (D1348). `()` is the relation's own
+/// `<relation>_count()`; a marker type that implements [`CountAlias`] gives a second count of
+/// the same relation its own accessor, `count_as::<Marker>()`.
+#[doc(hidden)]
+pub trait CountName: 'static {
+    /// Whether an alias names the count (the default accessor is the relation's own).
+    const ALIASED: bool;
+    /// The key the count serializes under: the alias, or the relation's `<name>_count`.
+    fn key(default: &'static str) -> &'static str;
+}
+
+impl CountName for () {
+    const ALIASED: bool = false;
+    fn key(default: &'static str) -> &'static str {
+        default
+    }
+}
+
+/// A marker type naming one `with_count_as` count. Declare it with [`count_alias!`](crate::count_alias).
+pub trait CountAlias: 'static {
+    /// The accessor and serialized key of the count.
+    const NAME: &'static str;
+}
+
+impl<A: CountAlias> CountName for A {
+    const ALIASED: bool = true;
+    fn key(_default: &'static str) -> &'static str {
+        A::NAME
+    }
+}
+
+/// Declare the marker of a named count: `count_alias!(pub OpenComments = "open_comments");`, then
+/// `Post::query().with_count_as::<OpenComments, _, _>(Post::comments.filter(..))` and
+/// `post.count_as::<OpenComments, _, _>()` (D1348).
+#[macro_export]
+macro_rules! count_alias {
+    ($vis:vis $name:ident = $text:literal) => {
+        $vis struct $name;
+        impl $crate::load::CountAlias for $name {
+            const NAME: &'static str = $text;
+        }
+    };
+}
+
+/// A load list that holds the count named `A` (D1348): what `count_as::<A>()` reads.
+#[doc(hidden)]
+pub trait CountedAs<M: Model, A, I>: LoadSet<M> {
+    #[doc(hidden)]
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64;
+}
+
+impl<M: Model, R: Relation<Source = M>, A, T: LoadSet<M>> CountedAs<M, A, Here>
+    for (WithCount<R, A>, T)
+where
+    A: CountAlias,
+{
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64 {
+        values.0
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<M: Model, I, A, H: Load<M>, T: CountedAs<M, A, I>> CountedAs<M, A, There<I>> for (H, T) {
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64 {
+        T::__counted(&values.1)
+    }
+}
+
+impl<R: Relation, A> WithCount<R, A> {
     #[doc(hidden)]
     #[must_use]
     pub const fn new() -> Self {
         Self {
             filter: None,
+            _relation: PhantomData,
+        }
+    }
+
+    /// The same count under another name.
+    pub(crate) fn named<B>(self) -> WithCount<R, B> {
+        WithCount {
+            filter: self.filter,
             _relation: PhantomData,
         }
     }
@@ -2031,13 +2107,13 @@ impl<R: Relation<Card = Many>, N> CountArg<R::Source, CountInclude> for Include<
     }
 }
 
-impl<R: Relation> Default for WithCount<R> {
+impl<R: Relation, A> Default for WithCount<R, A> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<R: Relation> Clone for WithCount<R> {
+impl<R: Relation, A> Clone for WithCount<R, A> {
     fn clone(&self) -> Self {
         Self {
             filter: self.filter.clone(),
@@ -2046,7 +2122,7 @@ impl<R: Relation> Clone for WithCount<R> {
     }
 }
 
-impl<R: Relation> WithCount<R> {
+impl<R: Relation, A: 'static> WithCount<R, A> {
     /// The counts keyed by the parents' key, one entry per distinct key (a parent without a
     /// key has none). The aligned list of [`Load::load`] read the other way (D1347).
     pub(crate) async fn load_keyed<E: Executor>(
@@ -2063,7 +2139,7 @@ impl<R: Relation> WithCount<R> {
     }
 }
 
-impl<R: Relation> Load<R::Source> for WithCount<R> {
+impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
     type Value = i64;
     fn load<E: Executor>(
         &self,
@@ -2206,7 +2282,7 @@ impl<M: Model, Mk> MarkHead<M, Mk> for NPlusOneMark {
     }
 }
 
-impl<R: Relation, Mk> MarkHead<R::Source, Mk> for WithCount<R> {
+impl<R: Relation, A: 'static, Mk> MarkHead<R::Source, Mk> for WithCount<R, A> {
     type Out = Self;
     fn mark_head(self, _mark: &Mk) -> Self {
         self
@@ -2341,7 +2417,7 @@ where
     }
 }
 
-impl<R: Relation, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R> {
+impl<R: Relation, A: 'static, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R, A> {
     type Out = X;
     fn adopt(&self, added: X) -> X {
         added
@@ -3439,6 +3515,28 @@ impl<R: Relation, N> Include<R, N> {
     {
         Include {
             nested: (relation.into_count(), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// [`with_count`](Self::with_count) under a name of its own (D1348).
+    pub fn with_count_as<B, A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)>
+    where
+        B: CountAlias,
+        A: CountArg<R::Target, I>,
+    {
+        Include {
+            nested: (relation.into_count().named::<B>(), self.nested),
             deleted: self.deleted,
             filter: self.filter,
             order: self.order,
