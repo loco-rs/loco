@@ -2118,6 +2118,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1601 | CO | listings corpus app (R01-R14, guide §320): PG-only tables come from a second migration run only on PG; PG-only steps print n_a on SQLite, jsonb @> prints unsupported there; the exclusion violation is reported as the app label `conflict` (CONVENTIONS has no exclusion label); the constraint is added with add_exclusion_constraint after create_table | - |
 | D1602 | CO | listings: 14 steps, 0 differences on SQLite and on PG; invariants listings.inv01-inv03 (inv03 PG only) | - |
 | D778 | IN | public quoting module: quote/quote_string/type_cast/quote_rational/quote_integer wide-int guard | decisions/D778.md |
+| D779 | IN | array element types NaiveDateTime/Timestamp/Decimal | decisions/D779.md |
 | D1800 | coord | `banned.sh` allows `task_local!` in `encryption_context.rs` only, matching `layers.py` (D1301 encryption contexts) | decisions/D1800.md |
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
 | D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
@@ -2133,3 +2134,8 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1702 | CM | KPI 12 cte/set/window/bulk/expression cells (13) on SQLite and PG; distinct_on has no typed API; no src change | decisions/D1702.md |
 | D1703 | CM | KPI 12 soft-delete (5) and hook (3) cells on SQLite and PG, committed and rolled back; no src change | decisions/D1703.md |
 | D1704 | CM | KPI 12 relation/tx/conn/filter cells (20 features) on SQLite and PG; no src change | decisions/D1704.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |

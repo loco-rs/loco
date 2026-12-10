@@ -1056,6 +1056,43 @@ impl Row {
     }
 }
 
+impl Row {
+    /// A whole array at `index`, elements as binds of the element type; `None` inside is a NULL
+    /// element (D780).
+    #[doc(hidden)]
+    pub fn get_array_nullable(
+        &self,
+        index: usize,
+        element: crate::types::Element,
+    ) -> Result<Option<Vec<Option<crate::types::Bind>>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_nullable(row, index, element),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_nullable(row, index, element),
+        }
+    }
+}
+
+impl Row {
+    /// The label of a native enum column: PostgreSQL sends it as the UTF-8 text of the label
+    /// (binary format), which sqlx will not read as `String`; SQLite stores it as text (D782).
+    #[doc(hidden)]
+    pub fn get_enum_label(&self, index: usize) -> Result<Option<String>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_string(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => match postgres::get_raw(row, index)? {
+                None => Ok(None),
+                Some(bytes) => String::from_utf8(bytes)
+                    .map(Some)
+                    .map_err(|e| Error::decode(index, e.to_string())),
+            },
+        }
+    }
+}
+
 macro_rules! getters {
     ($($name:ident -> $t:ty;)+) => {
         impl Row {
@@ -1098,6 +1135,9 @@ getters! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 

@@ -8593,3 +8593,65 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## 433. Timestamp, datetime and decimal arrays (D779)
+
+PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
+(`timestamptz[]`) and `Vec<Decimal>` (`numeric[]`), alongside the existing element types. They
+bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
+answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    pub at: Vec<NaiveDateTime>,
+    pub amounts: Vec<Decimal>,
+}
+```
+
+## 434. Arrays with NULL elements (D780)
+
+`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
+It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
+
+```rust,ignore
+#[model(table = "holes")]
+pub struct Hole {
+    pub id: Id<Hole>,
+    pub ints: Vec<Option<i32>>,
+}
+Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
+```
+
+## 435. Two-dimensional arrays (D781)
+
+`Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
+that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
+`Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
+NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "grids")]
+pub struct Grid {
+    pub id: Id<Grid>,
+    pub cells: Vec<Vec<i32>>,
+}
+Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+```
+
+## 436. Native PostgreSQL enums (D782, D783)
+
+`#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
+column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
+reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
+are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
+
+```rust,ignore
+#[db_enum(native = "mood")]
+pub enum Mood { Happy, Sad }
+
+#[model(table = "people")]
+pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
+Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+```

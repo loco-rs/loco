@@ -202,6 +202,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             },
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Enum(_, label) => query.bind(label),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Pg(kind, _) => {
                 return Err(Error::Unsupported {
@@ -425,6 +426,14 @@ const NO_ARRAYS: Error = Error::Unsupported {
     dialect: Dialect::Sqlite,
 };
 
+pub(super) const fn get_array_nullable(
+    _row: &SqliteRow,
+    _index: usize,
+    _element: crate::types::Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    Err(NO_ARRAYS)
+}
+
 macro_rules! no_arrays {
     ($($name:ident -> $t:ty;)+) => {
         $(
@@ -443,6 +452,9 @@ no_arrays! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 

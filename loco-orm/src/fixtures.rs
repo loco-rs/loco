@@ -1395,6 +1395,7 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
                 .map_err(|e| format!("{e}"))?,
         ),
         L::Text => Bind::Text(scalar_text(value).ok_or_else(|| wrong("text"))?),
+        L::Enum(ty) => Bind::Enum(ty, scalar_text(value).ok_or_else(|| wrong("text"))?),
         L::Bytes => match value {
             // `!binary |` base64, as Rails' binary fixtures are written.
             Yaml::Tagged(t) if t.tag == "!binary" || t.tag == "binary" => Bind::Bytes(
@@ -1470,6 +1471,15 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
         Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
+        Element::NaiveDateTime => {
+            let text = scalar_text(item).ok_or(())?;
+            Bind::NaiveDateTime(parse_timestamp(&text).map_err(|_| ())?.naive_utc())
+        }
+        Element::Timestamp => {
+            Bind::Timestamp(parse_timestamp(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
+        }
+        Element::Decimal => Bind::Decimal(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
+        Element::Enum(ty, _) => Bind::Enum(ty, scalar_text(item).ok_or(())?),
         Element::Json => {
             Bind::Json(serde_json::from_str(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
         }
