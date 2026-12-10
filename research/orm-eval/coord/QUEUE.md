@@ -90,6 +90,10 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 78. [CLAIMED XH 16:09, D1912] Corpus app "txcallbacks": after_commit/after_rollback in nested transactions and savepoints (requires_new), callbacks on records saved twice in one tx, after_commit on destroy, transaction-local state rollback (id/new_record? restored), raise in after_commit.
 79. (post-merge, XH, D1908 ruling) SQLite LIKE follows Rails: drop `PRAGMA case_sensitive_like=ON` (driver/sqlite.rs), render `like` as plain LIKE on SQLite (adapter-defined ASCII case folding, as Rails' `matches(.., true)` does); D49 superseded on SQLite, PG unchanged. Re-pin the tests that assert SQLite case sensitivity; largedata D06/D08 then 0 diffs.
 80. (post-merge, XH, D1911 ruling) `update_all` is a bare UPDATE as in Rails (no updated_at stamp); stamping becomes opt-in (`.touch()`), `.no_touch()` removed; re-pin the callers; basics §5.4 divergence note removed; bulkwrites B08 then 0 diffs.
+81. Corpus app "inverses": automatic inverse detection (has_many/belongs_to, has_one), inverse_of explicit and false, object identity through the inverse after load/preload/build, scopes that disable automatic inverses, inverse with polymorphic.
+82. Corpus app "finders": find with an array (order preserved? per Rails), find_by!/take!/first!/last! errors and RecordNotFound messages (model, primary key, id), sole/find_sole_by (SoleRecordExceeded), first(n)/last(n) with and without order, find on a relation with limit.
+83. Corpus app "attrassign": assign_attributes/attributes=, UnknownAttributeError message, write_attribute/[]=, has_attribute?, attribute_present? (blank strings), attributes hash for loaded vs selected-subset records, MissingAttributeError on partial select.
+84. Corpus app "dupclone": dup (new record, no id, timestamps cleared), clone (same id, shared attributes), becomes/becomes! between STI classes, dup with dirty state, initialize_dup hooks, saving a dup.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
