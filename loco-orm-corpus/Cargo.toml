@@ -215,3 +215,7 @@ path = "apps/touch/src/main.rs"
 [[bin]]
 name = "lifecycle"
 path = "apps/lifecycle/src/main.rs"
+
+[[bin]]
+name = "statements"
+path = "apps/statements/src/main.rs"

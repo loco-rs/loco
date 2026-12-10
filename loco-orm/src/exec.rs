@@ -1449,6 +1449,7 @@ impl Db {
         };
         let hooks = Arc::new(Hooks::default());
         hooks.set_prepared_capacity(options.statement_cache_capacity);
+        hooks.set_dialect(dialect);
         for hook in options.hooks {
             hooks.add(hook);
         }

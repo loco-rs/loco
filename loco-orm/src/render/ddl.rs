@@ -23,7 +23,7 @@ const SQLITE_TIMESTAMP: &str = "%Y-%m-%d %H:%M:%S%.6f";
 /// Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
 const SQLITE_TIME: &str = "2000-01-01 %H:%M:%S%.6f";
 
-const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 

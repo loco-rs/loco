@@ -193,14 +193,28 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
                 Err(loco_orm::Error::not_found("Item"))
             })
             .await;
-        assert!(outcome.is_err(), "the Err replaces the Item the closure made");
+        assert!(
+            outcome.is_err(),
+            "the Err replaces the Item the closure made"
+        );
         let ghost = escaped.expect("captured inside the closure");
-        assert!(Item::find(ghost.id, &db).await.is_err(), "no row after the rollback");
-        assert!(ghost.reload(&db).await.is_err(), "the escaped value reloads to NotFound");
+        assert!(
+            Item::find(ghost.id, &db).await.is_err(),
+            "no row after the rollback"
+        );
+        assert!(
+            ghost.reload(&db).await.is_err(),
+            "the escaped value reloads to NotFound"
+        );
         assert_eq!(Item::query().count(&db).await.unwrap(), 0);
 
         // A delete inside a rolled-back transaction: the row is back.
-        let stays = Item::new().title("stays").views(1).create(&db).await.unwrap();
+        let stays = Item::new()
+            .title("stays")
+            .views(1)
+            .create(&db)
+            .await
+            .unwrap();
         let tx = db.begin().await.unwrap();
         stays.delete(&tx).await.unwrap();
         tx.rollback().await.unwrap();

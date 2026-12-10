@@ -151,3 +151,27 @@ Loco fixes (regression test `loco-orm/tests/xf_lifecycle.rs`, both dialects):
 
 Persistence-state predicates (coordinator ruling): carried by the types, not built; LC13 prints the typed equivalents (draft = new record, `Item` = persisted, a deleted row is gone, a rolled-back create names no row) next to Rails' real predicates, 0 diffs; see D1885.md.
 Rails-side notes: `made.id` is nil after the rollback (state restored), so LC11 reads it inside the block.
+
+## statements (D1901)
+
+7 steps (ST01..ST07), 0 diffs on SQLite and PostgreSQL. Each step runs on its own one-connection session (Loco:
+`max_connections(1)`; Ruby: a pool of one), so the statement registry and `pg_prepared_statements` are that session's.
+Compared: the executed SQL (from the first ` FROM `: Loco lists the columns where Rails writes `"t".*`, and reads rows
+back with `RETURNING` where Rails asks for the key; both documented), the registry (size, entries, least recently used
+first), the server's prepared-statement count on PostgreSQL, and `to_sql` against the executed text.
+Covers prepared statements reused (one prepare), `prepared_statements: false`, `statement_limit: 3` with eviction and a
+shape used again, `to_sql` against the placeholders the query runs with, writes prepared or inlined, and `clear_cache!`.
+
+Loco fixes (regression test `loco-orm/tests/xf_statements.rs`, both dialects):
+
+- **`prepared_statements(false)` did not write the values into the SQL.** It only emptied the cache; the statement still
+  carried placeholders. Rails (both adapters) inlines. The pool now renders each bind as a literal at the placeholder
+  (`render::inline_binds`, quote-aware; a value with no literal form is sent as before).
+- **Writes were cached and prepared.** Rails prepares and remembers reads and sends writes with `exec_no_cache`. Writes
+  now run non-persistent (no named server statement) and stay out of `prepared_statements()`.
+- **`clear_statement_cache` missed the connection that had just run a statement** (it was still on its way back to the
+  pool, `try_acquire` found nothing), so the server kept the statements and the client cache kept its names. It now
+  waits briefly for that connection.
+
+Ruby-side notes: `Widget.where("qty > ?", 2)` is a string condition Rails writes in place (`(qty > 2)`), so the steps use
+`where(qty: 2..)`, which binds; Rails' PostgreSQL registry keys are prefixed with the search path (`"$user", public-`).

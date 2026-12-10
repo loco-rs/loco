@@ -284,7 +284,8 @@ async fn lc13(db: &Db) -> Value {
     let previously_new = created.has_saved_changes();
     let made = created.into_record();
     let here = Item::find(made.id, db).await.is_ok();
-    let saved = json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
+    let saved =
+        json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
     made.delete(db).await.unwrap();
     let gone = Item::find(made.id, db).await.is_err();
     let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
@@ -292,7 +293,8 @@ async fn lc13(db: &Db) -> Value {
     let ghost = Item::new().title("g2").create(&tx).await.unwrap();
     tx.rollback().await.unwrap();
     let there = Item::find(ghost.id, db).await.is_ok();
-    let rolled_back = json!({"new_record": !there, "persisted": there, "id_nil": true, "destroyed": false});
+    let rolled_back =
+        json!({"new_record": !there, "persisted": there, "id_nil": true, "destroyed": false});
     let _ = take();
     let _ = take_history();
     json!({"born": born, "saved": saved, "destroyed": destroyed, "rolled_back": rolled_back})
