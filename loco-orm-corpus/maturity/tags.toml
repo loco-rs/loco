@@ -562,3 +562,24 @@ test = "kpi12_query::q_pg_schema"
 D = ["postgres"]
 C = ["pg.schema"]
 F = ["page.paginate"]
+# ---- KPI 12 type cells (D932)
+[[tag]]
+test = "kpi12_types::t_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["type.i16", "type.i32", "type.i64", "type.f32", "type.f64", "type.bool", "type.string", "type.text", "type.bytes", "type.date", "type.time", "type.datetime", "type.decimal", "type.uuid", "type.json", "type.enum", "type.option", "type.id"]
+[[tag]]
+test = "kpi12_types::t_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = []
+[[tag]]
+test = "kpi12_types::t_savepoint"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = []
+[[tag]]
+test = "kpi12_types::t_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = []

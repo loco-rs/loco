@@ -8237,6 +8237,16 @@ sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nul
 `offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
 agree on both dialects.
 
+## 335. Column types across contexts (CM, D932)
+
+A row of every scalar type (`i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String` in `varchar` and in `text`, `Vec<u8>`,
+`Date`, `Time`, `Timestamp`, `Decimal`, `Uuid`, `serde_json::Value`, a `#[db_enum]`, `Option<_>` of each, and the `Id<M>`
+key) is written and read back equal on a `Db`, a transaction, a savepoint and a one-connection pool, on SQLite and PG:
+integer extremes, a leap day, a time with microseconds, a timestamp with microseconds, a decimal with six places that
+never goes through a float, quotes, backslashes and non-ASCII text, bytes containing 0 and 255, nested JSON, and an
+absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
+binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
