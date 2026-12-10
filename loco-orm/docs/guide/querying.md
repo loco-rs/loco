@@ -2373,8 +2373,12 @@ assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
 
-An update checks the columns it sets, so a rule on an unchanged column does not run; the one
-exception is `unique`, which looks again when a scope column changed or the value is `NULL`.
+An update through `change()` on a loaded record validates the whole merged record, as Rails does
+on every `save`: the stored values and the ones the changeset sets, every rule of the update context
+(`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
+rule cannot be saved until it is fixed. The one query rule, `unique`, still looks again only when the
+value, a scope column or a condition changed (Rails `validation_needed?`), or the value is `NULL`. A bulk
+write with no record in hand (`update_all`) validates nothing.
 
 ## 46. Preloading through a has_one, and a missing owner
 
