@@ -13,7 +13,7 @@
 mod common;
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
+use loco_orm::{raw, ConnectOptions, Isolation, Lockable, TxOptions};
 
 #[model(table = "kc_notes")]
 pub struct Note {
@@ -34,7 +34,7 @@ fn mine(owner: &str) -> Query<Note, Note> {
 
 /// Every operation of the find and write features, once, on one executor. `owner` keeps the
 /// rows of this run apart from any other run on the same table.
-async fn battery(ex: &impl Writes<Note>, owner: &str) -> Result<()> {
+async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) -> Result<()> {
     // write.create
     let a = Note::new().owner(owner).body("a").qty(1).create(ex).await?;
     let b = Note::new().owner(owner).body("b").qty(2).create(ex).await?;
@@ -145,6 +145,60 @@ async fn battery(ex: &impl Writes<Note>, owner: &str) -> Result<()> {
     assert_eq!(mine(owner).count(ex).await?, 1);
     mine(owner).delete_all(ex).await?;
     assert_eq!(mine(owner).count(ex).await?, 0);
+    battery_more(ex, owner).await
+}
+
+/// More features, one pass each, on the rows of `owner` (D2025). Every row it makes it removes.
+async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) -> Result<()> {
+    use loco_orm::sql::{count, count_distinct};
+    let own = format!("{owner}-more");
+    let mine = || Note::filter(Note::owner.eq(&own));
+    // bulk.insert_many
+    let rows = [("p", 2), ("q", 4), ("r", 4), ("s", 10)]
+        .map(|(b, q)| Note::new().owner(&own).body(b).qty(q));
+    assert_eq!(Note::insert_many(rows).run(ex).await?, 4);
+    // agg.count, sum, avg, min, max, count_distinct
+    assert_eq!(mine().count(ex).await?, 4);
+    assert_eq!(mine().sum(Note::qty, ex).await?, Some(20));
+    assert_eq!(mine().average(Note::qty, ex).await?, Some(5.0));
+    assert_eq!(mine().minimum(Note::qty, ex).await?, Some(2));
+    assert_eq!(mine().maximum(Note::qty, ex).await?, Some(10));
+    let kinds = mine().select(count_distinct(Note::qty)).first(ex).await?;
+    assert_eq!(kinds, Some(3));
+    let per: Vec<(i32, i64)> = mine()
+        .group_by(Note::qty)
+        .select((Note::qty, count()))
+        .order_by(Note::qty)
+        .all(ex)
+        .await?;
+    assert_eq!(per, [(2, 1), (4, 2), (10, 1)]);
+    // page.paginate
+    let page = mine().order_by(Note::id).paginate(2, 3, ex).await?;
+    assert_eq!((page.page, page.total_items, page.items.len()), (2, 4, 1));
+    // batch.find_each, batch.in_batches, batch.stream
+    let mut rows = mine().order_by(Note::id).stream(ex).await?;
+    let mut streamed = 0;
+    while rows.next().await?.is_some() {
+        streamed += 1;
+    }
+    drop(rows);
+    assert_eq!(streamed, 4);
+    // lock.for_update, for_share, skip_locked, nowait (SQLite renders no lock)
+    assert_eq!(mine().for_update().all(ex).await?.len(), 4);
+    assert_eq!(mine().for_share().all(ex).await?.len(), 4);
+    assert_eq!(mine().for_update().skip_locked().all(ex).await?.len(), 4);
+    assert_eq!(mine().for_update().nowait().all(ex).await?.len(), 4);
+    // conn.raw_query, conn.raw_execute
+    let (one,) = raw::query::<(i64,)>("SELECT 1").first(ex).await?.unwrap();
+    assert_eq!(one, 1);
+    let sql = if ex.dialect() == loco_orm::Dialect::Sqlite {
+        "DELETE FROM kc_notes WHERE owner = ?"
+    } else {
+        "DELETE FROM kc_notes WHERE owner = $1"
+    };
+    let gone = raw::execute(sql).bind(own.clone()).run(ex).await?;
+    assert_eq!(gone, 4);
+    assert_eq!(mine().count(ex).await?, 0);
     Ok(())
 }
 

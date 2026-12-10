@@ -2680,15 +2680,20 @@ where
     Cond::from_node(left.binary(op.op(), right.operand_node().0))
 }
 
-/// An ordering comparison between an expression and a [`Comparand`]; used by `gt`,
-/// `ge`, `lt` and `le` on column markers.
+/// A comparison between an expression and a [`Comparand`]; used by every comparison method on
+/// column markers (`eq`/`ne` too, so an integer column compares with a `f64` expression). An
+/// `=`/`<>` against a text array casts the left side to `text[]`, as [`Compare::eq`] does:
+/// PostgreSQL has no `varchar[] = text[]` operator (D1829).
 #[doc(hidden)]
 pub fn compare_ordered<X, V, W>(left: X, op: Cmp, right: V) -> Cond<V::Out>
 where
     X: IntoExpr,
     V: Comparand<X, W>,
 {
-    Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
+    let text_array = matches!(op, Cmp::Eq | Cmp::Ne) && V::compares_as_text_array();
+    Cond::from_node(
+        text_array_cast(left.into_node(), text_array).binary(op.op(), right.comparand_node().0),
+    )
 }
 
 /// The key of a polymorphic field as a node: its column, or the row of its columns when the
@@ -3100,3 +3105,44 @@ pub fn grouping_sets<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> 
 /// Witness: a [`GroupingElement`] given to `group_by`.
 #[doc(hidden)]
 pub struct ByGrouping<I>(PhantomData<fn() -> I>);
+
+/// A column found by its string attribute name at run time (Rails `find_by("name" => ..)`): the
+/// name is resolved against the model's own column list, so an unknown name is an error and
+/// never reaches SQL. Behind [`Model::where_attribute`].
+pub(crate) fn where_attribute<M: Model>(
+    name: &str,
+    value: &str,
+) -> std::result::Result<Cond<M>, crate::error::Error> {
+    use crate::error::Error;
+    use crate::types::{Bind, LogicalType};
+    let attribute = M::ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, attribute)| *attribute);
+    let column = M::COLUMNS
+        .iter()
+        .find(|c| c.name == attribute || c.field == attribute)
+        .ok_or_else(|| Error::UnknownAttribute {
+            model: M::NAME,
+            name: name.to_owned(),
+        })?;
+    if column.logical != LogicalType::Text {
+        return Err(Error::Configuration(format!(
+            "{}.{}: a string attribute lookup needs a text column",
+            M::NAME,
+            column.name
+        )));
+    }
+    let forms = column.encryption.as_ref().map_or_else(
+        || vec![value.to_owned()],
+        |encryption| (encryption.stored_forms)(value),
+    );
+    Ok(Cond::from_node(Node::In {
+        expr: Box::new(Node::column(M::TABLE, column.name)),
+        list: forms
+            .into_iter()
+            .map(|text| Node::Bind(Bind::Text(text)))
+            .collect(),
+        negated: false,
+    }))
+}

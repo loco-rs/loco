@@ -4,7 +4,7 @@ error[E0277]: column `topic::id` is `Id<Topic>`; it cannot be compared with `loc
 21 |     Topic::filter(Topic::title.eq("David")).filter(Topic::id.eq(post.id)).exists(db).await
    |                                                              ^^ expected `Id<Topic>` or an expression of that type
    |
-   = help: the trait `topic::__id_operand<(Topic, _)>` is not implemented for `loco_orm::Id<Post>`
+   = help: the trait `topic::__id_ordered<_, _>` is not implemented for `loco_orm::Id<Post>`
 note: required by a bound in `topic::id::eq`
   --> tests/ui/relation_finder__test_member_on_unloaded_relation_with_mismatched_class.rs:14:1
    |

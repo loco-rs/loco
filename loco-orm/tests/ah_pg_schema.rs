@@ -1,4 +1,4 @@
-//! PostgreSQL schema DDL run live (AH, D1990): Rails' `adapters/postgresql/schema_test.rb`
+//! PostgreSQL schema DDL run live (AH, D2050): Rails' `adapters/postgresql/schema_test.rb`
 //! `create_schema` / `drop_schema` / `rename_schema` family, plus renames, index removal and
 //! foreign keys across schemas. PostgreSQL only (`ORM_PG_URL`); skips without it.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -160,4 +160,40 @@ async fn tables_indexes_and_keys_across_schemas() {
     assert!(db.schema().table_exists("ah_x1.elders").await.unwrap());
     assert!(!db.schema().table_exists("ah_x1.parents").await.unwrap());
     clean(&db, &["ah_x1", "ah_x2"]).await;
+}
+
+mod qualified {
+    use loco_orm::prelude::*;
+
+    #[model(table = "ah_q1.things")]
+    pub struct Thing {
+        pub id: Id<Thing>,
+        pub name: String,
+    }
+}
+
+/// `test_active_record_basics` / `test_classes_with_qualified_schema_name`: a model whose table
+/// names its schema creates, finds, updates and destroys, with the schema in every statement.
+#[tokio::test]
+async fn qualified_model_basics() {
+    use qualified::Thing;
+    let Some(db) = db().await else { return };
+    clean(&db, &["ah_q1"]).await;
+    raw::execute(
+        "CREATE SCHEMA ah_q1 CREATE TABLE things (id bigserial primary key, name varchar(50))",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let a = Thing::new().name("thing1").create(&db).await.unwrap();
+    Thing::new().name("thing2").create(&db).await.unwrap();
+    assert_eq!(Thing::count(&db).await.unwrap(), 2);
+    assert_eq!(Thing::find(a.id, &db).await.unwrap().name, "thing1");
+    let a = a.change().name("renamed").update(&db).await.unwrap();
+    assert_eq!(a.reload(&db).await.unwrap().name, "renamed");
+    a.delete(&db).await.unwrap();
+    assert_eq!(Thing::count(&db).await.unwrap(), 1);
+    let sql = Thing::query().to_sql(loco_orm::Dialect::Postgres).unwrap();
+    assert!(sql.contains(r#"FROM "ah_q1"."things""#), "{sql}");
+    clean(&db, &["ah_q1"]).await;
 }

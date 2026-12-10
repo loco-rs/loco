@@ -100,6 +100,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::ATTRIBUTES.contains(&name) || Self::ALIASES.iter().any(|(alias, _)| *alias == name)
     }
 
+    /// Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the
+    /// column a *string* attribute name resolves to at run time (an `alias_attribute` name
+    /// included). A name no column answers to is [`Error::UnknownAttribute`]. An encrypted
+    /// column matches every form the value may be stored as (the current scheme, each previous
+    /// deterministic one and the clear text when supported), as `Encrypted::candidates` does for
+    /// the typed column. Only a text column takes a string value.
+    ///
+    /// # Errors
+    /// [`Error::UnknownAttribute`] for an unknown name; [`Error::Configuration`] when the
+    /// column is not a text column.
+    fn where_attribute(name: &str, value: &str) -> Result<crate::expr::Cond<Self>> {
+        crate::expr::where_attribute::<Self>(name, value)
+    }
+
     #[doc(hidden)]
     #[must_use]
     fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {
@@ -1688,13 +1702,15 @@ pub trait Record: Keyed {
         Changes::for_record(self.clone()).into()
     }
 
-    /// Delete this row. Borrows the record, so its `id` is still readable afterwards.
-    fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing
+    /// to it or destroying it again raises there and does not compile here (D1830; read `id`
+    /// first if you need it, or clone).
+    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_record::<Self, E>(self, db).await }
+        async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and

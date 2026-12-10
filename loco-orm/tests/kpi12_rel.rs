@@ -12,7 +12,7 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions};
+use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
 #[model(table = "kr_authors")]
 #[has_many(posts: Post, dependent = delete)]
@@ -251,13 +251,15 @@ async fn each_db(
     let dir = std::env::temp_dir().join(format!("kpi12r_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
-    let db = Db::connect_with(opts(ConnectOptions::new(&url)))
-        .await
-        .unwrap();
-    for s in ddl(true) {
-        raw::execute(&s).run(&db).await.unwrap();
+    if name != "stmt" && name != "tz" {
+        let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+            .await
+            .unwrap();
+        for s in ddl(true) {
+            raw::execute(&s).run(&db).await.unwrap();
+        }
+        out.push(("sqlite", db));
     }
-    out.push(("sqlite", db));
     if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kr_{name}");
@@ -283,7 +285,9 @@ async fn each_db(
 }
 
 macro_rules! nest {
-    ($ex:expr, $owner:expr;) => { battery($ex, $owner).await };
+    // Boxed: an unoptimized build lays the whole battery future out in every enclosing
+    // poll frame, and five nested transactions outgrow a test thread's 2 MiB stack (D1831).
+    ($ex:expr, $owner:expr;) => { Box::pin(battery($ex, $owner)).await };
     ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
         $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
     };
@@ -337,5 +341,232 @@ async fn rel_rt_current_thread() {
     for (d, db) in each_db("rtc", |o| o).await {
         battery(&db, d).await.unwrap();
         nest!(&db, d; t s1).unwrap();
+    }
+}
+
+// ---- the remaining contexts of the maturity space (D2026)
+
+async fn at_isolation(name: &str, level: Isolation) {
+    for (d, db) in each_db(name, |o| o).await {
+        if d != "postgres" {
+            continue;
+        }
+        db.transaction_with(
+            TxOptions::new().isolation(level),
+            async |tx| -> Result<()> { battery(tx, d).await },
+        )
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_tx_repeatable_read() {
+    at_isolation("rr", Isolation::RepeatableRead).await;
+}
+
+#[tokio::test]
+async fn rel_tx_serializable() {
+    at_isolation("ser", Isolation::Serializable).await;
+}
+
+#[tokio::test]
+async fn rel_stmt_timeout() {
+    let opts = |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_secs(20)));
+    for (d, db) in each_db("stmt", opts).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_sqlite_wal() {
+    for (d, db) in each_db("wal", |o| o).await {
+        if d != "sqlite" {
+            continue;
+        }
+        let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(mode, "wal");
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_sqlite_memory() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for s in ddl(true) {
+        raw::execute(&s).run(&db).await.unwrap();
+    }
+    battery(&db, "sqlite").await.unwrap();
+    nest!(&db, "sqlite"; t s1).unwrap();
+}
+
+#[tokio::test]
+async fn rel_pg_schema() {
+    for (d, db) in each_db("pgs", |o| o).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db, d).await.unwrap();
+        let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(schema, "kr_pgs");
+    }
+}
+
+#[tokio::test]
+async fn rel_tz_non_utc() {
+    let tz = |o: ConnectOptions| {
+        o.session_variable(
+            "TimeZone",
+            loco_orm::SessionValue::Text("Asia/Kolkata".into()),
+        )
+    };
+    for (d, db) in each_db("tz", tz).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_stmt_cache_evict() {
+    for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
+        for i in 0..200i64 {
+            let (n,) = raw::query::<(i64,)>(&format!(
+                "SELECT count(*) FROM kr_tags WHERE id > {}",
+                -i - 1
+            ))
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(n, 0);
+        }
+        battery(&db, d).await.unwrap();
+    }
+}
+
+async fn concurrent(n: usize, name: &str) {
+    for (d, db) in each_db(name, |o| o).await {
+        let mut tasks = Vec::new();
+        for i in 0..n {
+            let db = db.clone();
+            let owner = format!("{d}-{i}");
+            tasks.push(tokio::spawn(async move {
+                battery(&db, &owner).await?;
+                db.transaction(async |tx| battery(tx, &format!("{owner}-tx")).await)
+                    .await
+            }));
+        }
+        for t in tasks {
+            t.await.unwrap().unwrap();
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rel_conc_2() {
+    concurrent(2, "c2").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rel_conc_8() {
+    concurrent(8, "c8").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rel_conc_32() {
+    concurrent(32, "c32").await;
+}
+
+// ---- D2027: the relation battery after a failed statement, and under a cancelled transaction
+
+#[tokio::test]
+async fn rel_tx_failed() {
+    for (d, db) in each_db("txf", |o| o).await {
+        // a failing statement inside a savepoint is isolated; the outer transaction carries on
+        db.transaction(async |tx| -> Result<()> {
+            let inner: Result<()> = tx
+                .transaction(async |sp| {
+                    raw::execute("SELECT * FROM kr_no_such_table")
+                        .run(sp)
+                        .await?;
+                    Ok(())
+                })
+                .await;
+            assert!(inner.is_err());
+            battery(tx, d).await
+        })
+        .await
+        .unwrap();
+        // and a failure that is not isolated rolls the whole transaction back
+        let before = Author::all(&db).await.unwrap().len();
+        let outcome: Result<()> = db
+            .transaction(async |tx| {
+                Author::new().owner("kr-gone").name("x").create(tx).await?;
+                raw::execute("SELECT * FROM kr_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            })
+            .await;
+        assert!(outcome.is_err());
+        assert_eq!(Author::all(&db).await.unwrap().len(), before);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rel_cancel() {
+    for (d, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        for k in 0..20u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
+                battery(tx, &format!("{d}c")).await?;
+                raw::execute("SELECT * FROM kr_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(_) => std::task::Poll::Ready(()),
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+            // the single connection is back and nothing half-written survives
+            assert_eq!(
+                Author::filter(Author::owner.eq(&format!("{d}c")))
+                    .count(&db)
+                    .await
+                    .unwrap(),
+                0,
+                "{d} k={k}"
+            );
+        }
+        battery(&db, d).await.unwrap();
     }
 }
