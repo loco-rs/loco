@@ -1990,3 +1990,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
 | D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
 | D1307 | AR | typed Keyset helper (after-cursor over an ordered tuple, asc/desc, NULLs, PK tiebreak); billing B13 uses it | decisions/D1307.md |
+| D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
+| D1307 | AR | typed Keyset helper (after-cursor over an ordered tuple, asc/desc, NULLs, PK tiebreak); billing B13 uses it | decisions/D1307.md |
+| D1308 | AR | update_all auto-touch documented as differing from Rails; opt-out is the existing .no_touch(); default unchanged | decisions/D1308.md |
