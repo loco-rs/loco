@@ -66,8 +66,10 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+# M40 also masks reactions.id: on PostgreSQL ON CONFLICT DO NOTHING burns a sequence value per ignored racer, so
+# which id the winning row carries depends on how many racers reached the INSERT first (same on both engines' sides).
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]}),
+                                              "messages": ["seq"], "reactions": ["user_id", "id"]}),
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
         # D976: commerce.21 races 32 PLACEs for the last unit; the order id is scheduling-dependent too.
