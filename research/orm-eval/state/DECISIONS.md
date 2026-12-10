@@ -2027,3 +2027,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1650 | SR | PreventWrites::allowing_writes (nested while_preventing_writes(false)); prevent-writes/pool-config API audit; statuses unchanged per D960 | decisions/D1650.md |
 | D1651 | SR | ConnectOptions::{preconnect, max_age_jitter} + PoolSettings preconnect; per-pool jitter | decisions/D1651.md |
 | D1652 | SR | Role + Db::connected_to(Role)->RoleDb (reading=replica, read-only); statuses unchanged per D960 | decisions/D1652.md |
+| D1653 | SR | ConnectOptions::replica_max_connections + Db::replica_pool_status (per-role pool size) | decisions/D1653.md |

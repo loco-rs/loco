@@ -8074,3 +8074,17 @@ let n = Post::query().count(&reading).await?; // answered by the replica
 ```
 
 Test: `loco-orm/tests/sr_connected_to.rs`.
+
+## 483. Per-role pool sizes (SR, D1653)
+
+The replica pool can be sized separately from the primary:
+
+```rust
+let db = Db::connect_with(
+    ConnectOptions::new(primary).max_connections(10)
+        .replica_url(replica).replica_max_connections(4),
+).await?;
+let stat = db.replica_pool_status(); // Some(PoolStatus { size, idle, .. })
+```
+
+Test: `loco-orm/tests/sr_role_pool_size.rs`.

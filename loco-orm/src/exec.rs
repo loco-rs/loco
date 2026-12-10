@@ -165,6 +165,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
+    replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
@@ -200,6 +201,7 @@ impl ConnectOptions {
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
+            replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
             query_logs: None,
@@ -531,6 +533,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
         self.replica_url = Some(url.into());
+        self
+    }
+
+    /// Size of the replica pool (Rails per-role `max_connections`); the replica shares the
+    /// primary's other pool settings. Default: the primary's `max_connections`.
+    #[must_use]
+    pub const fn replica_max_connections(mut self, n: u32) -> Self {
+        self.replica_max_connections = Some(n);
         self
     }
 
@@ -1290,6 +1300,10 @@ impl Db {
                     ));
                 }
                 config.url = url;
+                if let Some(n) = options.replica_max_connections {
+                    config.max_connections = n;
+                    config.min_connections = config.min_connections.min(n);
+                }
                 Some(driver::Pool::connect(&config).await?)
             }
             None => None,
@@ -1312,7 +1326,7 @@ impl Db {
                 hooks,
                 concurrent,
                 shared_cache: options.shared_cache,
-                min_connections: config.min_connections,
+                min_connections: options.min_connections,
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
@@ -1780,6 +1794,17 @@ impl Db {
             idle,
             waiting: self.inner.waiting.load(Ordering::Relaxed),
         }
+    }
+
+    /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
+    #[must_use]
+    pub fn replica_pool_status(&self) -> Option<PoolStatus> {
+        let (size, idle) = self.inner.replica.as_ref()?.status();
+        Some(PoolStatus {
+            size,
+            idle,
+            waiting: 0,
+        })
     }
 
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
