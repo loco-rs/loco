@@ -1745,7 +1745,7 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move {
-            match self.delete(db).await {
+            match crate::write::delete_record::<Self, E>(self, db).await {
                 Ok(()) => Ok(true),
                 Err(Error::Validation(errors))
                     if errors.details().next().is_some()

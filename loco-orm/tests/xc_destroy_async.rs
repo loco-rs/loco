@@ -87,7 +87,7 @@ async fn run(url: &str, ddl: &[&str]) {
     let y = yard_with_pegs(&db, "rolled", 2).await;
     let out: Result<()> = db
         .transaction(async |tx| {
-            y.delete(tx).await?;
+            y.clone().delete(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;

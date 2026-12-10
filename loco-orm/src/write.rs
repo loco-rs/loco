@@ -3696,7 +3696,7 @@ where
                 for key in keys {
                     match T::find(key, db).await {
                         Ok(row) => {
-                            crate::model::Record::delete(&row, db).await?;
+                            crate::model::Record::delete(row, db).await?;
                             destroyed += 1;
                         }
                         Err(Error::NotFound { .. }) => {}

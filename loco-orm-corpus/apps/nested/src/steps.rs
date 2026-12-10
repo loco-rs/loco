@@ -544,7 +544,7 @@ async fn n25(db: &Db) -> Value {
         .await
         .unwrap();
     let before = Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap();
-    y.delete(db).await.unwrap();
+    y.clone().delete(db).await.unwrap();
     json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
            "yard": Yard::filter(Yard::name.eq("async")).exists(db).await.unwrap()})
 }
@@ -566,7 +566,7 @@ async fn n26(db: &Db) -> Value {
         .unwrap();
     let r: Result<()> = db
         .transaction(async |tx| {
-            y.delete(tx).await?;
+            y.clone().delete(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;

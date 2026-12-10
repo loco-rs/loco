@@ -40,7 +40,7 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     // restrict_with_error: `destroy` is false, the base error names the relation, the row stays.
     assert!(!locked.try_delete(db).await.unwrap());
-    let err = locked.delete(db).await.unwrap_err();
+    let err = locked.clone().delete(db).await.unwrap_err();
     let Error::Validation(errors) = &err else {
         panic!("{err:?}");
     };
@@ -52,7 +52,7 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     // restrict_with_exception: an exception, with Rails' own text; `try_delete` does not swallow it.
     for r in [
-        docked.delete(db).await.map(|()| true),
+        docked.clone().delete(db).await.map(|()| true),
         docked.try_delete(db).await,
     ] {
         let err = r.unwrap_err();
@@ -78,7 +78,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     assert!(locked.try_delete(db).await.unwrap());
-    docked.delete(db).await.unwrap();
+    docked.clone().delete(db).await.unwrap();
     assert_eq!(Yard::query().count(db).await.unwrap(), 0);
 }
 
