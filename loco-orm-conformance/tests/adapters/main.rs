@@ -12,6 +12,7 @@
 
 mod adapter;
 mod database_statements;
+mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
 mod pg_connection;
