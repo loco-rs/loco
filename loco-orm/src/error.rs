@@ -702,8 +702,13 @@ pub enum Error {
     RolledBack,
     /// The connection was lost.
     ConnectionLost { phase: Phase },
-    /// No connection became free in time.
-    PoolTimeout,
+    /// No connection became free in time (Rails `ConnectionTimeoutError`).
+    PoolTimeout {
+        /// The acquire timeout of the pool.
+        timeout: std::time::Duration,
+        /// How long the caller waited.
+        waited: std::time::Duration,
+    },
     /// The pool was closed.
     PoolClosed,
     /// Bad URL, bad options, or misuse detected before a statement was sent.
@@ -841,7 +846,7 @@ impl Error {
             Self::Deadlock
                 | Self::SerializationFailure
                 | Self::LockTimeout
-                | Self::PoolTimeout
+                | Self::PoolTimeout { .. }
                 | Self::ConnectionLost {
                     phase: Phase::BeforeSend | Phase::InTransaction
                 }
@@ -904,7 +909,7 @@ impl Error {
             Self::StrictLoading { .. } => "strict_loading",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
-            Self::PoolTimeout => "pool_timeout",
+            Self::PoolTimeout { .. } => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Configuration(_) => "configuration",
             Self::Io { .. } => "io",
@@ -1018,7 +1023,12 @@ impl fmt::Display for Error {
             ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
-            Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
+            Self::PoolTimeout { timeout, waited } => write!(
+                f,
+                "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
+                timeout.as_secs_f64(),
+                waited.as_secs_f64()
+            ),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
             Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),

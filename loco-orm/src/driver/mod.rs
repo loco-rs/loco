@@ -1,7 +1,7 @@
 //! Pools, connections, statement execution, row access and error translation. The
 //! only module that names `sqlx` (SPEC §1.3).
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -192,10 +192,7 @@ impl Pool {
         let task = match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let mut conn = sqlite_acquire(pool).await?;
                 tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
@@ -258,9 +255,14 @@ async fn pg_acquire(
     use std::sync::atomic::Ordering;
     let work = async {
         // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
-        pool.acquire()
-            .await
-            .map_err(|e| translate_for(e, Dialect::Postgres, true))
+        let started = Instant::now();
+        pool.acquire().await.map_err(|e| {
+            with_wait(
+                translate_for(e, Dialect::Postgres, true),
+                pool.options().get_acquire_timeout(),
+                started.elapsed(),
+            )
+        })
     };
     let out = match opts.timeout {
         // The ping that sets the flag runs after the release, so an acquire already waiting
@@ -357,10 +359,7 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
             }
@@ -434,9 +433,7 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => Ok(Conn::Sqlite(
-                pool.acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?,
+                sqlite_acquire(pool).await?,
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
@@ -953,7 +950,10 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 _ => by_code(code, violation.message, dialect),
             }
         }
-        sqlx::Error::PoolTimedOut => Error::PoolTimeout,
+        sqlx::Error::PoolTimedOut => Error::PoolTimeout {
+            timeout: Duration::ZERO,
+            waited: Duration::ZERO,
+        },
         sqlx::Error::PoolClosed => Error::PoolClosed,
         // TODO(spec §8): the phase is not tracked per call site yet; the conservative
         // answer for a lost connection is "the write may have been applied".
@@ -1253,4 +1253,27 @@ mod by_code_tests {
         let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
         assert_eq!(e.label(), "database");
     }
+}
+
+/// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
+/// timeout and how long the caller waited.
+fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
+    match error {
+        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
+        other => other,
+    }
+}
+
+#[cfg(feature = "sqlite")]
+async fn sqlite_acquire(
+    pool: &sqlx::SqlitePool,
+) -> Result<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
+    let started = Instant::now();
+    pool.acquire().await.map_err(|e| {
+        with_wait(
+            translate(e, Dialect::Sqlite),
+            pool.options().get_acquire_timeout(),
+            started.elapsed(),
+        )
+    })
 }
