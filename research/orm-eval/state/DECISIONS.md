@@ -5,6 +5,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | # | Decision | Reason |
 |---|---|---|
 | D2712 | XH | `Session` / `SelectorContext` / `Resolver` for the database selector, `Error::ConnectionNotDefined` with Rails' attributes; seven more selector rows ported | decisions/D2712.md |
+| D3500 | XP | the last 20 deferred(fixtures) rows ported; fixtures gain table_rows, has_many :through inline lists, bulk insert by default, insert_fixtures_set, read_fixture_files, YAML fallback, Rails' FK-violation error | decisions/D3500.md |
 | D1969 | coord | layers.py: `multiparameter` module ranked 6 (XC, D2214) | decisions/D1969.md |
 | D1968 | coord | mappings: ActiveRecord::MultiparameterAssignmentErrors = Error::MultiparameterAssignment (XC multiparameter rows) | decisions/D1968.md |
 | D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |

@@ -256,3 +256,20 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_does_not_dedupli
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L133", &record.name);
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__virtual_column__test_build_fixture_sql() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `ActiveRecord::FixtureSet.create_fixtures(FIXTURES_ROOT, :virtual_columns).first`: the
+    // generated columns are left to the database.
+    let fixtures = loco_orm::fixtures::Fixtures::new()
+        .table_file::<VirtualColumn>(
+            loco_orm_conformance::oracle::root().join("tests/fixture_files/virtual_columns.yml"),
+        )
+        .unwrap();
+    fixtures.load(m.db()).await.unwrap();
+    check("L110", &(fixtures.labels::<VirtualColumn>().len() as i64));
+}
