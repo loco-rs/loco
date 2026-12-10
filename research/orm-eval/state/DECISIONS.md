@@ -2582,3 +2582,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2053 | AH | sqlite3 transaction_test (8) + create_folder (1) audit: already built and passing; D2052 compile-fail proposals withdrawn (Rails accepts -1/false/"500") | decisions/D2053.md |
 | D2054 | AH | encryption audit (cipher 10, encryptor 12, schemes 13, extended queries 14): 49 of 52 already ported and passing on sqlite and postgres; 3 impossible rows proposed | decisions/D2054.md |
 | D2055 | AH | string attribute-name lookup `Model::where_attribute` (typed `UnknownAttribute` error, works with deterministic encryption); row ported, status unchanged | decisions/D2055.md |
+| D1510 | CW | kpi15_faults2 cancelled_insert_many: settle the row count before TRUNCATE, outside the timed region; bound unchanged | decisions/D1510.md |
