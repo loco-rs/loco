@@ -1083,8 +1083,7 @@ async fn schema_search_path_resolves_unqualified_names() {
         let err =
             Db::connect_with(ConnectOptions::new("sqlite::memory:").schema_search_path(&["a"]))
                 .await
-                .err()
-                .expect("unsupported");
+                .expect_err("unsupported");
         assert!(matches!(err, Error::Unsupported { .. }));
         return;
     };

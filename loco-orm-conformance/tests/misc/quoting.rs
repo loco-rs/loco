@@ -581,6 +581,7 @@ const MODULES_FIXTURES: &[&str] = &[
 ];
 
 /// `assert_kind_of MyApplication::Business::Firm, record`: the class the stored `type` names.
+#[allow(clippy::extra_unused_type_parameters)]
 fn business<T: loco_orm::Model>(stored: &str) -> InModule {
     InModule("MyApplication::Business", stored.to_owned())
 }

@@ -917,7 +917,6 @@ async fn associations__test_some_already_loaded_associations() {
 }
 
 /// `PreloaderTest`'s fixtures the second-level rows read.
-
 /// Rails L1110/L1131: `includes(thinking_posts: :comments, welcome_posts: :comments)` is four
 /// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]

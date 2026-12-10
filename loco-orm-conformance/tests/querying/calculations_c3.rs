@@ -429,7 +429,6 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
         .all(&tx)
         .await
         .unwrap();
-    let plucked = plucked;
     let parsed = |texts: Vec<Option<String>>| -> Vec<serde_json::Value> {
         texts
             .into_iter()

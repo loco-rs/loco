@@ -128,12 +128,17 @@ fn content_encryptor_compresses_long_payloads_and_merges_public_tags() {
 fn null_and_partial_encryptors() {
     let k = key();
     assert_eq!(NullEncryptor.encrypt(b"x", &k, false).unwrap(), "x");
-    assert_eq!(NullEncryptor.decrypt("x", &[k.clone()]).unwrap(), b"x");
+    assert_eq!(
+        NullEncryptor
+            .decrypt("x", std::slice::from_ref(&k))
+            .unwrap(),
+        b"x"
+    );
     let only = EncryptingOnly(ContentEncryptor::<Zlib>::new(true));
     let sealed = only.encrypt(b"x", &k, false).unwrap();
     assert_ne!(sealed, "x");
     assert_eq!(
-        only.decrypt(&sealed, &[k.clone()]).unwrap(),
+        only.decrypt(&sealed, std::slice::from_ref(&k)).unwrap(),
         sealed.as_bytes()
     );
     assert_eq!(

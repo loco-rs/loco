@@ -2,7 +2,6 @@
 //! on a pinned connection, shows in `pg_locks`, releases, and a lock not held releases false.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[path = "w4_support/common.rs"]
