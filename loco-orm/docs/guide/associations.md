@@ -729,7 +729,7 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `record.related(R)` | `Query<Target>` scoped to the record |
 | `query.with(R)` / `.with_count(R)` (planned, deferred: eager-load-options) | load / count for every row |
 | `R.with(nested)` | nested load |
-| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `R.load_for(&rows, db)`, `R.count_for(&rows, db)` (planned, deferred: preload-helpers) | load for rows already in hand |

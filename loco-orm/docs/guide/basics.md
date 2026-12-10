@@ -63,8 +63,13 @@ table compiled into the macro; when it guesses wrong, say so:
   set by the ORM on create and on update. A table that names them otherwise says so
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
-  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
   `deleted_at` marker.
+- **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
+  a `#[derive(..)]` of your own for any of those is E0119 "conflicting implementations".
+  `from_db`, `from_int` and `find_by` answer `Option` (not `Result`), so `?` needs
+  `.ok_or(Error::not_found("Status"))?`. `Error::NotFound` is a struct variant: build it
+  with `Error::not_found("Model")`, match it with `Error::NotFound { .. }`.
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
@@ -78,7 +83,7 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-> Not yet implemented — planned (deferred: model-validate, lock-version, db-enum-int, relation-through, relation-as, composite-keys).
+> Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
 ```rust,ignore
 use loco_orm::prelude::*;
 
@@ -403,6 +408,18 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
+`change()` takes the record by value, and `update` returns the new one. Read any field of
+the old record you still need (a `created_at` to compare against, say) before calling it, or
+`clone()` the record first.
+
+Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
+own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
+explicitly (`use crate::Page;`, which beats a glob) or call it something else.
+
+A `#[db_enum]` variant's stored value comes from the `DbEnum` trait, which the prelude
+carries: `TicketStatus::Published.as_db()` is the stored text, `from_db("published")` the way
+back (`DbIntEnum` gives `as_int` / `from_int` for `#[db_enum(int)]`).
+
 A changeset has a name, so a helper can take or return one: `book.change()` is a
 `BookChanges<OneRow>` and `query.change()` a `BookChanges<ManyRows>`
 (`use loco_orm::{OneRow, ManyRows}`):
@@ -586,6 +603,9 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
+`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
+`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
@@ -611,7 +631,7 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-> Not yet implemented — planned (deferred: model-validate).
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 use loco_orm::prelude::*;
 
@@ -644,7 +664,7 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-> Not yet implemented — planned (deferred: model-validate).
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
@@ -700,6 +720,8 @@ A rule about the records an owner holds files under the relation, not under a co
 - `errors.children(Owner::pets.holding(&pets))` validates the held children
   (`validates_associated`); `errors.children_in(.., Some(context))` does so for an owner
   validated in a named context.
+- `errors.kinds_on(col)` is an iterator of `&ErrorKind`: use `.any(|k| *k == ErrorKind::Blank)`
+  (or `errors.has_kind(col, &kind)`), not `.contains(..)`. `errors.on(col)` is a list of messages.
 - `errors.size_of(Owner::pets, pets.len(), Some(1), Some(2))` is
   `validates_size_of :pets, within: 1..2`: outside the range it files `TooShort` or
   `TooLong` under the relation.
@@ -1091,7 +1113,10 @@ db.ping().await?;
 | `db.close()` | closes the pool |
 
 Time comes from a `Clock`. The default is `SystemClock`; a test pins it with
-`ConnectOptions::new(url).clock(FixedClock(at))`.
+`ConnectOptions::new(url).clock(FixedClock(at))`. A `Timestamp` is a `chrono::DateTime<Utc>`,
+so `at` is built with chrono (`Utc::now()`, `Utc.with_ymd_and_hms(2024, 1, 1, 0, 0, 0).unwrap()`);
+there is no loco-orm constructor. `FixedClock` never advances; to move time, build a new
+`ConnectOptions` with another `FixedClock`.
 
 Everything that runs statements is an `Executor`. Three marker traits say what a
 function needs, and all four are sealed (only the ORM's own types implement them):
@@ -1473,7 +1498,7 @@ match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed
 `Error::Validation(errors)`.
 
 *Inspecting errors.* The errors are values: `errors.on(Event::title)` the messages of one
-column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, and it iterates as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
+column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, `iter()`, and it also iterates by value as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
 `errors.full_messages()` the sentences (`"Title is too short (minimum is 3 characters)"`),
 `errors.iter()` every `(column, message)`, `errors.is_empty()`.
 
@@ -1914,3 +1939,97 @@ chain already in hand, so it skips the stages up to it.
   breaks one.
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
+
+## 460. Things that look wrong and are not: examples that compile
+
+Each block below is compiled by `cargo test --doc --features guide`. They are the details a
+first program most often trips on; each states what the compiler would otherwise say.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
+`Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
+let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
+let state: Option<ReviewState> = ReviewState::from_db("hidden");
+let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
+# let _ = (title, state);
+# Ok(()) }
+```
+
+**`Error::NotFound` is a struct variant.** Match it with `{ .. }`, or ask `is_not_found()`;
+build one with `Error::not_found("Model")`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+let missing = Book::find(id, db).await;
+assert!(matches!(missing, Err(Error::NotFound { .. })) || missing.is_ok());
+if let Err(e) = Book::find(id, db).await { let _ = e.is_not_found(); }
+let make: Error = Error::not_found("Book");
+# let _ = make;
+# Ok(()) }
+```
+
+**Validation errors: `kinds_on` is an iterator, `on` a list of messages.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::error::ErrorKind;
+# fn check(err: Error) {
+if let Error::Validation(errors) = err {
+    let blank = errors.kinds_on(Book::title).any(|k| *k == ErrorKind::Blank); // not `.contains`
+    let same = errors.has_kind(Book::title, &ErrorKind::Blank);
+    let messages: Vec<String> = errors.on(Book::title).iter().map(|m| m.to_string()).collect();
+    # let _ = (blank, same, messages);
+}
+# }
+```
+
+**`delete` and `change` take the record by value.** Copy what you still need first.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Book, books: Vec<Book>) -> Result<()> {
+let (id, created) = (book.id, book.created_at);   // `Id` and `Timestamp` are `Copy`
+book.delete(db).await?;
+let again = Book::find_by(Book::id.eq(id), db).await?;
+let renamed = books[0].clone().change().title("New").update(db).await?;  // a Vec element: clone it
+# let _ = (again, renamed, created);
+# Ok(()) }
+```
+
+**`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
+`#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+let stored: &str = ReviewState::Hidden.as_db();
+assert_eq!(ReviewState::from_db(stored), Some(ReviewState::Hidden));
+assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
+```
+
+**`group_by` → `having` → `select`, in that order.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn run(db: &Db) -> Result<()> {
+let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
+    .group_by(Book::author_id)
+    .having(sum(Book::price).gt(Decimal::new(50, 0)))
+    .select((Book::author_id, sum(Book::price)))
+    .all(db).await?;
+# let _ = busy;
+# Ok(()) }
+```
+
+**Time.** A `Timestamp` is `chrono::DateTime<Utc>`; `chrono::Utc::now()` makes one, and
+`ConnectOptions::new(url).clock(FixedClock(at))` pins the clock (it never advances). A stored
+timestamp is rounded to the database's precision, so compare a value you read back with
+another read, not with the `at` you built.
+
+**Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: §115 of the
+querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_delete`).
