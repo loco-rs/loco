@@ -1102,7 +1102,7 @@ area = "fixtures"
 ruby = "test_namespaced_models"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "port"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resolves_enums"
@@ -1111,7 +1111,7 @@ area = "fixtures"
 ruby = "test_resolves_enums"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "port"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_foo"
@@ -1210,7 +1210,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_properly_loaded"
 class = "SameNameDifferentDatabaseFixturesTest"
 kind = "test"
-status = "port"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_raises_an_error_when_all_fixtures_loaded"
@@ -1291,7 +1291,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "port"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures"
