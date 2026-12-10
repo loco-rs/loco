@@ -10,6 +10,8 @@
     clippy::type_complexity
 )]
 
+mod pg_connection;
+mod pg_datatype;
 mod pg_numbers;
 mod pg_quoting;
 mod sqlite3_adapter;
