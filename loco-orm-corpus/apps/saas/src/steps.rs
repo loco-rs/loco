@@ -1317,7 +1317,6 @@ async fn touch_sign_in(db: &Db) -> Result<(), E> {
         .change()
         .last_sign_in_at(Some(now()))
         .sign_in_count(User::sign_in_count + 1)
-        .no_touch()
         .update_all(db)
         .await?;
     Ok(())

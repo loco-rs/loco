@@ -1014,13 +1014,13 @@ A statement event names its transaction: `StatementEvent::transaction()` is `Non
 User::filter(User::id.eq(Id::new(1)))
     .change()
     .sign_in_count(User::sign_in_count + 1)
-    .no_touch()
     .update_all(db)
     .await?;
 ```
 
-`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
-needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+`update_all` is a bare `UPDATE` (D1911, Rails `relation.rb:602`), so it does not stamp `updated_at`; setters take
+expressions, so a counter bump needs no raw SQL. Add `.touch()` to the chain to move every `#[timestamp(updated)]`
+column as well.
 
 ## 208. Set a column from a subquery (SA, D947)
 

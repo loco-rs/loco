@@ -54,12 +54,11 @@ async fn topics(db: &Db) -> Value {
 
 /// B01 `update_all` with a hash, an expression, both, and a filter that matches nothing.
 async fn b01(db: &Db) -> Value {
-    let hash = Account::filter(Account::kind.eq("std")).change().kind("standard").no_touch()
+    let hash = Account::filter(Account::kind.eq("std")).change().kind("standard")
         .update_all(db).await.unwrap();
     let expr = Account::filter(Account::kind.eq("vip"))
         .change()
         .balance(Account::balance + 10)
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -67,11 +66,10 @@ async fn b01(db: &Db) -> Value {
         .change()
         .balance(Account::balance * 2)
         .kind("both")
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
-    let none = Account::filter(Account::kind.eq("missing")).change().balance(0).no_touch()
+    let none = Account::filter(Account::kind.eq("missing")).change().balance(0)
         .update_all(db).await.unwrap();
     json!({"hash": hash, "expr": expr, "both": both, "none": none, "rows": accounts(db).await})
 }
@@ -83,7 +81,6 @@ async fn b02(db: &Db) -> Value {
         .limit(2)
         .change()
         .kind("poorest")
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -94,7 +91,6 @@ async fn b02(db: &Db) -> Value {
         .offset(1)
         .change()
         .kind("second richest")
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -108,7 +104,6 @@ async fn b03(db: &Db) -> Value {
         .filter(Account::kind.eq("vip"))
         .change()
         .status("vip order")
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -119,7 +114,6 @@ async fn b03(db: &Db) -> Value {
         .limit(1)
         .change()
         .total(0)
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -166,16 +160,16 @@ async fn b06(db: &Db) -> Value {
 
 /// B07 the returned counts: a write that changes nothing still counts the rows it matched.
 async fn b07(db: &Db) -> Value {
-    let same = Account::filter(Account::id.le(Id::new(3))).change().kind("same").no_touch()
+    let same = Account::filter(Account::id.le(Id::new(3))).change().kind("same")
         .update_all(db).await.unwrap();
-    let again = Account::filter(Account::id.le(Id::new(3))).change().kind("same").no_touch()
+    let again = Account::filter(Account::id.le(Id::new(3))).change().kind("same")
         .update_all(db).await.unwrap();
     let del = Order::filter(Order::id.ge(Id::new(1000))).delete_all(db).await.unwrap();
     json!({"first": same, "again": again, "delete_none": del})
 }
 
-/// B08 `update_all` without `no_touch()`: Loco stamps `updated_at`, Rails'"'"' bare `UPDATE` does not
-/// (`relation.rb:602-642`). Pending the coordinator's ruling; the other steps use `no_touch()`.
+/// B08 `update_all` is a bare `UPDATE`: `updated_at` stays (Rails `relation.rb:602-642`, D1911);
+/// `.touch()` opts in to the stamp.
 async fn b08(db: &Db) -> Value {
     let n = Topic::filter(Topic::id.eq(Id::new(1))).change().views(7).update_all(db).await.unwrap();
     json!({"count": n, "rows": topics(db).await})

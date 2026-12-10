@@ -30,7 +30,6 @@ async fn guide_no_touch_expr(db: &Db) -> Result<()> {
     Visitor::filter(Visitor::id.eq(Id::new(1)))
         .change()
         .sign_in_count(Visitor::sign_in_count + 1)
-        .no_touch()
         .update_all(db)
         .await?;
     Ok(())

@@ -6591,8 +6591,13 @@ impl<'a> Generator<'a> {
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
                             // An STI subtype reads the reference by the base class name, as Rails'
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            // The reference may name the base or the subtype itself (its stored name is
+                            // the base's either way), so the kind is left to inference.
                             let hop = match self.sti_within.first() {
-                                Some(base) => quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field)),
+                                Some(base) => quote!({
+                                    use #p::MorphProbeSub as _;
+                                    #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
+                                }),
                                 None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
                             };
                             quote! {
@@ -9881,7 +9886,16 @@ impl<'a> Generator<'a> {
         });
         let no_touch = self.writable.then(|| {
             quote! {
-                impl<T> #changes<T> {
+                impl #changes<#p::ManyRows> {
+                    /// Also set `updated_at` in this `update_all`; Rails' `update_all` is a bare
+                    /// `UPDATE` and leaves it alone.
+                    #[must_use]
+                    pub fn touch(self) -> Self {
+                        Self(self.0.touch())
+                    }
+                }
+
+                impl #changes<#p::OneRow> {
                     /// Do not move `updated_at` (nor touch the parents) with this write
                     /// (Rails `save(touch: false)`).
                     #[must_use]

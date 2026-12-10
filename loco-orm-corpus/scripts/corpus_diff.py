@@ -263,10 +263,8 @@ EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs 
                  ("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)",
                  ("encrypt", "EN15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
                  ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
-                 ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump",
-                 # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("bulkwrites", "B08"): "D1911 (queue 80): update_all stamps updated_at here, Rails' bare UPDATE does not",
-                 ("bulkwrites", "table:topics"): "D1911 (queue 80): follows from B08"}
+                 ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump"}
+# XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
 PG_RUN = False
 
 
