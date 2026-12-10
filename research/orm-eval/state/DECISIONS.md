@@ -2279,6 +2279,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1923 | XA | corpus app `joinsx`: 18 steps vs nested/left/string joins, association scopes in joins, merge, distinct, one table twice; 0 diffs, no Loco change | decisions/D1923.md |
 | D1847 | XA | compile-error quality: `on_unimplemented` on IntoCond/Relation/Executor, `hints` shims (save, update, destroy_all, pluck, update_all); 21 probes, table in compile-errors-xa.md | compile-errors-xa.md |
 | D1931 | XA | corpus app `querymethods`: 18 steps vs or+joins, rewhere/reorder/reselect/unscope, only/except, extending, excluding, in_order_of, invert_where; 0 diffs, no Loco change | decisions/D1931.md |
+| D2000 | XA | corpus app `storedproc`: 12 steps vs views/materialized views as models, schema-qualified view, from-subquery, CTE/recursive CTE; 0 diffs, no Loco change | decisions/D2000.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
