@@ -2749,3 +2749,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2130 | XB | encryption ports: fixtures (2 rows -> port); json-column fixture row open | decisions/D2130.md |
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
 | D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
+| D2132 | XB | scheme_test validates_config_options -> compile-fail (3 probes); try_with_compressor | decisions/D2132.md |
