@@ -83,7 +83,7 @@ oracle installs only the query half); `without_encryption` reads are lazy in Rai
 `encryptor.encrypted?` is false under the null encryptor); `ciphertext_for` on a record returns the stored message for an unchanged
 attribute (the class-level Loco call corresponds to `type.serialize`).
 
-Open (2 diffs, EN05 and EN06): Rails' uniqueness validator for a deterministic attribute with previous schemes runs the SELECT once for the
+
 value and once per previous type (`extended_deterministic_uniqueness_validator.rb`), and reports a `taken` error for EACH query that
 finds a row, so `errors.details` / `full_messages` hold the same message twice (a current-key row, and a previous-key row). Loco reports it
 once. This is a Rails quirk (duplicate error); ruling requested whether Loco should reproduce the duplicate.

@@ -658,12 +658,12 @@ pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
-) -> Result<bool> {
+) -> Result<usize> {
     let Some(value) = draft.__effective(spec.column) else {
-        return Ok(false);
+        return Ok(0);
     };
     if spec.allow_null && matches!(value, Bind::Null(_)) {
-        return Ok(false);
+        return Ok(0);
     }
     // Rails (`validation_needed?`): a persisted record is left unchecked only when no
     // validated column (the attribute and its scope) changed or is `NULL`, the rule has no
@@ -681,7 +681,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
             }
         }
         if settled && covered_by_unique_index::<M, E>(db, spec).await? {
-            return Ok(false);
+            return Ok(0);
         }
     }
     let same = |name: &'static str, bind: Bind, lowered: bool| {
@@ -701,45 +701,59 @@ pub async fn unique_taken<M: Model, E: Executor>(
             bind => column.binary(BinOp::Eq, Node::Bind(bind)),
         }
     };
-    let mut ast = SelectAst::new(M::TABLE, Vec::new());
     // A deterministic encrypted column also holds the value under previous schemes and, when
-    // supported, as clear text (Rails `ExtendedDeterministicUniquenessValidator`).
-    let widened = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
+    // supported, as clear text. Rails' `ExtendedDeterministicUniquenessValidator` runs the check once for
+    // the value and once per previous type, filing a `taken` for each query that finds a row, so the
+    // forms are queried one by one and the matches counted (D1863).
+    let forms = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
         (Bind::Text(stored), Some(info)) if !spec.case_insensitive => info
             .encryption
             .filter(|e| e.deterministic)
-            .and_then(|e| (e.open)(stored).map(|plain| (e.stored_forms)(&plain))),
+            .and_then(|e| (e.open)(stored).map(|plain| (e.unique_forms)(&plain))),
         _ => None,
     };
-    match widened {
-        Some(forms) if forms.len() > 1 => {
-            let column = Node::column(M::TABLE, spec.column);
-            ast.and_filter(Node::In {
-                expr: Box::new(column),
-                list: forms
-                    .into_iter()
-                    .map(|t| Node::Bind(Bind::Text(t)))
-                    .collect(),
-                negated: false,
-            });
+    let mut asts: Vec<SelectAst> = match forms {
+        Some(forms) if forms.len() > 1 => forms
+            .into_iter()
+            .map(|t| {
+                let mut ast = SelectAst::new(M::TABLE, Vec::new());
+                ast.and_filter(same(spec.column, Bind::Text(t), false));
+                ast
+            })
+            .collect(),
+        _ => {
+            let mut ast = SelectAst::new(M::TABLE, Vec::new());
+            ast.and_filter(same(spec.column, value, spec.case_insensitive));
+            vec![ast]
         }
-        _ => ast.and_filter(same(spec.column, value, spec.case_insensitive)),
-    }
-    if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
-        ast.and_filter(
-            crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
-        );
+    };
+    for ast in &mut asts {
+        if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
+            ast.and_filter(
+                crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
+            );
+        }
     }
     for name in spec.scope {
         let Some(value) = draft.__effective(name) else {
-            return Ok(false);
+            return Ok(0);
         };
-        ast.and_filter(same(name, value, false));
+        for ast in &mut asts {
+            ast.and_filter(same(name, value.clone(), false));
+        }
     }
     if let Some(conditions) = &spec.conditions {
-        ast.and_filter(conditions.clone());
+        for ast in &mut asts {
+            ast.and_filter(conditions.clone());
+        }
     }
-    crate::query::exists_rows::<E>(ast, false, db).await
+    let mut taken = 0;
+    for ast in asts {
+        if crate::query::exists_rows::<E>(ast, false, db).await? {
+            taken += 1;
+        }
+    }
+    Ok(taken)
 }
 
 /// `#[column(normalize = f)]` over the values a create shape holds (D219).

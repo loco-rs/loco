@@ -53,8 +53,15 @@ pub fn old() -> &'static Encryptor {
     OLD.get_or_init(|| build("encrypt-old", "encrypt-old"))
 }
 
+/// Rails ignores `key:` for a DETERMINISTIC attribute (the deterministic key always applies): a previous
+/// `{ deterministic: true, key: "encrypt-old" }` serializes to the current ciphertext, so the deterministic
+/// previous schemes here use the current encryptor. Only a random scheme (`note`) rotates with `key:`.
 fn prev(det: bool, down: bool) -> Previous {
-    Previous { encryptor: old, deterministic: det, downcase: down }
+    if det {
+        Previous { encryptor: current, deterministic: true, downcase: down }
+    } else {
+        Previous { encryptor: old, deterministic: false, downcase: down }
+    }
 }
 
 /// `encrypts :ssn, deterministic: true, previous: { deterministic: true, key: "encrypt-old" }`.
@@ -120,7 +127,7 @@ pub struct OldSsn;
 impl Scheme for OldSsn {
     const DETERMINISTIC: bool = true;
     fn encryptor() -> &'static Encryptor {
-        old()
+        current()
     }
 }
 pub struct OldNote;

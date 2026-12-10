@@ -2057,7 +2057,9 @@ fn parse_validate(
                         allow_null: #allow_null,
                         conditions: #conditions_tokens,
                     };
-                    if #p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
+                    // One `taken` per query that finds a row: a deterministic column with previous schemes is
+                    // checked once per key, as Rails' uniqueness validator does.
+                    for _ in 0..#p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
                         #add
                     }
                 }
