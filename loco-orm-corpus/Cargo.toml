@@ -692,6 +692,8 @@ path = "apps/enumprefix/src/main.rs"
 [[bin]]
 name = "dirtyx2"
 path = "apps/dirtyx2/src/main.rs"
+
+[[bin]]
 name = "associationsx3"
 path = "apps/associationsx3/src/main.rs"
 
