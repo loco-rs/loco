@@ -46,6 +46,10 @@ name = "library"
 path = "apps/library/src/main.rs"
 
 [[bin]]
+name = "telemetry"
+path = "apps/telemetry/src/main.rs"
+
+[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
@@ -65,6 +69,18 @@ serde_json = "1.0.154"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
 chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "lms"
+path = "apps/lms/src/main.rs"
+
+[[bin]]
+name = "listings"
+path = "apps/listings/src/main.rs"
+
+[[bin]]
+name = "logistics"
+path = "apps/logistics/src/main.rs"
 
 [[bin]]
 name = "newsroom"

@@ -98,7 +98,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme,
+};
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -196,7 +199,11 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
+        XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};

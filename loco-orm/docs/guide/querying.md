@@ -8050,6 +8050,18 @@ back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a 
 column seals the current value afresh; it does not return the ciphertext already stored.
 `EncryptedRecord` is in the prelude.
 
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
 
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
@@ -8316,3 +8328,128 @@ memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
 ```
 
 `tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
+
+The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+`PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
+added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
+(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+`Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
+
+```rust,ignore
+Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
+Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
+Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
+```
+
+Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
+(`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+`order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
+`lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
+
+A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
+`number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
+`Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
+
+## 321. Full-text extras: tsquery columns and operators (CO, D1603)
+
+The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
+PY's, in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
+`!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
+returns `Unsupported`.
+
+```rust,ignore
+Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("english", "cat"))));
+```
+
+## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
+
+`Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
+`t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Host::query().filter(Host::ip.within(cidr("10.0.0.0/8")));        // <<=  (a cidr works on an inet column)
+Host::query().filter(Host::net.strictly_within(cidr("10.0.0.0/8"))); // <<
+Host::query().filter(Host::ip.family().eq(6i32));
+Host::query().select((Host::ip.network(), Host::ip.broadcast(), Host::ip.set_masklen(24i32)));
+Host::query().filter(Host::ip.plus(1i64).eq(next));               // address arithmetic
+Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
+```
+
+Integer arguments are typed, so write `1i64` and `24i32`.
+
+## 323. Interval arithmetic (CO, D1605)
+
+`PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
+PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Span::query().select((Span::len.plus(PgInterval::days(2)), Span::len.times(2.0f64)));
+Span::query().filter(Span::len.justify().gt(PgInterval::days(30)));
+Span::query().select((Span::len.epoch_seconds(),));          // f64
+Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestamptz + interval
+```
+
+## 324. Money arithmetic (CO, D1607)
+
+`Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
+ordering and `SUM` work as for any column.
+
+```rust,ignore
+Price::query().select((Price::cost.plus(Money::from("1.00")), Price::cost.times(1.5f64)));
+Price::query().select((Price::cost.ratio(Money::from("2.50")),));   // money / money -> f64
+Price::query().select((Price::cost.cash_words(),));                 // "Two dollars and ..."
+```
+
+## 325. Bit-string operators (CO, D1608)
+
+`BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
+`Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
+
+```rust,ignore
+Flag::query().filter(Flag::mask.bit_and(BitString::parse("0011").unwrap()).ne(zero));
+Flag::query().filter(Flag::mask.get_bit(2i32).eq(1i32));
+Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag::mask.bit_length()));
+```
+
+## 326. Geometry functions and relations (CO, D1609)
+
+Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep their typed values
+and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
+`polygon` does not compile. PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shape_length()));
+Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
+Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
+```
+
+## 327. xml queries (CO, D1610)
+
+`Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
+`xml[]` now reads and writes as `Vec<Xml>`.
+
+```rust,ignore
+Doc::query().filter(Doc::body.xpath_exists("/a/b"));
+Doc::query().select((Doc::body.xpath("/a/b"),));        // Vec<Xml>, one per node
+Doc::query().filter(Doc::raw.is_well_formed_xml());     // on a text column
+```
+
+## 328. Multiranges (CO, D1612)
+
+`PgMultirange<T>` models `int4multirange`, `int8multirange`, `nummultirange`, `datemultirange`,
+`tsmultirange` and `tstzmultirange` columns (migration DSL `t.int4multirange("hours")` and so on).
+The server normalises on write: members are sorted, overlapping and adjacent ones merge, empty ones
+drop. sqlx cannot describe a multirange type, so loco-orm binds one as text under a cast and reads
+one as an array of ranges; this is invisible in the typed API, but a hand-written `raw::query` that
+selects a bare multirange column still fails, so use the typed form. PostgreSQL only; SQLite returns
+`Unsupported`.
+
+```rust,ignore
+let hours: PgMultirange<i32> = [1..3, 2..5, 10..12].into_iter().collect();   // reads back 1..5, 10..12
+Shift::new().name("a").hours(hours).create(&db).await?;
+Shift::query().filter(Shift::hours.contains_value(11));
+Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
+Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
+```

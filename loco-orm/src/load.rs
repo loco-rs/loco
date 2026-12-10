@@ -2970,7 +2970,7 @@ where
         if let Some(alias) = self.read_alias() {
             columns = <R::Target as Model>::COLUMNS
                 .iter()
-                .map(|c| Node::column(alias, c.name))
+                .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect();
         }
         columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(
