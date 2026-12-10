@@ -1327,3 +1327,54 @@ D = ["sqlite", "postgres"]
 C = ["pool"]
 E = ["migration.interrupted"]
 F = ["migrate.create_table", "migrate.raw_sql", "runner.up", "runner.down"]
+
+[[tag]]
+test = "kpi12_apps::app_analytics"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["analytics"]
+[[tag]]
+test = "kpi12_apps::app_booking"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["booking"]
+[[tag]]
+test = "kpi12_apps::app_cms"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["cms"]
+[[tag]]
+test = "kpi12_apps::app_commerce"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["commerce"]
+[[tag]]
+test = "kpi12_apps::app_jobs"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["jobs"]
+[[tag]]
+test = "kpi12_apps::app_ledger"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["ledger"]
+[[tag]]
+test = "kpi12_apps::app_legacy"
+D = ["sqlite"]
+C = ["pool"]
+A = ["legacy"]
+[[tag]]
+test = "kpi12_apps::app_messaging"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["messaging"]
+[[tag]]
+test = "kpi12_apps::app_saas"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["saas"]
+[[tag]]
+test = "kpi12_apps::app_social"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+A = ["social"]
