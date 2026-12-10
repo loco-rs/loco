@@ -1,5 +1,5 @@
 //! Shared helpers of the encryption ports.
-use loco_orm::crypto::{Digest, EncryptionError, ErrorKind, Key, KeyGenerator};
+use loco_orm::crypto::{Digest, EncryptionError, ErrorKind, Header, Key, KeyGenerator, Message};
 use serde_json::{json, Value};
 
 /// Rails' test configuration (`cases/helper.rb`): `key_derivation_salt: "testing key derivation salt"`.
@@ -12,6 +12,7 @@ pub fn class_of(kind: ErrorKind) -> &'static str {
         ErrorKind::Decryption => "ActiveRecord::Encryption::Errors::Decryption",
         ErrorKind::Encryption => "ActiveRecord::Encryption::Errors::Encryption",
         ErrorKind::Configuration => "ActiveRecord::Encryption::Errors::Configuration",
+        ErrorKind::Encoding => "ActiveRecord::Encryption::Errors::Encoding",
     }
 }
 
@@ -48,4 +49,20 @@ pub fn key(password: &str) -> Key {
 
 pub fn string(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).unwrap()
+}
+
+/// `build_message` of `message_serializer_test.rb`: a payload and a header.
+pub fn built() -> Message {
+    let mut m = Message::new(Some(b"some payload".to_vec()));
+    m.add_header("some_header", "some value").unwrap();
+    m
+}
+
+/// `message.headers[:other_message] = Message.new(..)` (`message_serializer_test.rb:18`).
+pub fn built_nested() -> Message {
+    let mut inner = Message::new(Some(b"some other secret payload".to_vec()));
+    inner.add_header("some_header", "some other value").unwrap();
+    let mut m = built();
+    m.add_header("other_message", Header::Message(Box::new(inner))).unwrap();
+    m
 }
