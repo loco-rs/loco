@@ -552,6 +552,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __default_loads() -> Self::DefaultLoads;
 
+    /// `L`, with the strict mark in front when the model is `#[model(strict_loading_by_default)]`
+    /// (Rails `self.strict_loading_by_default = true`, D1345): the loads of the rows a relation
+    /// preloads of this model.
+    #[doc(hidden)]
+    type ByDefault<L: LoadSet<Self>>: LoadSet<Self>;
+
+    /// [`Model::ByDefault`] of values.
+    #[doc(hidden)]
+    fn __by_default<L: LoadSet<Self>>(
+        values: L::Values,
+    ) -> <Self::ByDefault<L> as LoadSet<Self>>::Values;
+
     /// The changeset of this model: one setter per column (SPEC §6.3).
     type Changes<T>: From<Changes<Self, T>>;
 
@@ -1775,7 +1787,7 @@ pub trait Record: Keyed {
     }
 
     /// A query over the rows a relation reaches from this record.
-    fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = Self>,
     {
@@ -1788,7 +1800,7 @@ pub trait Record: Keyed {
     fn related_through<R>(
         &self,
         relation: R,
-    ) -> Query<R::Target, R::Scope, <R::Target as Model>::DefaultLoads>
+    ) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
     where
         R: crate::load::ThroughScope<Source = Self, Card = crate::load::Many>,
     {
@@ -1797,10 +1809,7 @@ pub trait Record: Keyed {
 
     /// [`Record::related`] without the target's default scope (Rails `Target.unscoped { record.assoc }`):
     /// the single-table-inheritance `type IN (..)` and the soft-delete term stay.
-    fn related_unscoped<R>(
-        &self,
-        relation: R,
-    ) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related_unscoped<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = Self>,
     {
@@ -1828,7 +1837,7 @@ pub fn related_of<M, R>(
     model: &M,
     _relation: R,
     strict: bool,
-) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
 where
     M: Model,
     R: Relation<Source = M>,
@@ -1838,7 +1847,7 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows(if strict {
+    R::Card::rows_in::<R>(if strict {
         query.strict_violation(M::NAME, R::NAME)
     } else {
         query
@@ -1851,7 +1860,7 @@ pub fn related_unscoped_of<M, R>(
     model: &M,
     _relation: R,
     strict: bool,
-) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
 where
     M: Model,
     R: Relation<Source = M>,
@@ -1861,7 +1870,7 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows(if strict {
+    R::Card::rows_in::<R>(if strict {
         query.strict_violation(M::NAME, R::NAME)
     } else {
         query
@@ -1874,7 +1883,7 @@ pub fn related_through_of<M, R>(
     model: &M,
     relation: R,
     strict: bool,
-) -> Query<R::Target, R::Scope, <R::Target as Model>::DefaultLoads>
+) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
 where
     M: Model,
     R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,

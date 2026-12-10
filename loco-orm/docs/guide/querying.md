@@ -8370,8 +8370,35 @@ assert!(!books[0].is_strict_loading());
 ```
 
 The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
-section 358. Not built: a declaration-level `strict_loading` option on the association (the mark is
-chosen where the rows are loaded, associations.md).
+section 358.
+
+Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
+(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
+relation, by a preload or by `related`, is strict, and so is every row of a model declared
+`strict_loading_by_default` (D1345).
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "sd_doc_authors")]
+#[has_many(books: Book, strict_loading)]
+pub struct Author { pub id: Id<Author>, pub name: String }
+
+#[model(table = "sd_doc_books")]
+#[belongs_to(author: Author)]
+pub struct Book { pub id: Id<Book>, pub author_id: Id<Author>, pub title: String }
+
+#[model(table = "sd_doc_tags", strict_loading_by_default)]
+pub struct Tag { pub id: Id<Tag>, pub label: String }
+
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query().with(Author::books).all(db).await?;
+assert!(!authors[0].is_strict_loading());
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+let tags = Tag::query().all(db).await?;
+assert!(tags.iter().all(|t| t.is_strict_loading()));
+# Ok(()) }
+```
 
 
 ## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)

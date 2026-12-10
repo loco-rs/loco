@@ -3178,7 +3178,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
 | `annotate`, `optimizer_hints` | not provided | not provided | |
-| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Query::strict_loading_n_plus_one()` (Rails `mode: :n_plus_one_only`), the query mark propagating into nested includes held at the call (D1343); lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent (D1326) | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; not built: a declaration-level option (assoc() writers read nothing, so there is nothing to block) | |
+| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Query::strict_loading_n_plus_one()` (Rails `mode: :n_plus_one_only`), the query mark propagating into nested includes held at the call (D1343); lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent (D1326) | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]` (D1345); assoc() writers read nothing, so there is nothing to block | |
 
 ### 11.2 Writing
 
