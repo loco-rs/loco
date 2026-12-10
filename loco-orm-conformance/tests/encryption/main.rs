@@ -13,4 +13,5 @@
 mod cipher;
 mod common;
 mod keys;
+mod providers;
 mod serializers;

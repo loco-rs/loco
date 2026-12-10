@@ -17,9 +17,10 @@ use crate::crypto::{
     Message, Res, ENCRYPTED_DATA_KEY, ENCRYPTED_DATA_KEY_ID,
 };
 
-/// The id of a key: a short fingerprint stored in the message when `store_key_references` is on.
+/// The id of a key: a short fingerprint stored in the message when `store_key_references` is on
+/// (Rails `Key#id`: the first four hex digits of the SHA-1 of the secret, D2123).
 pub fn key_id(key: &Key) -> String {
-    let digest = Sha256::digest(&key.secret);
+    let digest = sha1::Sha1::digest(&key.secret);
     format!("{:02x}{:02x}", digest[0], digest[1])
 }
 

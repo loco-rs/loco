@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_errors_when_an_update_query_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_errors_when_a_delete_query_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_replace_query_is_called_while_preventing_writes"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_errors_when_a_replace_query_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"

@@ -310,7 +310,9 @@ area = "adapters"
 ruby = "test_insert_id_value_returned"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_disabled"

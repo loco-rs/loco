@@ -12,8 +12,20 @@
 
 mod adapter;
 mod database_statements;
+mod pg_adapter_warnings;
+mod pg_array;
+mod pg_bytea;
+mod pg_connection;
+mod pg_datatype;
 mod pg_numbers;
 mod pg_quoting;
+mod pg_quoting_names;
+mod pg_uuid;
+mod postgresql_array;
+mod postgresql_enum;
+mod postgresql_postgresql_adapter;
+mod postgresql_timestamp;
+mod postgresql_uuid;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_quoting;
