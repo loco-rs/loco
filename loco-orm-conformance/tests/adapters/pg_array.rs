@@ -527,10 +527,23 @@ async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
         .take(cx.db())
         .await
         .unwrap();
-    check(
-        "L347",
-        &found.as_ref().map(loco_orm_conformance::ser::record),
-    );
+    // The whole record, as Rails records it: `PgArray` with every column.
+    let record = found.as_ref().map(|r| {
+        use loco_orm_conformance::ser::Ser;
+        serde_json::json!({
+            "__record": "PostgresqlArrayTest::PgArray",
+            "attributes": {
+                "id": r.id.ser(),
+                "tags": r.tags.ser(),
+                "ratings": r.ratings.ser(),
+                "datetimes": r.datetimes.ser(),
+                "hstores": r.hstores.as_ref().map(|_| serde_json::Value::Null),
+                "decimals": r.decimals.ser(),
+                "timestamps": r.timestamps.ser(),
+            }
+        })
+    });
+    check("L347", &record);
 }
 
 #[tokio::test]
