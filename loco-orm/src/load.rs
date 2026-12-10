@@ -5376,6 +5376,27 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
     }
 }
 
+/// [`morph_hop`] for an STI subtype `S` of the base `B`: the reference stores the base class name
+/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s.
+#[doc(hidden)]
+pub fn morph_hop_base<S: Keyed, B: Keyed, P: MorphTo<B>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: S::TABLE,
+        key: None,
+        from_col: S::KEY_COLUMN,
+        to_table: table,
+        to_col: P::ID_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: default_hop_scope::<P::Model>(),
+        rest: &[],
+    }
+}
+
 /// The kind column of a `#[morph_to]` field (Rails `reflection.foreign_type` / `type`).
 #[doc(hidden)]
 pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {

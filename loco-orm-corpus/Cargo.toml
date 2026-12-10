@@ -172,6 +172,10 @@ name = "readonlyx"
 path = "apps/readonlyx/src/main.rs"
 
 [[bin]]
+name = "stiassoc"
+path = "apps/stiassoc/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 

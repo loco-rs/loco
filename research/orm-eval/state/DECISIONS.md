@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1903 | XH | corpus app stiassoc: STI associations, polymorphic to an STI base, through an STI model; has_many as= on a subtype reads the base class name | decisions/D1903.md |
 | D1898 | XH | corpus app readonlyx: Error::ReadOnly carries the SQL (Rails message), StrictLoading names the target, Readonly<T> reads relations | decisions/D1898.md |
 | D1889 | XH | corpus app sqllog: log-line bind rendering as Rails (dates, decimals, booleans, arrays), type_casted_binds, find keeps its label; verbose_query_logs and statement_name not built | decisions/D1889.md |
 | D1884 | XH | corpus app collections: collection API statement counts, through delete/destroy, replace/reset, extensions; 0 diffs | decisions/D1884.md |
