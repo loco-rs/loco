@@ -10,8 +10,10 @@
     clippy::too_many_lines
 )]
 
+use std::collections::BTreeMap;
+
 use loco_orm::migrate::{Change, DumpOptions, Migrations, Migrator, Schema};
-use loco_orm::pg::{Hstore, HstoreArray};
+use loco_orm::pg::{CodedHstore, Hstore, HstoreArray, HstoreCodec};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Key;
@@ -455,6 +457,156 @@ async fn schema_dump_shorthand() {
         .unwrap_or_else(|| panic!("no tags column in {dump}"));
     assert!(line.contains("default"), "{line}");
     assert!(dump.contains("s.enable_extension(\"hstore\")"), "{dump}");
+    teardown(&db).await;
+}
+
+/// `Hstore.new tags: {"bool" => true, "number" => 5}`: the typed setter takes anything `ToString`.
+#[tokio::test]
+async fn cast_value_on_write() {
+    let Some((db, _guard)) = setup().await else {
+        return;
+    };
+    // test_cast_value_on_write.
+    let cast = Hstore::from_iter([("bool", true)]).merge(Hstore::from_iter([("number", 5)]));
+    assert_eq!(cast, h(&[("bool", "true"), ("number", "5")]));
+    let x = Row::new().tags(cast.clone()).create(&db).await.unwrap();
+    assert_eq!(x.tags.as_ref(), Some(&cast));
+    assert_eq!(Row::find(x.id, &db).await.unwrap().tags, Some(cast));
+    teardown(&db).await;
+}
+
+/// A store that survives a serde round trip, with the `store_accessor` keys still reading and
+/// tracking changes on the restored value.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Snapshot {
+    id: i64,
+    settings: Option<Hstore>,
+}
+
+#[tokio::test]
+async fn yaml_round_trip_with_store_accessors() {
+    let Some((db, _guard)) = setup().await else {
+        return;
+    };
+    // test_yaml_round_trip_with_store_accessors: dump the record, load it, read the accessors.
+    let x = Row::new()
+        .settings(h(&[("language", "fr"), ("timezone", "GMT")]))
+        .create(&db)
+        .await
+        .unwrap();
+    let before = Snapshot {
+        id: *x.id.get(),
+        settings: x.settings.clone(),
+    };
+    let json = serde_json::to_string(&before).unwrap();
+    let after: Snapshot = serde_json::from_str(&json).unwrap();
+    assert_eq!(after, before);
+    let doc = after.settings.clone().unwrap();
+    assert_eq!(
+        (doc.get("language"), doc.get("timezone")),
+        (Some("fr"), Some("GMT"))
+    );
+    // The accessors still track changes made through the restored store.
+    let fresh = Row::find(x.id, &db).await.unwrap();
+    let changed = fresh.change().settings(doc.with("language", "de"));
+    assert!(changed.will_save_change_to_key(LANGUAGE));
+    assert!(!changed.will_save_change_to_key(TIMEZONE));
+    teardown(&db).await;
+}
+
+/// `TagCollection`: Rails' `serialize :tags, coder: TagCollection` over an hstore column.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct TagCollection(BTreeMap<String, String>);
+
+impl TagCollection {
+    fn new(pairs: &[(&str, &str)]) -> Self {
+        Self(
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+        )
+    }
+    fn to_hash(&self) -> &BTreeMap<String, String> {
+        &self.0
+    }
+}
+
+/// The coder: `dump` writes the hash as an hstore, `load` wraps the stored one.
+pub struct TagCoder;
+impl HstoreCodec for TagCoder {
+    type Value = TagCollection;
+    fn dump(value: &TagCollection) -> Hstore {
+        value.0.clone().into_iter().collect()
+    }
+    fn load(store: Hstore) -> TagCollection {
+        TagCollection(
+            store
+                .0
+                .into_iter()
+                .filter_map(|(k, v)| v.map(|v| (k, v)))
+                .collect(),
+        )
+    }
+}
+
+fn coded(pairs: &[(&str, &str)]) -> CodedHstore<TagCoder> {
+    CodedHstore(TagCollection::new(pairs))
+}
+
+#[model(table = "ea_hstores")]
+pub struct HstoreWithSerialize {
+    pub id: Id<HstoreWithSerialize>,
+    pub tags: Option<CodedHstore<TagCoder>>,
+}
+
+#[tokio::test]
+async fn hstore_with_serialized_attributes() {
+    let Some((db, _guard)) = setup().await else {
+        return;
+    };
+    // test_hstore_with_serialized_attributes.
+    HstoreWithSerialize::new()
+        .tags(coded(&[("one", "two")]))
+        .create(&db)
+        .await
+        .unwrap();
+    let x = HstoreWithSerialize::query().one(&db).await.unwrap();
+    assert_eq!(
+        x.tags.as_ref().unwrap().0.to_hash(),
+        coded(&[("one", "two")]).0.to_hash()
+    );
+    let x = x
+        .change()
+        .tags(coded(&[("three", "four")]))
+        .update(&db)
+        .await
+        .unwrap();
+    let x = HstoreWithSerialize::find(x.id, &db).await.unwrap();
+    assert_eq!(
+        x.tags.unwrap().0.to_hash(),
+        coded(&[("three", "four")]).0.to_hash()
+    );
+    teardown(&db).await;
+}
+
+#[tokio::test]
+async fn clone_hstore_with_serialized_attributes() {
+    let Some((db, _guard)) = setup().await else {
+        return;
+    };
+    // test_clone_hstore_with_serialized_attributes: `record.dup.tags.to_hash`.
+    let x = HstoreWithSerialize::new()
+        .tags(coded(&[("one", "two")]))
+        .create(&db)
+        .await
+        .unwrap();
+    let record = HstoreWithSerialize::find(x.id, &db).await.unwrap();
+    let dup = record.clone();
+    assert_eq!(
+        dup.tags.unwrap().0.to_hash(),
+        &BTreeMap::from([("one".to_owned(), "two".to_owned())])
+    );
     teardown(&db).await;
 }
 

@@ -39,10 +39,9 @@ pub fn quote(ident: &str) -> String {
 /// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
 /// `("a", "b.c")`.
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
-    // A quote that is never closed is a literal character (Rails' scan skips it): `hel"lo.t` is
-    // the unquoted `("hel\"lo", "t")`, and `quote_table` then escapes it (D1364).
-    let balanced = name.chars().filter(|c| *c == '"').count() % 2 == 0;
-    if !name.contains('"') || !balanced {
+    // A `"` only quotes a part at its start or after a `.`; a lone one inside a name (`we"ird`)
+    // is a character of the name, and `quote` doubles it.
+    if !(name.starts_with('"') || name.contains(".\"")) {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
@@ -1215,6 +1214,29 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 "CREATE TYPE {} AS ({})",
                 quote_table(name),
                 list.join(", ")
+            )]
+        }
+        DdlOp::CreateRangeType {
+            name,
+            subtype,
+            subtype_diff,
+            collation,
+        } => {
+            pg_only("create_range_type", dialect)?;
+            let mut opts = vec![format!(
+                "subtype = {}",
+                type_sql(subtype, Precision::Default, dialect)?
+            )];
+            if let Some(f) = subtype_diff {
+                opts.push(format!("subtype_diff = {f}"));
+            }
+            if let Some(c) = collation {
+                opts.push(format!("collation = {}", quote(c)));
+            }
+            vec![format!(
+                "CREATE TYPE {} AS RANGE ({})",
+                quote_table(name),
+                opts.join(", ")
             )]
         }
         DdlOp::DropType { name } => {

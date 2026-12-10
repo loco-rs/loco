@@ -54,6 +54,10 @@ name = "telemetry"
 path = "apps/telemetry/src/main.rs"
 
 [[bin]]
+name = "observatory"
+path = "apps/observatory/src/main.rs"
+
+[[bin]]
 name = "library"
 path = "apps/library/src/main.rs"
 

@@ -52,6 +52,7 @@ mod pg_func;
 mod pg_value;
 /// PostgreSQL value types and their operators (D960).
 pub mod pg {
+    pub use crate::coded::{CodedHstore, HstoreCodec};
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
@@ -95,9 +96,9 @@ pub mod upsert;
 pub mod validate;
 pub mod write;
 
-pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
+pub use loco_orm_macros::{cte, db_enum, migrations, model, sti_enum};
 
-pub use coded::{Codec, Coded};
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
@@ -185,7 +186,7 @@ pub mod prelude {
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
-    pub use crate::{alias, db_enum, model, sti_enum};
+    pub use crate::{alias, cte, db_enum, model, sti_enum};
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
@@ -205,8 +206,8 @@ pub mod prelude {
         AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
         HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
         MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
-        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
-        XmlOps as _, XmlText as _,
+        RangePointOps as _, ShapeRelations as _, TsQueryOps as _, TsvectorMore as _,
+        TsvectorOps as _, VertexOps as _, XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -271,6 +272,7 @@ pub mod __private {
     pub use crate::password::SecurePassword;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
+    pub use crate::query::SameRows;
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;

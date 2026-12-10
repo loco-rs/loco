@@ -430,6 +430,16 @@ pub enum DdlOp {
     DropType {
         name: String,
     },
+    /// `CREATE TYPE .. AS RANGE (subtype = ..)`, a range over a user-chosen subtype
+    /// (PostgreSQL only). Dropped with `DropType`.
+    CreateRangeType {
+        name: String,
+        subtype: ColType,
+        /// The `subtype_diff` function, which lets GiST indexes split the range well.
+        subtype_diff: Option<String>,
+        /// The `collation` a text subtype compares under.
+        collation: Option<String>,
+    },
     /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
     CreateDomain {
         name: String,
