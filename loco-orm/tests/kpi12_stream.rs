@@ -26,7 +26,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
     let mut out = Vec::new();
     let file = std::env::temp_dir().join(format!("kpi12s_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&file);
-    let db = Db::connect_with(opt(ConnectOptions::new(&format!(
+    let db = Db::connect_with(opt(ConnectOptions::new(format!(
         "sqlite://{}?mode=rwc",
         file.display()
     ))))
@@ -57,7 +57,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
     out
 }
 
-async fn seed(ex: &(impl Writes<Note> + Executor), owner: &str) {
+async fn seed(ex: &impl Writes<Note>, owner: &str) {
     for q in 1..=5 {
         Note::new().owner(owner).qty(q).create(ex).await.unwrap();
     }
@@ -65,8 +65,8 @@ async fn seed(ex: &(impl Writes<Note> + Executor), owner: &str) {
 
 /// While `find_each` iterates `outer`, run one inner operation per class on `inner`.
 async fn interleave(
-    outer: &(impl Writes<Note> + Executor),
-    inner: &(impl Writes<Note> + Executor),
+    outer: &impl Writes<Note>,
+    inner: &impl Writes<Note>,
     owner: &str,
     writes: bool,
 ) -> Result<()> {
@@ -146,5 +146,117 @@ async fn stream_interleaved_pool_size_1() {
             .await
             .unwrap_err();
         assert!(matches!(err, Error::PoolTimeout), "{d}: {err:?}");
+    }
+}
+
+// -- `stream(db)`: one statement, rows read from a cursor as they are asked for (D927) --------
+
+/// Walk `mine().stream(outer)`, running one inner operation per class on `inner` for each row.
+async fn interleave_cursor(
+    outer: &impl Writes<Note>,
+    inner: &impl Writes<Note>,
+    owner: &str,
+    writes: bool,
+) -> Result<()> {
+    let mine = || Note::filter(Note::owner.eq(owner)).order_by(Note::qty);
+    let mut rows = mine().stream(outer).await?;
+    let mut seen = Vec::new();
+    while let Some(row) = rows.next().await? {
+        assert_eq!(Note::find(row.id, inner).await?.qty, row.qty);
+        assert_eq!(mine().all(inner).await?.len(), 5);
+        assert_eq!(mine().count(inner).await?, 5);
+        if writes {
+            let extra = Note::new().owner("other").qty(0).create(inner).await?;
+            extra.delete(inner).await?;
+        }
+        let (one,) = raw::query::<(i64,)>("SELECT 1")
+            .first(inner)
+            .await?
+            .unwrap();
+        assert_eq!(one, 1);
+        seen.push(row.qty);
+    }
+    assert_eq!(seen, [1, 2, 3, 4, 5]);
+    // `each` drains the rest
+    let mut left = 0;
+    let n = mine()
+        .stream(outer)
+        .await?
+        .each(async |_row| {
+            left += 1;
+            Ok(())
+        })
+        .await?;
+    assert_eq!((n, left), (5, 5));
+    Ok(())
+}
+
+#[tokio::test]
+async fn stream_cursor_pool() {
+    for (d, db) in dbs("cpool", 4).await {
+        seed(&db, d).await;
+        interleave_cursor(&db, &db, d, d == "postgres")
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn stream_cursor_tx() {
+    for (d, db) in dbs("ctx", 4).await {
+        seed(&db, d).await;
+        // one connection: the rows are read first, so inner writes on the transaction work
+        db.transaction(async |tx| -> Result<()> { interleave_cursor(tx, tx, d, true).await })
+            .await
+            .unwrap();
+        // the outer cursor on a transaction, the inner operation on the pool
+        db.transaction(async |tx| -> Result<()> {
+            interleave_cursor(tx, &db, d, d == "postgres").await
+        })
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn stream_cursor_pool_size_1() {
+    for (d, db) in dbs("cone", 1).await {
+        seed(&db, d).await;
+        // more rows than the cursor reads ahead, so the open cursor really holds the connection
+        for q in 6..=60 {
+            Note::new().owner(d).qty(q).create(&db).await.unwrap();
+        }
+        let mine = || Note::filter(Note::owner.eq(d)).order_by(Note::qty);
+        // the open cursor holds the only connection: another pool call fails typed
+        let mut rows = mine().stream(&db).await.unwrap();
+        let first = rows.next().await.unwrap().unwrap();
+        let err = Note::find(first.id, &db).await.unwrap_err();
+        assert!(matches!(err, Error::PoolTimeout), "{d}: {err:?}");
+        // dropping it half read gives the connection back
+        drop(rows);
+        assert_eq!(mine().count(&db).await.unwrap(), 60);
+        // a drained cursor does too
+        let n = mine()
+            .stream(&db)
+            .await
+            .unwrap()
+            .each(async |_| Ok(()))
+            .await
+            .unwrap();
+        assert_eq!(n, 60);
+        assert_eq!(mine().count(&db).await.unwrap(), 60);
+        // a second cursor while one is open: PoolTimeout at the call, not a hang
+        let open = mine().stream(&db).await.unwrap();
+        let second = mine().stream(&db).await;
+        assert!(matches!(second, Err(Error::PoolTimeout)), "{d}");
+        drop(open);
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn stream_cursor_current_thread() {
+    for (d, db) in dbs("cct", 4).await {
+        seed(&db, d).await;
+        interleave_cursor(&db, &db, d, false).await.unwrap();
     }
 }

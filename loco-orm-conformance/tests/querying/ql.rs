@@ -187,7 +187,7 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
     )
     .await;
     let scoped = scoped.unwrap_or_else(|e| panic!("scoped: {e}"));
-    let plain = Topic::query()
+    let _plain = Topic::query()
         .order_by(Topic::id.asc())
         .all(&tx)
         .await

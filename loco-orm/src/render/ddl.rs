@@ -39,7 +39,9 @@ pub fn quote(ident: &str) -> String {
 /// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
 /// `("a", "b.c")`.
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
-    if !name.contains('"') {
+    // A `"` only quotes a part at its start or after a `.`; a lone one inside a name (`we"ird`)
+    // is a character of the name, and `quote` doubles it.
+    if !(name.starts_with('"') || name.contains(".\"")) {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
@@ -52,12 +54,20 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
         match c {
             '"' if quoted && chars.peek() == Some(&'"') => {
                 chars.next();
+                if let Some(p) = parts.last_mut() {
+                    p.push('"');
+                }
+            }
+            // A quote inside an unquoted part is part of the name (`hel"lo`), not a delimiter.
+            '"' if !quoted && parts.last().is_some_and(|p| !p.is_empty()) => {
                 parts.last_mut().map(|p| p.push('"'));
             }
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
             _ => {
-                parts.last_mut().map(|p| p.push(c));
+                if let Some(p) = parts.last_mut() {
+                    p.push(c);
+                }
             }
         }
     }
@@ -133,7 +143,12 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Text(v) => {
+            Bind::Null(_) => write!(out, "NULL"),
+            Bind::Array(_, inner) => write!(out, "{}", array_literal(inner)?),
+            Bind::Decimal(v) => write!(out, "{v}"),
+            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {
@@ -196,6 +211,11 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Enum(ty, label) if sqlite => {
+            let _ = ty;
+            text_literal(label)
+        }
+        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
@@ -228,17 +248,17 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
-    if let Precision::Digits(n @ 7..) = precision {
-        if matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
-            return Err(Error::Configuration(format!(
-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
-                match (ty, pg) {
-                    (ColType::Time, _) => "time",
-                    (_, true) => "timestamp",
-                    (_, false) => "datetime",
-                }
-            )));
-        }
+    if let Precision::Digits(n @ 7..) = precision
+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+    {
+        return Err(Error::Configuration(format!(
+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+            match (ty, pg) {
+                (ColType::Time, _) => "time",
+                (_, true) => "timestamp",
+                (_, false) => "datetime",
+            }
+        )));
     }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,
@@ -429,6 +449,23 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
+    }
+    if dialect == Dialect::Postgres {
+        // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
+        if let (Some(limit), Some(name)) = (
+            column.limit,
+            match column.ty {
+                ColType::Text => Some("text"),
+                ColType::Binary => Some("binary"),
+                _ => None,
+            },
+        ) {
+            if limit > 0x3fff_ffff {
+                return Err(Error::Configuration(format!(
+                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+                )));
+            }
+        }
     }
     type_sql(&column.ty, column.precision, dialect)
 }
@@ -946,7 +983,12 @@ fn change_column(
             let _ = write!(ty_clause, " USING {c}::{ty}");
         }
     }
-    let mut out = vec![ty_clause];
+    // The old default goes first: PostgreSQL casts it with the column, and refuses when it
+    // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
+    let mut out = vec![
+        format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
+        ty_clause,
+    ];
     out.push(format!(
         "ALTER TABLE {t} ALTER COLUMN {c} {}",
         if column.null {
@@ -1209,6 +1251,29 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 list.join(", ")
             )]
         }
+        DdlOp::CreateRangeType {
+            name,
+            subtype,
+            subtype_diff,
+            collation,
+        } => {
+            pg_only("create_range_type", dialect)?;
+            let mut opts = vec![format!(
+                "subtype = {}",
+                type_sql(subtype, Precision::Default, dialect)?
+            )];
+            if let Some(f) = subtype_diff {
+                opts.push(format!("subtype_diff = {f}"));
+            }
+            if let Some(c) = collation {
+                opts.push(format!("collation = {}", quote(c)));
+            }
+            vec![format!(
+                "CREATE TYPE {} AS RANGE ({})",
+                quote_table(name),
+                opts.join(", ")
+            )]
+        }
         DdlOp::DropType { name } => {
             pg_only("drop_type", dialect)?;
             vec![format!("DROP TYPE {}", quote_table(name))]
@@ -1297,6 +1362,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
+        DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
+            "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
+            quote_table(table),
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
@@ -1330,6 +1402,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
+        DdlOp::Data { .. } => Vec::new(),
         DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
     })
 }

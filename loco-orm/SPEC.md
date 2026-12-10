@@ -647,6 +647,10 @@ constant true. A list longer than the dialect's bind limit is sent as **one** bi
 
 Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
 
+Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. 
+
+Numeric pairs (D1157, guide §412): integer-left × decimal/`f64`, decimal × `f64` arithmetic (`ArithRhs`/`Common`: equal types stay, int→decimal→`f64`), `eq`/`ne` across integer widths, and decimal vs `f64` comparisons need no `cast`; the SQL is the bare operator. Mixed integer widths in arithmetic (`Common`: the wider width, D1158) and decimal/`f64` value literals against the other numeric type (`Comparand<_, Numeric>` for values, D1158, guide §413) need no `cast` either.
+
 ### 3.3 Conditions
 
 ```rust
@@ -749,7 +753,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>;           // §4.9 (D71.4)
     // -- loading (§5.3); not available after select()
     pub fn with<P: Preload<M>>(self, relation: P) -> Query<M, S, L::Plus<P::Loaded>>;
-    pub fn with_count<R: Relation<Source = M>>(self, relation: R) -> Query<M, S, L::Plus<Counted<R>>>;
+    pub fn with_count<R: Relation<Source = M, Card = Many>>(self, relation: R) -> Query<M, S, L::Plus<WithCount<R>>>;  // D1324
     // -- projection and grouping (§4.6)
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>;
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>;
@@ -831,7 +835,7 @@ joins any model on any condition whose scope is within the extended scope — th
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
 but only the target enters the scope; join an intermediate model itself to filter on
-it. `join_unscoped(rel)` is the same `INNER` join without the target's `default_scope` (an STI `type IN` and the soft-delete term stay; there is no `left_join_unscoped`, the unscoped join is always `INNER`); `related_unscoped(rel)` and `with(rel.unscoped())` do the same for a read and an include (D262, Rails `Klass.unscoped { Post.joins(:assoc) }`).
+it. `join_unscoped(rel)` is the same `INNER` join without the target's `default_scope` (an STI `type IN` and the soft-delete term stay; `left_join_unscoped(rel)` is the `LEFT` form, D1338; both drop the scope's own joins too); `related_unscoped(rel)` and `with(rel.unscoped())` do the same for a read and an include (D262, Rails `Klass.unscoped { Post.joins(:assoc) }`).
 Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
 and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus use and is left out until one appears.
 
@@ -862,7 +866,7 @@ scopes are `fn recent(q: Query<Post>) -> Query<Post>` applied with `.scope(recen
 There is no registry and no macro. Rails: `scope :published, -> { … }` adds a class
 method at run time; a Rust associated function already is one.
 
-A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::unscope_loads()` drop it, and a default scope may join through `requery` (D246). Soft delete is built in (§6.7).
+A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::unscope_loads()` drop it, and a default scope may join: `default_scope = |q| q.join(..).filter(..)` (a closure, or a fn returning `Query<M, impl Sized>`; D1337, guide §355). The join is on every read, `update_all`/`delete_all` rewrite it to a key subselect, `unscoped()` drops it, and a join to a scoped model carries the target's scope join and filter in its ON. Soft delete is built in (§6.7).
 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, the base's `sti(column = type_, default = Kind::A)` is the kind a create starts with when it names none (Rails' `inheritance_column` default, D455), `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
@@ -1038,8 +1042,7 @@ select as one value, `(SELECT …)`: an expression of the selected type, always
 nullable (no row is NULL), with scope `()`, so it is an operand, a projection entry or
 a `set` value in any query: `Item::filter(Item::price.gt(mug_price.scalar()))`. It
 takes a select of exactly one expression (anything else has no `scalar`), and it
-reads nothing from the enclosing query: the correlated form stays planned (deferred:
-scalar-subquery). More than one row is the database's error on PostgreSQL; SQLite
+reads nothing from the enclosing query: the correlated form is `correlate::<Outer>()` (querying guide §3). More than one row is the database's error on PostgreSQL; SQLite
 takes the first. The free function `select(exprs)` (D79) is a statement with no
 `FROM`: its expressions have scope `()`, so they are values, `exists(..)` conditions
 and scalar subqueries, never a table's columns: `select(exists(q)).one(db)` is
@@ -1135,8 +1138,14 @@ another name) keeps `WITH "m" ("cols") AS (…)`. `recursive_cte_distinct(base, 
 is the `UNION` form (`WITH RECURSIVE … base UNION step`): a row already in the table
 is not added again, so walking a graph that has cycles ends. Inside a subquery the
 common table is read by name, `M::query()`, and its definition is attached to the
-statement with `with_cte`. The `#[cte]` attribute and `#[derive(Row)]` below
-stay planned (deferred: raw-typed).
+statement with `with_cte`. The `#[cte]` attribute below is built (D710: `X::from`, `X::recursive`); `#[derive(Row)]`
+stays planned (deferred: raw-typed).
+statement with `with_cte`. The `#[cte]` attribute below stays planned (deferred: raw-typed);
+`#[derive(Row)]` and `#[projection(M)]` with `select_as` are built (D1336, guide §354):
+`derive(Row)` reads a raw row by column name (`#[row(rename = "..")]`, `Option<T>` for NULL), and
+`select_as` reads the columns or `#[select(expr)]` expressions a `#[projection]` struct declares, from
+a `Query` or a grouped query of the model. Not built: a projection over a joined model's columns,
+`#[derive(Row)]` on a tuple struct, `#[cte]`.
 
 A CTE is a model-shaped type backed by a query instead of a table:
 
@@ -1422,7 +1431,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64`.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); counting one relation twice in one query is not supported.
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.
@@ -1434,7 +1443,7 @@ pub trait RelationOps: Relation {
     fn with<P: Preload<Self::Target>>(self, nested: P) -> Nested<Self, P>;
     fn filter<C, I>(self, cond: C) -> Refined<Self> where C: IntoCond<Self::Target, I>;
     fn order_by<O, I>(self, order: O) -> Refined<Self> where O: IntoOrder<Self::Target, I>;
-    fn limit_per_parent(self, n: u64) -> Refined<Self>;      // ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()>;  // D1325: ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
     fn with_deleted(self) -> Refined<Self> where Self::Target: SoftDelete;
     // conditions on the source (§5.4)
     fn any<C, I>(self, cond: C) -> Cond<Self::Source> where C: IntoCond<Self::Target, I>;
@@ -1443,8 +1452,9 @@ pub trait RelationOps: Relation {
     // loading for rows you already hold
     fn load_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
         -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, Vec<Self::Target>>>> + Send;
-    fn count_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
-        -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, i64>>> + Send;
+    fn count_for<E: Executor>(self, sources: &[Self::Source], db: &E)
+        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources` (not a map); `Model::count_for(rel, &rows, db)` too
+    fn with_count<A, I>(self, rel: A) -> Include<Self, (WithCount<A::Rel>, ())>;  // D1342: nested count
 }
 pub trait Preloadable: Model {
     fn preload<P: Preload<Self>, E: Executor>(rows: Vec<Self>, relation: P, db: &E)
@@ -1476,7 +1486,7 @@ is a type, so N+1 cannot be written by accident.
 
 `Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
 
-`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (Rails `limit_per_parent`, D1022). Composes with `with(..)` preloads.
+`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (D1022). Rails' `limit_per_parent` on a preload is `Rel::limit_per_parent(n)` inside `with(..)` (D1325, guide §352). Composes with `with(..)` preloads.
 
 ### 5.5 Polymorphic relations
 
@@ -2558,6 +2568,7 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `NotNullViolation` | 23502 | 1299 | no |
 | `CheckViolation` | 23514 | 275 (not a Loco range/length check) | no |
 | `ExclusionViolation` | 23P01 | — | no |
+| `StrictLoading { model, association }` | — | — (raised client-side, label `strict_loading`, before any statement; D1326) | no |
 | `ValueOutOfRange` | 22003, 22008 | 275 on a `loco_range_*` constraint; client check | no |
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
 | `Deadlock` | 40P01 | — | yes |
@@ -3027,6 +3038,8 @@ in `render/reflect.rs`, one statement per kind that takes an optional table filt
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
 unique and exclusion constraints are. `structure.sql` is not produced.
 
+Round trip (RF, D978, guide §310): the dump of a table holding every column type, loaded into an empty database, dumps to the same text on SQLite and PostgreSQL (`tests/rf_reflect_roundtrip.rs`); `xml`, `tsvector`, `oid`, `citext` dump as typed columns.
+
 ### 10.10 Database tasks
 
 `DatabaseTasks::new(db_dir)` holds what Rails' `db:*` tasks do, with `ENV` as arguments and the
@@ -3103,7 +3116,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
 | `belongs_to :order, foreign_key: [:shop_id, :order_id]` (and `has_many` / `has_one` over a composite key, `primary_key: [..]`) | `#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]`, `#[has_many(items: Item, foreign_key = (shop_id, order_id))]`; `join`, `with`, `eager_load`, `exists`, `related`, `assoc(..)` writers | shipped (D206) | arity and component types are compile-time checked; a `through` writer over a composite link is `Unsupported` |
 | `query_constraints :blog_id, :id`; a composite key with a NULL component | `#[model(query_constraints = (blog_id, id))]`; `key = (shop_id, id)` with `shop_id: Option<i32>` | shipped (D251) | a constraint or key column may be nullable (`IS NULL`); `find` and relations still read the key; Rails' derived foreign key (and its "more than 2 attributes" error) is spelled `foreign_key = (..)` and is a compile-time arity check |
-| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243) | a column both links name is set once; `dependent = nullify` and re-pointing a singular through over a composite hop are `Unsupported` |
+| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243, D1314) | a column both links name is set once; `dependent = nullify` nulls every non-shared column of the link to the target and a singular `set` updates the join row by all of them (querying.md §350) |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
@@ -3132,8 +3145,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
-| — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand; `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
@@ -3146,7 +3159,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
 | `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
-| `cursorPaginate` | `.keyset(&ks)` | planned (deferred: keyset-pagination) |  |
+| `cursorPaginate` | `.keyset(&ks)` | shipped | `Query::keyset(&ks)` (query/keyset.rs) |  |
 | `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | shipped | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
 | `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | shipped | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
 | `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | shipped | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
@@ -3154,7 +3167,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | shipped |  |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
-| `default_scope { includes(..) }`, `default_scope { joins(..).where(..) }` | `#[model(default_load = [rel, ..])]`; a default scope fn that joins returns `requery(q.join(..).filter(..))` | shipped (D246) | a joined load (`eager_load`) and a default `select` have no typed form (`default-scope-includes`, `scope-select`) |
+| `default_scope { includes(..) }`, `default_scope { joins(..).where(..) }` | `#[model(default_load = [rel, ..])]`; `default_scope = |q| q.join(..).filter(..)` (no `requery` to write); `default_eager_load = [rel, ..]` loads from the same joined statement | shipped (D246, D1337, D1340) | a default `select` has no typed form: `Model::query()` has one fixed type (`scope-select`); a typed filter on the eager table is written in the scope closure, not after `query()` |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |
@@ -3172,7 +3185,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
-| `annotate`, `optimizer_hints`, `strict_loading` | not provided | not provided — no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) | |
+| `annotate`, `optimizer_hints` | not provided | not provided | |
+| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Query::strict_loading_n_plus_one()` (Rails `mode: :n_plus_one_only`), the query mark propagating into nested includes, those added after the call and the `under` loads of a polymorphic reference (D1343, D1346); lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent (D1326) | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]` (D1345); assoc() writers read nothing, so there is nothing to block | |
 
 ### 11.2 Writing
 
@@ -3239,7 +3253,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | shipped | checked at compile time |
 | STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
 | `delegated_type :entryable, types: [..]` | `#[delegated_type(entryable(Message, Comment))]` over a `#[morph_to]` field (§5.5, D235) | shipped | the types are the morph field's closed enum; `entryable_class` is a typed `<Key>Class`, `messages` / `is_message` / `message_id` / `message(db)` are generated per type |
-| association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
+| association extensions, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
 
 ### 11.5 What else the types offer
 
@@ -3582,3 +3596,25 @@ PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` n
 tsvector, domains and advisory locks (HP, D1151–D1153, guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`; Rails manifest rows untouched (D960).
 Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
+Protected mode (RF, D979): `protecting_encrypted_data` refuses writes that set an encrypted column (Validation) and `encrypt`/`decrypt` (Configuration).
+Encrypted unique (RF, D979): unique validation on a deterministic encrypted column matches current, previous-scheme and clear-text stored forms (`IN` over `EncryptedColumn::stored_forms`).
+Custom codecs (RF, D979): `TextCodec` (`Scheme::codec`, `previous_codecs`, `FIXED`) and `ContentCodec` replace the content encryptor; `Encrypted::previous_scheme_count`.
+Encryption row ports (RF, D979): `tests/enc_rows_*.rs` name one test per manifest id; impossible-by-type rows are in `tests/enc_rows_*.impossible.txt`.
+Encryption compile_fail rows (RF, D980): seven impossible-by-type rows are `tests/ui/encryption__*.rs` probes with recorded diagnostics.
+Encrypted string attribute names (RF, D981): `Model::column_named(name)` returns a `DynColumn` whose `eq`/`eq_text` apply deterministic encryption.
+Encryption declaration listeners (RF, D981): `on_encrypted_attribute_declared` fires once per encrypted column when first registered.
+Encrypted dump/load (RF, D981): `Encrypted<S>` serializes its ciphertext and deserializes by decrypting.
+PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.
+Structure dump (ST, D1414): `StructureDump::{search_path,all_schemas,driver_flags}`, `StructureLoad::driver_flags` (flag maps keyed by `Dialect`).
+
+Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends every order expression missing from its select list as `alias_N` (Rails `columns_for_distinct`).
+Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model::<M>}` empty and restart identity for chosen tables.
+- D1420 (ST): array mutation is copy, edit, set: `row.change().tags(edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.
+Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
+Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.
+PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.
+PG array rows (CW, D1506): `Vec<Vec<T>>` and `Vec<Option<T>>` carry the Rails multi_dimensional and contains_nils rows; no new API.
+PG partial rows (CW, D1507): reset on a text key, cursors under preventing_writes, Option<Cidr> dirtiness, reflected tsvector/ltree and Infinitable float/datetime update_all are pinned in cw_pg_partials; no new API.
+- D1424 (ST): time-zone-aware attributes do not exist; a `Timestamp` is a UTC instant and an offset time converts with `with_timezone(&Utc)` before it is set (R17).
+- D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
+- RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.

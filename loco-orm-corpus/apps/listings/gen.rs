@@ -8,7 +8,19 @@ pub const NOW: &str = "2026-04-01 12:00:00.000000";
 const AGENTS: &[(i64, &str)] = &[(1, "ana"), (2, "ben"), (3, "caro")];
 
 /// (id, agent, title, city, kind, beds, price in cents, lat, lon, status)
-const LISTINGS: &[(i64, i64, &str, &str, &str, i32, i64, f64, f64, &str)] = &[
+type ListingRow = (
+    i64,
+    i64,
+    &'static str,
+    &'static str,
+    &'static str,
+    i32,
+    i64,
+    f64,
+    f64,
+    &'static str,
+);
+const LISTINGS: &[ListingRow] = &[
     (
         1,
         1,

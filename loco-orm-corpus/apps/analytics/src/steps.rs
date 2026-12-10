@@ -221,7 +221,8 @@ async fn a08(db: &Db) -> Value {
 
 /// analytics.09 utm_breakdown.
 async fn a09(db: &Db) -> Value {
-    let rows: Vec<(Option<String>, Option<String>, Option<String>, i64)> = visits_in_r()
+    type UtmRow = (Option<String>, Option<String>, Option<String>, i64);
+    let rows: Vec<UtmRow> = visits_in_r()
         .group_by((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
         .select((
             Visit::utm_source,
@@ -775,6 +776,24 @@ async fn a19(db: &Db) -> Value {
 }
 
 /// analytics.20 stream_export_digest.
+/// Object keys sorted at every depth: the export digest is defined over sorted JSON (CONVENTIONS section 3),
+/// while `Json<Value>` keeps insertion order (D1036).
+fn deep_sort(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut keys: Vec<_> = m.keys().collect();
+            keys.sort();
+            Value::Object(
+                keys.into_iter()
+                    .map(|k| (k.clone(), deep_sort(&m[k])))
+                    .collect(),
+            )
+        }
+        Value::Array(a) => Value::Array(a.iter().map(deep_sort).collect()),
+        other => other.clone(),
+    }
+}
+
 async fn a20(db: &Db) -> Value {
     use sha2::{Digest, Sha256};
     fn o<T>(v: &Option<T>, f: impl Fn(&T) -> String) -> String {
@@ -818,7 +837,9 @@ async fn a20(db: &Db) -> Value {
                 o(&e.scroll_depth, n),
                 o(&e.revenue, |v| dec(*v, 4)),
                 o(&e.value_int, |v| v.to_string()),
-                o(&e.properties, |v| serde_json::to_string(&v.0).unwrap()),
+                o(&e.properties, |v| {
+                    serde_json::to_string(&deep_sort(&v.0)).unwrap()
+                }),
                 e.is_bot.to_string(),
             ];
             hasher.update(cols.join("\t").as_bytes());

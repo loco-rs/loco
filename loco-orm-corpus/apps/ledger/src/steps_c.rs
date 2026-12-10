@@ -12,9 +12,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use loco_orm::expr::{coalesce, count_of, rollup, sum};
-use loco_orm::prelude::*;
 use loco_orm::migrate::prelude::{Change, Schema};
 use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::prelude::*;
 use loco_orm::{alias, ConnectOptions, FixedClock, Isolation, Retry, TxOptions};
 use serde_json::{json, Value};
 use tokio::sync::Barrier;
@@ -27,7 +27,6 @@ use crate::steps::{book_id, d, day, dec, display, post_error, Step};
 pub static URL: OnceLock<String> = OnceLock::new();
 
 #[path = "../../../../loco-orm/tests/faultproxy/mod.rs"]
-#[allow(dead_code)]
 mod faultproxy;
 
 alias!(Other = Entry as "e2");
@@ -440,7 +439,7 @@ async fn g43(db: &Db) -> Value {
 // posting is partial.
 
 /// The ledger invariants: every journal sums to zero and has legs, and every account's balance
-/// is the sum of its entries.
+/// is the sum of its posted entries (the cached balance ignores a pending journal, inv04).
 async fn ledger_check(db: &Db) -> Value {
     use std::collections::{BTreeMap, BTreeSet};
     let entries = Entry::filter(Entry::line_no.gt(0_i16))
@@ -449,19 +448,24 @@ async fn ledger_check(db: &Db) -> Value {
         .unwrap();
     let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
     let mut per_account: BTreeMap<i64, Decimal> = BTreeMap::new();
+    let all_journals = Journal::filter(Journal::book_id.gt(0_i64))
+        .all(db)
+        .await
+        .unwrap();
+    let posted: BTreeSet<i64> = all_journals
+        .iter()
+        .filter(|j| j.status == "posted")
+        .map(|j| *j.id.get())
+        .collect();
     for e in &entries {
         let j = per_journal.entry(e.journal_id).or_default();
         j.0 += e.amount;
         j.1 += 1;
-        *per_account.entry(e.account_id).or_default() += e.amount;
+        if posted.contains(&e.journal_id) {
+            *per_account.entry(e.account_id).or_default() += e.amount;
+        }
     }
-    let journals: BTreeSet<i64> = Journal::filter(Journal::book_id.gt(0_i64))
-        .all(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|j| *j.id.get())
-        .collect();
+    let journals: BTreeSet<i64> = all_journals.iter().map(|j| *j.id.get()).collect();
     let unbalanced = per_journal
         .values()
         .filter(|(sum, _)| !sum.is_zero())
@@ -762,11 +766,7 @@ async fn g47(db: &Db) -> Value {
         .await
         .unwrap();
     let third = ExchangeRate::upsert_many((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
-        .on_conflict((
-            ExchangeRate::base,
-            ExchangeRate::quote,
-            ExchangeRate::as_of,
-        ))
+        .on_conflict((ExchangeRate::base, ExchangeRate::quote, ExchangeRate::as_of))
         .update_all_columns()
         .run(db)
         .await
@@ -776,11 +776,7 @@ async fn g47(db: &Db) -> Value {
             ExchangeRate::base.eq("GBP") & ExchangeRate::as_of.ge(day("2030-01-01")),
         )
     };
-    let rows = mine()
-        .order_by(ExchangeRate::as_of)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = mine().order_by(ExchangeRate::as_of).all(db).await.unwrap();
     let total = mine().sum(ExchangeRate::rate, db).await.unwrap();
     json!({
         "inserted": first, "ignored_batch_inserted": second, "upserted": third,
@@ -873,9 +869,7 @@ async fn g49(db: &Db) -> Value {
         .await
         .unwrap();
     plain.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-    let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| {
-        json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n})
-    };
+    let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n});
     let rolled = if db.dialect() == loco_orm::Dialect::Postgres {
         let mut rows = base()
             .group_by(rollup((Account::kind, Entry::currency)))

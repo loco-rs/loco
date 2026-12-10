@@ -80,7 +80,7 @@ pub struct Hooks {
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
     /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
     /// literal default text, per table (D403).
-    default_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<(String, String)>>>>,
+    default_cache: std::sync::Mutex<std::collections::HashMap<String, ColumnTexts>>,
     /// The pool's signing verifiers (D241).
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
@@ -228,7 +228,11 @@ impl Hooks {
     }
 
     /// Write the query-log comment on `statement` (nothing when none is configured).
-    pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    pub(crate) fn tag(
+        &self,
+        statement: &mut Statement,
+        context: Option<&crate::query_logs::ContextSlot>,
+    ) {
         let active = match self.query_logs.read() {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -697,6 +701,14 @@ impl StatementEvent<'_> {
         self.label.map(|l| l.kind)
     }
 
+    /// Whether a connection error may be retried for this statement (Rails `payload[:allow_retry]`):
+    /// true for reads (`select_all` passes `allow_retry: true`, so do the `SCHEMA` lookups), false for
+    /// writes and transaction control.
+    #[must_use]
+    pub fn allow_retry(&self) -> bool {
+        self.operation() == Operation::Select
+    }
+
     /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.
     #[must_use]
     pub const fn cached(&self) -> bool {
@@ -1061,3 +1073,6 @@ impl Drop for TxEvents {
         self.close(0, TransactionOutcome::Rollback);
     }
 }
+
+/// A table's `(column, text)` pairs.
+type ColumnTexts = Arc<Vec<(String, String)>>;

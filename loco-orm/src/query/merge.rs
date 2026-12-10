@@ -252,7 +252,7 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     for cte in other.ctes {
         // Rails `merge` keeps both `with` values and leaves a repeated name to the database; the
         // same definition twice is one (D247).
-        if !ast.ctes.iter().any(|own| *own == cte) {
+        if !ast.ctes.contains(&cte) {
             ast.ctes.push(cte);
         }
     }
@@ -459,6 +459,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::Offset,
             Clause::Distinct,
             Clause::Lock,
+            Clause::Group,
             Clause::Having,
             Clause::Annotate,
             Clause::OptimizerHints,

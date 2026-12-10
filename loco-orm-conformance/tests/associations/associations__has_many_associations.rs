@@ -7,7 +7,7 @@
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
@@ -1242,7 +1242,6 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
 // is the typed `!collection().is_loaded()`. `<<` is `push` of a stored child; `Client.new(..) <<`
 // is a create followed by `push`. `find_each` / `find_in_batches` are `Query` batching in key
 // order. Counts of statements are `capture(..)` without the fixture lookups.
-use loco_orm_conformance::ar::assoc::c1::*;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_each() {
@@ -2328,7 +2327,7 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
     // own statement and returns the record (a `Vec` for the id list).
     let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
     check("L817", &loaded.is_loaded());
-    let client = firm
+    let _client = firm
         .related(CFirm::clients_of_firm)
         .find(3, &tx)
         .await

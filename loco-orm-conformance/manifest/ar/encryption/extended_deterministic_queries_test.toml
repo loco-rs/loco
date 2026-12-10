@@ -38,7 +38,9 @@ area = "encryption"
 ruby = "test_Works_well_with_string_attribute_names"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_find_or_create_by_works"

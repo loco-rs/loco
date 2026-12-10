@@ -293,7 +293,7 @@ async fn l08(db: &Db) -> Value {
     let mut out = Vec::new();
     for o in orders {
         let name = match &o.cust_no {
-            Some(k) => Some(Customer::find(k.clone(), db).await.unwrap().custname),
+            Some(k) => Customer::find(k.clone(), db).await.ok().map(|c| c.custname),
             None => None,
         };
         out.push(
@@ -692,10 +692,7 @@ async fn l28(db: &Db) -> Value {
     .unwrap()
 }
 
-async fn recompute_total(
-    tx: &(impl Executor + loco_orm::exec::Primary),
-    order_no: i32,
-) -> Result<Decimal> {
+async fn recompute_total(tx: &impl loco_orm::exec::Primary, order_no: i32) -> Result<Decimal> {
     let t = OrdLine::filter(OrdLine::order_no.eq(order_no))
         .sum(OrdLine::ext, tx)
         .await?

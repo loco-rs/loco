@@ -14,7 +14,7 @@ help: the trait `loco_orm::scope::Within<Comment, _>` is not implemented for `Us
 note: required by a bound in `query::alias::<impl Query<M, S, L>>::eager_load_as`
  --> src/query/alias.rs
   |
-  |     pub fn eager_load_as<A, R, I>(
+  |     pub fn eager_load_as<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, Eager<R, L>>
   |            ------------- required by a bound in this associated function
 ...
   |         R::Source: Within<S, I>,

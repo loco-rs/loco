@@ -625,6 +625,8 @@ async fn powered_by_header(#[case] ident: Option<String>) {
 }
 
 #[tokio::test]
+// `Result<Response>` uses the framework's large public `Error`; closures cannot be re-typed.
+#[allow(clippy::result_large_err)]
 async fn respond_to_json_paths() {
     async fn action(Format(respond_to): Format) -> Result<Response> {
         format::respond_to(&respond_to)

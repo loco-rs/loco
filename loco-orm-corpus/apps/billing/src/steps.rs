@@ -285,7 +285,8 @@ fn feb() -> (Timestamp, Timestamp) {
 
 /// B01 tenant_directory: live tenants with their non-canceled subscription (left joins).
 async fn b01(db: &Db) -> Value {
-    let rows: Vec<(String, String, String, Option<String>, Option<i32>)> = Tenant::query()
+    type Row = (String, String, String, Option<String>, Option<i32>);
+    let rows: Vec<Row> = Tenant::query()
         .left_join_on::<Subscription, _, _>(
             Subscription::tenant_id.eq(Tenant::id) & Subscription::status.ne("canceled"),
         )
@@ -330,7 +331,8 @@ async fn b02(db: &Db) -> Value {
 
 /// Non-canceled subscriptions of live tenants joined to their plan, grouped by plan code.
 async fn mrr_rows(db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
-    let rows: Vec<(String, i64, Option<i64>, Option<Decimal>)> = Subscription::query()
+    type Row = (String, i64, Option<i64>, Option<Decimal>);
+    let rows: Vec<Row> = Subscription::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
         .join_on::<Plan, _, _>(Plan::id.eq(Subscription::plan_id))
         .filter(Subscription::status.ne("canceled") & Tenant::deleted_at.is_null())
@@ -377,13 +379,14 @@ async fn b03(db: &Db) -> Value {
 /// B04 usage_rollup: tenant 1, February 2026, grouped by metric.
 async fn b04(db: &Db) -> Value {
     let (from, to) = feb();
-    let rows: Vec<(
+    type Row = (
         String,
         i64,
         Option<Decimal>,
         Option<Timestamp>,
         Option<Timestamp>,
-    )> = UsageEvent::filter(
+    );
+    let rows: Vec<Row> = UsageEvent::filter(
         UsageEvent::tenant_id.eq(tid(1))
             & UsageEvent::occurred_at.ge(from)
             & UsageEvent::occurred_at.lt(to),
@@ -441,7 +444,8 @@ async fn b05(db: &Db) -> Value {
 /// B06 overage_by_tenant: February api_calls usage against the subscription's plan.
 async fn b06(db: &Db) -> Value {
     let (from, to) = feb();
-    let subs: Vec<(Id<Tenant>, String, String, Decimal, Option<Decimal>)> = Tenant::query()
+    type Row = (Id<Tenant>, String, String, Decimal, Option<Decimal>);
+    let subs: Vec<Row> = Tenant::query()
         .join_on::<Subscription, _, _>(
             Subscription::tenant_id.eq(Tenant::id) & Subscription::status.ne("canceled"),
         )
@@ -535,19 +539,19 @@ async fn b08(db: &Db) -> Value {
 
 /// B09 credit_ledger: running total by a window sum.
 async fn b09(db: &Db) -> Value {
-    let rows: Vec<(Timestamp, String, Decimal, Option<Decimal>)> =
-        Credit::filter(Credit::tenant_id.eq(tid(1)))
-            .select((
-                Credit::created_at,
-                Credit::reason,
-                Credit::amount,
-                sum(Credit::amount)
-                    .over(Window::new().order_by((Credit::created_at.asc(), Credit::id.asc()))),
-            ))
-            .order_by((Credit::created_at.asc(), Credit::id.asc()))
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (Timestamp, String, Decimal, Option<Decimal>);
+    let rows: Vec<Row> = Credit::filter(Credit::tenant_id.eq(tid(1)))
+        .select((
+            Credit::created_at,
+            Credit::reason,
+            Credit::amount,
+            sum(Credit::amount)
+                .over(Window::new().order_by((Credit::created_at.asc(), Credit::id.asc()))),
+        ))
+        .order_by((Credit::created_at.asc(), Credit::id.asc()))
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "rows": rows.iter().map(|(t, reason, amount, running)| json!({
             "created_at": ts(*t), "reason": reason, "amount": money(*amount),
@@ -639,13 +643,14 @@ async fn b11(db: &Db) -> Value {
 
 /// B12 decimal_sums: storage_gb of live tenants grouped by tenant.
 async fn b12(db: &Db) -> Value {
-    let rows: Vec<(
+    type Row = (
         String,
         i64,
         Option<Decimal>,
         Option<Decimal>,
         Option<Decimal>,
-    )> = UsageEvent::query()
+    );
+    let rows: Vec<Row> = UsageEvent::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(UsageEvent::tenant_id))
         .filter(UsageEvent::metric.eq("storage_gb") & Tenant::deleted_at.is_null())
         .group_by(Tenant::slug)

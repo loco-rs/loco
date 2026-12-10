@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::a6::{
     AHuman, AInterest, CategoryPost, FirstAuthor, FirstPost, MComment, PComment, PPost,
     SpecialCategory,
 };
-use loco_orm_conformance::ar::assoc::f1::{Author, AuthorFavorite, Comment, Person, Post, Reader};
+use loco_orm_conformance::ar::assoc::f1::{Author, AuthorFavorite, Person, Post, Reader};
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.

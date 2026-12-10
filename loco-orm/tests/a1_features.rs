@@ -385,11 +385,11 @@ fn snapshots() {
 
 /// ann: posts P1 (rust, orm), P2 (rust), P3 (orm); bob: no posts.
 /// Comments: c1 (bob) and c2 (ann) on P1, c3 (bob) on P2, c4 (ann) on the photo.
+#[allow(dead_code)]
 struct Seed {
     ann: Author,
     bob: Author,
     p1: Post,
-    p2: Post,
     p3: Post,
     rust: Tag,
     photo: Photo,
@@ -443,7 +443,6 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
         ann,
         bob,
         p1,
-        p2,
         p3,
         rust,
         photo,
@@ -506,7 +505,14 @@ async fn through_scopes(db: &Db) -> Result<()> {
             .await?),
         ["ann"]
     );
-    assert_eq!(who(by(Author::comments.missing()).all(db).await?), ["bob"]);
+    // `missing` over a `through` is Rails' `where.missing` (a left join along the chain, D1046): ann's
+    // P3 has no comment, so ann is missing though her other posts have some; `!exists()` is the
+    // "no comment at all" answer.
+    assert_eq!(
+        who(by(Author::comments.missing()).all(db).await?),
+        ["ann", "bob"]
+    );
+    assert_eq!(who(by(!Author::comments.exists()).all(db).await?), ["bob"]);
     // At most one comment per author, the newest.
     let newest = Comment::query()
         .limit_per(Comment::author_id, Comment::id.desc(), 1)

@@ -34,7 +34,7 @@ fn mine(owner: &str) -> Query<Note, Note> {
 
 /// Every operation of the find and write features, once, on one executor. `owner` keeps the
 /// rows of this run apart from any other run on the same table.
-async fn battery(ex: &(impl Writes<Note> + Executor), owner: &str) -> Result<()> {
+async fn battery(ex: &impl Writes<Note>, owner: &str) -> Result<()> {
     // write.create
     let a = Note::new().owner(owner).body("a").qty(1).create(ex).await?;
     let b = Note::new().owner(owner).body("b").qty(2).create(ex).await?;
@@ -201,7 +201,7 @@ async fn each_db(
     let dir = std::env::temp_dir().join(format!("kpi12_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
-    if name != "stmt" && name != "tz" {
+    if name != "stmt" && name != "stmt2" && name != "tz" {
         // statement_timeout is PostgreSQL-only; SQLite rejects it
         let db = Db::connect_with(opts(ConnectOptions::new(&url)))
             .await
@@ -315,16 +315,29 @@ async fn rt_current_thread() {
     }
 }
 
-// ---- C.stmt_timeout: a 100 ms statement timeout that nothing hits (PostgreSQL)
+// ---- C.stmt_timeout: a statement timeout that the battery stays far under (PostgreSQL), and
+// one that a pg_sleep far over it reliably hits
 #[tokio::test]
 async fn stmt_timeout() {
-    let opts = |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_millis(100)));
+    let opts = |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_secs(20)));
     for (d, db) in each_db("stmt", opts).await {
         if d != "postgres" {
             continue;
         }
         battery(&db, d).await.unwrap();
         nest!(&db, d; t s1).unwrap();
+    }
+    let short =
+        |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_millis(100)));
+    for (d, db) in each_db("stmt2", short).await {
+        if d != "postgres" {
+            continue;
+        }
+        let err = raw::query::<(i32,)>("SELECT 1 FROM pg_sleep(5)")
+            .first(&db)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     }
 }
 

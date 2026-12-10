@@ -7,6 +7,9 @@ use crate::ast::ddl::{
     FkAction, ForeignKeyDef, IndexDef, Precision, Presence, TableDef, UniqueDef,
 };
 use crate::error::Dialect;
+use crate::exec::Connection;
+
+use super::data::{DataFuture, DataStep};
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
 
@@ -131,6 +134,8 @@ pub struct Op {
     pub irreversible: bool,
     /// Only on this dialect (`Schema::on`).
     pub only: Option<Dialect>,
+    /// The Rust closures the `DdlOp::Data` steps of `steps` and of `inverse` name.
+    pub data: Vec<DataStep>,
 }
 
 impl Op {
@@ -147,6 +152,7 @@ impl Op {
             inverse,
             irreversible: false,
             only: None,
+            data: Vec::new(),
         }
     }
 
@@ -163,6 +169,7 @@ impl Op {
                 inverse: Some((self.recorded.clone(), self.steps.clone())),
                 irreversible: false,
                 only: self.only,
+                data: self.data.clone(),
             },
             _ => Self {
                 recorded: match &self.recorded {
@@ -174,6 +181,7 @@ impl Op {
                 inverse: None,
                 irreversible: true,
                 only: self.only,
+                data: self.data.clone(),
             },
         }
     }
@@ -295,6 +303,18 @@ column_types! {
     tsrange => ColType::Pg(PgKind::TsRange);
     /// PostgreSQL `tstzrange`.
     tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `int4multirange` (`PgMultirange<i32>`).
+    int4multirange => ColType::Pg(PgKind::Int4Multirange);
+    /// PostgreSQL `int8multirange`.
+    int8multirange => ColType::Pg(PgKind::Int8Multirange);
+    /// PostgreSQL `nummultirange`.
+    nummultirange => ColType::Pg(PgKind::NumMultirange);
+    /// PostgreSQL `datemultirange`.
+    datemultirange => ColType::Pg(PgKind::DateMultirange);
+    /// PostgreSQL `tsmultirange`.
+    tsmultirange => ColType::Pg(PgKind::TsMultirange);
+    /// PostgreSQL `tstzmultirange`.
+    tstzmultirange => ColType::Pg(PgKind::TstzMultirange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
@@ -303,6 +323,8 @@ column_types! {
     citext => ColType::Pg(PgKind::Citext);
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
+    /// PostgreSQL `tsquery`, a full-text search query.
+    tsquery => ColType::Pg(PgKind::Tsquery);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
@@ -427,8 +449,9 @@ impl ColumnBuilder {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
+            ColType::Text | ColType::Binary => self.def.limit = Some(length),
             _ => self.errors.push(format!(
-                "column {}: limit() applies to string and char columns",
+                "column {}: limit() applies to string, char, text and binary columns",
                 self.def.name
             )),
         }
@@ -3711,6 +3734,32 @@ impl Schema {
         self.push(type_op(name, fields, true));
     }
 
+    /// A PostgreSQL range over a subtype, `CREATE TYPE name AS RANGE (subtype = ..)`
+    /// (`Error::Unsupported` on SQLite); inverse `drop_range_type`. `subtype_diff` names the
+    /// difference function GiST indexes use; `collation` the one a text subtype compares
+    /// under. Use it as a column with `t.composite(col, name)` and a
+    /// [`CustomRange`](crate::pg::CustomRange) field.
+    pub fn create_range_type(
+        &mut self,
+        name: &str,
+        subtype: ColType,
+        subtype_diff: Option<&str>,
+        collation: Option<&str>,
+    ) {
+        self.push(range_type_op(name, subtype, subtype_diff, collation, true));
+    }
+
+    /// Drop a range type (give how it was created); inverse `create_range_type`.
+    pub fn drop_range_type(
+        &mut self,
+        name: &str,
+        subtype: ColType,
+        subtype_diff: Option<&str>,
+        collation: Option<&str>,
+    ) {
+        self.push(range_type_op(name, subtype, subtype_diff, collation, false));
+    }
+
     /// Drop a composite type (give its fields); inverse `create_type`.
     pub fn drop_type<'a, I>(&mut self, name: &str, fields: I)
     where
@@ -3913,6 +3962,65 @@ impl Schema {
         ));
     }
 
+    /// A data step in Rust, run on the migration's own connection and inside its
+    /// transaction (§10.4): backfill rows through your models, the typed way. Rails'
+    /// `reversible`-less data migration; going down it fails with `Error::Irreversible`
+    /// before anything runs, as `execute` does. `run_with_down` is reversible.
+    ///
+    /// ```ignore
+    /// s.run(|db| Box::pin(async move {
+    ///     for post in Post::all(db).await? { post.update(db, ..).await?; }
+    ///     Ok(())
+    /// }));
+    /// ```
+    pub fn run<F>(&mut self, up: F)
+    where
+        F: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+    {
+        let up = DataStep::new(std::any::type_name::<F>(), up);
+        self.push(Op {
+            recorded: RecordedOp::Data {
+                label: up.label.clone(),
+                down: None,
+            },
+            target: up.label.clone(),
+            steps: vec![DdlOp::Data { id: up.id }],
+            inverse: None,
+            irreversible: false,
+            only: None,
+            data: vec![up],
+        });
+    }
+
+    /// `run` with the step that undoes it, run when the migration goes down (and the
+    /// other way round when the migration is reverted).
+    pub fn run_with_down<U, D>(&mut self, up: U, down: D)
+    where
+        U: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+        D: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+    {
+        let up = DataStep::new(std::any::type_name::<U>(), up);
+        let down = DataStep::new(std::any::type_name::<D>(), down);
+        self.push(Op {
+            recorded: RecordedOp::Data {
+                label: up.label.clone(),
+                down: Some(down.label.clone()),
+            },
+            target: up.label.clone(),
+            steps: vec![DdlOp::Data { id: up.id }],
+            inverse: Some((
+                RecordedOp::Data {
+                    label: down.label.clone(),
+                    down: Some(up.label.clone()),
+                },
+                vec![DdlOp::Data { id: down.id }],
+            )),
+            irreversible: false,
+            only: None,
+            data: vec![up, down],
+        });
+    }
+
     /// Raw SQL with the SQL that undoes it.
     pub fn execute_with_down(&mut self, up_sql: &str, down_sql: &str) {
         self.push(Op::new(
@@ -4064,6 +4172,39 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     }
 }
 
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let recorded_drop = RecordedOp::DropType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let created = DdlOp::CreateType {
+        name: name.to_owned(),
+        fields,
+    };
+    let dropped = DdlOp::DropType {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateDomain {
         name: name.to_owned(),
@@ -4097,18 +4238,34 @@ fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     }
 }
 
-fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
-    let recorded_create = RecordedOp::CreateType {
+fn range_type_op(
+    name: &str,
+    subtype: ColType,
+    subtype_diff: Option<&str>,
+    collation: Option<&str>,
+    create: bool,
+) -> Op {
+    let (diff, coll) = (
+        subtype_diff.map(str::to_owned),
+        collation.map(str::to_owned),
+    );
+    let recorded_create = RecordedOp::CreateRangeType {
         name: name.to_owned(),
-        fields: fields.clone(),
+        subtype: subtype.clone(),
+        subtype_diff: diff.clone(),
+        collation: coll.clone(),
     };
-    let recorded_drop = RecordedOp::DropType {
+    let recorded_drop = RecordedOp::DropRangeType {
         name: name.to_owned(),
-        fields: fields.clone(),
+        subtype: subtype.clone(),
+        subtype_diff: diff.clone(),
+        collation: coll.clone(),
     };
-    let created = DdlOp::CreateType {
+    let created = DdlOp::CreateRangeType {
         name: name.to_owned(),
-        fields,
+        subtype,
+        subtype_diff: diff,
+        collation: coll,
     };
     let dropped = DdlOp::DropType {
         name: name.to_owned(),
@@ -4244,7 +4401,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::RenameIndexTo { table, from, to } => {
+        DdlOp::RenameConstraint { table, from, to } | DdlOp::RenameIndexTo { table, from, to } => {
             check_name(table, errors);
             check_ident(from, errors);
             check_ident(to, errors);
@@ -4286,6 +4443,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name, .. }
         | DdlOp::CreateType { name, .. }
+        | DdlOp::CreateRangeType { name, .. }
         | DdlOp::DropType { name }
         | DdlOp::CreateDomain { name, .. }
         | DdlOp::DropDomain { name }
@@ -4368,6 +4526,6 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
                 validate(op, limit, errors);
             }
         }
-        DdlOp::Execute(_) => {}
+        DdlOp::Execute(_) | DdlOp::Data { .. } => {}
     }
 }

@@ -6,7 +6,7 @@ use std::pin::Pin;
 use loco_orm::excluded;
 use loco_orm::expr::{count, count_distinct, count_of, date, sum};
 use loco_orm::prelude::*;
-use loco_orm::sql::{abs, case, cast, rank, Window};
+use loco_orm::sql::{abs, case, rank, Window};
 use loco_orm::{LikePattern, Transaction};
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
@@ -122,10 +122,7 @@ async fn w02(db: &Db) -> Value {
         .join(StockLevel::warehouse)
         .join(StockLevel::product)
         .group_by(Warehouse::id)
-        .select((
-            Warehouse::id,
-            sum(Product::unit_cost * cast::<Decimal, _>(StockLevel::on_hand)),
-        ))
+        .select((Warehouse::id, sum(Product::unit_cost * StockLevel::on_hand)))
         .order_by(Warehouse::id)
         .all(db)
         .await
@@ -343,7 +340,8 @@ async fn w08(db: &Db) -> Value {
 
 /// W10 moves by kind: count, net quantity and moved volume (sum of |qty|).
 async fn w10(db: &Db) -> Value {
-    let rows: Vec<(String, i64, Option<i64>, Option<i64>)> = StockMove::query()
+    type Row = (String, i64, Option<i64>, Option<i64>);
+    let rows: Vec<Row> = StockMove::query()
         .group_by(StockMove::kind)
         .select((
             StockMove::kind,
@@ -363,28 +361,28 @@ async fn w10(db: &Db) -> Value {
 
 /// W11 running balance of warehouse 1's moves per product, and each move's rank by size.
 async fn w11(db: &Db) -> Value {
-    let rows: Vec<(Id<StockMove>, Id<Product>, i32, Option<i64>, i64)> =
-        StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
-            .select((
-                StockMove::id,
-                StockMove::product_id,
-                StockMove::qty,
-                sum(StockMove::qty).over(
-                    Window::new()
-                        .partition_by(StockMove::product_id)
-                        .order_by(StockMove::id),
-                ),
-                rank().over(
-                    Window::new()
-                        .partition_by(StockMove::product_id)
-                        .order_by(StockMove::qty.desc()),
-                ),
-            ))
-            .order_by(StockMove::product_id)
-            .order_by(StockMove::id)
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (Id<StockMove>, Id<Product>, i32, Option<i64>, i64);
+    let rows: Vec<Row> = StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
+        .select((
+            StockMove::id,
+            StockMove::product_id,
+            StockMove::qty,
+            sum(StockMove::qty).over(
+                Window::new()
+                    .partition_by(StockMove::product_id)
+                    .order_by(StockMove::id),
+            ),
+            rank().over(
+                Window::new()
+                    .partition_by(StockMove::product_id)
+                    .order_by(StockMove::qty.desc()),
+            ),
+        ))
+        .order_by(StockMove::product_id)
+        .order_by(StockMove::id)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .into_iter()
         .map(|(i, p, q, run, rk)| json!([i.get(), p.get(), q, run, rk]))
@@ -396,7 +394,7 @@ async fn w12(db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i32)> = StockLevel::query()
         .join(StockLevel::product)
         .group_by(Product::id)
-        .having(sum(StockLevel::on_hand).lt(cast::<i64, _>(Product::reorder_point)))
+        .having(sum(StockLevel::on_hand).lt(Product::reorder_point))
         .select((
             Product::sku,
             sum(StockLevel::on_hand),
@@ -433,8 +431,8 @@ async fn w09(db: &Db) -> Value {
             StockMove::warehouse_id.eq(StockLevel::warehouse_id)
                 & StockMove::product_id.eq(StockLevel::product_id),
         )
-        .scalar(cast::<i64, _>(sum(StockMove::qty)));
-    let rows = StockLevel::filter(cast::<i64, _>(StockLevel::on_hand).ne(ledger))
+        .scalar(sum(StockMove::qty));
+    let rows = StockLevel::filter(StockLevel::on_hand.ne(ledger))
         .order_by(StockLevel::warehouse_id)
         .order_by(StockLevel::product_id)
         .all(db)

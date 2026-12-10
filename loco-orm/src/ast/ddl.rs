@@ -108,6 +108,8 @@ pub struct ColumnDef {
     pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
+    /// A byte limit given to a `text` or `binary` column (PostgreSQL ignores it up to 1 GB, D788).
+    pub limit: Option<u32>,
 }
 
 impl ColumnDef {
@@ -126,6 +128,7 @@ impl ColumnDef {
             generated: None,
             generated_virtual: false,
             precision: Precision::Default,
+            limit: None,
         }
     }
 }
@@ -372,6 +375,13 @@ pub enum DdlOp {
         from: String,
         to: IndexDef,
     },
+    /// `Catalog::resolve`, never recorded: a derived check or foreign key name follows a
+    /// renamed table or column. PostgreSQL `RENAME CONSTRAINT`; SQLite rebuilds instead.
+    RenameConstraint {
+        table: String,
+        from: String,
+        to: String,
+    },
     /// `rename_index(table, from, to)` as recorded; `Catalog::resolve` turns it into
     /// [`DdlOp::RenameIndex`] with the index definition the table has (D239).
     RenameIndexTo {
@@ -422,6 +432,16 @@ pub enum DdlOp {
     },
     DropType {
         name: String,
+    },
+    /// `CREATE TYPE .. AS RANGE (subtype = ..)`, a range over a user-chosen subtype
+    /// (PostgreSQL only). Dropped with `DropType`.
+    CreateRangeType {
+        name: String,
+        subtype: ColType,
+        /// The `subtype_diff` function, which lets GiST indexes split the range well.
+        subtype_diff: Option<String>,
+        /// The `collation` a text subtype compares under.
+        collation: Option<String>,
     },
     /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
     CreateDomain {
@@ -490,6 +510,10 @@ pub enum DdlOp {
         name: String,
     },
     Execute(String),
+    /// A Rust data step (`Schema::run`); `id` names it in the owning `Op`. It renders no SQL.
+    Data {
+        id: u64,
+    },
     /// SQLite: create `<table>__new`, copy, drop, rename, recreate indexes.
     Rebuild {
         def: TableDef,

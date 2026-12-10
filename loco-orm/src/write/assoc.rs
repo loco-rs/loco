@@ -32,12 +32,12 @@ pub trait PartialRow<M: Model>: Sized {
     /// The columns the relation's first link reads must be set; one that is not reaches nothing.
     /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
     /// database holds for the values.
-    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = M>,
     {
         use crate::load::Cardinality;
-        R::Card::rows(crate::query::related_query_of_values::<R>(
+        R::Card::rows_in::<R>(crate::query::related_query_of_values::<R>(
             &self.__partial(),
         ))
     }
@@ -239,17 +239,17 @@ pub trait Joined: Model + Writable {
     #[doc(hidden)]
     fn __remove<E: Executor>(
         rows: &[Self],
-        column: &'static str,
+        columns: &[&'static str],
         how: Option<Dependent>,
         db: &E,
     ) -> impl std::future::Future<Output = Result<()>> + Send;
 
-    /// Point `row` at another target: set `column`.
+    /// Point `row` at another target: set the link columns `sets` (one pair, or one per
+    /// component of a composite link).
     #[doc(hidden)]
     fn __retarget<E: Executor>(
         row: &Self,
-        column: &'static str,
-        value: Bind,
+        sets: Vec<(&'static str, Bind)>,
         db: &E,
     ) -> impl std::future::Future<Output = Result<Self>> + Send;
 }
@@ -258,29 +258,27 @@ pub trait Joined: Model + Writable {
 #[doc(hidden)]
 pub async fn retarget_keyed_row<M: Keyed + Writable, E: Executor>(
     row: &M,
-    column: &'static str,
-    value: Bind,
+    sets: Vec<(&'static str, Bind)>,
     db: &E,
 ) -> Result<M> {
-    write_columns::<M, E>(row, vec![(column, value)], false, db).await
+    write_columns::<M, E>(row, sets, false, db).await
 }
 
 /// [`Joined::__retarget`] for a keyless join: the row goes and its replacement comes.
 #[doc(hidden)]
 pub async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
     row: &M,
-    column: &'static str,
-    value: Bind,
+    sets: Vec<(&'static str, Bind)>,
     db: &E,
 ) -> Result<M> {
-    remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), column, None, db).await?;
+    remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), &[], None, db).await?;
     let mut values: Vec<(&'static str, Bind)> = M::COLUMNS
         .iter()
         .map(|c| c.name)
         .zip(row.__binds())
         .collect();
     for (name, bind) in &mut values {
-        if *name == column {
+        if let Some((_, value)) = sets.iter().find(|(column, _)| column == name) {
             *bind = value.clone();
         }
     }
@@ -291,7 +289,7 @@ pub async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
 #[doc(hidden)]
 pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
     rows: &[M],
-    _column: &'static str,
+    _columns: &[&'static str],
     _how: Option<Dependent>,
     db: &E,
 ) -> Result<()> {
@@ -329,7 +327,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     hop: &Hop,
     db: &E,
 ) -> Result<()> {
-    let (table, from, to) = (hop.to_table, hop.from_cols(), hop.to_cols());
+    let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
     let value = |row: &M, column: &str| {
         M::COLUMNS
             .iter()
@@ -454,7 +452,7 @@ pub(super) fn one_hop<R: Relation>() -> Hop {
 /// `belongs_to`, the type column (what Rails' `parent_changed?` reads).
 pub(super) fn link_columns<R: Relation>() -> Vec<&'static str> {
     let hop = one_hop::<R>();
-    let mut columns = hop.from_cols();
+    let mut columns = hop.source_cols();
     if let Some((_, type_column, _)) = hop.extra {
         columns.push(type_column);
     }
@@ -1343,7 +1341,7 @@ where
     }
     let key = crate::load::split_bind(target.key().to_bind());
     let mut sets = Vec::new();
-    for (i, (from, to)) in hop.from_cols().into_iter().zip(hop.to_cols()).enumerate() {
+    for (i, (from, to)) in hop.source_cols().into_iter().zip(hop.to_cols()).enumerate() {
         let bind = crate::model::bind_of(target, to).unwrap_or_else(|| key[i].clone());
         sets.push((from, bind));
     }
@@ -1517,7 +1515,7 @@ where
         // the owner's primary key when the target is nil): a chapter keyed `(author_id, id)` that
         // belongs to a book over `(author_id, book_id)` keeps `author_id`.
         let sets = hop
-            .from_cols()
+            .source_cols()
             .into_iter()
             .filter(|c| !hop.is_composite() || !<R::Source as Keyed>::KEY_COLUMNS.contains(c))
             .map(|c| (c, null_bind::<R::Source>(c)))
@@ -1550,7 +1548,7 @@ pub(super) fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Resul
 /// composite link (D243).
 fn join_row_target<J: Joined>(row: &J, to_target: &Hop) -> Option<Bind> {
     let mut parts = to_target
-        .from_cols()
+        .source_cols()
         .into_iter()
         .map(|col| crate::model::bind_of::<J>(row, col))
         .collect::<Option<Vec<Bind>>>()?;
@@ -1580,16 +1578,16 @@ fn join_values<R: ThroughJoin>(
 ) -> Vec<(&'static str, Bind)> {
     let mut values = link_values::<R>(to_join, owner);
     // A column both links name (`blog_id` of a sharded join row) is set once.
-    extend_missing(&mut values, to_target.from_sets(target));
+    extend_missing(&mut values, to_target.source_sets(target));
     // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
     // type next to its id (`taggable_type = 'Post'`).
-    if let Some((table, type_column, stored)) = to_target.extra {
-        if table == to_join.to_table {
-            extend_missing(
-                &mut values,
-                vec![(type_column, Bind::Text(stored.to_owned()))],
-            );
-        }
+    if let Some((table, type_column, stored)) = to_target.extra
+        && table == to_join.to_table
+    {
+        extend_missing(
+            &mut values,
+            vec![(type_column, Bind::Text(stored.to_owned()))],
+        );
     }
     if let Some(filter) = to_join.scope.filter.clone() {
         extend_missing(&mut values, super::equalities::<R::Join>(filter));
@@ -1637,16 +1635,16 @@ where
         );
     }
     if let Some(target) = target {
-        ast.and_filter(to_target.from_eq(to_join.to_table, target));
+        ast.and_filter(to_target.source_eq(to_join.to_table, target));
     }
     // A polymorphic source reaches the join rows of its own type only.
-    if let Some((table, column, stored)) = to_target.extra {
-        if table == to_join.to_table {
-            ast.and_filter(
-                Node::column(table, column)
-                    .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-            );
-        }
+    if let Some((table, column, stored)) = to_target.extra
+        && table == to_join.to_table
+    {
+        ast.and_filter(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
     }
     // Rails reads the through link with its scope (`has_one :current_membership` is
     // `type = 1`): a writer only touches the join rows the link itself reaches.
@@ -1679,26 +1677,32 @@ where
 
 async fn remove_join_rows<J: Joined, E: Executor>(
     rows: &[J],
+    to_join: &Hop,
     to_target: &Hop,
     how: Option<Dependent>,
     db: &E,
 ) -> Result<()> {
-    // `nullify` sets the join row's one foreign-key column NULL: a composite link would need
-    // each of them (D243: `delete_all` and `destroy` read every column).
-    if to_target.is_composite() && how == Some(Dependent::Nullify) {
-        return Err(Error::Unsupported {
-            feature: "`dependent = nullify` on a `through` over a composite foreign key",
-            dialect: db.dialect(),
-        });
-    }
-    J::__remove(rows, to_target.from_col, how, db).await
+    // `nullify` sets the join row's foreign-key columns NULL: every component of the link to the
+    // target, except one the link to the owner also names (`blog_id` of a sharded join row), which
+    // keeps the row attached to its owner (D1314).
+    let columns = if how == Some(Dependent::Nullify) && to_target.is_composite() {
+        let owner_side = to_join.to_cols();
+        to_target
+            .source_cols()
+            .into_iter()
+            .filter(|column| !owner_side.contains(column))
+            .collect()
+    } else {
+        vec![to_target.from_col]
+    };
+    J::__remove(rows, &columns, how, db).await
 }
 
 /// [`Joined::__remove`] for a keyed join.
 #[doc(hidden)]
 pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
     rows: &[J],
-    column: &'static str,
+    columns: &[&'static str],
     how: Option<Dependent>,
     db: &E,
 ) -> Result<()> {
@@ -1706,8 +1710,13 @@ pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
         match how {
             Some(Dependent::Delete) => delete_record::<J, E>(row, db).await?,
             Some(Dependent::Nullify) => {
-                let sets = vec![(column, null_bind::<J>(column))];
-                write_columns::<J, E>(row, sets, true, db).await?;
+                let sets = columns
+                    .iter()
+                    .map(|&column| (column, null_bind::<J>(column)))
+                    .collect::<Vec<_>>();
+                if !sets.is_empty() {
+                    write_columns::<J, E>(row, sets, true, db).await?;
+                }
             }
             _ => {
                 delete_row::<J, E>(row, db).await?;
@@ -1781,6 +1790,7 @@ where
         N: NewRow<R::Target>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(clippy::too_many_arguments)]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -1989,6 +1999,10 @@ where
         E: Executor,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::too_many_arguments,
+            reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -2015,7 +2029,7 @@ where
             for gone in &leaving {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
             }
-            remove_join_rows::<R::Join, E>(&rows, &hops.1, how, db).await?;
+            remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, how, db).await?;
             move_counter::<R, E>(counted, rows.len(), how, db).await?;
             for gone in &leaving {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
@@ -2095,8 +2109,14 @@ where
             for target in &gone {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            remove_join_rows::<R::Join, E>(&leaving, &hops.1, <R as ThroughJoin>::DEPENDENT, db)
-                .await?;
+            remove_join_rows::<R::Join, E>(
+                &leaving,
+                &hops.0,
+                &hops.1,
+                <R as ThroughJoin>::DEPENDENT,
+                db,
+            )
+            .await?;
             move_counter::<R, E>(counted, leaving.len(), <R as ThroughJoin>::DEPENDENT, db).await?;
             for target in &gone {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
@@ -2258,15 +2278,19 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            if hops.1.is_composite() && !rows.is_empty() {
-                return Err(Error::Unsupported {
-                    feature: "re-pointing the join row of a `through` over a composite foreign key",
-                    dialect: db.dialect(),
-                });
-            }
             match rows.first() {
                 Some(row) => {
-                    <R::Join as Joined>::__retarget(row, hops.1.from_col, target, db).await
+                    // A column both links name (`blog_id`) keeps the owner's value (D1314).
+                    let owner_side = hops.0.to_cols();
+                    let sets = hops
+                        .1
+                        .source_sets(target)
+                        .into_iter()
+                        .filter(|(column, _)| {
+                            !hops.1.is_composite() || !owner_side.contains(column)
+                        })
+                        .collect();
+                    <R::Join as Joined>::__retarget(row, sets, db).await
                 }
                 None => {
                     let join = join_values::<R>(&hops.0, &hops.1, owner, target);
@@ -2304,7 +2328,8 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            remove_join_rows::<R::Join, E>(&rows, &hops.1, Some(Dependent::Delete), db).await?;
+            remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, Some(Dependent::Delete), db)
+                .await?;
             Ok(!rows.is_empty())
         }
         let hops = (to_join, to_target);
@@ -3277,7 +3302,14 @@ where
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target)?;
     let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
-    remove_join_rows::<R::Join, E>(&rows, &to_target, <R as ThroughJoin>::DEPENDENT, db).await
+    remove_join_rows::<R::Join, E>(
+        &rows,
+        &to_join,
+        &to_target,
+        <R as ThroughJoin>::DEPENDENT,
+        db,
+    )
+    .await
 }
 
 /// A key value as Rails prints it in an error message (`ID=1`, not `Id(1)`).

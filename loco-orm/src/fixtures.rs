@@ -78,13 +78,13 @@ async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<S
     };
     let mut found = Vec::new();
     for row in &db.__fetch(plain(&sql)).await? {
-        if let Some(name) = row.get_string(0)? {
-            if matches!(
+        if let Some(name) = row.get_string(0)?
+            && matches!(
                 name.as_str(),
                 "created_at" | "updated_at" | "created_on" | "updated_on"
-            ) {
-                found.push(name);
-            }
+            )
+        {
+            found.push(name);
         }
     }
     Ok(found)
@@ -136,6 +136,8 @@ impl std::fmt::Debug for CommitHook {
 #[derive(Clone, Debug, Default)]
 pub struct Fixtures {
     tables: Vec<TableSet>,
+    /// Model-less join tables ([`join_table`](Self::join_table)), written after `tables`.
+    joins: Vec<JoinSet>,
     now: Option<Timestamp>,
     chunking: Chunking,
     commit_hooks: Vec<CommitHook>,
@@ -144,12 +146,23 @@ pub struct Fixtures {
 
 /// The closure behind [`Fixtures::with_template`].
 #[derive(Clone)]
-struct TemplateHook(std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>);
+struct TemplateHook(TemplateFn);
+
+type TemplateFn = std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>;
 
 impl std::fmt::Debug for TemplateHook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("TemplateHook")
     }
+}
+
+/// A fixture file for a join table that has no model.
+#[derive(Clone, Debug)]
+struct JoinSet {
+    table: &'static str,
+    /// `(key in the YAML, column it fills)`: the key's value is a label.
+    refs: Vec<(&'static str, &'static str)>,
+    rows: Vec<Row>,
 }
 
 #[derive(Clone, Debug)]
@@ -297,6 +310,84 @@ impl Fixtures {
         Ok(self)
     }
 
+    /// Add the fixture file of the join table of a `has_and_belongs_to_many` `relation`, a table
+    /// that has no model (Rails' `categories_posts.yml`): a map of label to a map of column to
+    /// value. The table is the one the relation names (`Post::cats` for `cats_posts`). Columns
+    /// are not checked against a model, so a scalar is written as its YAML type (integer, float,
+    /// boolean, string, null); a key made a label with [`join_source_ref`](Self::join_source_ref)
+    /// or [`join_target_ref`](Self::join_target_ref) is written as [`identify`]. `created_at` /
+    /// `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
+    /// time unless the row gives them. The rows are written after every model table, and
+    /// [`clear`](Self::clear) empties the table before the model tables.
+    pub fn join_table<R: Relation>(mut self, relation: R, yaml: &str) -> Result<Self> {
+        let table = join_table_of(relation);
+        let expanded;
+        let yaml = match &self.template {
+            Some(hook) => {
+                expanded = expand_template(table, yaml, &*hook.0)?;
+                expanded.as_str()
+            }
+            None => yaml,
+        };
+        let (rows, _) = parse(table, yaml)?;
+        self.joins.push(JoinSet {
+            table,
+            refs: Vec::new(),
+            rows,
+        });
+        Ok(self)
+    }
+
+    /// [`join_table`](Self::join_table), reading `<dir>/<join table>.yml`.
+    pub fn join_table_in<R: Relation>(
+        self,
+        relation: R,
+        dir: impl AsRef<std::path::Path>,
+    ) -> Result<Self> {
+        let path = dir
+            .as_ref()
+            .join(format!("{}.yml", join_table_of(relation)));
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+        })?;
+        self.join_table(relation, &text)
+    }
+
+    /// In the join table of `relation`, make the YAML key `key` a label of the relation's own
+    /// model: `post: welcome` writes the join column that points at the source (`post_id` for
+    /// `Post::cats`) as [`identify`]`("welcome")`, the id the model fixture of that label got.
+    #[must_use]
+    pub fn join_source_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
+        let column = habtm_columns::<R>().0;
+        self.join_ref_to(relation, key, column)
+    }
+
+    /// [`join_source_ref`](Self::join_source_ref) for the join column that points at the
+    /// relation's target (`cat_id` for `Post::cats`): `cat: general` writes it as
+    /// [`identify`]`("general")`.
+    #[must_use]
+    pub fn join_target_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
+        let column = habtm_columns::<R>().1;
+        self.join_ref_to(relation, key, column)
+    }
+
+    fn join_ref_to<R: Relation>(
+        mut self,
+        relation: R,
+        key: &'static str,
+        column: &'static str,
+    ) -> Self {
+        let table = join_table_of(relation);
+        let set = self
+            .joins
+            .iter_mut()
+            .rev()
+            .find(|j| j.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `join_*_ref({table}.{key})` before `join_table`"));
+        set.refs.push((key, column));
+        self
+    }
+
     /// [`table`](Self::table), reading `<dir>/<table>.yml`.
     pub fn table_in<M: Model>(self, dir: impl AsRef<std::path::Path>) -> Result<Self> {
         let path = dir.as_ref().join(format!("{}.yml", M::TABLE));
@@ -341,16 +432,25 @@ impl Fixtures {
         self
     }
 
-    /// Encrypt `table.column` on load, as Rails does for an attribute declared `encrypts`: the
-    /// YAML holds the plaintext (a scalar, or a mapping/list for a JSON value, written as JSON)
-    /// and the row gets what `Encrypted<S>` would store, so the model reads the plaintext back
-    /// and a deterministic `S` answers equality filters.
+    /// Encrypt the column `column` (`Book::name`) on load, as Rails does for an attribute
+    /// declared `encrypts`: the YAML holds the plaintext (a scalar, or a mapping/list for a JSON
+    /// value, written as JSON) and the row gets what `Encrypted<S>` would store, so the model
+    /// reads the plaintext back and a deterministic `S` answers equality filters. The model's
+    /// table must already be a table of the set.
     #[must_use]
     pub fn encrypted<S: crate::encryption::Scheme>(
-        mut self,
-        table: &'static str,
-        column: &'static str,
+        self,
+        column: impl crate::model::Column,
     ) -> Self {
+        self.encrypt_column::<S, _>(column)
+    }
+
+    fn encrypt_column<S: crate::encryption::Scheme, C: crate::model::Column>(
+        mut self,
+        _column: C,
+    ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
         let set = self
             .tables
             .iter_mut()
@@ -493,6 +593,12 @@ impl Fixtures {
                 statements.extend(set.joins(row, db.dialect(), now, &stamps)?);
             }
         }
+        for set in &self.joins {
+            let extra = join_timestamp_columns(db, set.table).await?;
+            for row in &set.rows {
+                statements.push(set.insert(row, db.dialect(), now, &extra)?);
+            }
+        }
         let count = statements.len();
         for statement in statements {
             db.__execute(statement).await?;
@@ -542,6 +648,10 @@ impl Fixtures {
                     joins.push(join);
                 }
             }
+        }
+        for set in self.joins.iter().rev() {
+            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+                .await?;
         }
         for join in joins {
             db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
@@ -702,7 +812,7 @@ impl Fixtures {
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        format!("{:?}|{:?}", self.tables, self.now).hash(&mut hasher);
+        format!("{:?}|{:?}|{:?}", self.tables, self.joins, self.now).hash(&mut hasher);
         hasher.finish()
     }
 }
@@ -998,6 +1108,73 @@ fn scalar_text(value: &Yaml) -> Option<String> {
         Yaml::Number(n) => Some(n.to_string()),
         Yaml::Bool(b) => Some(b.to_string()),
         _ => None,
+    }
+}
+
+impl JoinSet {
+    /// One `INSERT` for the row; `stamps` are the timestamp columns the table has.
+    fn insert(
+        &self,
+        row: &Row,
+        dialect: Dialect,
+        now: Timestamp,
+        stamps: &[String],
+    ) -> Result<Statement> {
+        let at = |detail: String| {
+            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
+        };
+        let mut names: Vec<String> = Vec::new();
+        let mut binds: Vec<Bind> = Vec::new();
+        for (key, value) in &row.values {
+            if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
+                let label =
+                    scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
+                names.push((*column).to_string());
+                binds.push(Bind::I64(identify(&label)));
+                continue;
+            }
+            let bind = match value {
+                Yaml::Null => Bind::Null(LogicalType::Text),
+                Yaml::Bool(b) => Bind::Bool(*b),
+                Yaml::Number(n) => match (n.as_i64(), n.as_f64()) {
+                    (Some(i), _) => Bind::I64(i),
+                    (None, Some(f)) => Bind::F64(f),
+                    _ => return Err(at(format!("`{key}`: unreadable number"))),
+                },
+                Yaml::String(s) => Bind::Text(s.clone()),
+                _ => return Err(at(format!("`{key}` must be a scalar"))),
+            };
+            names.push(key.clone());
+            binds.push(bind);
+        }
+        for column in stamps {
+            if !names.contains(column) {
+                names.push(column.clone());
+                binds.push(Bind::Timestamp(now));
+            }
+        }
+        let cols = names
+            .iter()
+            .map(|n| format!("\"{n}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let marks = (1..=binds.len())
+            .map(|n| match dialect {
+                Dialect::Postgres => format!("${n}"),
+                _ => "?".to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
+        Ok(Statement {
+            reports: Vec::new(),
+            skip_cache: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            sql: sql.into(),
+            binds,
+        })
     }
 }
 
@@ -1395,6 +1572,7 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
                 .map_err(|e| format!("{e}"))?,
         ),
         L::Text => Bind::Text(scalar_text(value).ok_or_else(|| wrong("text"))?),
+        L::Enum(ty) => Bind::Enum(ty, scalar_text(value).ok_or_else(|| wrong("text"))?),
         L::Bytes => match value {
             // `!binary |` base64, as Rails' binary fixtures are written.
             Yaml::Tagged(t) if t.tag == "!binary" || t.tag == "binary" => Bind::Bytes(
@@ -1470,6 +1648,15 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
         Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
+        Element::NaiveDateTime => {
+            let text = scalar_text(item).ok_or(())?;
+            Bind::NaiveDateTime(parse_timestamp(&text).map_err(|_| ())?.naive_utc())
+        }
+        Element::Timestamp => {
+            Bind::Timestamp(parse_timestamp(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
+        }
+        Element::Decimal => Bind::Decimal(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
+        Element::Enum(ty, _) => Bind::Enum(ty, scalar_text(item).ok_or(())?),
         Element::Json => {
             Bind::Json(serde_json::from_str(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
         }
@@ -1501,4 +1688,26 @@ mod tests {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
     }
+}
+
+/// The join table a `has_and_belongs_to_many` relation names.
+fn join_table_of<R: Relation>(_relation: R) -> &'static str {
+    habtm_hops::<R>().0
+}
+
+/// The join table's column that points at the relation's source, and the one that points at its
+/// target.
+fn habtm_columns<R: Relation>() -> (&'static str, &'static str) {
+    let (_, source, target) = habtm_hops::<R>();
+    (source, target)
+}
+
+fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
+    let hops = R::hops();
+    assert!(
+        R::KIND == "has_and_belongs_to_many" && hops.len() == 2,
+        "fixtures: a join table needs a has_and_belongs_to_many, not `{}`",
+        R::NAME
+    );
+    (hops[0].to_table, hops[0].to_col, hops[1].from_col)
 }

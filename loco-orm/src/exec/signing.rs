@@ -309,7 +309,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 fn hex_decode(text: &str) -> Option<Vec<u8>> {
     // Only ASCII hex digits: `from_str_radix` would also take a leading `+`, giving one MAC
     // several spellings.
-    if text.len() % 2 != 0 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..text.len())

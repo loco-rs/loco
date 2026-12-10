@@ -1,0 +1,378 @@
+//! KPI 12 (D1700): soft delete (`delete`, `restore`, `force_delete`, `only_deleted`,
+//! `with_deleted`) and the write hooks (`before_write_in`, `after_write`, `after_commit`)
+//! executed under the contexts of the maturity space on SQLite and PostgreSQL (when
+//! `ORM_PG_URL` is set).
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "w4_support/common.rs"]
+mod common;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions};
+
+#[model(table = "ks_docs", callbacks)]
+pub struct Doc {
+    pub id: Id<Doc>,
+    pub title: String,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// Soft delete without callbacks: every write is one statement, so it runs on any executor.
+#[model(table = "ks_notes")]
+pub struct Note {
+    pub id: Id<Note>,
+    pub title: String,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// `(hook, op, title)` in the order the hooks ran.
+static EVENTS: Mutex<Vec<(&'static str, Op, String)>> = Mutex::new(Vec::new());
+static SERIAL: AtomicU64 = AtomicU64::new(0);
+
+fn note(hook: &'static str, op: Op, title: &str) {
+    EVENTS.lock().unwrap().push((hook, op, title.to_string()));
+}
+
+fn events_of(prefix: &str) -> Vec<(&'static str, Op, String)> {
+    EVENTS
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, _, t)| t.starts_with(prefix))
+        .cloned()
+        .collect()
+}
+
+impl Callbacks for Doc {
+    async fn before_write_in<E: loco_orm::Primary>(
+        draft: &mut Draft<'_, Self>,
+        op: Op,
+        _db: &E,
+    ) -> Result<()> {
+        if let Some(title) = draft.get(Doc::title) {
+            note("before_write", op, &title);
+            if title.ends_with("-halt") {
+                return Err(Error::aborted::<Self>(op));
+            }
+        }
+        Ok(())
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        note("after_write", op, &self.title);
+        Ok(())
+    }
+
+    fn after_commit(&self, op: Op) {
+        note("after_commit", op, &self.title);
+    }
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE ks_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
+     deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+    "CREATE TABLE ks_docs (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
+     deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+];
+const PG_DDL: [&str; 2] = [
+    "CREATE TABLE ks_notes (id bigserial PRIMARY KEY, title text NOT NULL, \
+     deleted_at timestamptz, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)",
+    "CREATE TABLE ks_docs (id bigserial PRIMARY KEY, title text NOT NULL, \
+     deleted_at timestamptz, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)",
+];
+
+async fn setup(db: &Db, ddl: &[&str]) {
+    for s in ddl {
+        raw::execute(s).run(db).await.unwrap();
+    }
+}
+
+/// A title no other battery run (any test, any context) shares.
+fn unique(kind: &str) -> String {
+    let tag = TAG.with(|t| t.borrow().clone());
+    format!("{tag}{}-{kind}", SERIAL.fetch_add(1, Ordering::SeqCst))
+}
+
+thread_local! {
+    /// The running test's prefix (each test owns its thread: a current-thread runtime).
+    static TAG: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+fn tag_test(tag: &str) -> String {
+    TAG.with(|t| *t.borrow_mut() = tag.to_string());
+    tag.to_string()
+}
+
+fn hooks(title: &str) -> Vec<(&'static str, Op)> {
+    events_of(title)
+        .into_iter()
+        .map(|(h, o, _)| (h, o))
+        .collect()
+}
+
+/// soft.delete / restore / force_delete / only_deleted / with_deleted on a model without
+/// callbacks, on the executor as given.
+async fn soft_battery(ex: &(impl Executor + loco_orm::Primary)) -> Result<()> {
+    let stem = unique("n");
+    let keep = format!("{stem}-keep");
+    let gone = format!("{stem}-gone");
+    let live = Note::new().title(keep.as_str()).create(ex).await?;
+    let doomed = Note::new().title(gone.as_str()).create(ex).await?;
+    let mine = |q: Query<Note>| q.filter(Note::title.starts_with(stem.as_str()));
+
+    // soft.delete: the row is marked, not removed, and reads leave it out.
+    doomed.clone().delete(ex).await?;
+    assert!(matches!(
+        Note::find(doomed.id, ex).await,
+        Err(Error::NotFound { .. })
+    ));
+    assert_eq!(mine(Note::query()).count(ex).await?, 1);
+    // soft.with_deleted: marked rows are back.
+    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 2);
+    // soft.only_deleted: only the marked ones.
+    let marked = mine(Note::query().only_deleted()).all(ex).await?;
+    assert_eq!(marked.len(), 1);
+    assert_eq!(marked[0].id, doomed.id);
+    assert!(marked[0].deleted_at.is_some());
+
+    // soft.restore: the marker is cleared, the row is live again.
+    let back = marked.into_iter().next().unwrap().restore(ex).await?;
+    assert_eq!(back.deleted_at, None);
+    assert_eq!(Note::find(doomed.id, ex).await?.title, gone);
+    assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 0);
+
+    // soft.force_delete: a real DELETE of a live row ...
+    back.force_delete(ex).await?;
+    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 1);
+    // ... and of a row that is already marked.
+    live.delete(ex).await?;
+    assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 1);
+    let marked = mine(Note::query().only_deleted()).one(ex).await?;
+    marked.force_delete(ex).await?;
+    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 0);
+    Ok(())
+}
+
+/// hook.before_write / after_write (and, with `check_commits` once the outermost
+/// transaction ended, after_commit) on a soft-delete model with callbacks, which writes only
+/// through a transaction.
+async fn hook_battery(
+    tx: &(impl Executor + loco_orm::InTransaction + loco_orm::Primary),
+    kind: &str,
+) -> Result<()> {
+    let keep = unique(&format!("{kind}keep"));
+    let gone = unique(&format!("{kind}gone"));
+    let live = Doc::new().title(keep.as_str()).create(tx).await?;
+    let doomed = Doc::new().title(gone.as_str()).create(tx).await?;
+    assert_eq!(
+        hooks(&keep),
+        [("before_write", Op::Create), ("after_write", Op::Create)]
+    );
+
+    // On update.
+    let renamed = format!("{keep}-renamed");
+    let live = live.change().title(renamed.as_str()).update(tx).await?;
+    assert_eq!(live.title, renamed);
+    assert_eq!(
+        hooks(&renamed),
+        [("before_write", Op::Update), ("after_write", Op::Update)]
+    );
+
+    // before_write may abort: no row, no after_write.
+    let halted = unique("halt");
+    let err = Doc::new()
+        .title(halted.as_str())
+        .create(tx)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Aborted { .. }), "{err:?}");
+    assert_eq!(hooks(&halted), [("before_write", Op::Create)]);
+    assert_eq!(
+        Doc::query()
+            .filter(Doc::title.eq(halted.as_str()))
+            .count(tx)
+            .await?,
+        0
+    );
+
+    // A soft delete runs after_write(Delete); the row is marked and restore brings it back.
+    doomed.clone().delete(tx).await?;
+    assert_eq!(
+        hooks(&gone),
+        [
+            ("before_write", Op::Create),
+            ("after_write", Op::Create),
+            ("after_write", Op::Delete)
+        ]
+    );
+    let marked = Doc::query()
+        .only_deleted()
+        .filter(Doc::title.eq(gone.as_str()))
+        .one(tx)
+        .await?;
+    assert!(marked.deleted_at.is_some());
+    let back = marked.restore(tx).await?;
+    assert_eq!(back.deleted_at, None);
+    back.force_delete(tx).await?;
+    assert_eq!(
+        Doc::query()
+            .with_deleted()
+            .filter(Doc::title.eq(gone.as_str()))
+            .count(tx)
+            .await?,
+        0
+    );
+    Ok(())
+}
+
+/// Every soft-delete and hook feature once, on one executor over the table's own rows (unique
+/// titles, so it runs repeatedly over one table).
+async fn battery(ex: &(impl loco_orm::Transact)) -> Result<()> {
+    soft_battery(ex).await?;
+    // A write that rolls back never reaches after_commit (checked at the end of the test).
+    let rolled = unique("-rb-rolled");
+    let attempt: Result<()> = ex
+        .transaction(async |t| -> Result<()> {
+            hook_battery(t, "rb").await?;
+            Doc::new().title(rolled.as_str()).create(t).await?;
+            Err(Error::aborted::<Doc>(Op::Create))
+        })
+        .await;
+    assert!(attempt.is_err());
+    assert_eq!(
+        Doc::query()
+            .filter(Doc::title.eq(rolled.as_str()))
+            .count(ex)
+            .await?,
+        0
+    );
+    // The same battery committed.
+    ex.transaction(async |t| -> Result<()> { hook_battery(t, "ok").await })
+        .await?;
+    Ok(())
+}
+
+/// hook.after_commit, once the outermost transaction (if any) has ended: a committed
+/// transaction runs it once per row, for the row's last state (a created-then-renamed row
+/// reports `Create` with the new title, a created-then-deleted one `Delete`); a rolled-back
+/// one never does.
+fn check_commits(tag: &str) {
+    let seen = events_of(tag);
+    let commits: Vec<(Op, String)> = seen
+        .iter()
+        .filter(|(h, _, _)| *h == "after_commit")
+        .map(|(_, o, t)| (*o, t.clone()))
+        .collect();
+    assert!(
+        commits.iter().all(|(_, t)| !t.contains("-rb")),
+        "rolled back, yet committed: {commits:?}"
+    );
+    let renamed = commits
+        .iter()
+        .filter(|(o, t)| *o == Op::Create && t.ends_with("-okkeep-renamed"))
+        .count();
+    let deleted = commits
+        .iter()
+        .filter(|(o, t)| *o == Op::Delete && t.ends_with("-okgone"))
+        .count();
+    let batteries = seen
+        .iter()
+        .filter(|(h, o, t)| *h == "after_write" && *o == Op::Create && t.ends_with("-okkeep"))
+        .count();
+    assert!(batteries > 0);
+    assert_eq!(renamed, batteries, "{commits:?}");
+    assert_eq!(deleted, batteries, "{commits:?}");
+    assert_eq!(commits.len(), 2 * batteries, "{commits:?}");
+}
+
+async fn each_db(
+    name: &str,
+    opts: impl Fn(ConnectOptions) -> ConnectOptions,
+) -> Vec<(&'static str, Db)> {
+    let mut out = Vec::new();
+    let dir = std::env::temp_dir().join(format!("kpi12s_{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&dir);
+    let url = format!("sqlite://{}?mode=rwc", dir.display());
+    let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+        .await
+        .unwrap();
+    setup(&db, &SQLITE_DDL).await;
+    out.push(("sqlite", db));
+    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+        let admin = Db::connect(&pg_url).await.unwrap();
+        let schema = format!("ks_{name}");
+        for sql in [
+            format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
+            format!("CREATE SCHEMA {schema}"),
+        ] {
+            raw::execute(&sql).run(&admin).await.unwrap();
+        }
+        let o = opts(
+            ConnectOptions::new(&pg_url)
+                .session_variable("search_path", loco_orm::SessionValue::Text(schema)),
+        );
+        let db = Db::connect_with(o).await.unwrap();
+        setup(&db, &PG_DDL).await;
+        out.push(("postgres", db));
+    }
+    out
+}
+
+macro_rules! nest {
+    ($ex:expr;) => { battery($ex).await };
+    ($ex:expr; $x:ident $($rest:ident)*) => {
+        $ex.transaction(async |$x| -> Result<()> { nest!($x; $($rest)*) }).await
+    };
+}
+
+#[tokio::test]
+async fn s_pool() {
+    let tag = tag_test("kspool_");
+    for (_, db) in each_db("pool", |o| o).await {
+        battery(&db).await.unwrap();
+    }
+    check_commits(&tag);
+}
+#[tokio::test]
+async fn s_tx() {
+    let tag = tag_test("kstx_");
+    for (_, db) in each_db("tx", |o| o).await {
+        nest!(&db; t).unwrap();
+    }
+    check_commits(&tag);
+}
+#[tokio::test]
+async fn s_savepoint_d1() {
+    let tag = tag_test("kssp1_");
+    for (_, db) in each_db("sp1", |o| o).await {
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+#[tokio::test]
+async fn s_pool_size_1() {
+    let tag = tag_test("ksp1_");
+    for (_, db) in each_db("p1", |o| o.max_connections(1)).await {
+        battery(&db).await.unwrap();
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+#[tokio::test]
+async fn s_pg_schema() {
+    let Some(db) = common::pg("ks_schema").await else {
+        return;
+    };
+    setup(&db, &PG_DDL).await;
+    battery(&db).await.unwrap();
+}

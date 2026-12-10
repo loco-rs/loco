@@ -746,19 +746,19 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
         .update(db)
         .await
         .unwrap();
-    if pending == 0 {
-        if let Some(c) = class {
-            enqueue(
-                db,
-                "default",
-                &c,
-                json!({"batch_id": bid}),
-                now(),
-                "ready",
-                None,
-            )
-            .await;
-        }
+    if pending == 0
+        && let Some(c) = class
+    {
+        enqueue(
+            db,
+            "default",
+            &c,
+            json!({"batch_id": bid}),
+            now(),
+            "ready",
+            None,
+        )
+        .await;
     }
 }
 
@@ -1230,24 +1230,36 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
     .unwrap();
     let workers = (0..tasks).map(|_| async {
         loop {
-            let n = db
-                .transaction(async |tx| {
-                    let got = claim(tx, "w-drain", &[qname.as_str()], per_tx).await;
-                    for (j, _) in &got {
-                        end_execution(tx, j, "ok", None, Some(0)).await;
-                        j.clone()
-                            .change()
-                            .status("succeeded".to_string())
-                            .finished_at(Some(now()))
-                            .locked_by(None::<String>)
-                            .locked_at(None::<NaiveDateTime>)
-                            .update(tx)
-                            .await?;
+            // D1359: concurrent drainers can meet a SQLite busy/locked error under host load;
+            // the transaction rolled back whole, so running it again is the Rails retry.
+            let mut attempts = 0;
+            let n = loop {
+                let outcome = db
+                    .transaction(async |tx| {
+                        let got = claim(tx, "w-drain", &[qname.as_str()], per_tx).await;
+                        for (j, _) in &got {
+                            end_execution(tx, j, "ok", None, Some(0)).await;
+                            j.clone()
+                                .change()
+                                .status("succeeded".to_string())
+                                .finished_at(Some(now()))
+                                .locked_by(None::<String>)
+                                .locked_at(None::<NaiveDateTime>)
+                                .update(tx)
+                                .await?;
+                        }
+                        Ok::<_, loco_orm::Error>(got.len())
+                    })
+                    .await;
+                match outcome {
+                    Ok(n) => break n,
+                    Err(_) if attempts < 50 => {
+                        attempts += 1;
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
                     }
-                    Ok::<_, loco_orm::Error>(got.len())
-                })
-                .await
-                .unwrap();
+                    Err(e) => panic!("drain: {e:?}"),
+                }
+            };
             if n == 0 {
                 break;
             }

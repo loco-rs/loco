@@ -6,7 +6,7 @@
 use loco_orm::integrity::disable_referential_integrity;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::truncate::{truncate, truncate_tables};
+use loco_orm::integrity::{truncate, truncate_tables};
 use loco_orm::{Db, Error};
 
 #[model(table = "tr_subscribers")]

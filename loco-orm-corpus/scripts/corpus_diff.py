@@ -50,25 +50,38 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-# social 32: 32 threads each insert a like (and its notification); which user gets which id is the
-# scheduler's choice, the set of rows is not.
-SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+             # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
+             ("social", "32"): ["likes", "notifications"],
+             # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
+             ("social", "social.32"): ["likes", "notifications"],
              # PG: two concurrent backfills split the visits between them; ids follow the split.
              ("analytics", "A39"): ["goal_conversions"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
-RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+# D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
+# design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
+MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
+RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
+        "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
-        # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
-        # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
-        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
         "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
                    {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
                     # G38: which joint wallet wins the write skew is scheduling dependent.
                     "accounts": ["balance", "entries_count", "lock_version"]}),
+        # D1359: social 32-34/45 race N likers; which user takes which like/notification id is scheduling.
+        "social": ({"32", "33", "34", "45"}, {"likes": ["id", "user_id"], "notifications": ["id", "actor_id"],
+                                                     # 34: the mutual follow's two rows take ids by arrival.
+                                                     "follows": ["id", "follower_id", "followee_id"]}),
+        # D1360: commerce 21-23 race guest checkouts for scarce stock; which racers win, and how many
+        # sequence values the losers burn, decide the order/line item ids and numbers that follow.
+        "commerce": ({"21", "22", "23"}, {"orders": ["id", "number", "email", "idempotency_key"],
+                                          "line_items": ["id", "order_id"], "order_discounts": ["order_id"],
+                                          "stock_movements": ["order_id"]}),
         # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
         # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
         "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],

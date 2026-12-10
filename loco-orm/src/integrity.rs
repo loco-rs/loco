@@ -5,8 +5,9 @@
 //! `PRAGMA foreign_keys`): the typed DDL has no trigger switch.
 
 use crate::error::{Dialect, Error, Result};
-use crate::exec::{AsDbError, Executor, Primary};
+use crate::exec::{AsDbError, Primary};
 use crate::migrate::reflect::Reflect;
+use crate::model::Model;
 use crate::raw;
 
 fn quote(name: &str) -> String {
@@ -66,15 +67,14 @@ where
             raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
         }
     }
-    if !switched {
-        if let Err(e) = &outcome {
-            if matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
-                tracing::warn!(
-                    "WARNING: unable to disable referential integrity: the role is not a \
+    if !switched
+        && let Err(e) = &outcome
+        && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
+    {
+        tracing::warn!(
+            "WARNING: unable to disable referential integrity: the role is not a \
                      superuser. Foreign keys stay enforced inside the block."
-                );
-            }
-        }
+        );
     }
     outcome
 }
@@ -124,4 +124,48 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
             }
         }
     }
+}
+
+// ---- truncate / truncate_tables (D1457) ----
+
+/// Empty the table of `M` (Rails `connection.truncate(table)`).
+pub async fn truncate<M: Model, E: Primary>(db: &E) -> Result<()> {
+    truncate_tables(db, &[M::TABLE]).await
+}
+
+/// Empty every table in `tables` in one go (Rails `connection.truncate_tables(*names)`).
+/// Names come from `Model::TABLE`. An empty list does nothing.
+pub async fn truncate_tables<E: Primary>(db: &E, tables: &[&'static str]) -> Result<()> {
+    if tables.is_empty() {
+        return Ok(());
+    }
+    match db.dialect() {
+        Dialect::Postgres => {
+            let all: Vec<String> = tables.iter().map(|t| quote(t)).collect();
+            raw::execute(&format!("TRUNCATE TABLE {}", all.join(", ")))
+                .run(db)
+                .await?;
+        }
+        Dialect::Sqlite => {
+            for table in tables {
+                raw::execute(&format!("DELETE FROM {}", quote(table)))
+                    .run(db)
+                    .await?;
+                // `sqlite_sequence` exists only once an AUTOINCREMENT table has been made.
+                let has_sequence = raw::query::<(i64,)>(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_sequence'",
+                )
+                .first(db)
+                .await?
+                .is_some_and(|(n,)| n > 0);
+                if has_sequence {
+                    raw::execute("DELETE FROM sqlite_sequence WHERE name = $1")
+                        .bind(*table)
+                        .run(db)
+                        .await?;
+                }
+            }
+        }
+    }
+    Ok(())
 }

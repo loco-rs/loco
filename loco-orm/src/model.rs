@@ -5,12 +5,12 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
 
-use crate::ast::Node;
+use crate::ast::{BinOp, Node};
 use crate::driver::Row;
 pub use crate::error::Op;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
-use crate::expr::IntoCond;
+use crate::expr::{Cond, IntoCond};
 use crate::load::{LoadSet, Relation};
 use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
@@ -552,6 +552,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __default_loads() -> Self::DefaultLoads;
 
+    /// `L`, with the strict mark in front when the model is `#[model(strict_loading_by_default)]`
+    /// (Rails `self.strict_loading_by_default = true`, D1345): the loads of the rows a relation
+    /// preloads of this model.
+    #[doc(hidden)]
+    type ByDefault<L: LoadSet<Self>>: LoadSet<Self>;
+
+    /// [`Model::ByDefault`] of values.
+    #[doc(hidden)]
+    fn __by_default<L: LoadSet<Self>>(
+        values: L::Values,
+    ) -> <Self::ByDefault<L> as LoadSet<Self>>::Values;
+
     /// The changeset of this model: one setter per column (SPEC §6.3).
     type Changes<T>: From<Changes<Self, T>>;
 
@@ -569,6 +581,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
+    /// [`DynColumn`].
+    #[must_use]
+    fn column_named(name: &str) -> Option<DynColumn<Self>> {
+        DynColumn::named(name)
+    }
 
     /// The names of the encrypted columns (Rails `encrypted_attributes`).
     #[must_use]
@@ -595,6 +614,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn query() -> Query<Self, Self, Self::DefaultLoads> {
         Query::new().with_loads(Self::__default_loads())
+    }
+
+    /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
+    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts, db)`.
+    /// `Post::comments.filter(..)` counts a subset. The same count `with_count` loads, for rows
+    /// that were read without it.
+    fn count_for<'a, A, I, E>(
+        relation: A,
+        parents: &'a [Self],
+        db: &'a E,
+    ) -> impl std::future::Future<Output = Result<Vec<i64>>> + Send + 'a
+    where
+        A: crate::load::CountArg<Self, I> + 'a,
+        E: Executor,
+    {
+        let count = relation.into_count();
+        async move { crate::load::Load::load(&count, parents, db).await }
     }
 
     /// A query over every row without the default scope (Rails `unscoped`, D109).
@@ -1085,7 +1121,7 @@ impl Error {
 pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
-// TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
+// A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -1143,12 +1179,20 @@ pub trait Keyed: Ordered {
                     unique.push(key.clone());
                 }
             }
-            let mut ast = Query::<Self>::new().into_ast();
-            ast.and_filter(keys_filter::<Self>(&unique));
-            let rows = crate::query::fetch_models::<Self, E>(ast, db).await?;
+            // A composite key binds one value per column, so a long list is sent in chunks that
+            // keep each statement under the driver's variable limit (D1711).
+            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
+                unique.len()
+            } else {
+                crate::load::chunk_of(Self::KEY_COLUMNS.len())
+            };
             let mut by_key = std::collections::HashMap::new();
-            for row in rows {
-                by_key.insert(row.key(), row);
+            for chunk in unique.chunks(per_statement) {
+                let mut ast = Query::<Self>::new().into_ast();
+                ast.and_filter(keys_filter::<Self>(chunk));
+                for row in crate::query::fetch_models::<Self, E>(ast, db).await? {
+                    by_key.insert(row.key(), row);
+                }
             }
             let mut out = Vec::with_capacity(keys.len());
             for key in &keys {
@@ -1347,7 +1391,7 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
 }
 
 /// A key as `#[column(normalize = ..)]` / `char = N` write it, so a finder compares with what is
-/// stored (Rails normalizes the value of a finder, D788).
+/// stored (Rails normalizes the value of a finder, D1965).
 pub(crate) fn normalize_key_bind<M: Keyed>(bind: Bind) -> Bind {
     match bind {
         Bind::Row(items) => Bind::Row(
@@ -1489,6 +1533,15 @@ pub trait Required<M>: crate::exec::sealed::Sealed {
 
 impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
 
+impl<M: FoundRow> crate::exec::sealed::Sealed for Option<M> {}
+
+/// `finder(..).await?.required()?` reads the same: an `Option` that is `None` is `NotFound`.
+impl<M: FoundRow> Required<M> for Option<M> {
+    fn required(self) -> Result<M> {
+        self.ok_or(Error::not_found(M::MODEL))
+    }
+}
+
 impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
         self?.ok_or(Error::not_found(M::MODEL))
@@ -1583,22 +1636,23 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record. Takes the record by value: `update` returns the
-    /// new one, so read any field you still need from the old record first (or `clone()` it).
-    fn change(self) -> Self::Changes<OneRow>
+    /// Start a changeset for this record. Borrows the record (the changeset keeps its own
+    /// copy as the baseline), so `product.change().stock(product.stock - n)` reads the old
+    /// value in the same expression; `update` returns the new record.
+    fn change(&self) -> Self::Changes<OneRow>
     where
         Self: Writable,
     {
-        Changes::for_record(self).into()
+        Changes::for_record(self.clone()).into()
     }
 
-    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
-    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// Delete this row. Borrows the record, so its `id` is still readable afterwards.
+    fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_record::<Self, E>(&self, db).await }
+        async move { crate::write::delete_record::<Self, E>(self, db).await }
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
@@ -1758,15 +1812,11 @@ pub trait Record: Keyed {
     }
 
     /// A query over the rows a relation reaches from this record.
-    fn related<R>(&self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = Self>,
     {
-        use crate::load::Cardinality;
-        R::Card::rows(match R::source_key(self) {
-            Some(key) => crate::query::related_query_of::<R>(self, &key),
-            None => Query::<R::Target>::new().none(),
-        })
+        related_of(self, relation, false)
     }
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
@@ -1775,7 +1825,7 @@ pub trait Record: Keyed {
     fn related_through<R>(
         &self,
         relation: R,
-    ) -> Query<R::Target, R::Scope, <R::Target as Model>::DefaultLoads>
+    ) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
     where
         R: crate::load::ThroughScope<Source = Self, Card = crate::load::Many>,
     {
@@ -1784,19 +1834,86 @@ pub trait Record: Keyed {
 
     /// [`Record::related`] without the target's default scope (Rails `Target.unscoped { record.assoc }`):
     /// the single-table-inheritance `type IN (..)` and the soft-delete term stay.
-    fn related_unscoped<R>(
-        &self,
-        _relation: R,
-    ) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related_unscoped<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = Self>,
     {
-        use crate::load::Cardinality;
-        R::Card::rows(match R::source_key(self) {
-            Some(key) => crate::query::related_query_of::<R>(self, &key).unscoped_default(),
-            None => Query::<R::Target>::new().none(),
-        })
+        related_unscoped_of(self, relation, false)
     }
+
+    /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
+    /// loaded form of the model carrying the mark, whose `related(..)`, `related_unscoped(..)` and
+    /// `related_through(..)` fail with [`Error::StrictLoading`]. What was loaded with `with(..)`
+    /// is read through its accessors as before.
+    fn strict_loading(self) -> Self::Loaded<(crate::load::StrictMark, ())> {
+        Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
+    }
+
+    /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
+    /// the loaded form answers for the mark it carries.
+    fn is_strict_loading(&self) -> bool {
+        false
+    }
+}
+
+/// [`Record::related`], refusing to run when `strict` (a strict-loading record, D1326).
+#[doc(hidden)]
+pub fn related_of<M, R>(
+    model: &M,
+    _relation: R,
+    strict: bool,
+) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+where
+    M: Model,
+    R: Relation<Source = M>,
+{
+    use crate::load::Cardinality;
+    let query = match R::source_key(model) {
+        Some(key) => crate::query::related_query_of::<R>(model, &key),
+        None => Query::<R::Target>::new().none(),
+    };
+    R::Card::rows_in::<R>(if strict {
+        query.strict_violation(M::NAME, R::NAME)
+    } else {
+        query
+    })
+}
+
+/// [`Record::related_unscoped`], refusing to run when `strict`.
+#[doc(hidden)]
+pub fn related_unscoped_of<M, R>(
+    model: &M,
+    _relation: R,
+    strict: bool,
+) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+where
+    M: Model,
+    R: Relation<Source = M>,
+{
+    use crate::load::Cardinality;
+    let query = match R::source_key(model) {
+        Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
+        None => Query::<R::Target>::new().none(),
+    };
+    R::Card::rows_in::<R>(if strict {
+        query.strict_violation(M::NAME, R::NAME)
+    } else {
+        query
+    })
+}
+
+/// [`Record::related_through`], refusing to run when `strict`.
+#[doc(hidden)]
+pub fn related_through_of<M, R>(
+    model: &M,
+    relation: R,
+    strict: bool,
+) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
+where
+    M: Model,
+    R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
+{
+    related_of(model, relation, strict).rescope()
 }
 
 impl<M: Keyed> Record for M {}
@@ -2018,4 +2135,87 @@ where
         joinable,
     )
     .await
+}
+
+// ---- A column looked up by name at run time (D981) ----
+//
+// Rails `find_by("name" => ..)`: the one string-keyed door into the typed query API. An encrypted
+// column is compared with every form the value may be stored in (current scheme, previous schemes,
+// clear text), as Rails' `ExtendedDeterministicQueries`.
+
+/// One column of `M`, found by its name.
+pub struct DynColumn<M: Model> {
+    info: &'static ColumnInfo,
+    _model: std::marker::PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for DynColumn<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M: Model> Copy for DynColumn<M> {}
+
+impl<M: Model> std::fmt::Debug for DynColumn<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "DynColumn({}.{})", M::TABLE, self.info.name)
+    }
+}
+
+impl<M: Model> DynColumn<M> {
+    /// The column named `name` (its database name or its field name), or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        M::COLUMNS
+            .iter()
+            .find(|c| c.name == name || c.field == name)
+            .map(|info| Self {
+                info,
+                _model: std::marker::PhantomData,
+            })
+    }
+
+    /// The column's database name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.info.name
+    }
+
+    /// What is known about the column.
+    #[must_use]
+    pub fn info(&self) -> &'static ColumnInfo {
+        self.info
+    }
+
+    /// `column = value` for a text value, as `find_by("name" => "Dune")` writes it.
+    #[must_use]
+    pub fn eq_text(self, value: &str) -> Cond<M> {
+        self.eq(value.to_owned())
+    }
+
+    /// `column = value`. On an encrypted column `value` is the plaintext and the condition matches
+    /// every stored form of it.
+    #[must_use]
+    pub fn eq<V: SqlType>(self, value: V) -> Cond<M> {
+        let column = Node::column(M::TABLE, self.info.name);
+        let bind = value.to_bind();
+        if let (Some(encrypted), Bind::Text(plain)) = (self.info.encryption, &bind) {
+            let mut forms = (encrypted.stored_forms)(plain);
+            return match forms.len() {
+                0 => Cond::never(),
+                1 => Cond::from_node(
+                    column.binary(BinOp::Eq, Node::Bind(Bind::Text(forms.remove(0)))),
+                ),
+                _ => Cond::from_node(Node::In {
+                    expr: Box::new(column),
+                    list: forms
+                        .into_iter()
+                        .map(|t| Node::Bind(Bind::Text(t)))
+                        .collect(),
+                    negated: false,
+                }),
+            };
+        }
+        Cond::from_node(column.binary(BinOp::Eq, Node::Bind(bind)))
+    }
 }

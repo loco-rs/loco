@@ -28,6 +28,12 @@ pub enum PgKind {
     DateRange,
     TsRange,
     TstzRange,
+    Int4Multirange,
+    Int8Multirange,
+    NumMultirange,
+    DateMultirange,
+    TsMultirange,
+    TstzMultirange,
     Hstore,
     HstoreArray,
     Ltree,
@@ -72,6 +78,12 @@ impl PgKind {
             Self::DateRange => "daterange",
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
+            Self::Int4Multirange => "int4multirange",
+            Self::Int8Multirange => "int8multirange",
+            Self::NumMultirange => "nummultirange",
+            Self::DateMultirange => "datemultirange",
+            Self::TsMultirange => "tsmultirange",
+            Self::TstzMultirange => "tstzmultirange",
             Self::Hstore => "hstore",
             Self::HstoreArray => "hstore[]",
             Self::IntervalArray => "interval[]",
@@ -112,6 +124,13 @@ impl PgKind {
                 Self::Inet => "inet[]",
                 Self::Cidr => "cidr[]",
                 Self::MacAddr => "macaddr[]",
+                Self::Xml => "xml[]",
+                Self::Int4Range => "int4range[]",
+                Self::Int8Range => "int8range[]",
+                Self::NumRange => "numrange[]",
+                Self::DateRange => "daterange[]",
+                Self::TsRange => "tsrange[]",
+                Self::TstzRange => "tstzrange[]",
                 _ => "text[]",
             },
         }
@@ -129,6 +148,12 @@ impl PgKind {
             | Self::DateRange
             | Self::TsRange
             | Self::TstzRange => "range columns",
+            Self::Int4Multirange
+            | Self::Int8Multirange
+            | Self::NumMultirange
+            | Self::DateMultirange
+            | Self::TsMultirange
+            | Self::TstzMultirange => "multirange columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
             Self::Tsvector => "tsvector columns",
@@ -188,10 +213,7 @@ fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
     Bind::Pg(kind, Held::by_text(text, value))
 }
 
-fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
-where
-    T: Clone,
-{
+fn typed<T: 'static + Clone>(bind: &Bind, want: PgKind) -> Option<T> {
     match bind {
         Bind::Pg(kind, held) if *kind == want => held.get::<T>().cloned(),
         _ => None,
@@ -318,11 +340,11 @@ fn read_array<T: PgElem>(bytes: &[u8], index: usize) -> Result<Vec<T>> {
 }
 
 /// `{"a","b"}`: an array literal of the elements' text, quoted.
-fn array_text(items: impl IntoIterator<Item = String>) -> String {
+fn array_text(items: impl IntoIterator<Item = String>, delimiter: char) -> String {
     let mut out = String::from("{");
     for (i, item) in items.into_iter().enumerate() {
         if i > 0 {
-            out.push(',');
+            out.push(delimiter);
         }
         out.push('"');
         for c in item.chars() {
@@ -343,12 +365,12 @@ macro_rules! pg_array {
         impl SqlType for Vec<$t> {
             const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&$kind));
             fn to_bind(&self) -> Bind {
-                // `box[]` separates its elements with `;`, the others with `,`; quoting each
-                // element and joining with `,` is read by both because the quotes delimit.
+                // `box[]` separates its elements with `;`, every other array type with `,`.
+                let delimiter = if matches!($kind, PgKind::Box) { ';' } else { ',' };
                 let text = array_text(self.iter().map(|v| match v.to_bind() {
                     Bind::Pg(_, held) => held.message().to_owned(),
                     _ => String::new(),
-                }));
+                }), delimiter);
                 Bind::Pg(
                     PgKind::Array(&$kind),
                     Held::new(text, self.clone()),
@@ -957,7 +979,7 @@ pg_type!(
 
 /// An `hstore`: text keys, each with a text value or `NULL`. The `hstore` extension must be
 /// enabled (`enable_extension`).
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Hstore(pub BTreeMap<String, Option<String>>);
 
 impl Hstore {
@@ -1012,12 +1034,14 @@ impl Hstore {
     }
 }
 
-impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Hstore {
+/// Keys and values are stringified, as Rails' hstore type casts a hash on assignment
+/// (`Hstore.new(tags: {"bool" => true, "number" => 5})` reads back `{"bool" => "true", "number" => "5"}`).
+impl<K: ToString, V: ToString> FromIterator<(K, V)> for Hstore {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(pairs: I) -> Self {
         Self(
             pairs
                 .into_iter()
-                .map(|(k, v)| (k.into(), Some(v.into())))
+                .map(|(k, v)| (k.to_string(), Some(v.to_string())))
                 .collect(),
         )
     }
@@ -1242,15 +1266,117 @@ pg_type!(
 
 /// A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
 /// `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery`, which build
-/// one in the database; reading a `tsquery` column back is not supported.
+/// one in the database; a `tsquery` column reads back as the server's text form.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct TsQuery(pub String);
 
+impl TsQuery {
+    /// A query from its text form.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text form.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for TsQuery {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+/// How tightly an operator binds: `!` over `<->` over `&` over `|`.
+fn ts_priority(op: u8) -> u8 {
+    match op {
+        1 => 4,
+        4 => 3,
+        2 => 2,
+        _ => 1,
+    }
+}
+
+/// One node of a decoded `tsquery`: its text and the operator at its root (0 for a word).
+fn read_tsquery_node(cur: &mut Cur<'_>) -> Result<(String, u8)> {
+    match cur.u8()? {
+        1 => {
+            let weight = cur.u8()?;
+            let prefix = cur.u8()?;
+            let mut word = Vec::new();
+            loop {
+                match cur.u8()? {
+                    0 => break,
+                    b => word.push(b),
+                }
+            }
+            let word = String::from_utf8(word).map_err(|_| bad(cur.index, cur.what))?;
+            let mut out = format!("'{}'", word.replace('\\', "\\\\").replace('\'', "''"));
+            if weight != 0 || prefix != 0 {
+                out.push(':');
+                if prefix != 0 {
+                    out.push('*');
+                }
+                for (bit, letter) in [(8u8, 'A'), (4, 'B'), (2, 'C'), (1, 'D')] {
+                    if weight & bit != 0 {
+                        out.push(letter);
+                    }
+                }
+            }
+            Ok((out, 0))
+        }
+        2 => {
+            let op = cur.u8()?;
+            if op == 1 {
+                let (inner, inner_op) = read_tsquery_node(cur)?;
+                let inner = if inner_op == 0 {
+                    inner
+                } else {
+                    format!("( {inner} )")
+                };
+                return Ok((format!("!{inner}"), 1));
+            }
+            let distance = if op == 4 { cur.u16()? } else { 0 };
+            // Stored as operator, right operand, left operand.
+            let (right, right_op) = read_tsquery_node(cur)?;
+            let (left, left_op) = read_tsquery_node(cur)?;
+            let wrap = |text: String, child: u8| {
+                if child != 0 && ts_priority(child) < ts_priority(op) {
+                    format!("( {text} )")
+                } else {
+                    text
+                }
+            };
+            let symbol = match op {
+                2 => "&".to_owned(),
+                3 => "|".to_owned(),
+                4 if distance == 1 => "<->".to_owned(),
+                4 => format!("<{distance}>"),
+                _ => return Err(bad(cur.index, cur.what)),
+            };
+            Ok((
+                format!("{} {symbol} {}", wrap(left, left_op), wrap(right, right_op)),
+                op,
+            ))
+        }
+        _ => Err(bad(cur.index, cur.what)),
+    }
+}
+
+/// Decode the binary form: an int32 item count, then the items in prefix order.
+fn read_tsquery(cur: &mut Cur<'_>) -> Result<TsQuery> {
+    let count = cur.i32()?;
+    if count == 0 {
+        return Ok(TsQuery(String::new()));
+    }
+    let (text, _) = read_tsquery_node(cur)?;
+    Ok(TsQuery(text))
+}
+
 pg_type!(TsQuery, PgKind::Tsquery, "tsquery", |v| v.0.clone(), |c| {
-    Err::<TsQuery, _>(bad(
-        c.index,
-        "tsquery (not readable; use it in a condition)",
-    ))
+    read_tsquery(&mut c)
 });
 
 // ----- bit strings -----------------------------------------------------------------------
@@ -1740,10 +1866,14 @@ impl<T> From<RangeFull> for PgRange<T> {
 pub trait RangeBound: Clone + Send + Sync + 'static {
     /// The range type over this element.
     const RANGE: PgKind;
+    /// The multirange type over this element.
+    const MULTI: PgKind;
     /// The bound as PostgreSQL text.
     fn text(&self) -> String;
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
+    /// A bound from its text form (D712), as [`PgRange`]'s `FromStr` reads it.
+    fn parse_bound(text: &str) -> Option<Self>;
 }
 
 fn fixed<const N: usize>(bytes: &[u8], index: usize, what: &str) -> Result<[u8; N]> {
@@ -1752,24 +1882,33 @@ fn fixed<const N: usize>(bytes: &[u8], index: usize, what: &str) -> Result<[u8; 
 
 impl RangeBound for i32 {
     const RANGE: PgKind = PgKind::Int4Range;
+    const MULTI: PgKind = PgKind::Int4Multirange;
     fn text(&self) -> String {
         self.to_string()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "int4range")?))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
 }
 impl RangeBound for i64 {
     const RANGE: PgKind = PgKind::Int8Range;
+    const MULTI: PgKind = PgKind::Int8Multirange;
     fn text(&self) -> String {
         self.to_string()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "int8range")?))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
 }
 impl RangeBound for Date {
     const RANGE: PgKind = PgKind::DateRange;
+    const MULTI: PgKind = PgKind::DateMultirange;
     fn text(&self) -> String {
         date_text(self)
     }
@@ -1777,9 +1916,13 @@ impl RangeBound for Date {
         pg_date(i32::from_be_bytes(fixed(bytes, index, "daterange")?))
             .ok_or_else(|| bad(index, "daterange"))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        Date::parse_from_str(text, "%Y-%m-%d").ok()
+    }
 }
 impl RangeBound for NaiveDateTime {
     const RANGE: PgKind = PgKind::TsRange;
+    const MULTI: PgKind = PgKind::TsMultirange;
     fn text(&self) -> String {
         naive_text(self)
     }
@@ -1787,9 +1930,13 @@ impl RangeBound for NaiveDateTime {
         pg_naive(i64::from_be_bytes(fixed(bytes, index, "tsrange")?))
             .ok_or_else(|| bad(index, "tsrange"))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_naive(text)
+    }
 }
 impl RangeBound for Timestamp {
     const RANGE: PgKind = PgKind::TstzRange;
+    const MULTI: PgKind = PgKind::TstzMultirange;
     fn text(&self) -> String {
         tz_text(self)
     }
@@ -1797,14 +1944,248 @@ impl RangeBound for Timestamp {
         pg_tz(i64::from_be_bytes(fixed(bytes, index, "tstzrange")?))
             .ok_or_else(|| bad(index, "tstzrange"))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_tz(text).map(|t| t.with_timezone(&chrono::Utc))
+    }
 }
+/// A `tstzrange` over offset-carrying instants (D712). PostgreSQL stores the instant, not the
+/// offset: it writes as UTC and reads back at offset zero, equal to the value written.
+impl RangeBound for chrono::DateTime<chrono::FixedOffset> {
+    const RANGE: PgKind = PgKind::TstzRange;
+    const MULTI: PgKind = PgKind::TstzMultirange;
+    fn text(&self) -> String {
+        tz_text(&self.with_timezone(&chrono::Utc))
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        <Timestamp as RangeBound>::read(bytes, index).map(|t| t.fixed_offset())
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_tz(text)
+    }
+}
+/// A range whose bounds may be `infinity` or `-infinity`: `PgRange<Infinitable<Timestamp>>` is a
+/// `tstzrange`, and likewise for `Date` and `NaiveDateTime` (D1614). `PgRange<Timestamp>` holds
+/// finite bounds only; reading an infinite bound into it is a decode error.
+macro_rules! infinitable_bound {
+    ($t:ty, $range:expr, $multi:expr, $what:literal, $text:ident, $int:ty, $width:literal, $min:expr, $max:expr, $conv:ident) => {
+        impl RangeBound for Infinitable<$t> {
+            const RANGE: PgKind = $range;
+            const MULTI: PgKind = $multi;
+            fn text(&self) -> String {
+                match self {
+                    Infinitable::NegInfinity => "-infinity".to_owned(),
+                    Infinitable::Infinity => "infinity".to_owned(),
+                    Infinitable::Finite(x) => $text(x),
+                }
+            }
+            fn parse_bound(text: &str) -> Option<Self> {
+                match text.to_ascii_lowercase().as_str() {
+                    "-infinity" => Some(Infinitable::NegInfinity),
+                    "infinity" | "+infinity" => Some(Infinitable::Infinity),
+                    _ => <$t as RangeBound>::parse_bound(text).map(Infinitable::Finite),
+                }
+            }
+            fn read(bytes: &[u8], index: usize) -> Result<Self> {
+                let n = <$int>::from_be_bytes(fixed::<$width>(bytes, index, $what)?);
+                if n == $min {
+                    Ok(Infinitable::NegInfinity)
+                } else if n == $max {
+                    Ok(Infinitable::Infinity)
+                } else {
+                    $conv(n)
+                        .map(Infinitable::Finite)
+                        .ok_or_else(|| bad(index, $what))
+                }
+            }
+        }
+    };
+}
+infinitable_bound!(
+    Date,
+    PgKind::DateRange,
+    PgKind::DateMultirange,
+    "daterange",
+    date_text,
+    i32,
+    4,
+    i32::MIN,
+    i32::MAX,
+    pg_date
+);
+infinitable_bound!(
+    NaiveDateTime,
+    PgKind::TsRange,
+    PgKind::TsMultirange,
+    "tsrange",
+    naive_text,
+    i64,
+    8,
+    i64::MIN,
+    i64::MAX,
+    pg_naive
+);
+infinitable_bound!(
+    Timestamp,
+    PgKind::TstzRange,
+    PgKind::TstzMultirange,
+    "tstzrange",
+    tz_text,
+    i64,
+    8,
+    i64::MIN,
+    i64::MAX,
+    pg_tz
+);
 impl RangeBound for Decimal {
     const RANGE: PgKind = PgKind::NumRange;
+    const MULTI: PgKind = PgKind::NumMultirange;
     fn text(&self) -> String {
         self.to_string()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         numeric(bytes, index)
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
+}
+
+/// `PgRange<Infinitable<Decimal>>` is a `numrange` whose bounds may be `-infinity`/`infinity`
+/// (PostgreSQL 14+ `numeric` infinities; D715). A NaN bound is still a decode error.
+impl RangeBound for Infinitable<Decimal> {
+    const RANGE: PgKind = PgKind::NumRange;
+    const MULTI: PgKind = PgKind::NumMultirange;
+    fn text(&self) -> String {
+        match self {
+            Infinitable::NegInfinity => "-infinity".to_owned(),
+            Infinitable::Infinity => "infinity".to_owned(),
+            Infinitable::Finite(x) => x.to_string(),
+        }
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        match text.to_ascii_lowercase().as_str() {
+            "-infinity" => Some(Infinitable::NegInfinity),
+            "infinity" | "+infinity" => Some(Infinitable::Infinity),
+            _ => <Decimal as RangeBound>::parse_bound(text).map(Infinitable::Finite),
+        }
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        match bytes.get(4..6).map(|b| u16::from_be_bytes([b[0], b[1]])) {
+            Some(0xD000) => Ok(Infinitable::Infinity),
+            Some(0xF000) => Ok(Infinitable::NegInfinity),
+            _ => numeric(bytes, index).map(Infinitable::Finite),
+        }
+    }
+}
+
+// ----- ranges over a user-defined subtype -------------------------------------------------
+
+/// A subtype a user-defined range can be over (`float8`, `text`).
+pub trait RangeSubtype: crate::types::SqlType {
+    /// The bound as PostgreSQL text.
+    fn bound_text(&self) -> String;
+    /// A bound from its binary form.
+    ///
+    /// # Errors
+    /// A decode error when the bytes are not a value of the subtype.
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
+    /// A bound from its text (range `FromStr`); `None` when the text is not a value.
+    fn parse_text(_text: &str) -> Option<Self> {
+        None
+    }
+}
+
+impl RangeSubtype for f64 {
+    fn parse_text(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
+    fn bound_text(&self) -> String {
+        self.to_string()
+    }
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
+        Ok(Self::from_be_bytes(fixed(bytes, index, "float8 range")?))
+    }
+}
+
+impl RangeSubtype for String {
+    fn parse_text(text: &str) -> Option<Self> {
+        Some(text.to_owned())
+    }
+    fn bound_text(&self) -> String {
+        self.clone()
+    }
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
+        std::str::from_utf8(bytes)
+            .map(str::to_owned)
+            .map_err(|e| Error::decode(index, e.to_string()))
+    }
+}
+
+/// A user-defined range type (`CREATE TYPE floatrange AS RANGE (subtype = float8)`), Rails'
+/// `test_custom_range_values`. `PgRange<CustomRange<R>>` is a column of it; a bound is the
+/// subtype value `.0`.
+pub trait CustomRangeType: Send + Sync + 'static {
+    /// The range type's name as the database knows it.
+    const NAME: &'static str;
+    /// Its multirange type's name (PostgreSQL names it `<name>_multirange` unless told).
+    const MULTI_NAME: &'static str;
+    /// The element type.
+    type Subtype: RangeSubtype;
+}
+
+/// A bound of the user-defined range type `R`.
+pub struct CustomRange<R: CustomRangeType>(pub R::Subtype);
+
+impl<R: CustomRangeType> Clone for CustomRange<R> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<R: CustomRangeType> fmt::Debug for CustomRange<R>
+where
+    R::Subtype: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("CustomRange").field(&self.0).finish()
+    }
+}
+
+impl<R: CustomRangeType> PartialEq for CustomRange<R>
+where
+    R::Subtype: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<R: CustomRangeType> RangeBound for CustomRange<R> {
+    const RANGE: PgKind = PgKind::Composite(R::NAME);
+    const MULTI: PgKind = PgKind::Composite(R::MULTI_NAME);
+    fn text(&self) -> String {
+        self.0.bound_text()
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        R::Subtype::read_bound(bytes, index).map(Self)
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        R::Subtype::parse_text(text).map(Self)
+    }
+}
+
+/// A bound of a user-defined range is a value of its subtype: that lets `RangeOps` compare a
+/// column of the range with one (`contains_value`, `lower_bound`).
+impl<R: CustomRangeType> crate::types::SqlType for CustomRange<R> {
+    const LOGICAL: LogicalType = <R::Subtype as crate::types::SqlType>::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        self.0.to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(<R::Subtype as crate::types::SqlType>::decode(row, index)?.map(Self))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        <R::Subtype as crate::types::SqlType>::from_bind(bind).map(Self)
     }
 }
 
@@ -1892,20 +2273,164 @@ fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
     out
 }
 
-impl<T: RangeBound> SqlType for PgRange<T> {
-    const LOGICAL: LogicalType = LogicalType::Pg(T::RANGE);
-    fn to_bind(&self) -> Bind {
-        bind(T::RANGE, range_text(self), self.clone())
-    }
-    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        let Some(bytes) = raw(row, index)? else {
-            return Ok(None);
+fn parse_naive(text: &str) -> Option<NaiveDateTime> {
+    [
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M",
+    ]
+    .iter()
+    .find_map(|f| NaiveDateTime::parse_from_str(text, f).ok())
+}
+
+/// An instant with an offset (`2010-01-01 14:30:00+05`); no offset means UTC.
+fn parse_tz(text: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    [
+        "%Y-%m-%d %H:%M:%S%.f%#z",
+        "%Y-%m-%dT%H:%M:%S%.f%#z",
+        "%Y-%m-%d %H:%M%#z",
+    ]
+    .iter()
+    .find_map(|f| chrono::DateTime::parse_from_str(text, f).ok())
+    .or_else(|| parse_naive(text).map(|n| n.and_utc().fixed_offset()))
+}
+
+/// The two bounds of range text as written (`1,10`, `"a,b",c`): `None` for an omitted bound.
+/// A bound may be double-quoted (`""` is a quote), and `\` escapes the next character.
+fn split_bounds(body: &str) -> Option<(Option<String>, Option<String>)> {
+    let mut parts: Vec<Option<String>> = Vec::new();
+    let (mut cur, mut quoted, mut open) = (String::new(), false, false);
+    let mut chars = body.chars().peekable();
+    let mut finish = |cur: &mut String, quoted: &mut bool| {
+        let text = if *quoted {
+            cur.clone()
+        } else {
+            cur.trim().to_owned()
         };
-        let mut c = Cur::new(&bytes, index, "range");
+        parts.push((*quoted || !text.is_empty()).then_some(text));
+        cur.clear();
+        *quoted = false;
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => cur.push(chars.next()?),
+            '"' if open && chars.peek() == Some(&'"') => {
+                cur.push('"');
+                chars.next();
+            }
+            '"' => {
+                open = !open;
+                quoted = true;
+            }
+            ',' if !open => finish(&mut cur, &mut quoted),
+            c => cur.push(c),
+        }
+    }
+    if open {
+        return None;
+    }
+    finish(&mut cur, &mut quoted);
+    let upper = parts.pop()?;
+    let lower = parts.pop()?;
+    parts.is_empty().then_some((lower, upper))
+}
+
+impl<T: RangeBound> std::str::FromStr for PgRange<T> {
+    type Err = ParseError;
+
+    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`; an empty string is the empty range
+    /// (Rails `""` casts to no range). Quoted bounds follow PostgreSQL (`["a,b","c")`).
+    ///
+    /// # Errors
+    /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
+    /// for the same reason: a range starts at a value it contains).
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let text = s.trim();
+        if text.is_empty() || text.eq_ignore_ascii_case("empty") {
+            return Ok(Self::Empty);
+        }
+        let bad = || refused("range", s);
+        let (open, rest) = text.split_at_checked(1).ok_or_else(bad)?;
+        let tail = rest.chars().last().map_or(0, char::len_utf8);
+        let (body, close) = rest.split_at(rest.len() - tail);
+        if !matches!(open, "[" | "(") || !matches!(close, "]" | ")") {
+            return Err(bad());
+        }
+        let (lower, upper) = split_bounds(body).ok_or_else(bad)?;
+        let bound =
+            |v: Option<String>, closed: bool| -> std::result::Result<Bound<T>, ParseError> {
+                match v {
+                    None => Ok(Bound::Unbounded),
+                    Some(v) => {
+                        let v = T::parse_bound(&v).ok_or_else(bad)?;
+                        Ok(if closed {
+                            Bound::Included(v)
+                        } else {
+                            Bound::Excluded(v)
+                        })
+                    }
+                }
+            };
+        if open == "(" && lower.is_some() {
+            return Err(refused("range with an excluded lower bound", s));
+        }
+        Ok(Self::Bounded {
+            lower: bound(lower, true)?,
+            upper: bound(upper, close == "]")?,
+        })
+    }
+}
+
+impl<T: RangeBound> TryFrom<&str> for PgRange<T> {
+    type Error = ParseError;
+    fn try_from(s: &str) -> std::result::Result<Self, ParseError> {
+        s.parse()
+    }
+}
+
+/// PostgreSQL's own text for the range: `[1,10)`, `empty`; a bound is quoted only when it has to be.
+impl<T: RangeBound> fmt::Display for PgRange<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self::Bounded { lower, upper } = self else {
+            return f.write_str("empty");
+        };
+        let bound = |v: &T| {
+            let text = v.text();
+            if !text.is_empty() && !text.contains(|c: char| " ,()[]\"\\".contains(c)) {
+                text
+            } else {
+                let mut q = String::new();
+                quoted(&mut q, &text);
+                q
+            }
+        };
+        f.write_str(if matches!(lower, Bound::Included(_)) {
+            "["
+        } else {
+            "("
+        })?;
+        if let Bound::Included(v) | Bound::Excluded(v) = lower {
+            f.write_str(&bound(v))?;
+        }
+        f.write_str(",")?;
+        if let Bound::Included(v) | Bound::Excluded(v) = upper {
+            f.write_str(&bound(v))?;
+        }
+        f.write_str(if matches!(upper, Bound::Included(_)) {
+            "]"
+        } else {
+            ")"
+        })
+    }
+}
+
+impl<T: RangeBound> PgElem for PgRange<T> {
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        let mut c = Cur::new(bytes, index, "range");
         let flags = c.u8()?;
         if flags & 0x01 != 0 {
             c.done()?;
-            return Ok(Some(Self::Empty));
+            return Ok(Self::Empty);
         }
         let mut side = |present: bool, inclusive: bool, infinite: bool| -> Result<Bound<T>> {
             if infinite || !present {
@@ -1922,10 +2447,143 @@ impl<T: RangeBound> SqlType for PgRange<T> {
         let lower = side(true, flags & 0x02 != 0, flags & 0x08 != 0)?;
         let upper = side(true, flags & 0x04 != 0, flags & 0x10 != 0)?;
         c.done()?;
-        Ok(Some(Self::Bounded { lower, upper }))
+        Ok(Self::Bounded { lower, upper })
+    }
+}
+
+impl<T: RangeBound> SqlType for PgRange<T> {
+    const LOGICAL: LogicalType = LogicalType::Pg(T::RANGE);
+    fn to_bind(&self) -> Bind {
+        bind(T::RANGE, range_text(self), self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(<Self as PgElem>::read(&bytes, index)?))
     }
     fn from_bind(b: &Bind) -> Option<Self> {
         typed(b, T::RANGE)
+    }
+}
+
+// ----- multiranges -----------------------------------------------------------------------
+
+/// A PostgreSQL multirange of `T`: an ordered set of disjoint ranges (`int4multirange` is
+/// `PgMultirange<i32>`, and so on for `i64`, [`Decimal`], [`Date`], `NaiveDateTime`, [`Timestamp`]).
+///
+/// The server normalises on write (sorts, merges overlapping and adjacent members, drops
+/// empty ones), so a multirange reads back normalised.
+///
+/// sqlx cannot describe a multirange type (D1611), so loco-orm never lets the driver see one: a
+/// bind goes out as text under `CAST(CAST($n AS text) AS int4multirange)`, and a selected
+/// multirange is read as `ARRAY(SELECT unnest(x))`, an array of ranges.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct PgMultirange<T>(pub Vec<PgRange<T>>);
+
+impl<T> PgMultirange<T> {
+    /// A multirange from its member ranges.
+    #[must_use]
+    pub const fn new(ranges: Vec<PgRange<T>>) -> Self {
+        Self(ranges)
+    }
+    /// The member ranges.
+    #[must_use]
+    pub fn ranges(&self) -> &[PgRange<T>] {
+        &self.0
+    }
+    /// Whether there are no member ranges.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl<T, R: Into<PgRange<T>>> FromIterator<R> for PgMultirange<T> {
+    fn from_iter<I: IntoIterator<Item = R>>(iter: I) -> Self {
+        Self(iter.into_iter().map(Into::into).collect())
+    }
+}
+
+fn multirange_text<T: RangeBound>(m: &PgMultirange<T>) -> String {
+    let mut out = String::from("{");
+    for (i, r) in m.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&range_text(r));
+    }
+    out.push('}');
+    out
+}
+
+impl<T: RangeBound> SqlType for PgMultirange<T> {
+    const LOGICAL: LogicalType = LogicalType::Pg(T::MULTI);
+    fn to_bind(&self) -> Bind {
+        bind(T::MULTI, multirange_text(self), self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(Self(read_array::<PgRange<T>>(&bytes, index)?)))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed(b, T::MULTI)
+    }
+}
+
+/// `Vec<PgRange<T>>` is a range-array column (`int4range[]`, `tstzrange[]`).
+impl<T: RangeBound> SqlType for Vec<PgRange<T>> {
+    const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&T::RANGE));
+    fn to_bind(&self) -> Bind {
+        let text = array_text(self.iter().map(range_text), ',');
+        bind(PgKind::Array(&T::RANGE), text, self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(read_array::<PgRange<T>>(&bytes, index)?))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed(b, PgKind::Array(&T::RANGE))
+    }
+}
+
+/// Marks a `RETURNING` name as a multirange column (D1611).
+pub(crate) const MULTIRANGE_MARK: &str = "\u{1}";
+
+/// The name a `RETURNING` list uses for a column: marked when it is a multirange.
+pub(crate) fn returning_name(name: &'static str, logical: LogicalType) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
+        return name;
+    }
+    static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    names
+        .entry(name)
+        .or_insert_with(|| Box::leak(format!("{MULTIRANGE_MARK}{name}").into_boxed_str()))
+}
+
+impl PgKind {
+    /// Whether a value of this kind is a multirange, which sqlx cannot describe (D1611).
+    #[must_use]
+    pub const fn is_multirange(self) -> bool {
+        matches!(
+            self,
+            Self::Int4Multirange
+                | Self::Int8Multirange
+                | Self::NumMultirange
+                | Self::DateMultirange
+                | Self::TsMultirange
+                | Self::TstzMultirange
+        )
     }
 }
 
@@ -1933,7 +2591,7 @@ pg_array! {
     Point, PgKind::Point; Line, PgKind::Line; LSeg, PgKind::LSeg; Box2D, PgKind::Box;
     Path, PgKind::Path; Polygon, PgKind::Polygon; Circle, PgKind::Circle;
     PgInterval, PgKind::Interval; Inet, PgKind::Inet; Cidr, PgKind::Cidr;
-    MacAddr, PgKind::MacAddr;
+    MacAddr, PgKind::MacAddr; Xml, PgKind::Xml;
 }
 
 #[cfg(test)]

@@ -157,3 +157,59 @@ fn unrecognised_schemes_stay_verbatim() {
     // Other unknown schemes are still refused up front.
     assert!(DatabaseUrl::parse("ridiculous://foo").is_err());
 }
+
+/// `test_database_url_with_ipv6_host_and_port`: the brackets are not part of the host and the
+/// colons inside them are not a port separator.
+#[test]
+fn ipv6_host_and_port() {
+    let u = parse("postgres://[::1]:5454/foo");
+    assert_eq!(u.host.as_deref(), Some("::1"));
+    assert_eq!(u.port, Some(5454));
+    assert_eq!(u.database.as_deref(), Some("foo"));
+    let bare = parse("postgres://[::1]/foo");
+    assert_eq!((bare.host.as_deref(), bare.port), (Some("::1"), None));
+    assert!(matches!(
+        DatabaseUrl::parse("postgres://[::1/foo"),
+        Err(Error::Configuration(_))
+    ));
+}
+
+/// `test_url_with_hyphenated_scheme`: `ibm-db://` is read as a scheme (adapter `ibm_db`); with no
+/// such adapter registered it is a configuration error that names the adapter, not "no scheme".
+#[test]
+fn hyphenated_scheme_names_its_adapter() {
+    let Err(Error::Configuration(message)) = DatabaseUrl::parse("ibm-db://localhost/foo") else {
+        panic!("a hyphenated scheme with no adapter must be a configuration error");
+    };
+    assert!(message.contains("'ibm_db'"), "{message}");
+}
+
+/// `test_resolver_with_database_uri_containing_only_database_name` and `test_url_missing_scheme`:
+/// `DATABASE_URL=foo` over an entry names its database; with no entry it is an invalid URL.
+#[test]
+fn a_bare_name_is_the_database_of_an_existing_entry() {
+    let base = DatabaseUrl {
+        dialect: Some(Dialect::Postgres),
+        host: Some("localhost".into()),
+        database: Some("not_foo".into()),
+        ..DatabaseUrl::default()
+    };
+    let got = DatabaseConfigs::new()
+        .env("test", base)
+        .resolve("test", Some("foo"))
+        .unwrap();
+    assert_eq!(got.database.as_deref(), Some("foo"));
+    assert_eq!(got.host.as_deref(), Some("localhost"));
+    assert_eq!(got.dialect, Some(Dialect::Postgres));
+    assert!(matches!(
+        DatabaseConfigs::new().resolve("test", Some("foo")),
+        Err(Error::Configuration(_))
+    ));
+}
+
+/// `test_url_with_equals_in_query_value`: only the first `=` splits a query pair.
+#[test]
+fn equals_in_a_query_value() {
+    let u = parse("postgresql://localhost/foo?options=-cmyoption=on");
+    assert_eq!(u.param("options"), Some("-cmyoption=on"));
+}
