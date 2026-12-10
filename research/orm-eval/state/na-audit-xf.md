@@ -16,3 +16,8 @@ R10 (moved to XH, one batch done by XF): see D2514.
 
 ## Done
 - D2514: 17 sqlite3_adapter R10 rows flipped to port.
+- D2515: 10 DatabaseTasks create_all/drop_all rows (R09) -> port; `create_all` skips a configuration without a database.
+- D2516: 4 PG quoting rows (R15) -> port. R15 verdict: 374 of 403 rows are MySQL/Trilogy with no recording (legit); of the 29 recorded, 4 wrong.
+
+## Remaining DatabaseTasks R09 rows (~39) judged legit
+`create_current` / `drop_current` / `truncate_all` / `purge` rows stub the per-environment selection (`ENV["RAILS_ENV"]`, dev+test pairing, `skip_test_database`); loco-orm's `DatabaseTasks` takes configs explicitly (D61), and the recorded value is only "the stub was called" (`assert true`).
