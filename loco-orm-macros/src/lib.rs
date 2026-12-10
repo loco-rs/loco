@@ -7158,13 +7158,18 @@ impl<'a> Generator<'a> {
             };
             // A subtype (`sti(.., within = [Base])`) is stored as its base, which is the morph
             // target: its rows carry no seed of their own type.
-            let inv = if relation.morph_as.is_some() && relation.through.is_none() && !self.sti_within.is_empty() {
+            let inv = if relation.morph_as.is_some()
+                && relation.through.is_none()
+                && !self.sti_within.is_empty()
+            {
                 quote!(#p::PolymorphicInverse)
             } else if relation.morph_as.is_some() && relation.through.is_none() {
                 // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
                 match (module_of(target), &relation.morph_as) {
-                    (Some(target_module), Some(field)) => quote!(#p::PolymorphicSeeded<#target_module::#field>),
+                    (Some(target_module), Some(field)) => {
+                        quote!(#p::PolymorphicSeeded<#target_module::#field>)
+                    }
                     _ => quote!(#p::PolymorphicInverse),
                 }
             } else if let Some(inverse) = &relation.inverse_of {
@@ -7271,11 +7276,15 @@ impl<'a> Generator<'a> {
                 },
                 // `has_many :tags, through: :post_tags`, the through association counted: the reset
                 // counts that association's rows and writes its counter column (Rails `reset_counters`).
-                (None, true) if relation.through.as_ref().is_some_and(|through| {
-                    self.relations
-                        .iter()
-                        .any(|r| &r.name == through && r.counter_cache.is_some() && r.kind == RelationKind::HasMany)
-                }) => {
+                (None, true)
+                    if relation.through.as_ref().is_some_and(|through| {
+                        self.relations.iter().any(|r| {
+                            &r.name == through
+                                && r.counter_cache.is_some()
+                                && r.kind == RelationKind::HasMany
+                        })
+                    }) =>
+                {
                     let through = relation.through.as_ref();
                     quote! {
                         impl #p::Counted for #name {

@@ -85,10 +85,7 @@ async fn check(db: &Db) -> Result<()> {
     // test_find_on_child_instance_with_id_should_set_inverse_instances: one statement, and the
     // child answers `human` from memory.
     let (child, sent) = counted(db, async || {
-        human
-            .related(Human::interests)
-            .find(ids[0], db)
-            .await
+        human.related(Human::interests).find(ids[0], db).await
     })
     .await?;
     assert_eq!(sent.len(), 1, "{sent:?}");

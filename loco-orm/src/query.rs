@@ -213,7 +213,8 @@ impl<M: Model> Query<M, M, ()> {
             let rows = fetch_models_in::<M, E>(&ast, db).await?;
             StreamSource::Models(shape.arrange(rows).into_iter())
         } else {
-            let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+            let statement =
+                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
             StreamSource::Rows(db.__stream(statement).await?)
         };
         Ok(RowStream {
@@ -852,7 +853,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the owner a relation's inverse would have seeded.
     #[must_use]
     pub fn unloaded(self) -> Query<M, S, ()> {
-        Query { ast: self.ast, loads: (), create_with: self.create_with, _marker: PhantomData }
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     pub(crate) fn into_ast(self) -> SelectAst {
@@ -1638,7 +1644,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         columns.push(Node::CountStar);
         ast.columns = columns;
-        let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut groups: Vec<(Bind, i64)> = Vec::new();
         for row in &rows {
@@ -1769,7 +1776,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
         options: &crate::exec::ExplainOptions,
     ) -> Result<String> {
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let mut binds = Vec::with_capacity(statement.binds.len());
         for (i, bind) in statement.binds.iter().enumerate() {
             let value = bind.to_value().ok_or(Error::Unsupported {
@@ -1931,7 +1939,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         columns.extend(extra);
         self.ast.columns = columns;
         self.ast.kind = crate::ast::StatementKind::EagerLoad;
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         db.__instantiated(M::NAME, rows.len());
         let mut parents: Vec<M> = Vec::new();
@@ -2228,7 +2237,8 @@ impl<M: Model, S, L> Query<M, S, L> {
             ast.distinct = false;
             ast.order.clear();
             ast.kind = crate::ast::StatementKind::Count;
-            let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+            let statement =
+                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
             let rows = db.__fetch(statement).await?;
             return match rows.first() {
                 Some(row) => <i64 as SqlType>::decode(row, 0)?
@@ -2671,7 +2681,8 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
         ast.kind = crate::ast::StatementKind::Pluck;
-        let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
@@ -3378,7 +3389,8 @@ impl<S, T> Select<S, T> {
             } else {
                 crate::ast::StatementKind::Pluck
             };
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {

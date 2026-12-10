@@ -168,7 +168,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 142. [ASSIGNED XG] Corpus app "eagerx": includes vs preload vs eager_load choice with references, where/order on the included table, limit/offset with eager_load (distinct-ids subquery), eager_load with STI and polymorphic (error).
 143. [DONE] Corpus app "habtmx2": custom join_table, association_foreign_key, delete/destroy/clear on habtm, `<<` duplicates, collection_singular_ids=, habtm with a scope.
 144. [DONE XD, D2308] Corpus app "pluckx": pluck several columns, pick, ids, pluck of an SQL fragment, pluck across a join, typecast of pluck results per adapter, pluck after select / distinct.
-145. [ASSIGNED XJ] Corpus app "countersx2": counter_cache: custom column, reset_counters with touch, update_counters with touch:, counter cache on a polymorphic belongs_to, counter on has_many through.
+145. [DONE XJ D2902, 74afcc154] Corpus app "countersx2": counter_cache: custom column, reset_counters with touch, update_counters with touch:, counter cache on a polymorphic belongs_to, counter on has_many through.
 146. [DONE XC, D2205] Corpus app "autosavex": autosave: true on has_many/has_one/belongs_to, marked_for_destruction, index_errors: true error keys, validation of autosaved children, autosave on a new parent.
 147. [CLOSED XC: covered by the nested app (D1859 N01-N26)] Corpus app "nestedx2": accepts_nested_attributes_for limit:, reject_if: :all_blank and a proc, allow_destroy, update_only on has_one, nested ids of another parent (RecordNotFound).
 148. [ASSIGNED XG] Corpus app "querymethodsx2": in_order_of, excluding, invert_where, rewhere, unscope(where: :col), reorder, regroup, extending, only/except on a relation.

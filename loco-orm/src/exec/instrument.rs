@@ -464,7 +464,8 @@ impl Hooks {
     }
 
     pub fn set_strict_log(&self, log: bool) {
-        self.strict_log.store(log, std::sync::atomic::Ordering::Relaxed);
+        self.strict_log
+            .store(log, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn strict_log(&self) -> bool {

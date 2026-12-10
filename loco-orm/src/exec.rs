@@ -3996,7 +3996,8 @@ pub(crate) fn strict_checked<'a, E: Executor>(
     ast: &'a crate::ast::SelectAst,
     db: &E,
 ) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
-    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks()) {
+    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
+    {
         if hooks.strict_log() {
             hooks.strict_violated(owner, association);
             let mut quiet = ast.clone();

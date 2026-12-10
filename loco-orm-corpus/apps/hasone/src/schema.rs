@@ -11,10 +11,17 @@ impl Change for CreateTables {
             t.id();
             t.string("name").limit(32);
         });
-        for (table, col) in [("profiles", "bio"), ("badges", "label"), ("notes", "text"), ("guards", "text")] {
+        for (table, col) in [
+            ("profiles", "bio"),
+            ("badges", "label"),
+            ("notes", "text"),
+            ("guards", "text"),
+        ] {
             s.create_table(table, |t| {
                 t.id();
-                t.references("account_id", "accounts").null().on_delete(OnDelete::SetNull);
+                t.references("account_id", "accounts")
+                    .null()
+                    .on_delete(OnDelete::SetNull);
                 t.string(col).limit(32);
             });
         }

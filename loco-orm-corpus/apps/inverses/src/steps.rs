@@ -32,7 +32,11 @@ fn selects(db: &Db) -> usize {
         let n = Arc::new(AtomicUsize::new(0));
         let sink = n.clone();
         db.on_statement(move |e| {
-            if e.sql().trim_start().to_ascii_uppercase().starts_with("SELECT") {
+            if e.sql()
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("SELECT")
+            {
                 sink.fetch_add(1, Ordering::SeqCst);
             }
         });
@@ -50,11 +54,20 @@ fn titles<'a>(v: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
 /// V01 `inverse_of`: books preloaded with their author read the author back with no further statement.
 async fn v01(db: &Db) -> Value {
     let before = selects(db);
-    let authors = Author::query().with(Author::books).order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query()
+        .with(Author::books)
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
     let loaded = selects(db) - before;
     let pairs: Vec<(String, String)> = authors
         .iter()
-        .flat_map(|a| a.books().iter().map(|b| (b.title.clone(), b.author().name.clone())))
+        .flat_map(|a| {
+            a.books()
+                .iter()
+                .map(|b| (b.title.clone(), b.author().name.clone()))
+        })
         .collect();
     json!({"statements_to_load": loaded, "statements_to_read_inverse": selects(db) - before - loaded, "pairs": pairs})
 }
@@ -75,14 +88,24 @@ async fn v02(db: &Db) -> Value {
 async fn v03(db: &Db) -> Value {
     let author = Author::find(Id::new(2), db).await.unwrap();
     let before = selects(db);
-    let books = author.related(Author::books).order_by(Book::id).all(db).await.unwrap();
+    let books = author
+        .related(Author::books)
+        .order_by(Book::id)
+        .all(db)
+        .await
+        .unwrap();
     let names: Vec<String> = books.iter().map(|b| b.author().name.clone()).collect();
     json!({"names": names, "statements": selects(db) - before})
 }
 
 /// V04 the other direction is not filled (no `has_many_inversing`): `book.author` does not load `author.books`.
 async fn v04(db: &Db) -> Value {
-    let books = Book::query().with(Book::author).order_by(Book::id).all(db).await.unwrap();
+    let books = Book::query()
+        .with(Book::author)
+        .order_by(Book::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"author_of_first": books[0].author().name, "has_inverse": has_inverse(Book::author),
            "has_many_loaded_from_belongs_to": false})
 }
@@ -90,9 +113,17 @@ async fn v04(db: &Db) -> Value {
 /// V05 a has_one inverse.
 async fn v05(db: &Db) -> Value {
     let before = selects(db);
-    let authors = Author::query().with(Author::profile).order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query()
+        .with(Author::profile)
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
     let loaded = selects(db) - before;
-    let back: Vec<Option<String>> = authors.iter().map(|a| a.profile().map(|p| p.author().name.clone())).collect();
+    let back: Vec<Option<String>> = authors
+        .iter()
+        .map(|a| a.profile().map(|p| p.author().name.clone()))
+        .collect();
     json!({"statements_to_load": loaded, "back": back, "extra": selects(db) - before - loaded})
 }
 
@@ -107,8 +138,15 @@ async fn v06(db: &Db) -> Value {
     }
     let scoped_no_inverse = selects(db) - before;
     let before = selects(db);
-    let with_inverse = author.related(Author::scoped_inverse_books).all(db).await.unwrap();
-    let names: Vec<String> = with_inverse.iter().map(|b| b.author().name.clone()).collect();
+    let with_inverse = author
+        .related(Author::scoped_inverse_books)
+        .all(db)
+        .await
+        .unwrap();
+    let names: Vec<String> = with_inverse
+        .iter()
+        .map(|b| b.author().name.clone())
+        .collect();
     json!({"recent": recent.len(), "lazy_parents": lazily, "statements_without_inverse": scoped_no_inverse,
            "with_inverse": names, "statements_with_inverse": selects(db) - before,
            "has_inverse": [has_inverse(Author::recent_books), has_inverse(Author::scoped_inverse_books)]})
@@ -117,9 +155,17 @@ async fn v06(db: &Db) -> Value {
 /// V07 a polymorphic inverse: notes preloaded through `as: :subject` know their subject.
 async fn v07(db: &Db) -> Value {
     let before = selects(db);
-    let authors = Author::query().with(Author::notes).order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query()
+        .with(Author::notes)
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
     let loaded = selects(db) - before;
-    let bodies: Vec<Vec<&str>> = authors.iter().map(|a| titles(a.notes().iter().map(|n| n.body.as_str()))).collect();
+    let bodies: Vec<Vec<&str>> = authors
+        .iter()
+        .map(|a| titles(a.notes().iter().map(|n| n.body.as_str())))
+        .collect();
     // each note reads its subject (the owner it was loaded through): no statement
     let subjects: Vec<Vec<String>> = authors
         .iter()
@@ -138,7 +184,12 @@ async fn v07(db: &Db) -> Value {
         .collect();
     // and lazily, through `related`
     let ann = Author::find(Id::new(1), db).await.unwrap();
-    let lazy = ann.related(Author::notes).order_by(Note::id).all(db).await.unwrap();
+    let lazy = ann
+        .related(Author::notes)
+        .order_by(Note::id)
+        .all(db)
+        .await
+        .unwrap();
     let lazy_subjects: Vec<String> = lazy
         .iter()
         .map(|n| match n.subject() {
@@ -162,7 +213,9 @@ async fn v08(_db: &Db) -> Value {
 async fn v09(db: &Db) -> Value {
     let author = Author::find(Id::new(2), db).await.unwrap();
     let before = selects(db);
-    let built = author.assoc(Author::books).build(Book::new().title("Built").year(2024));
+    let built = author
+        .assoc(Author::books)
+        .build(Book::new().title("Built").year(2024));
     let _ = &built;
     json!({"statements": selects(db) - before})
 }

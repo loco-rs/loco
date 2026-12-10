@@ -32,38 +32,102 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 
 /// A01 create and update through the alias names: the columns are written.
 async fn a01(db: &Db) -> Value {
-    let a = Article::new().heading("Hello").blurb("b").reads(3).create(db).await.unwrap();
+    let a = Article::new()
+        .heading("Hello")
+        .blurb("b")
+        .reads(3)
+        .create(db)
+        .await
+        .unwrap();
     let b = Article::new().heading("Only").create(db).await.unwrap();
-    let c = a.change().heading("Bye").reads(Article::reads + 1).update(db).await.unwrap();
+    let c = a
+        .change()
+        .heading("Bye")
+        .reads(Article::reads + 1)
+        .update(db)
+        .await
+        .unwrap();
     json!({"created": row(&a), "defaults": row(&b), "updated": row(&c)})
 }
 
 /// A02 conditions, order, pluck, group and select with the alias.
 async fn a02(db: &Db) -> Value {
-    let by_heading = Article::filter(Article::heading.eq("Alpha")).order_by(Article::id).ids(db).await.unwrap();
-    let in_list = Article::filter(Article::heading.in_list(["Beta", "Gamma"])).order_by(Article::id).ids(db).await.unwrap();
-    let ordered = Article::query().order_by(Article::reads.desc()).order_by(Article::id).limit(3).ids(db).await.unwrap();
-    let plucked: Vec<(String, i32)> = Article::query().order_by(Article::id).limit(3).select((Article::heading, Article::reads)).all(db).await.unwrap();
-    let grouped: Vec<(String, i64)> = Article::query().group_by(Article::heading).order_by(Article::heading)
-        .select((Article::heading, count())).all(db).await.unwrap();
-    let nulls = Article::filter(Article::blurb.is_null()).ids(db).await.unwrap();
+    let by_heading = Article::filter(Article::heading.eq("Alpha"))
+        .order_by(Article::id)
+        .ids(db)
+        .await
+        .unwrap();
+    let in_list = Article::filter(Article::heading.in_list(["Beta", "Gamma"]))
+        .order_by(Article::id)
+        .ids(db)
+        .await
+        .unwrap();
+    let ordered = Article::query()
+        .order_by(Article::reads.desc())
+        .order_by(Article::id)
+        .limit(3)
+        .ids(db)
+        .await
+        .unwrap();
+    let plucked: Vec<(String, i32)> = Article::query()
+        .order_by(Article::id)
+        .limit(3)
+        .select((Article::heading, Article::reads))
+        .all(db)
+        .await
+        .unwrap();
+    let grouped: Vec<(String, i64)> = Article::query()
+        .group_by(Article::heading)
+        .order_by(Article::heading)
+        .select((Article::heading, count()))
+        .all(db)
+        .await
+        .unwrap();
+    let nulls = Article::filter(Article::blurb.is_null())
+        .ids(db)
+        .await
+        .unwrap();
     json!({"by_heading": ids(&by_heading), "in_list": ids(&in_list), "ordered": ids(&ordered), "pluck": plucked,
            "group": grouped, "null_blurb": ids(&nulls)})
 }
 
 /// A03 aggregates, exists and find_by with the alias.
 async fn a03(db: &Db) -> Value {
-    let total: Option<i64> = Article::query().select(sum(Article::reads)).one(db).await.unwrap();
-    let top: Option<i32> = Article::query().select(max(Article::reads)).one(db).await.unwrap();
-    let found = Article::find_by(Article::heading.eq("Gamma"), db).await.unwrap().map(|a| *a.id.get());
-    let exists = Article::filter(Article::heading.eq("Delta")).exists(db).await.unwrap();
-    let between = Article::filter(Article::reads.between(2, 6)).order_by(Article::id).ids(db).await.unwrap();
+    let total: Option<i64> = Article::query()
+        .select(sum(Article::reads))
+        .one(db)
+        .await
+        .unwrap();
+    let top: Option<i32> = Article::query()
+        .select(max(Article::reads))
+        .one(db)
+        .await
+        .unwrap();
+    let found = Article::find_by(Article::heading.eq("Gamma"), db)
+        .await
+        .unwrap()
+        .map(|a| *a.id.get());
+    let exists = Article::filter(Article::heading.eq("Delta"))
+        .exists(db)
+        .await
+        .unwrap();
+    let between = Article::filter(Article::reads.between(2, 6))
+        .order_by(Article::id)
+        .ids(db)
+        .await
+        .unwrap();
     json!({"sum": total, "max": top, "find_by": found, "exists": exists, "between": ids(&between)})
 }
 
 /// A04 bulk write through the alias.
 async fn a04(db: &Db) -> Value {
-    let n = Article::filter(Article::heading.eq("Delta")).change().blurb("changed").no_touch().update_all(db).await.unwrap();
+    let n = Article::filter(Article::heading.eq("Delta"))
+        .change()
+        .blurb("changed")
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     let after = Article::find(Id::new(4), db).await.unwrap();
     json!({"updated": n, "row": row(&after)})
 }
@@ -81,7 +145,11 @@ async fn a06(db: &Db) -> Value {
         Error::Validation(v) => v.on(Article::title).len(),
         _ => 0,
     };
-    let long = Article::new().heading("way too long a heading").create(db).await.unwrap_err();
+    let long = Article::new()
+        .heading("way too long a heading")
+        .create(db)
+        .await
+        .unwrap_err();
     let full = match &long {
         Error::Validation(v) => v.full_messages(),
         _ => vec![],
@@ -108,6 +176,9 @@ async fn a07(db: &Db) -> Value {
 async fn a08(db: &Db) -> Value {
     let a = Article::find(Id::new(2), db).await.unwrap();
     let all = loco_orm::Serializable::new(&a).to_json().unwrap();
-    let only = loco_orm::Serializable::new(&a).only(Article::heading).to_json().unwrap();
+    let only = loco_orm::Serializable::new(&a)
+        .only(Article::heading)
+        .to_json()
+        .unwrap();
     json!({"all": serde_json::from_str::<Value>(&all).unwrap(), "only_alias": serde_json::from_str::<Value>(&only).unwrap()})
 }

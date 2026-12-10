@@ -38,7 +38,9 @@ pub trait PartialRow<M: Model>: Sized {
     {
         use crate::load::Cardinality;
         // No record is in hand, so there is no owner for an inverse to seed.
-        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
+        R::Card::rows(crate::query::related_query_of_values::<R>(
+            &self.__partial(),
+        ))
     }
 
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
@@ -511,7 +513,8 @@ where
 /// `NotFound` when one is missing.
 async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result<Vec<M>> {
     let found = M::find_many(ids.clone(), db).await?;
-    let by_key: std::collections::HashMap<M::Key, M> = found.into_iter().map(|r| (r.key(), r)).collect();
+    let by_key: std::collections::HashMap<M::Key, M> =
+        found.into_iter().map(|r| (r.key(), r)).collect();
     Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
 }
 

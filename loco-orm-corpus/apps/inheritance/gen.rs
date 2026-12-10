@@ -27,10 +27,16 @@ const ARTICLES: &[(i64, Option<&str>, &str, i32)] = &[
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in [(1, "Media"), (2, "Docs"), (3, "Empty")] {
-        sqlx::query("INSERT INTO folders (id, name) VALUES (?,?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO folders (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, kind, name, folder, size) in ASSETS {
         sqlx::query("INSERT INTO assets (id, kind, name, folder_id, size, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
@@ -38,20 +44,46 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     }
     for (id, kind, title, words) in ARTICLES {
         sqlx::query("INSERT INTO articles (id, kind, title, words) VALUES (?,?,?,?)")
-            .bind(id).bind(kind).bind(title).bind(words).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(kind)
+            .bind(title)
+            .bind(words)
+            .execute(&mut *tx)
+            .await?;
     }
     // Rails stores the STI *base* class name in a polymorphic type column
-    for (id, ty, sid, body) in [(1, "Asset", 1, "nice"), (2, "Asset", 5, "short"), (3, "Asset", 6, "dated"), (4, "Article", 2, "good"), (5, "Asset", 8, "old")] {
+    for (id, ty, sid, body) in [
+        (1, "Asset", 1, "nice"),
+        (2, "Asset", 5, "short"),
+        (3, "Asset", 6, "dated"),
+        (4, "Article", 2, "good"),
+        (5, "Asset", 8, "old"),
+    ] {
         sqlx::query("INSERT INTO notes (id, subject_type, subject_id, body) VALUES (?,?,?,?)")
-            .bind(id).bind(ty).bind(sid).bind(body).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(ty)
+            .bind(sid)
+            .bind(body)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, s) in [(1, "hello"), (2, "world")] {
-        sqlx::query("INSERT INTO messages (id, subject) VALUES (?,?)").bind(id).bind(s).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO messages (id, subject) VALUES (?,?)")
+            .bind(id)
+            .bind(s)
+            .execute(&mut *tx)
+            .await?;
     }
-    sqlx::query("INSERT INTO remarks (id, body) VALUES (1, 'first!')").execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO remarks (id, body) VALUES (1, 'first!')")
+        .execute(&mut *tx)
+        .await?;
     for (id, ty, eid) in [(1, "Message", 1), (2, "Remark", 1), (3, "Message", 2)] {
         sqlx::query("INSERT INTO entries (id, entryable_type, entryable_id) VALUES (?,?,?)")
-            .bind(id).bind(ty).bind(eid).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(ty)
+            .bind(eid)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }

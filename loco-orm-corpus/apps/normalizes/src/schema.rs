@@ -67,7 +67,9 @@ pub fn digits(s: String) -> Option<String> {
 pub fn capitalize(s: String) -> String {
     let s = s.trim().to_lowercase();
     let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
+    c.next().map_or_else(String::new, |f| {
+        f.to_uppercase().collect::<String>() + c.as_str()
+    })
 }
 /// `normalizes :country, with: ->(c) { c.strip.upcase.presence }`
 /// `normalizes :tax_id, with: ->(t) { t.delete("-") }` over `encrypts :tax_id, deterministic: true`

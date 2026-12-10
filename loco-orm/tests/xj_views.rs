@@ -31,7 +31,10 @@ impl Change for Create {
             t.integer("qty");
         });
         s.create_view("xjv_plain", "SELECT id, qty FROM xjv_items WHERE qty > 0");
-        s.create_materialized_view("xjv_totals", "SELECT id, (qty * 2)::bigint AS doubled FROM xjv_items");
+        s.create_materialized_view(
+            "xjv_totals",
+            "SELECT id, (qty * 2)::bigint AS doubled FROM xjv_items",
+        );
     }
 }
 
@@ -50,8 +53,15 @@ async fn run(db: &Db) -> Result<()> {
 
     let dump = db.dump_schema(&DumpOptions::default()).await?;
     let text = dump.render();
-    assert!(text.contains("s.create_view(\"xjv_plain\", \"SELECT"), "{text}");
-    assert_eq!(text.contains("s.create_materialized_view(\"xjv_totals\""), pg, "{text}");
+    assert!(
+        text.contains("s.create_view(\"xjv_plain\", \"SELECT"),
+        "{text}"
+    );
+    assert_eq!(
+        text.contains("s.create_materialized_view(\"xjv_totals\""),
+        pg,
+        "{text}"
+    );
 
     Item::new().qty(2).create(db).await?;
     if pg {
@@ -61,7 +71,10 @@ async fn run(db: &Db) -> Result<()> {
         let sum: Option<i64> = Total::query().select(sum(Total::doubled)).one(db).await?;
         assert_eq!(sum, Some(4));
     } else {
-        let err = db.refresh_materialized_view::<Total>(false).await.unwrap_err();
+        let err = db
+            .refresh_materialized_view::<Total>(false)
+            .await
+            .unwrap_err();
         assert!(matches!(err, Error::Unsupported { .. }));
     }
     Ok(())
@@ -101,8 +114,12 @@ async fn postgres() -> Result<()> {
         let _ = loco_orm::raw::execute(stmt).run(&db).await;
     }
     run(&db).await?;
-    for stmt in ["DROP VIEW xjv_plain", "DROP MATERIALIZED VIEW xjv_totals", "DROP TABLE xjv_items",
-                 "DELETE FROM schema_migrations WHERE version = '20260101000001'"] {
+    for stmt in [
+        "DROP VIEW xjv_plain",
+        "DROP MATERIALIZED VIEW xjv_totals",
+        "DROP TABLE xjv_items",
+        "DELETE FROM schema_migrations WHERE version = '20260101000001'",
+    ] {
         loco_orm::raw::execute(stmt).run(&db).await?;
     }
     Ok(())

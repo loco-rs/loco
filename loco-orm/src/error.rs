@@ -839,7 +839,11 @@ pub enum Error {
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
     /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
-    Stale { model: &'static str, key: String, action: &'static str },
+    Stale {
+        model: &'static str,
+        key: String,
+        action: &'static str,
+    },
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted { model: &'static str, operation: Op },
