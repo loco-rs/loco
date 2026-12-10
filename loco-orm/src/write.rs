@@ -935,13 +935,15 @@ where
         } else {
             record
         };
-    if M::TOUCHES {
-        record.__touch_parents(None, M::COUNTS, db).await?;
-    }
     if M::COUNTS {
         record.__count_parents(None, 1, true, db).await?;
     }
     settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
+    // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
+    // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
+    if M::TOUCHES {
+        record.__touch_parents(None, M::COUNTS, db).await?;
+    }
     Ok(record)
 }
 
@@ -956,6 +958,16 @@ where
     E: Executor,
 {
     touch_parent_cols::<P, E>(&[], new, old, db).await
+}
+
+/// Whether the delete in progress is working on this row (a `dependent` cascade from it). Rails' `touch_later` of
+/// the child finds the parent destroyed when it is sent, and does nothing.
+fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    db.__deleting().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(table, format!("{key:?}")))
+    })
 }
 
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
@@ -973,6 +985,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
+        if being_deleted(db, P::TABLE, &key.to_bind()) {
+            continue;
+        }
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
         // this call recursive through the touched rows' own `touch` parents. The recursion ends
         // where Rails' does: a touched row's `touch` parent key is `NULL` (the root has no parent)
@@ -2840,9 +2855,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         } else {
             stored
         };
-        if M::TOUCHES && !no_touch {
-            stored.__touch_parents(Some(&record), false, db).await?;
-        }
         if M::COUNTS {
             stored
                 .__count_parents(Some(&record), 0, !no_touch, db)
@@ -2852,6 +2864,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
+        // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
+        if M::TOUCHES && !no_touch {
+            stored.__touch_parents(Some(&record), false, db).await?;
+        }
         let mut changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
@@ -3508,16 +3524,19 @@ async fn delete_body<M: Keyed, E: Executor>(
         _ => {
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
-            if M::TOUCHES {
-                record.__touch_parents(None, counted, db).await?;
-            }
             if counted {
                 record.__count_parents(None, -1, true, db).await?;
             }
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle_deleted::<M, E>(record, db, pending, deferred).await
+            settle_deleted::<M, E>(record, db, pending, deferred).await?;
+            // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
+            // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
+            if M::TOUCHES {
+                record.__touch_parents(None, counted, db).await?;
+            }
+            Ok(())
         }
     }
 }
@@ -3693,16 +3712,17 @@ where
         None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
-    if M::TOUCHES {
-        // A touched record touches the parents (and owned rows) of its `touch` relations.
-        stored.__touch_parents(None, false, db).await?;
-    }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }
         defer_settled::<M, E>(&stored, Op::Update, db)?;
+    }
+    if M::TOUCHES {
+        // A touched record touches the parents (and owned rows) of its `touch` relations, after its own
+        // `after_touch` (the `belongs_to` callback is declared before the model's).
+        stored.__touch_parents(None, false, db).await?;
     }
     Ok(stored)
 }

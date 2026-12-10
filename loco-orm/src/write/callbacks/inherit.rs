@@ -8,7 +8,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use super::{Chain, SavedChanges};
+use super::{Chain, SavedChanges, Yield};
 use crate::error::Op;
 use crate::model::{Draft, Model};
 use crate::types::Bind;
@@ -58,6 +58,20 @@ fn remap<M: Model, N: Model>(binds: &[Bind]) -> Vec<Bind> {
                 .unwrap_or(Bind::Null(c.logical))
         })
         .collect()
+}
+
+/// A base class's around callback as the subclass's: its after half reads the row as the base.
+fn convert<M: Model, B: Model>(begun: Yield<B>) -> Yield<M> {
+    let wrap = |finish: super::Finish<B>| -> super::Finish<M> {
+        Box::new(move |row: Option<&M>| match row {
+            Some(row) => finish(Some(&row.becomes::<B>()?)),
+            None => finish(None),
+        })
+    };
+    match begun {
+        Yield::Run(finish) => Yield::Run(wrap(finish)),
+        Yield::Skip(finish) => Yield::Skip(wrap(finish)),
+    }
 }
 
 impl<M: Model> Chain<M> {
@@ -214,13 +228,12 @@ impl<M: Model> Chain<M> {
                     self.$register(move |d: &mut Draft<'_, M>| {
                         let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
                         if !on(&flag) {
-                            return Ok(Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>);
+                            return Ok(Yield::Run(
+                                Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>
+                            ));
                         }
-                        let finish = d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))?;
-                        Ok(Box::new(move |row: Option<&M>| match row {
-                            Some(row) => finish(Some(&row.becomes::<B>()?)),
-                            None => finish(None),
-                        }) as super::Finish<M>)
+                        let begun = d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))?;
+                        Ok(convert(begun))
                     });
                 }
             };
@@ -290,12 +303,12 @@ impl<M: Model> Chain<M> {
         }
         before_on!(after_validation, Point::AfterValidation);
         before_like!(before_save, before_save, Point::BeforeSave);
-        around_write!(around_save, around_save, Point::AroundSave);
+        around_write!(around_save, around_save_or_skip, Point::AroundSave);
         before_like!(before_create, before_create, Point::BeforeCreate);
-        around_write!(around_create, around_create, Point::AroundCreate);
+        around_write!(around_create, around_create_or_skip, Point::AroundCreate);
         after_saved!(after_create, after_create_changes, Point::AfterCreate);
         before_like!(before_update, before_update, Point::BeforeUpdate);
-        around_write!(around_update, around_update, Point::AroundUpdate);
+        around_write!(around_update, around_update_or_skip, Point::AroundUpdate);
         after_saved!(after_update, after_update_changes, Point::AfterUpdate);
         after_saved!(after_save, after_save_changes, Point::AfterSave);
         after_row!(after_touch, after_touch, Point::AfterTouch);
@@ -310,15 +323,14 @@ impl<M: Model> Chain<M> {
         }
         for i in 0..base.around_destroy.len() {
             let flag = self.flag(Point::AroundDestroy, base.name_at(Point::AroundDestroy, i));
-            self.around_destroy(move |row: &M| {
+            self.around_destroy_or_skip(move |row: &M| {
                 if !on(&flag) {
-                    return Ok(Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>);
+                    return Ok(Yield::Run(
+                        Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>
+                    ));
                 }
-                let finish = (base.around_destroy[i])(&row.becomes::<B>()?)?;
-                Ok(Box::new(move |row: Option<&M>| match row {
-                    Some(row) => finish(Some(&row.becomes::<B>()?)),
-                    None => finish(None),
-                }) as super::Finish<M>)
+                let begun = (base.around_destroy[i])(&row.becomes::<B>()?)?;
+                Ok(convert(begun))
             });
         }
         after_row!(after_destroy, after_destroy, Point::AfterDestroy);

@@ -406,3 +406,5 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
 | 557 | [`clear_changes()`: Rails' `clear_changes_information` (XI, D2802)](writes.md#557-clear_changes-rails-clear_changes_information-xi-d2802) | writes |
 | 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
+
+| 557 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#557-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |

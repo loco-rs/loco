@@ -2635,6 +2635,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2108 | XB | run_after_transaction_callbacks_in_order_defined on ConnectOptions/Db, default true (written order); chain commit_in_reverse_order; corpus Ruby true, conformance false | decisions/D2108.md |
 | D2801 | XI | enumprefix corpus app (16 steps, 0 diffs): `#[label("red")]` for a text enum whose Rails key is not its stored text | decisions/D2801.md |
 | D2206 | XC | migrationsx2 corpus app (8 steps, 0 diffs): boolean DDL defaults are TRUE/FALSE on SQLite, change_column_comment / change_table_comment raise on SQLite (Rails NotImplementedError) | decisions/D2206.md |
+| D2207 | XC | callbacksx3 corpus app (10 steps, 0 diffs, X01-X05 expected): around_*_or_skip with Yield::Skip, belongs_to touch runs after the model's own after_* callbacks and not for a parent being destroyed | decisions/D2207.md |
 | D2109 | XB | associationsx3 corpus app (6 steps, 0 diffs): custom primary/foreign keys, optional belongs_to, inverse_of, has_one order/scope, collection reload/reset; no library change | decisions/D2109.md |
 | D2110 | XB | asyncx2 corpus app (6 steps, 0 diffs); Loading::then (Rails Promise#then) | decisions/D2110.md |
 | D2111 | XB | nplusonex corpus app (6 steps, 0 diffs): reload keeps the strict_loading mark; strict_loading!(false) and the class-level mode reported as not built | decisions/D2111.md |
