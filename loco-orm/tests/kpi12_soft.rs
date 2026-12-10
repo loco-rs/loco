@@ -522,3 +522,62 @@ async fn s_stmt_cache_evict() {
     }
     check_commits(&tag);
 }
+
+// ---- D2027: after a failed statement (isolated by a savepoint), and a cancelled transaction
+
+#[tokio::test]
+async fn s_tx_failed() {
+    let tag = tag_test("kstf_");
+    for (_, db) in each_db("txf", |o| o).await {
+        db.transaction(async |tx| -> Result<()> {
+            let inner: Result<()> = tx
+                .transaction(async |sp| {
+                    raw::execute("SELECT * FROM ks_no_such_table")
+                        .run(sp)
+                        .await?;
+                    Ok(())
+                })
+                .await;
+            assert!(inner.is_err());
+            battery(tx).await
+        })
+        .await
+        .unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn s_cancel() {
+    let tag = tag_test("kscn_");
+    for (_, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        for k in 0..20u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
+                battery(tx).await?;
+                raw::execute("SELECT * FROM ks_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(_) => std::task::Poll::Ready(()),
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+        }
+        battery(&db).await.unwrap();
+    }
+    check_commits(&tag);
+}

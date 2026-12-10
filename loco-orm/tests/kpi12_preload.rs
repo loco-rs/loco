@@ -453,3 +453,76 @@ async fn pre_conc_8() {
 async fn pre_conc_32() {
     concurrent(32, "c32").await;
 }
+
+// ---- D2027: the preload battery after a failed statement, and under a cancelled transaction
+
+#[tokio::test]
+async fn pre_tx_failed() {
+    for (d, db) in each_db("txf", |o| o).await {
+        db.transaction(async |tx| -> Result<()> {
+            let inner: Result<()> = tx
+                .transaction(async |sp| {
+                    raw::execute("SELECT * FROM kp_no_such_table")
+                        .run(sp)
+                        .await?;
+                    Ok(())
+                })
+                .await;
+            assert!(inner.is_err());
+            battery(tx, d).await
+        })
+        .await
+        .unwrap();
+        let outcome: Result<()> = db
+            .transaction(async |tx| {
+                raw::execute("SELECT * FROM kp_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            })
+            .await;
+        assert!(outcome.is_err());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pre_cancel() {
+    for (d, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        let owner = format!("{d}c");
+        for k in 0..20u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
+                battery(tx, &owner).await?;
+                raw::execute("SELECT * FROM kp_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(_) => std::task::Poll::Ready(()),
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+            assert_eq!(
+                Shop::filter(Shop::owner.eq(&owner))
+                    .count(&db)
+                    .await
+                    .unwrap(),
+                0,
+                "{d} k={k}"
+            );
+        }
+        battery(&db, d).await.unwrap();
+    }
+}

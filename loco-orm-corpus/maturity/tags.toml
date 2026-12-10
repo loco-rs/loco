@@ -1838,3 +1838,35 @@ test = "kpi12_misc::m_stmt_timeout"
 D = ["postgres"]
 C = ["stmt_timeout"]
 F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback"]
+
+# ---- D2027 (AR): tx.failed and cancel for the rel and preload batteries
+[[tag]]
+test = "kpi12_rel::rel_tx_failed"
+D = ["sqlite", "postgres"]
+C = ["tx.failed"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.where_has", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_cancel"
+D = ["sqlite", "postgres"]
+C = ["cancel"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.where_has", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_preload::pre_tx_failed"
+D = ["sqlite", "postgres"]
+C = ["tx.failed"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_cancel"
+D = ["sqlite", "postgres"]
+C = ["cancel"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_soft::s_tx_failed"
+D = ["sqlite", "postgres"]
+C = ["tx.failed"]
+F = ["soft.delete", "soft.with_deleted", "soft.only_deleted", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+[[tag]]
+test = "kpi12_soft::s_cancel"
+D = ["sqlite", "postgres"]
+C = ["cancel"]
+F = ["soft.delete", "soft.with_deleted", "soft.only_deleted", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]

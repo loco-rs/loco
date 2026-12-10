@@ -2511,3 +2511,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2024 | AR | small PG buckets (serial 6, enum-ddl 6, collation 8, extensions 9) id-named; six other buckets already named; no lib change | decisions/D2024.md |
 | D2025 | AR | KPI12 FC: extended shared context battery; FC 771->924, 2-way 1935/7650 | decisions/D2025.md |
 | D2026 | AR | KPI12 FC pass 2: rel/preload/soft/misc batteries in remaining contexts; FC 924->1154, 2-way 2165/7650 | decisions/D2026.md |
+| D2027 | AR | KPI12 FC pass 3: tx.failed/cancel for rel/preload/soft; FC 1154->1200, 2-way 2211/7650 | decisions/D2027.md |
