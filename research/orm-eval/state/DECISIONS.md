@@ -15,6 +15,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D1411 | ST | corpus app `newsdesk` (newsroom name taken): multi-schema, collation, generated cols, deadlock/statement_timeout, error classes; 10 steps 0 diffs sqlite+pg | decisions/D1411.md |
 | D1410 | ST | pg-schema-qualified: model/query table names keep pre-quoted parts whole (`render::expr::table_ref` uses `split_table_name`); qualified habtm + non-ASCII table test; rows stay deferred | decisions/D1410.md |
 | D1408 | ST | Database tasks: typed `CreateDatabase` + `Db::create_database_with`, `DatabaseTasks::create_reported`/`drop_reported` (`TaskMessage`), `DbConfig::root`/`sqlite_path`, forced PG purge; the 36 deferred(database-tasks) rows have no trace, each mapped to a behaviour test | decisions/D1408.md |
+| D1068 | QR | PG failures: primary keys read once per schema; `extension_enabled` bare-name match and the dump `.collation(..)` restored after merges; shared-DB tests (rename, x1, rq CTE delete, pool age, rr stack) made order-independent | decisions/D1068.md |
+| D1065 | QR | workspace `clippy -D warnings` clean: type aliases, `Hop::source_*`, dead code, unknown-lint removal; no blanket allows | decisions/D1065.md |
 | D1407 | ST | Migration data steps: `Schema::run(|db| ..)` and `run_with_down(up, down)` run a typed Rust closure on the migration's connection inside its transaction; `run` alone is Irreversible on rollback (refused before any statement) | decisions/D1407.md |
 | D1406 | ST | Derived check and foreign key names follow rename_table / rename_column (new resolve-only DdlOp::RenameConstraint; SQLite rebuilds) | decisions/D1406.md |
 | D1405 | ST | PostgreSQL change_column drops the old default before the type change (rollback of int<->string with a default failed) | decisions/D1405.md |
@@ -2017,6 +2019,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D892 | BK | SPEC 5.3 shapes harness (CORPUS_SHAPES/CORPUS_SCALE, seed_with + apply_shapes) in booking and cms; 0 diffs on SQLite (both apps) and PG (cms), two shape sets each | decisions/D892.md |
 | D893 | BK | cms S.rows.empty: both engines return `{"error":"not_found"}` for missing anchors (runner mapping + step read-order fixes); 45/45 | decisions/D893.md |
 | D1065 | QR | workspace `clippy -D warnings` clean: type aliases, `Hop::source_*`, dead code, unknown-lint removal; no blanket allows | decisions/D1065.md |
+| D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
+| D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |
+| D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D894 | BK | S.tree/large/time shapes for cms and booking (tree/ties/composite2 already base) | decisions/D894.md |
 | D895 | BK | booking PG tier: schema command + Ruby dialect switch; 43/43 on PG | decisions/D895.md |
 | D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |
