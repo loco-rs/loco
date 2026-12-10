@@ -407,6 +407,10 @@ no_arrays! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
+    get_array_json -> Vec<serde_json::Value>;
 }
 
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {

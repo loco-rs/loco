@@ -7,6 +7,8 @@
 // TODO(spec §4.12): `#[derive(Row)]`, `stream`.
 // Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
+pub mod quoting;
+
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
@@ -674,11 +676,15 @@ impl SelectAll {
                 asynchronous: false,
                 internal: false,
                 label: None,
-                sql: self.sql.into(),
-                binds: self.binds,
+                sql: self.sql.clone().into(),
+                binds: self.binds.clone(),
             })
             .await?;
-        let columns = rows.first().map(Row::column_names).unwrap_or_default();
+        let columns = match rows.first() {
+            Some(row) => row.column_names(),
+            None if reads(&self.sql) => probe_columns(db, &self.sql, &self.binds).await?,
+            None => Vec::new(),
+        };
         let rows = rows
             .iter()
             .map(|row| {
@@ -704,6 +710,220 @@ impl SelectAll {
             types: Vec::new(),
             affected_rows: None,
         })
+    }
+}
+
+/// Does `text` read rows (`SELECT`, `WITH`, `VALUES`, `PRAGMA`, `SHOW`)?
+fn reads(text: &str) -> bool {
+    let head = text.trim_start();
+    ["select", "with", "values", "pragma", "show"]
+        .iter()
+        .any(|w| {
+            head.get(..w.len())
+                .is_some_and(|h| h.eq_ignore_ascii_case(w))
+        })
+}
+
+/// The column names of a `SELECT` that returned no row: the same text is run as
+/// `SELECT q.* FROM (SELECT 1) d LEFT JOIN (<text>) q ON 1 = 0`, which yields exactly one row of
+/// NULLs that carries the names. (`PRAGMA` and `SHOW` cannot be a subquery and keep no columns.)
+async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Result<Vec<String>> {
+    let head = text.trim_start();
+    let subquery = ["select", "with", "values"].iter().any(|w| {
+        head.get(..w.len())
+            .is_some_and(|h| h.eq_ignore_ascii_case(w))
+    });
+    if !subquery {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "SELECT q.* FROM (SELECT 1) d LEFT JOIN ({}) q ON 1 = 0",
+        text.trim().trim_end_matches(';')
+    );
+    let rows = db
+        .__fetch(Statement {
+            reports: Vec::new(),
+            skip_cache: true,
+            asynchronous: false,
+            internal: true,
+            label: None,
+            sql: sql.into(),
+            binds: binds.to_vec(),
+        })
+        .await?;
+    Ok(rows.first().map(Row::column_names).unwrap_or_default())
+}
+
+/// `connection.exec_query(text)`: a statement of any kind, answered as a [`ResultSet`]. A read
+/// keeps its columns even when it returns no row; a write has no columns and carries
+/// [`ResultSet::affected_rows`]; a write with `RETURNING` carries the returned rows too.
+/// Built by [`exec_query`].
+#[derive(Clone, Debug)]
+pub struct ExecQuery {
+    sql: String,
+    binds: Vec<Bind>,
+}
+
+/// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run(db)`.
+#[must_use]
+pub fn exec_query(text: &str) -> ExecQuery {
+    ExecQuery {
+        sql: text.into(),
+        binds: Vec::new(),
+    }
+}
+
+impl ExecQuery {
+    /// Bind the next placeholder.
+    #[allow(clippy::needless_pass_by_value)]
+    #[must_use]
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
+        self
+    }
+
+    /// Run it. Like Rails, the query cache treats `exec_query` as a write and forgets what it
+    /// cached, so this needs the primary.
+    pub async fn run<E: Primary>(self, db: &E) -> Result<ResultSet> {
+        let is_read = reads(&self.sql);
+        let returning = self.sql.to_ascii_lowercase().contains(" returning ");
+        if is_read || returning {
+            let mut set = SelectAll {
+                sql: self.sql,
+                binds: self.binds,
+                dirties: true,
+            }
+            .run(db)
+            .await?;
+            if !is_read {
+                set.affected_rows = Some(set.rows.len());
+            }
+            Ok(set)
+        } else {
+            db.__dirty_cache();
+            let n = db
+                .__execute(Statement {
+                    reports: Vec::new(),
+                    skip_cache: true,
+                    asynchronous: false,
+                    internal: false,
+                    label: None,
+                    sql: self.sql.into(),
+                    binds: self.binds,
+                })
+                .await?;
+            Ok(ResultSet::new(Vec::new(), Vec::new(), Vec::new())
+                .with_affected_rows(usize::try_from(n).unwrap_or(usize::MAX)))
+        }
+    }
+}
+
+/// An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`);
+/// built by [`insert`].
+#[derive(Clone, Debug)]
+pub struct RawInsert {
+    sql: String,
+    binds: Vec<Bind>,
+    returning: Option<String>,
+    sequence: Option<(String, String)>,
+    id_value: Option<i64>,
+}
+
+/// Start a raw `INSERT`:
+/// `raw::insert("INSERT INTO t (a) VALUES (?)").bind(1_i64).returning("id").run(db)`.
+#[must_use]
+pub fn insert(text: &str) -> RawInsert {
+    RawInsert {
+        sql: text.into(),
+        binds: Vec::new(),
+        returning: None,
+        sequence: None,
+        id_value: None,
+    }
+}
+
+impl RawInsert {
+    /// Bind the next placeholder.
+    #[allow(clippy::needless_pass_by_value)]
+    #[must_use]
+    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+        self.binds.push(value.into_bind());
+        self
+    }
+
+    /// Ask the database for column `pk` of the new row (`RETURNING "pk"`, the adapter's default).
+    #[must_use]
+    pub fn returning(mut self, pk: &str) -> Self {
+        self.returning = Some(pk.into());
+        self
+    }
+
+    /// The adapter with `insert_returning: false`: the id is read after the insert from the
+    /// connection's own counter: SQLite `last_insert_rowid()`, PostgreSQL
+    /// `currval(pg_get_serial_sequence(table, pk))`. The counter belongs to the connection, so run
+    /// this on a pinned `Connection` or inside a transaction. A statement that took no id from
+    /// the sequence answers `None` on PostgreSQL.
+    #[must_use]
+    pub fn read_back(mut self, table: &str, pk: &str) -> Self {
+        self.sequence = Some((table.into(), pk.into()));
+        self
+    }
+
+    /// The id the caller already chose (`insert(sql, id_value)`): the insert runs and this is what
+    /// comes back.
+    #[must_use]
+    pub const fn id_value(mut self, id: i64) -> Self {
+        self.id_value = Some(id);
+        self
+    }
+
+    /// Run it and answer the new id.
+    pub async fn run<E: Primary>(self, db: &E) -> Result<Option<i64>> {
+        let statement = |sql: String, binds: Vec<Bind>| Statement {
+            reports: Vec::new(),
+            skip_cache: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            sql: sql.into(),
+            binds,
+        };
+        if let Some(pk) = &self.returning {
+            let sql = format!(
+                "{} RETURNING \"{}\"",
+                self.sql.trim_end().trim_end_matches(';'),
+                pk
+            );
+            let rows = db.__fetch(statement(sql, self.binds)).await?;
+            let id = match rows.first() {
+                Some(row) => row.get_i64(0)?,
+                None => None,
+            };
+            return Ok(self.id_value.or(id));
+        }
+        db.__execute(statement(self.sql, self.binds)).await?;
+        if let Some(id) = self.id_value {
+            return Ok(Some(id));
+        }
+        let Some((table, pk)) = self.sequence else {
+            return Ok(None);
+        };
+        let read = if db.dialect() == crate::error::Dialect::Postgres {
+            statement(
+                "SELECT currval(pg_get_serial_sequence($1, $2))".into(),
+                vec![Bind::Text(table), Bind::Text(pk)],
+            )
+        } else {
+            statement("SELECT last_insert_rowid()".into(), Vec::new())
+        };
+        match db.__fetch(read).await {
+            Ok(rows) => Ok(match rows.first() {
+                Some(row) => row.get_i64(0)?,
+                None => None,
+            }),
+            Err(Error::Database(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 }
 

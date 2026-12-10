@@ -2109,3 +2109,9 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D706 | EA | pg-hstore: 40 hstore_test rows ported (ea_pg_hstore, native); Key::hstore = store_accessor over an hstore column; 5 rows stay deferred(pg-hstore) | decisions/D706.md |
 | D707 | EA | pg-geometric: 28 of 29 geometric_test rows ported (ea_pg_geometric, native); test_hash_assignment stays deferred | decisions/D707.md |
 | D978 | RF | reflection round trip test (every column type, both dialects) + typed dump of xml/tsvector/oid/citext | decisions/D978.md |
+| D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
+| D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |
+| D776 | IN | raw exec_query (empty-read columns, affected_rows, RETURNING) and raw insert (returning, read_back, id_value) | decisions/D776.md |
+| D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
+| D778 | IN | public quoting module: quote/quote_string/type_cast/quote_rational/quote_integer wide-int guard | decisions/D778.md |
+| D779 | IN | array element types NaiveDateTime/Timestamp/Decimal | decisions/D779.md |

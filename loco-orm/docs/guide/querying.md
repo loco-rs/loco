@@ -8644,3 +8644,74 @@ checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dial
 migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
 dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
 committed files.
+## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
+
+Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
+(`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
+}
+Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?;
+```
+
+Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
+SQLite has no arrays: reading or binding one is `Unsupported`.
+
+## 430. Raw statements: an empty read keeps its columns, `exec_query`, `insert` (IN, D776)
+
+`raw::exec_query(sql)` is Rails' `exec_query`: a read returns a `ResultSet` whose `column_names()`
+are right even with no rows (the columns of an empty `SELECT` are probed, on SQLite and PostgreSQL);
+a write returns an empty set with `affected_rows`; a statement with `RETURNING` returns its rows.
+`raw::insert(sql)` returns the new id: `.returning("id")` appends `RETURNING "id"`,
+`.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
+insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
+
+```rust,ignore
+let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(&db).await?;
+assert_eq!(rs.column_names(), ["id", "title"]);
+let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(&db).await?;
+```
+
+## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)
+
+`Attr<UuidAttr>::cast(text)` is PostgreSQL's uuid cast: braces, a hyphen after any group of four
+digits, any case and no hyphens all give the same `Uuid`; a blank or invalid string is `None`.
+`Attr<ArrayAttr<T>>::cast("{1,2,3}")` reads an array literal and casts each element by `T`
+(`""` and a non-literal give `[]`; `NULL` elements are left out). `parse_uuid_lenient` and
+`parse_pg_array_literal` are the underlying parsers.
+
+## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
+
+`loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
+(`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
+`'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
+`quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
+is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its float.
+`quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
+64 bits unless the switch is false.
+
+```rust,ignore
+use loco_orm::raw::quoting::{quote, quote_integer};
+assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
+assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
+```
+
+## 433. Timestamp, datetime and decimal arrays (D779)
+
+PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
+(`timestamptz[]`) and `Vec<Decimal>` (`numeric[]`), alongside the existing element types. They
+bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
+answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    pub at: Vec<NaiveDateTime>,
+    pub amounts: Vec<Decimal>,
+}
+```

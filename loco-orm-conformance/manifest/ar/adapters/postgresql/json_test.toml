@@ -31,7 +31,7 @@ area = "adapters"
 ruby = "test_deserialize_with_array"
 class = "PostgresqlJSONSharedTestCases"
 kind = "def"
-status = "deferred(json-array-column)"
+status = "port"
 decision = "D687"
 
 [[test]]
