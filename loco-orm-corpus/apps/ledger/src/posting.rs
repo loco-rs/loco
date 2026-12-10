@@ -72,12 +72,12 @@ pub async fn post<E: Primary + InTransaction>(
         && let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
             .first(tx)
             .await?
-        {
-            return Ok(Posted {
-                journal_id: *j.id.get(),
-                created: false,
-            });
-        }
+    {
+        return Ok(Posted {
+            journal_id: *j.id.get(),
+            created: false,
+        });
+    }
     let mut accts: BTreeMap<String, Account> = BTreeMap::new();
     for (code, _) in legs {
         if !accts.contains_key(*code) {

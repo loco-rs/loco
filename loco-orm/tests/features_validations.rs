@@ -55,9 +55,10 @@ impl Callbacks for Event {
         chain.validate(|draft, errors| {
             if let (Some(starts), Some(ends)) =
                 (draft.get(Event::starts_at), draft.get(Event::ends_at))
-                && ends <= starts {
-                    errors.add(Event::ends_at, "must be after starts_at");
-                }
+                && ends <= starts
+            {
+                errors.add(Event::ends_at, "must be after starts_at");
+            }
         });
     }
 }

@@ -256,9 +256,10 @@ impl Db {
             }
             for fk in &mut table.foreign_keys {
                 if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
-                    && unnamed(name) {
-                        fk.name = None;
-                    }
+                    && unnamed(name)
+                {
+                    fk.name = None;
+                }
                 fk.from_table = options.strip(&fk.from_table).to_owned();
                 fk.to_table = options.strip(&fk.to_table).to_owned();
             }

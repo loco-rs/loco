@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
 
-use super::{sealed, Db, Deferred, DeletingRows, Dialect, Executor, Primary, Savepoint};
+use super::{sealed, Db, Deferred, DeletingRows, Dialect, Executor, Primary, Role, Savepoint};
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Error, Result};
@@ -26,22 +26,10 @@ use crate::types::Timestamp;
 
 use super::guard::is_read_statement;
 
-/// Which connection a [`Routed`] executor uses (Rails `ActiveRecord.writing_role` and
-/// `reading_role`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Role {
-    /// The primary pool.
-    Writing,
-    /// The replica pool; writes are refused.
-    Reading,
-}
-
-impl Role {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Writing => "writing",
-            Self::Reading => "reading",
-        }
+const fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Writing => "writing",
+        Role::Reading => "reading",
     }
 }
 
@@ -302,7 +290,7 @@ impl Routed {
     /// `base:shard:role`, what Rails shows as `connection_pool.db_config.name`.
     #[must_use]
     pub fn label(&self) -> String {
-        format!("{}:{}:{}", self.base.0, self.shard.0, self.role.name())
+        format!("{}:{}:{}", self.base.0, self.shard.0, role_name(self.role))
     }
 
     /// The `Db` under it (its writing side).
