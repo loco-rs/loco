@@ -6223,6 +6223,14 @@ impl<'a> Generator<'a> {
                     } else {
                         quote!(#p::NotNull)
                     };
+                    // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
+                    let post_read = field.decimal_pq.map(|(precision, scale)| {
+                        quote! {
+                            fn post(value: Self::Type) -> Self::Type {
+                                #krate::types::cast_decimal::<#precision, #scale>(value)
+                            }
+                        }
+                    });
                     items.push(quote! {
                         #[derive(Clone, Copy, Debug)]
                         pub struct #ident;
@@ -6231,6 +6239,7 @@ impl<'a> Generator<'a> {
                             type Type = #ty;
                             type Null = #null;
                             const NAME: &'static str = #column;
+                            #post_read
                         }
                     });
                     {

@@ -764,3 +764,7 @@ path = "apps/findersx2/src/main.rs"
 [[bin]]
 name = "nestedattrsx2"
 path = "apps/nestedattrsx2/src/main.rs"
+
+[[bin]]
+name = "decimalx"
+path = "apps/decimalx/src/main.rs"
