@@ -135,10 +135,10 @@ fn overlay(s: &mut Schema) {
         note("updated_at after timestamps", t.column_exists("updated_at"));
         t.remove_timestamps();
         note("created_at after remove", t.column_exists("created_at"));
-        t.references("owner_id", "owners");
+        t.references("owner_id", "owners").foreign_key(true);
         note("owner column", t.column_exists("owner_id"));
         note("owner index", t.index_exists("owner_id"));
-        t.remove_reference("owner_id", "owners");
+        t.remove_reference("owner_id", "owners").foreign_key(true);
         note("owner column after remove", t.column_exists("owner_id"));
         note("owner index after remove", t.index_exists("owner_id"));
         t.morph("subject");

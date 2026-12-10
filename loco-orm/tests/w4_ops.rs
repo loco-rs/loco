@@ -200,7 +200,7 @@ inversion!(add_reference, |s| {
 });
 
 inversion!(remove_reference, |s| {
-    s.remove_reference("posts", "author_id", "authors");
+    s.remove_reference("posts", "author_id", "authors").foreign_key(true);
 });
 
 inversion!(add_check, |s| s.add_check(

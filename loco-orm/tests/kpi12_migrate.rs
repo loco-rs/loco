@@ -113,6 +113,7 @@ fn all() -> Migrations {
             "unreference_author",
             F(|s| {
                 s.remove_reference("km_posts", "author_id", "km_authors")
+                    .foreign_key(true)
                     .null();
             }),
         )

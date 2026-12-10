@@ -27,7 +27,7 @@ fn base(s: &mut Schema) {
 fn strip(s: &mut Schema) {
     s.change_table("posts", |t| {
         t.remove_timestamps();
-        t.remove_reference("user_id", "users");
+        t.remove_reference("user_id", "users").foreign_key(true);
     });
 }
 
