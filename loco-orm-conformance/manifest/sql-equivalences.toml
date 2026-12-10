@@ -14,6 +14,10 @@
 # `outer-join-spelling` (D92): Rails' `LEFT OUTER JOIN` is loco-orm's `LEFT JOIN`.
 # `result-type-cast`: loco-orm's `CAST(<agg>(args) AS <type>)` is Rails' `<agg>(args)`
 # for SUM/AVG/MIN/MAX/COUNT, args token-identical, <type> the declared result's.
+# `array-cast` (D3300): loco-orm binds an array as `text[]`, so `CAST(<col> AS <T>[]) @> CAST(? AS <T>[])`
+# is Rails' `<col> @> '{a,b}'`. It holds only when the operator after the column cast is `@>`, `<@` or
+# `&&`, and it must unwrap at least one cast; write it with `bind-vs-literal`, which unwraps the cast
+# placeholder and checks the bound elements equal the literal's, in order.
 # Each D74 reason must rewrite something, or the entry does not hold.
 # Reasons compose with `+` (`redundant-parentheses+bind-vs-literal`). For an Arel
 # fragment the reason must hold against some window of the captured statement.
