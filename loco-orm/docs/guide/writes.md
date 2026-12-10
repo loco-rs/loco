@@ -1140,3 +1140,22 @@ let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), 
 default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
+
+## 557. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
+
+`change.clear_changes()` keeps every value the changeset holds as the one in memory and drops every pending write: `changes()` and `changed()`
+are empty, `attribute(col)` still reads what was assigned, and the update writes nothing (`saved_changes()` is empty). `clear_change(col)` does it for
+one column (Rails `clear_attribute_changes([:title])`); `will_change(col)` is the other direction (`title_will_change!`: the column is a change with the same value
+and the update writes it); `restore(col)` and `restore_all()` drop the assigned values (`restore_attributes`).
+
+```rust,ignore
+let c = note.change().title("memory").score(99).clear_changes();
+assert!(!c.is_changed());
+assert_eq!(c.attribute(Note::score), Some(99));
+c.update_saved(&db).await?;   // no UPDATE
+```
+
+Values that Rails mutates in place (`title << "!"`, `meta["c"] = 3`, `list << "z"`) are new values here: a JSON value is a change when it differs from the stored
+document (key order and whitespace are not), a string that is built back to the stored text is no change. `loco-orm/tests/xi_clear_changes.rs` runs this on
+SQLite and Postgres; the corpus app `dirtyx2` (18 steps) diffs `changes_to_save`, `attributes_in_database`, `will_save_change_to_x?(from:, to:)`, restore,
+clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and equal values of other types against ActiveRecord.

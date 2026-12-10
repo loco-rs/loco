@@ -2597,6 +2597,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
+    /// Keep every value this changeset holds as the one in memory and drop all pending writes
+    /// (Rails `clear_changes_information`): [`changes`](Self::changes) is empty, [`attribute`](Self::attribute)
+    /// still reads what was assigned, and an update writes nothing.
+    #[must_use]
+    pub fn clear_changes(mut self) -> Self {
+        self.forced.clear();
+        for (name, node) in std::mem::take(&mut self.sets) {
+            if let Node::Bind(bind) = node {
+                self.accepted.retain(|(n, _)| *n != name);
+                self.accepted.push((name, bind));
+            }
+        }
+        self
+    }
+
     fn attribute_was_bind<C: Column<Model = M>>(&self, _column: C) -> Option<Bind> {
         let Target::Record(record) = &self.target else {
             return None;
