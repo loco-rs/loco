@@ -3728,7 +3728,7 @@ where
     touch_inner::<M, E>(record, named, time, db).await
 }
 
-async fn touch_inner<M, E>(
+pub(crate) async fn touch_inner<M, E>(
     record: &M,
     named: Vec<&'static str>,
     time: Option<Timestamp>,

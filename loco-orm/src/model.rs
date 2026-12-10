@@ -1854,6 +1854,31 @@ pub trait Record: Keyed {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
+    /// [`delete`](Self::delete) with the parent record in hand (Rails `reply.destroy` of a reply
+    /// whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter
+    /// goes down silently, and the given parent runs its touch callbacks. By id
+    /// ([`delete`](Self::delete)) the touch stays silent (D2208).
+    fn delete_with<R, E>(
+        self,
+        _relation: R,
+        parent: &R::Target,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        R: Relation<Source = Self>,
+        R::Target: Keyed + Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            crate::write::delete_record::<Self, E>(&self, db).await?;
+            if R::COUNTER_TOUCH {
+                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+            }
+            Ok(())
+        }
+    }
+
     /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a
     /// `dependent: :restrict_with_error` relation refused it (the reason is the `Err` of
     /// [`delete`](Self::delete): a `base` error "Cannot delete record because dependent X exist");

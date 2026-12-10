@@ -2715,3 +2715,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
 | D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
+| D3101 | XL: assigned-parent touch with counter_cache (create/destroy), through includes join the batch plan | decisions/D3101.md |
