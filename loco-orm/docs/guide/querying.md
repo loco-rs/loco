@@ -779,11 +779,11 @@ let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
 # Ok(()) }
 ```
 
-`missing()` and `exists()` are `NOT EXISTS` / `EXISTS`. Rails' `where.missing` is a `LEFT JOIN .. IS NULL`, which
-agrees with it on a direct relation but not on a nested `has_many … through`: the join multiplies rows, so
-`Conference.where.missing(:talks)` also reports a conference that has one talk-less track next to tracks with talks.
-For that answer write the join: `Conference::query().left_join(Conference::talks).filter(Talk::id.is_null()).distinct()`.
-(Corpus app `conference`, step C07.)
+`exists()` is `EXISTS`. `missing()` follows Rails' `where.missing`: over one link it is `NOT EXISTS`; over a
+`has_many … through` chain it is a `LEFT OUTER JOIN` along the whole chain with the last table's key `IS NULL`, so an
+owner with one dead-end path (a track with no talks) is missing even if its other paths lead to a row. It is written as
+nested `EXISTS`, so the owner appears once (Rails repeats it unless you add `distinct`). For "no related row at all"
+over a chain write `!Conference::talks.exists()`. (Corpus app `conference`, step C07; `tests/missing_through.rs`.)
 
 ## 14. Eager loading
 

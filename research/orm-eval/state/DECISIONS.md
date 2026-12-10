@@ -2071,3 +2071,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1043 | BE | museum moved to real STI (sti(..), #[sti_enum], becomes/becomes_as); STI was already implemented, guide associations §5 rewritten; 0 diffs SQLite+PG | decisions/D1043.md |
 | D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
 | D1045 | BE | KPI 17 round 3 conference corpus app: nested has_many through, preload vs eager_load, merge, or/and/not, calculations over joins; 10 steps 0 diffs SQLite+PG; `missing` NOT EXISTS vs Rails left-join noted | decisions/D1045.md |
+| D1046 | BE | `missing()` over a `through` chain follows Rails (left join along the chain, nested EXISTS); 1/2/3-hop tests; C07 uses missing() directly | decisions/D1046.md |
