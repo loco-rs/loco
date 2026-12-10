@@ -101,3 +101,7 @@ No Loco fix: the comments, their order, escaping and position matched Rails on t
 write is autocommit, so transaction statements are compared only in QL08 / QL16; Rails evaluates a counting tag proc for them too, so QL07 uses reads; the Ruby side
 needs `require "erb"` for sqlcommenter and skips `SCHEMA` reads. Real gap: the closing `COMMIT` / `ROLLBACK` text is sqlx's, so it cannot carry the comment
 (QL16, `EXPECTED_DIFF`, UPSTREAM.md row, GAPS-PP `query-log-control-statements`).
+
+## sti (D1872)
+
+16 steps, SQLite 0 / PG 0 differences. One Loco feature added (`#[also("..")]` stored aliases, `find_sti_class`); details in `decisions/D1872.md`.

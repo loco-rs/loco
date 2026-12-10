@@ -10566,6 +10566,10 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let mut variants = Vec::new();
     let mut stored = Vec::new();
+    // `#[also("Legacy")]`: another text that reads as this variant (Rails' `find_sti_class` override mapping a stored name to a
+    // class); it is never written (D1872).
+    let mut also_text: Vec<String> = Vec::new();
+    let mut also_variant: Vec<syn::Ident> = Vec::new();
     for variant in &mut item.variants {
         if !matches!(variant.fields, Fields::Unit) {
             return Err(Error::new(
@@ -10581,6 +10585,10 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             if attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
+            } else if attr.path().is_ident("also") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                also_text.push(lit.value());
+                also_variant.push(variant.ident.clone());
             } else {
                 kept.push(attr);
             }
@@ -10649,6 +10657,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             fn from_db(value: &str) -> ::core::option::Option<Self> {
                 match value {
                     #(#stored => ::core::option::Option::Some(#name::#variants),)*
+                    #(#also_text => ::core::option::Option::Some(#name::#also_variant),)*
                     _ => ::core::option::Option::None,
                 }
             }

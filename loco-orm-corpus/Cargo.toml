@@ -203,3 +203,7 @@ path = "apps/habtm/src/main.rs"
 [[bin]]
 name = "querylogs"
 path = "apps/querylogs/src/main.rs"
+
+[[bin]]
+name = "sti"
+path = "apps/sti/src/main.rs"
