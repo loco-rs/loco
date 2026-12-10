@@ -14541,3 +14541,5 @@ pub enum Kind {
 ```
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+
+Query-log tags (`QueryLogs`) are on every statement of a transaction, `COMMIT` and `ROLLBACK` included (`COMMIT /*application:blog*/`), as Rails writes them.
