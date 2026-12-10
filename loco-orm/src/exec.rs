@@ -3677,3 +3677,30 @@ impl Executor for Savepoint<'_> {
 }
 impl InTransaction for Savepoint<'_> {}
 impl Primary for Savepoint<'_> {}
+
+#[cfg(test)]
+mod jitter_tests {
+    use super::jittered;
+    use std::time::Duration;
+
+    /// Rails `test_jitter_evaluation` / `test_max_age_with_jitter`: the lifetime shrinks by a share
+    /// of at most `fraction` of itself, so a connection retires between `age * (1 - fraction)` and
+    /// `age`; the draws spread (retirements do not all land on one instant); `0` and out-of-range
+    /// fractions never lengthen or break the age.
+    #[test]
+    fn jitter_range_and_spread() {
+        let age = Duration::from_secs(100);
+        assert_eq!(jittered(age, 0.0), age);
+        assert_eq!(jittered(age, -1.0), age);
+        assert_eq!(jittered(age, f64::NAN), age);
+        let draws: Vec<Duration> = (0..200).map(|_| jittered(age, 0.5)).collect();
+        assert!(draws
+            .iter()
+            .all(|d| *d >= Duration::from_secs(50) && *d <= age));
+        let min = draws.iter().min().copied().unwrap_or(age);
+        let max = draws.iter().max().copied().unwrap_or(age);
+        assert!(max - min > Duration::from_secs(10), "{min:?}..{max:?}");
+        // above 1 clamps to 1: never shorter than zero
+        assert!((0..50).all(|_| jittered(age, 9.0) <= age));
+    }
+}

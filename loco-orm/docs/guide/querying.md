@@ -10777,9 +10777,6 @@ keep microseconds, and a `tstzrange` bound is an instant, so an offset given at 
 change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
 `PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
 an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
-A range over a subtype you define (`CREATE TYPE floatrange AS RANGE (subtype = float8)`, made in a
-migration with `create_range_type`) is `PgRange<CustomRange<R>>`, where `R` implements `CustomRangeType`
-(`NAME`, `MULTI_NAME`, `Subtype` = `f64` or `String`); the bound is `CustomRange(value)` (D1615).
 
 ```rust,ignore
 Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;
@@ -11024,6 +11021,58 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 ```rust,ignore
 // the highest-scoring post of each author
 Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+
+## 424. Hstore values cast, serialize and take a coder (EA, D708)
+
+`Hstore::from_iter` stringifies keys and values (`[("bool", true)]`, `[("number", 5)]` read back `"true"`,
+`"5"`), as Rails casts a hash on assignment. `Hstore` is `Serialize`/`Deserialize`, so a record snapshot
+round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
+typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
+`CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
+`Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+
+## 425. Range columns read and write as Rails' do (EA, D709)
+
+`Option<PgRange<T>>` over `int4range`/`int8range`/`numrange`/`daterange`/`tsrange`/`tstzrange` (`i32`, `i64`,
+`Decimal`, `NaiveDate`, `NaiveDateTime`, `DateTime<Utc>`) round-trips closed, half-open, endless, beginless and
+empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
+`1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
+`Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
+`tests/ea_pg_range.rs` runs this.
+
+## 426. `#[cte]`: a common table as a type (EA, D710)
+
+A window-ranked or recursive select is easier to read when its result has a name. `#[cte]` declares
+that name: the struct's fields are the select's columns, in order, and the struct is a read-only model
+you can filter, join and order like any other.
+
+```rust,ignore
+#[cte]
+pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
+
+let top: Vec<Ranked> = Ranked::from(Post::query().select((
+        Post::id,
+        Post::author,
+        row_number().over(Window::new().partition_by(Post::author).order_by(Post::views.desc())),
+    )))
+    .filter(Ranked::rank.eq(1))
+    .all(&db)
+    .await?;
+```
+
+`Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
+common table is called `ranked`; `#[cte(name = "top_posts")]` renames it. A select whose columns do not
+match the fields' types, in order, does not compile.
+
+## 427. A counter cache over a composite foreign key (EA, D711)
+
+`counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
+writes: `create` adds one to the owner both columns name, changing either column moves the count from
+the old owner to the new, and `delete` subtracts one.
+
+```rust,ignore
+#[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
+pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ```
 
 ## 428. Range text and time zones (EA, D712-D714)
