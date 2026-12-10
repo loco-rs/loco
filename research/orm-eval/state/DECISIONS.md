@@ -4,6 +4,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2307 | XD | queue 140: cr_features postgres stack overflow fixed by boxing the graph save future (`write/graph.rs`), no RUST_MIN_STACK | decisions/D2307.md |
+| D2305 | XD | so_features stack overflow (queue 135): cascade delete boxes delete_in / the recursive child delete; connect-time PoolTimeout carries timeout and waited | decisions/D2305.md |
+| D2306 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2306.md |
+| D2304 | XD | w2a_persistence::locking red (queue 126): test premise stale after D1885 (unchanged updated_at stays out of the SET, as Rails); test moves the clock | decisions/D2304.md |
+| D2303 | XD | LEFT/RIGHT/FULL OUTER JOIN written as Rails (queue 71); snapshots re-blessed; explain normalisation dropped | decisions/D2303.md |
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
 | D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
 | D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
@@ -2283,6 +2288,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1847 | XA | compile-error quality: `on_unimplemented` on IntoCond/Relation/Executor, `hints` shims (save, update, destroy_all, pluck, update_all); 21 probes, table in compile-errors-xa.md | compile-errors-xa.md |
 | D1931 | XA | corpus app `querymethods`: 18 steps vs or+joins, rewhere/reorder/reselect/unscope, only/except, extending, excluding, in_order_of, invert_where; 0 diffs, no Loco change | decisions/D1931.md |
 | D2000 | XA | corpus app `storedproc`: 12 steps vs views/materialized views as models, schema-qualified view, from-subquery, CTE/recursive CTE; 0 diffs, no Loco change | decisions/D2000.md |
+| D2001 | XA | corpus app `normalizesx`: 14 steps vs normalizes (blank→nil, apply_to_nil, normalize_value_for, finders, encrypted); adds `apply_to_nil` | decisions/D2001.md |
+| D2002 | XA | corpus app `stinames` (duplicate of 128, kept as a second verified STI app): 14 steps vs custom inheritance column, sti_name/find_sti_class, becomes/becomes!, store_full_sti_class, association to a subtype; 0 diffs, no Loco change | decisions/D2002.md |
+| D2003 | XA | queue 136: va_features::sqlite red was a stale assertion (D1850 validates the whole merged record on update, as Rails); test updated | decisions/D2003.md |
+| D2004 | XA | queue 135: so_features stack overflow — delete_mode/delete_in/delete_body boxed per cascade level (no raised stack) | decisions/D2004.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
@@ -2587,10 +2596,21 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1925 | XI | corpus app callbackscope: Draft::current, dependents before before_destroy hooks, first_or_initialize_with; skip/inherit/saved_change gaps | decisions/D1925.md |
 | D1932 | XB | persistx corpus app (10 steps, 0 diffs): validation failure message is Rails' "Validation failed: Title can't be blank, .." | decisions/D1932.md |
 | D1941 | XB | own transaction control in driver/opentx.rs (no sqlx Transaction): COMMIT/ROLLBACK carry the query-log comment; drop-safe rollback on a task; QL16 equal, EXPECTED_DIFF removed | decisions/D1941.md |
+| D1935 | XI | corpus app enumx2: enum dirty tracking, in_order_of, find_or_create_by, insert_all, mapping, grouping (15 steps, 0 differences) | decisions/D1935.md |
+| D2607 | XG | updated_at regression is update_all going bare (queue 80), not save; corpus Loco sides stamp explicitly | decisions/D2607.md |
 | D2100 | XB | tokensx2 corpus app (9 steps, 0 diffs): blank secure_token value is generated on create (Rails) | decisions/D2100.md |
 | D2101 | XB | nested transaction blocks box their body: savepoint_d5 runs on the default 2 MB debug stack (queue 123) | decisions/D2101.md |
 | D1942 | coord | mappings.toml: ActiveRecord::IrreversibleOrderError = Error::IrreversibleOrder (D1892 raises the real variant; XA report) | decisions/D1942.md |
 | D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
+| D2203 | XC | reference columns: integer on SQLite (bigint on PostgreSQL) as Rails | decisions/D2203.md |
+| D2204 | XC | change_column keeps the default unless given (PostgreSQL and the SQLite rebuild) | decisions/D2204.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
 | D2901 | XJ | corpus app habtmx2: 9 steps; habtm set_ids keeps a repeated id | decisions/D2901.md |
 | D2902 | XJ | corpus app countersx2: 11 steps; reset_counters through a has_many through | decisions/D2902.md |
+| D2102 | XB | #[transient] rules run in a changeset validate (Draft::__effective), errors filed as `nickname`; rr_features and va_features green | decisions/D2102.md |
+| D2104 | XB | cr_features and so_features run on a big-stack thread (guide-page futures passed 2 MB in debug) | decisions/D2104.md |
+| D2103 | XB | dbdefaults corpus app (8 steps, 0 diffs): #[column(default_function)] leaves a nil out of the INSERT (Rails partial inserts) | decisions/D2103.md |
+| D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
+| D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
+| D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
+| D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |

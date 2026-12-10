@@ -328,10 +328,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0x298e2aee66290f15;
-const DIGEST_UPDATE: u64 = 0xf770efa0a8a484d3;
+const DIGEST_DELETE: u64 = 0xf1e6feda892ac826;
+const DIGEST_UPDATE: u64 = 0x88253b1c0f23e656;
 const DIGEST_INSERT: u64 = 0xf31582ae5d5fc2ef;
-const DIGEST_INSERT_SELECT: u64 = 0xb95dd94b9e9ca7bd;
+const DIGEST_INSERT_SELECT: u64 = 0xf0ee5eb93446fe08;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -435,9 +435,17 @@ fn one_of_each() -> Vec<Node> {
 /// The text of `DELETE .. WHERE <filter>` after the table, placeholders blanked to `@`
 /// (they renumber under an operator; the differential covers numbering).
 fn where_of(dialect: Dialect, filter: Node) -> Option<String> {
+    let lone_or = matches!(&filter, Node::Binary(_, BinOp::Or, _));
     let ast = delete_of("t", filter);
     let sql = dml::delete(&ast, dialect).ok()?.sql;
     let sql = sql.strip_prefix("DELETE FROM \"t\" WHERE ")?;
+    // A whole condition that is one `OR` is grouped by the writer (Arel's `Grouping`): the table pins
+    // the operands, so take that outer pair off.
+    let sql = if lone_or {
+        sql.strip_prefix('(')?.strip_suffix(')').unwrap_or(sql)
+    } else {
+        sql
+    };
     let mut out = String::new();
     let mut chars = sql.chars().peekable();
     while let Some(c) = chars.next() {

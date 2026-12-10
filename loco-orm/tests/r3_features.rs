@@ -85,8 +85,8 @@ fn abs_and_merge_unscope_sql() {
                 .select((Item::name, count()));
             q.to_sql(d)
         },
-        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING (COUNT(*)) > ? OR substr("r3_items"."name", ?, length(?)) = ?"#,
-        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING (COUNT(*)) > $1 OR left("r3_items"."name", length($2)) = $3"#,
+        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING ((COUNT(*)) > ? OR substr("r3_items"."name", ?, length(?)) = ?)"#,
+        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING ((COUNT(*)) > $1 OR left("r3_items"."name", length($2)) = $3)"#,
     );
 }
 

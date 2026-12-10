@@ -163,7 +163,7 @@ pub use types::{
     CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
-pub use write::callbacks::{Chain, Pending};
+pub use write::callbacks::{Chain, Pending, Point, SavedChanges};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,
@@ -267,16 +267,16 @@ pub mod __private {
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_hop_base, morph_id_column,
+        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column,
         morph_source_hop, morph_type_column, owner_only_last, same_str, scope_last, scope_link,
         through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName,
         Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
         InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
-        Load, LoadSet, LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphSeed,
-        MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One, OptionalOne,
-        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
-        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        Load, LoadSet, LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe,
+        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
+        OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There,
+        ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -306,6 +306,7 @@ pub mod __private {
         ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
+    pub use crate::write::delete_target;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;

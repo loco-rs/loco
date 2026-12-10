@@ -406,7 +406,7 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 | binary / bytea round trip | IN | §9.5 `Vec<u8>` | |
 | boolean, date, time, datetime, uuid, json/jsonb | IN | §2.4 field types | |
 | PG array column | IN | §2.4 `Vec<T>` (PG) | |
-| `time_zone_aware_attributes`, `Time.zone` conversion on read, `default_timezone :local` | PART | `ConnectOptions::default_timezone(DefaultTimezone::Local)` (guide §530, D2500); `time_zone_aware_attributes` / `Time.zone` conversion on read still deferred(time-zone-aware) | |
+| `time_zone_aware_attributes`, `Time.zone` conversion on read, `default_timezone :local` | PART | `ConnectOptions::default_timezone(DefaultTimezone::Local)` (guide §536, D2500); `time_zone_aware_attributes` / `Time.zone` conversion on read still deferred(time-zone-aware) | |
 | PG `interval` | NOT | D58 | deferred(interval) |
 | PG `oid` | NOT | D58 | na(R15) |
 | PG range types (`daterange`, `int4range`, `tsrange`) | NOT | | deferred(pg-range) |
@@ -741,7 +741,7 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 | SQLite `journal_mode: wal` | IN | §7.1 `sqlite_wal(true)` | |
 | other SQLite pragmas (`synchronous`, `mmap_size`, `strict`) | NOT | | deferred(sqlite-pragmas) |
 | SQLite `foreign_keys: false` | NOT | T1c | na(R15) |
-| `default_timezone`, connection time zone | IN | `ConnectOptions::default_timezone(DefaultTimezone::Local)`, per connection (guide §530, D2500) | |
+| `default_timezone`, connection time zone | IN | `ConnectOptions::default_timezone(DefaultTimezone::Local)`, per connection (guide §536, D2500) | |
 | error translation `RecordNotUnique`, `InvalidForeignKey`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | IN | §8 matching variants | |
 | `ValueTooLong`, `RangeError`, `NumericValueOutOfRange` | IN | §8 `ValueTooLong`, `ValueOutOfRange` | |
 | `Deadlocked`, `LockWaitTimeout`, `SerializationFailure` | IN | §8 | |

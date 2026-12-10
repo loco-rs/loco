@@ -1358,7 +1358,7 @@ mod by_code_tests {
 
 /// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
 /// timeout and how long the caller waited.
-fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
+pub(super) fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
     match error {
         Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
         other => other,

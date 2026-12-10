@@ -1022,6 +1022,55 @@ pub(crate) enum DraftSlot<'a> {
 }
 
 impl<'a, M: Model> Draft<'a, M> {
+    /// This write seen as a write of another model over the same table (a subtype's write read by its
+    /// base's callbacks): the same values, `record` as the base holds it.
+    pub(crate) fn view_as<N: Model, R>(
+        &mut self,
+        record: Option<&N>,
+        f: impl FnOnce(&mut Draft<'_, N>) -> R,
+    ) -> R {
+        let slot = match &mut self.slot {
+            DraftSlot::Create(values) => DraftSlot::Create(&mut **values),
+            DraftSlot::Update(sets) => DraftSlot::Update(&mut **sets),
+        };
+        let mut view = Draft {
+            slot,
+            record,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        };
+        f(&mut view)
+    }
+
+    /// [`view_as`](Self::view_as) of a write that is only read (a `validate` callback).
+    pub(crate) fn view_ref_as<N: Model, R>(
+        &self,
+        record: Option<&N>,
+        f: impl FnOnce(&Draft<'_, N>) -> R,
+    ) -> R {
+        let mut creates;
+        let mut updates;
+        let slot = match &self.slot {
+            DraftSlot::Create(values) => {
+                creates = (**values).clone();
+                DraftSlot::Create(&mut creates)
+            }
+            DraftSlot::Update(sets) => {
+                updates = (**sets).clone();
+                DraftSlot::Update(&mut updates)
+            }
+        };
+        let view = Draft {
+            slot,
+            record,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        };
+        f(&view)
+    }
+
     pub(crate) const fn creating(values: &'a mut Vec<(&'static str, Bind)>) -> Self {
         Self {
             slot: DraftSlot::Create(values),
@@ -1098,7 +1147,11 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+            // A `#[transient]` attribute has no column and no stored value: only what the write
+            // sets (D2102).
+            return self.bind_of(name).cloned();
+        };
         let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
         match &self.slot {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1611,7 +1664,8 @@ pub trait Column: Copy + Send + Sync + 'static {
 
 impl<C: Column> crate::error::ErrorKey for C {
     fn error_key(self) -> &'static str {
-        C::NAME
+        // A `#[transient]` attribute is filed under its own name (`nickname`, not `~nickname`).
+        C::NAME.strip_prefix('~').unwrap_or(C::NAME)
     }
 }
 
@@ -1814,6 +1868,16 @@ pub trait Record: Keyed {
                 Err(other) => Err(other),
             }
         }
+    }
+
+    /// Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
+    /// `change`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
+    /// (Rails raises `ReadOnlyRecord`); a `clone` stays readonly (Rails `dup` keeps the flag); [`into_writable`](crate::Readonly::into_writable) is the explicit way out.
+    fn readonly(self) -> crate::query::Readonly<Self>
+    where
+        Self: Sized,
+    {
+        crate::query::Readonly::new(self)
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and

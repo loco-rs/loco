@@ -74,7 +74,7 @@ fn where_chain_parentheses_are_pinned() {
         BinOp::Or,
         eq(col("posts", "c"), int(3)),
     ));
-    let pg = r#"SELECT "posts"."id" FROM "posts" WHERE ("posts"."a" = $1 AND "posts"."b" = $2) OR "posts"."c" = $3"#;
+    let pg = r#"SELECT "posts"."id" FROM "posts" WHERE (("posts"."a" = $1 AND "posts"."b" = $2) OR "posts"."c" = $3)"#;
     golden(&ast, pg);
 
     // a AND (b AND c): a right operand of the same operator keeps its parentheses;
@@ -841,8 +841,8 @@ fn seeded_selects_snapshot() {
 // Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
 // sea-query in the strict verify; nested annotation notes were compared with legacy only after
 // stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
-const DIGEST_SELECT: u64 = 0xb1db5b6936b5701e;
-const DIGEST_INSERT_SELECT: u64 = 0xd7fa134681d09b08;
+const DIGEST_SELECT: u64 = 0x3c72bfc77002afb3;
+const DIGEST_INSERT_SELECT: u64 = 0x5f813464ab20f56c;
 
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
 /// locks): count mismatches included, since the head counts a compound by its first arm (or by

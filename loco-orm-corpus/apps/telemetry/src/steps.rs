@@ -102,8 +102,9 @@ async fn t02(db: &Db) -> Value {
                 .metric("humidity")
                 .value(Decimal::new(41_500 + n, 3))
                 .recorded_at(now() + Duration::minutes(n + 1));
+            // Rails' `insert_all` wants the same keys in every row: the missing payload is an explicit NULL.
             if n % 3 == 0 {
-                r
+                r.payload(None)
             } else {
                 r.payload(Some(Json(json!({"unit": "%", "n": n}))))
             }
@@ -327,7 +328,8 @@ async fn t11(db: &Db) -> Value {
             .device_id(dev_id(1))
             .metric("temp")
             .value(Decimal::new(1, 0))
-            .recorded_at(now()),
+            .recorded_at(now())
+            .payload(None),
     );
     let r = Reading::insert_many(rows).run(db).await;
     let after = Reading::count(db).await.unwrap();

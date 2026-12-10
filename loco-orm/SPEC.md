@@ -166,7 +166,7 @@ The derived table name follows Rails' inflector: a word already ending in `s` is
 | `Attr<T: AttributeType>` (`IntegerAttr`, `FloatAttr`, `StringAttr<L>`, `DateTimeAttr<P, L, S>`) | Rails `attribute :x, :integer` over a column (D266): the field type does the user-input cast (`Attr::cast`) and carries the options Rails forwards to the type (`limit`, `precision`, `scale`) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
-| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
+| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; an assigned value is rounded to the scale, half away from zero, as Rails' decimal cast does (D2503, guide §543); the precision is the database's to enforce; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
@@ -1695,6 +1695,10 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
+in `DO UPDATE`. `.no_touch()` on a one-row changeset (`update`) leaves every
+`updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
+false)`); `update_all` is a bare `UPDATE` (Rails `relation.rb:602`, D1911) and `.touch()` on its
+changeset opts in to the `updated` stamp; there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
 false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
@@ -3662,9 +3666,24 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
 - XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
+
+Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_create_changes` / `after_update_changes` / `after_save_changes` give `SavedChanges` (`changed`, `change`, `before`, `columns`, `any`, `created`); `Chain::name(Point, name)`, `Chain::inherit::<Base>()` (an STI subtype takes the base's callbacks, in order, before its own) and `Chain::skip_callback(Point, name)`.
 - D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.
+- `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
+- Foreign keys are `fk_rails_<hash>` and keep their name through renames; named checks keep the given name (D1934, guide §535).
 - D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
+- D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
+- `references` columns are bigint (PG) / integer (SQLite); `change_column` keeps nullability and default unless given, `not_null()` (D2203, D2204, guide §537).
+- D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
+- D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §537.
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
 - D2901 (XJ): habtm `set_ids` keeps a repeated id (Rails `collection_singular_ids=`). Corpus app `habtmx2`.
 - D2902 (XJ): `counters(..).reset(rel)` accepts a `has_many through` whose through association has `counter_cache` (Rails `reset_counters(id, :tags)`). Corpus app `countersx2`.
+- `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
+- D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §539.
+- D2102 (XB): a `#[transient]` attribute set on a changeset is validated by `validate()` and an update's checks, and its errors are filed under its own name.
+- D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §531.
+- `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
+- D2105 (XB): after-rollback callbacks run once per row per transaction (savepoint, error, rollback) with the row's whole-transaction action, in first-seen order, as Rails `unique_records`; guide §544.
+- D2106 (XB): the guide no longer says a record an `all_queries` scope hides is NotFound to write "as in Rails": Rails writes nothing and answers true; here the write returns the record, so it is NotFound.

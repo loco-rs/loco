@@ -1433,6 +1433,7 @@ async fn b27(db: &Db) -> Value {
             .change()
             .status("canceled".to_string())
             .canceled_at(Some(now()))
+            .touch()
             .update_all(tx)
             .await?;
             let voided = Invoice::filter(

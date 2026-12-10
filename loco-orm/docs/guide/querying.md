@@ -3096,7 +3096,7 @@ unaffected (the key set is a set), and `count` counts the repeats, so use `belon
 
 With `default_scope_all_queries` the scope also applies to a record's own `reload`, `update`
 and `delete`: the record's key is matched `AND id IN (SELECT ..)`, so a record the scope hides
-is `NotFound` to write, as in Rails. `reload_unscoped` and `unscoped()` skip it.
+is `NotFound` to write (Rails answers `true` and writes nothing: `update` returns the stored record here, so there must be one; `reload` raises `RecordNotFound` in both). `reload_unscoped` and `unscoped()` skip it.
 
 **Joining to a scoped model.** `join`, `left_join`, `eager_load`, `with`, `related` and the
 preloads read the target's scope: its condition goes in the ON of the join, and the scope's own

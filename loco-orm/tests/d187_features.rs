@@ -99,7 +99,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     let (_, many) = sent(&log, Book::find_many([(5, 6), (5, 7)], db)).await?;
     assert_eq!(
         many,
-        [format!("{select} WHERE ({}) OR ({})", both(1), both(3))]
+        [format!("{select} WHERE (({}) OR ({}))", both(1), both(3))]
     );
 
     let (_, keyed) = sent(&log, Book::query().filter_keys([(5, 6)]).all(db)).await?;
@@ -137,7 +137,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         many_delete,
         [format!(
-            r#"DELETE FROM "d187_books" WHERE ({}) OR ({})"#,
+            r#"DELETE FROM "d187_books" WHERE (({}) OR ({}))"#,
             both(1),
             both(3)
         )]

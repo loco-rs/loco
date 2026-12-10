@@ -1373,7 +1373,7 @@ fn array_snapshots() {
     array_snap(
         "any",
         &Tagged::filter(Tagged::tags.any("red") | Tagged::scores.any(3)),
-        r#"{TAGGED} WHERE ($1 = ANY("q_tagged"."tags")) OR ($2 = ANY("q_tagged"."scores"))"#,
+        r#"{TAGGED} WHERE (($1 = ANY("q_tagged"."tags")) OR ($2 = ANY("q_tagged"."scores")))"#,
     );
     array_snap(
         "eq",
