@@ -103,7 +103,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
 | AR | 6bb5422a3 (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10; D2019-D2022) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 1fa511823 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b) | D1985-D1990, D2030-D2031 |
+| BE | 21f547310 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823) | D1985-D1990, D2030-D2031, D2060 fixtures audit + gaps |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | 7ee9a37a9+ (stack: c01866016, b384c3c69, 9fdfb43d9, 229a73f2a; D2050-D2054) | |
@@ -127,9 +127,9 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b + 1fa511823 (D1985-D1990, D2030-D2031: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes, base reds qr/py_pg_rename_table, in_quoting, proof_pg fixed; rake rows already covered) for b160. Next: fixtures_test 82, fixture_set/file_test 11 | D2060-D2079 |
+| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b + 1fa511823 (D1985-D1990, D2030-D2031: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes, base reds qr/py_pg_rename_table, in_quoting, proof_pg fixed; rake rows already covered) for b160. Next: sqlite3_adapter_test 52 (taken from idle HP); compile-fail row ids for be_fixture_nil_label, be_fixture_composite_accessor pending | D2060-D2079 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
-| HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
+| HP | idle; sqlite3_adapter_test moved to BE. Was: SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
 | BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then adapter_prevent_writes 13, connection_pool 15 | D1458-D1469 |
