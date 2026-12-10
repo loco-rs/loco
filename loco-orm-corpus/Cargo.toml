@@ -646,6 +646,10 @@ name = "scopingx"
 path = "apps/scopingx/src/main.rs"
 
 [[bin]]
+name = "uuidx2"
+path = "apps/uuidx2/src/main.rs"
+
+[[bin]]
 name = "securepass2"
 path = "apps/securepass2/src/main.rs"
 
