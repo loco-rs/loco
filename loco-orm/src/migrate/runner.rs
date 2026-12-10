@@ -369,6 +369,10 @@ impl Session {
         };
         match self.execute(sql).await {
             Err(Error::LockTimeout) => Err(Error::MigrationLocked),
+            // SQLite BUSY is a `StatementTimeout`, as in Rails (D1838).
+            Err(Error::StatementTimeout { .. }) if self.dialect == Dialect::Sqlite => {
+                Err(Error::MigrationLocked)
+            }
             other => other.map(|_| ()),
         }
     }
@@ -681,7 +685,7 @@ impl<'a> Migrator<'a> {
             .await;
         match created {
             Ok(_) => Ok(session),
-            Err(Error::LockTimeout) => {
+            Err(Error::LockTimeout | Error::StatementTimeout { .. }) => {
                 session.release().await;
                 Err(Error::MigrationLocked)
             }

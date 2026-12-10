@@ -1002,11 +1002,15 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
             column: None,
             message: message.clone(),
         }),
-        // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773);
-        // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518).
-        (Dialect::Sqlite, Some("5" | "6" | "261" | "262" | "517" | "518" | "773")) => {
-            Some(Error::LockTimeout)
-        }
+        // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773) are
+        // `StatementTimeout`, as Rails' `translate_exception` maps `SQLite3::BusyException`
+        // (`sqlite3_adapter.rb:739-740`; D1838 over D22).
+        (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
+            by: TimeoutSource::Server,
+        }),
+        // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
+        // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
+        (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
