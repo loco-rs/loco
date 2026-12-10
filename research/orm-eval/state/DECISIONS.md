@@ -2154,3 +2154,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D2015 | AR | deferred(database-url) audit (27 rows): IPv6 host without port, hyphenated scheme, sqlite authority form, typed param_as | decisions/D2015.md |
 | D2016 | AR | adapter alias registry: `Adapters`, `DatabaseUrl::parse_with` (D205 gap from D2015) | decisions/D2016.md |
 | D2017 | AR | change-table audit (18 rows): `remove_if_exists`, column `if_not_exists` in change_table | decisions/D2017.md |
+| D2018 | AR | generated-columns (17) + collation (8) audit: covered by existing tests, no gap; PG18 VIRTUAL unverifiable on PG16 | decisions/D2018.md |
