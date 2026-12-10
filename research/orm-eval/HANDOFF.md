@@ -104,7 +104,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
 | AR | d8e9c5064 | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 3fc555b61 | 962d6b211 is ON HOLD: pg_type duplicates CW's #[db_enum(native=..)] D782 |
+| BE | 125ff4aca | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | c81b37f04 | |
@@ -127,7 +127,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | after b159 merge: switch migration__change_table.rs to t.remove_reference; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | dedupe enum write against CW D782; ui case for invalid_enum_update (then the coordinator applies compile-fail); then quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements | D1985+ |
+| BE | quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements (enum dedupe done, D1818 applied) | D1985+ |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
