@@ -336,7 +336,8 @@ area = "adapters"
 ruby = "test_type_to_sql_returns_a_String_for_unmapped_types"
 class = "ActiveRecord::AdapterTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2214"
 
 [[test]]
 id = "adapter__test_inspect_does_not_show_secrets"
