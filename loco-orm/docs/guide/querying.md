@@ -8114,6 +8114,42 @@ sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on 
 or label, not on a driver code. `seconds_between` on SQLite rounds to the millisecond before
 truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate toward zero, PG floors).
 
+## 402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)
+
+Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
+stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{round, round_mode, sum};
+use loco_orm::sql::RoundMode;
+
+// a join on the currency and one rate date, then Payment::amount * FxRate::usd_per_unit
+let usd = Payment::amount * FxRate::usd_per_unit;
+let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
+    .join_on::<FxRate, _, _>(FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day))
+    .select((Payment::reference, round(usd.clone(), 2),
+             round_mode(usd, 2, RoundMode::HalfEven)))
+    .all(db).await?;
+```
+
+`round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
+`HalfDown`, `HalfEven` (banker's), `TowardZero`, `Floor` and `Ceiling`, built in `render/` for both
+dialects and checked against `rust_decimal`'s strategies on SQLite and PostgreSQL. On SQLite a
+decimal is a double, so a tie that is not exact in binary (12.345) is not seen as a tie: keep
+rates and test amounts binary-exact there, or compare on PostgreSQL.
+
+**Rate at a date with gaps.** "The newest rate on or before the day" is `row_number()` over
+`(partition by currency order by as_of desc)` in a derived table, filtered to `rn = 1`; a weekend
+gets Friday's rate and a day before any rate gets nothing. A currency with no rate at all is a
+`left_join_on` whose conversion is NULL (`Option<Decimal>`), never zero.
+
+**Idempotent capture.** Look up the `idem_key` first (a failed INSERT burns a PostgreSQL sequence
+value), insert on a miss, and answer a `unique_violation` with the winner's row. Rebuild
+`payments.captured` from `sum(captures.amount)` in the same transaction; a CHECK
+(`captured <= amount`) refuses an over-capture, the transaction rolls back whole, and the label is
+`check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
+one the ledger books, and round once.
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column

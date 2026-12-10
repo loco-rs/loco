@@ -13,7 +13,8 @@ use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, RoundMode, TruncUnit,
+    WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -288,6 +289,88 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Scalar(_) | Node::Grouping(..) => Prec::Atom,
         Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
     }
+}
+
+/// `|x| * 10^digits`.
+fn scaled_abs<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("(ABS(");
+    expr::<D, S>(x, out)?;
+    out.push(&format!(") * {scale})"));
+    Ok(())
+}
+
+/// The floor of the non-negative scaled value: `ROUND(a - 0.5)` rounds half away from zero, so
+/// it is exact for `a >= 1`; below 1 the answer is 0 (and `ROUND(-0.5)` would be -1).
+fn scaled_floor<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("CASE WHEN ");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" < 1 THEN 0 ELSE ROUND(");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" - 0.5) END");
+    Ok(())
+}
+
+/// [`Func::RoundMode`] (D1551): rounding modes built from `ROUND` (half away from zero), `ABS`
+/// and `CASE`, which both dialects share, on the magnitude and with the sign put back. Exact on
+/// PostgreSQL `numeric`; on SQLite the value is a double, so a tie that is not exact in binary
+/// (2.675) is not seen as a tie.
+fn render_round_mode<D: SqlDialect, S: Sink>(
+    mode: RoundMode,
+    digits: i32,
+    x: &Node,
+    out: &mut S,
+) -> R {
+    let scale = format!("{:?}", 10f64.powi(digits));
+    // The magnitude, scaled, rounded; `negative` says which sign it is for (Floor and Ceiling
+    // round the magnitude up on one side only).
+    let magnitude = |out: &mut S, negative: bool| -> R {
+        match mode {
+            RoundMode::HalfDown | RoundMode::HalfEven => tie_rounded::<D, S>(mode, x, &scale, out),
+            RoundMode::TowardZero | RoundMode::Floor | RoundMode::Ceiling => {
+                let up = (negative && mode == RoundMode::Floor)
+                    || (!negative && mode == RoundMode::Ceiling);
+                scaled_floor::<D, S>(x, &scale, out)?;
+                if up {
+                    out.push(" + CASE WHEN ");
+                    scaled_floor::<D, S>(x, &scale, out)?;
+                    out.push(" < ");
+                    scaled_abs::<D, S>(x, &scale, out)?;
+                    out.push(" THEN 1 ELSE 0 END");
+                }
+                Ok(())
+            }
+        }
+    };
+    out.push("(CASE WHEN ");
+    expr::<D, S>(x, out)?;
+    out.push(" < 0 THEN -(");
+    magnitude(out, true)?;
+    out.push(&format!(") / {scale} ELSE ("));
+    magnitude(out, false)?;
+    out.push(&format!(") / {scale} END)"));
+    Ok(())
+}
+
+/// The magnitude rounded by half-down or half-even: a tie is `a - floor(a) = 0.5`.
+fn tie_rounded<D: SqlDialect, S: Sink>(mode: RoundMode, x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("CASE WHEN ");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" - (");
+    scaled_floor::<D, S>(x, scale, out)?;
+    out.push(") = 0.5 THEN ");
+    if mode == RoundMode::HalfEven {
+        out.push("2 * ROUND(");
+        scaled_abs::<D, S>(x, scale, out)?;
+        out.push(" / 2)");
+    } else {
+        out.push("(");
+        scaled_floor::<D, S>(x, scale, out)?;
+        out.push(")");
+    }
+    out.push(" ELSE ROUND(");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(") END");
+    Ok(())
 }
 
 fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
@@ -1262,6 +1345,12 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         }
         return Ok(());
     }
+    if let Func::RoundMode(mode, digits) = func {
+        let Some(x) = args.first() else {
+            return Err(missing());
+        };
+        return render_round_mode::<D, S>(mode, digits, x, out);
+    }
     if func == Func::SecondsBetween {
         let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
             return Err(missing());
@@ -1376,6 +1465,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::DateTrunc(_)
         | Func::DaysBetween
         | Func::SecondsBetween
+        | Func::RoundMode(..)
         | Func::TsConfig(_)
         | Func::TsSetWeight(_)
         | Func::AddDays(_) => {

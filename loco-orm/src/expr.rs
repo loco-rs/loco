@@ -2296,6 +2296,21 @@ pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Nu
     ))
 }
 
+/// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
+/// does not cover, as one expression both dialects render. The type and nullability are the
+/// argument's. Exact on PostgreSQL `numeric`; on SQLite a double, so a tie that is not exact in
+/// binary is not a tie.
+pub fn round_mode<X: IntoExpr>(
+    expr: X,
+    digits: i32,
+    mode: crate::ast::RoundMode,
+) -> Expr<X::Scope, X::Type, X::Null> {
+    Expr::from_node(Node::Func(
+        Func::RoundMode(mode, digits),
+        vec![expr.into_node()],
+    ))
+}
+
 /// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
 /// argument's.
 pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {

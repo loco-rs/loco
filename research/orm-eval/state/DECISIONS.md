@@ -2173,3 +2173,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |
 | D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
 | D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
+| D1551 | PY | Multi-currency payments KPI 16 round: `payments` corpus app (12 steps, 0 differences SQLite+PG), typed SQL `round_mode` (HalfDown/HalfEven/TowardZero/Floor/Ceiling); guide 402 | decisions/D1551.md |
