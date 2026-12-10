@@ -84,8 +84,6 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-```rust
-# fn main() {}
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
 ```rust,ignore
 use loco_orm::prelude::*;
@@ -676,8 +674,6 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-```rust
-# fn main() {}
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 use loco_orm::prelude::*;
@@ -711,7 +707,6 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-```rust
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
