@@ -96,7 +96,7 @@ pub mod upsert;
 pub mod validate;
 pub mod write;
 
-pub use loco_orm_macros::{cte, db_enum, migrations, model, sti_enum};
+pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
@@ -190,7 +190,7 @@ pub mod prelude {
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};
-    pub use crate::{alias, cte, db_enum, model, sti_enum};
+    pub use crate::{alias, cte, db_enum, model, projection, sti_enum, Row};
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
@@ -279,7 +279,7 @@ pub mod __private {
     pub use crate::query::Readonly;
     pub use crate::query::SameRows;
     pub use crate::query::ValuesOf;
-    pub use crate::query::{parent_missing, requery, Query, Shaped};
+    pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
@@ -332,3 +332,6 @@ pub mod guide_migrations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/fixtures.md")]
 pub mod guide_fixtures {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/encryption.md")]
+pub mod guide_encryption {}

@@ -797,6 +797,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
     }
 }
 
+/// Apply a default scope `scope` (a `fn` or a closure written in `#[model(default_scope = ..)]`)
+/// to a blank query of `M`. The scope may join (`|q| q.join(Post::comments)`): the joined table
+/// is read by the scope only, so the result is a query of `M` again (D1337).
+#[doc(hidden)]
+#[must_use]
+pub fn scoped<M: Model, S>(
+    scope: impl FnOnce(Query<M>) -> Query<M, S>,
+    query: Query<M>,
+) -> Query<M> {
+    requery(scope(query))
+}
+
 impl<M: Model, S, L> Query<M, S, L> {
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
@@ -1088,7 +1100,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `INNER JOIN` the target of a relation without the target's default scope (Rails
     /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
-    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. [`left_join_unscoped`](Self::left_join_unscoped) is the `LEFT` form.
     pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
@@ -1099,6 +1111,28 @@ impl<M: Model, S, L> Query<M, S, L> {
         crate::load::push_forward_joins::<R>(
             &mut self.ast,
             false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
+        );
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` the target of a relation without the target's default scope: the
+    /// `left_outer_joins` form of [`join_unscoped`](Self::join_unscoped) (D1338). The `ON` keeps
+    /// the relation's own scope, the single-table-inheritance `type IN (..)` and the soft-delete
+    /// term, not the `default_scope`; the target's columns are nullable in projections.
+    pub fn left_join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            true,
             true,
             Some(crate::load::Deleted::Unscoped),
             None,
@@ -1421,6 +1455,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
+    /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
+    /// `Book::query().select_as::<BookLine>().all(db)`.
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+        self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
+    }
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
@@ -2645,6 +2685,57 @@ fn key_bind_of(
     })
 }
 
+/// A struct declared with `#[projection(M)]` (D1336): the select list it stands for and the way it
+/// reads one row of it, by position. `Query::select_as::<T>()` selects it.
+#[doc(hidden)]
+pub trait ProjectionOf<M>: Sized + 'static {
+    /// The select list: one node per field, in field order.
+    fn __nodes(out: &mut ProjectionNodes);
+    /// Read the fields from `index` on, advancing it.
+    fn __decode(row: &Row, index: &mut usize) -> Result<Self>;
+}
+
+/// The select list a `#[projection]` struct builds.
+#[doc(hidden)]
+pub type ProjectionNodes = Vec<Node>;
+
+/// Marks the [`Projection`] impl of a `#[projection]` struct.
+#[doc(hidden)]
+pub struct ByProjection;
+
+/// A `#[projection(M)]` struct as something [`Query::select`] can take.
+#[doc(hidden)]
+pub struct AsProjection<M, T>(PhantomData<fn() -> (M, T)>);
+
+impl<S, M, T: ProjectionOf<M>> Projection<S, ByProjection> for AsProjection<M, T> {
+    type Output = T;
+
+    fn nodes(self, out: &mut Vec<Node>) {
+        T::__nodes(out);
+    }
+
+    fn decode(row: &Row, index: &mut usize) -> Result<T> {
+        T::__decode(row, index)
+    }
+}
+
+/// One field of a `#[projection]` struct: the expression's node, pushed (the macro's `__nodes`).
+#[doc(hidden)]
+pub fn __projection_node<S, I, X: Projection<S, I>>(expr: X, out: &mut ProjectionNodes) {
+    expr.nodes(out);
+}
+
+/// One field of a `#[projection]` struct, read at the expression's own type (the macro's
+/// `__decode`); the struct's field type must equal it.
+#[doc(hidden)]
+pub fn __projection_read<S, I, X: Projection<S, I>>(
+    _expr: X,
+    row: &Row,
+    index: &mut usize,
+) -> Result<X::Output> {
+    X::decode(row, index)
+}
+
 /// Something that can be selected: an expression or a tuple of expressions. The
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
@@ -2884,6 +2975,11 @@ impl<S, M> Grouped<S, M> {
     {
         self.ast.and_having(condition.into_cond_node());
         self
+    }
+
+    /// What to return per group, read into a `#[projection(M)]` struct (D1336).
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+        self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
 
     /// What to return per group: grouped expressions and aggregates.

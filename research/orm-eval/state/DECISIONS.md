@@ -2183,6 +2183,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
 | D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |
 | D1326 | AR | strict_loading: Query/row mark (StrictMark in the load list), Error::StrictLoading on lazy related | decisions/D1326.md |
+| D1336 | AR | `#[derive(Row)]` (raw::query by column name, rename, Option) and `#[projection(M)]` + `Query/Grouped::select_as` (named select shape, #[select(expr)]); guide §354 | decisions/D1336.md |
+| D1337 | AR | `default_scope` that joins: closure or `Query<M, impl Sized>` scope, joined update_all/delete_all as key subselect, all_queries record writes; guide §355 | decisions/D1337.md |
+| D1338 | AR | joining to a scoped model: scope filter+joins in the ON, `left_join_unscoped`, `join_unscoped` drops the scope's joins (`unscopable_joins`) | decisions/D1338.md |
+| D1339 | AR | encryption.md included from lib.rs; its Rust blocks compile as guide doctests | decisions/D1339.md |
 | D751 | MG | KPI 9 post-b153 re-measure (tip 880d04871): a fresh guide-only agent wrote 12 tasks (the 2 D750 guide-gap tasks plus 10 new): 8/12 compile first try (67%), 12/12 pass after one repair. Both D750 gaps held (`recorded()` compiled first try; the drift task failed only on an import, not on `Drift.column`). Causes of the 4 failures, fixed: `Messages::iter()` added (list-like expectation), guide §20 says `raw` is a module imported with `use loco_orm::raw;` (2 tasks), guide basics 5.4 says `delete` consumes the record, so copy `id` first. Layers ok on 880d04871. Gates: newcomer/2/3 20/20 each, guide doctests 160 passed | decision |
 | D1460 | CW | auction corpus app (KPI16): lock_version and FOR UPDATE bids, reserve auto-close, HABTM watchers, counter caches; 3 racers x3 on SQLite and PG, 0 ORM gaps | decisions/D1460.md |
 | D1154 | HP | api_scan 0 after b153: 60 unguided names documented; duplicate raw advisory helpers removed (D1153) | decisions/D1154.md |

@@ -410,6 +410,9 @@ pub struct HopScope {
     /// The terms the target's `default_scope` adds over its own `raw()` conditions: what
     /// [`Deleted::Unscoped`] takes off the link.
     pub unscopable: Vec<Node>,
+    /// The joins the target's `default_scope` adds (a scope that joins, D1337): what
+    /// [`Deleted::Unscoped`] takes off the link with the terms.
+    pub unscopable_joins: Vec<crate::ast::JoinAst>,
     /// The terms of `filter` that come from the target's default scope: `related` writes them
     /// before the owner's key, as Rails merges the association's scope over the target's own
     /// (`target_scope.merge!(association_scope)`, D246).
@@ -448,6 +451,8 @@ pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
             for term in std::mem::take(&mut hop.scope.unscopable) {
                 hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&term));
             }
+            let joined = std::mem::take(&mut hop.scope.unscopable_joins);
+            hop.scope.joins.retain(|join| !joined.contains(join));
         }
         return;
     }
@@ -630,9 +635,12 @@ pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
 
 /// Take the terms `M`'s `default_scope` adds off a select (`Target.unscoped { .. }`).
 pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
-    for term in default_hop_scope::<M>().unscopable {
+    let scope = default_hop_scope::<M>();
+    for term in scope.unscopable {
         ast.filter = ast.filter.take().and_then(|f| f.without_term(&term));
     }
+    ast.joins
+        .retain(|join| !scope.unscopable_joins.contains(join));
 }
 
 /// The default scope of `M` as the scope of the link that reaches it (D109): every
@@ -657,6 +665,7 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
             .into_iter()
             .filter(|term| !base.contains(term))
             .collect();
+        scope.unscopable_joins = scope.joins.clone();
         scope
     } else if M::STI || M::SOFT_DELETE.is_some() {
         hop_scope_of(Query::<M>::raw().into_ast())
@@ -709,6 +718,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         annotations: ast.annotations,
         soft: None,
         unscopable: Vec::new(),
+        unscopable_joins: Vec::new(),
         lead: None,
         group_by: ast.group_by,
         having: ast.having,

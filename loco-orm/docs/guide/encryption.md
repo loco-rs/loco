@@ -46,6 +46,24 @@ headers; decryption then picks the key by id before trying the others.
 Per attribute, a scheme names its provider (`encrypts :x, key_provider: ..`):
 
 ```rust
+# use std::sync::OnceLock;
+# use loco_orm::{Encryptor, Scheme, EncryptionConfig};
+# use loco_orm::key_provider::{KeyProvider, StaticKeyProvider};
+# struct Card;
+# static KEYS: OnceLock<Encryptor> = OnceLock::new();
+# fn keys() -> &'static Encryptor {
+#     KEYS.get_or_init(|| {
+#         let config: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "primary-secret", "deterministic_key": "det-secret",
+#             "key_derivation_salt": "salt",
+#         })).unwrap();
+#         Encryptor::new(&config).unwrap()
+#     })
+# }
+# static PROVIDER: OnceLock<StaticKeyProvider> = OnceLock::new();
+# fn provider() -> &'static StaticKeyProvider {
+#     PROVIDER.get_or_init(|| StaticKeyProvider::new(vec![]))
+# }
 impl Scheme for Card {
     fn key_provider() -> Option<&'static dyn KeyProvider> { Some(provider()) }
     fn encryptor() -> &'static Encryptor { keys() }
@@ -57,9 +75,15 @@ impl Scheme for Card {
 A task-local, so it follows `.await` points and never leaks between requests.
 
 ```rust
-with_encryption_context(EncryptionContext::new().key_provider(other), async { .. }).await;
-without_encryption(async { .. }).await;          // reads and writes the stored ciphertext
-protecting_encrypted_data(async { .. }).await;   // reads ciphertext, writes are refused
+# use loco_orm::encryption_context::{
+#     protecting_encrypted_data, with_encryption_context, without_encryption, EncryptionContext,
+# };
+# use loco_orm::key_provider::StaticKeyProvider;
+# async fn demo(other: StaticKeyProvider) {
+with_encryption_context(EncryptionContext::new().key_provider(other), async { }).await;
+without_encryption(async { }).await;          // reads and writes the stored ciphertext
+protecting_encrypted_data(async { }).await;   // reads ciphertext, writes are refused
+# }
 ```
 
 `protecting_encrypted_data` still lets a deterministic query encrypt its bind value, as Rails.
