@@ -77,6 +77,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3015 | XK | adapters/postgresql/enum_test: 6 rows ported against the PG trace | decisions/D3015.md |
 | D3016 | XK | R17 audit pass 1: 7 probe-backed rows -> compile-fail; buildable classes listed | decisions/D3016.md |
 | D3017 | XK | transactions_test: 9 R17 rows ported (state after rollback observed on the database) | decisions/D3017.md |
+| D3018 | XK | enum_test: 3 R17 rows ported (validate:, id value), 12 kept R17 with a Rust-forced decision | decisions/D3018.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
