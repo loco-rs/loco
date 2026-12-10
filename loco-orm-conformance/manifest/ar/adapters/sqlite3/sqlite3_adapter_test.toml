@@ -101,8 +101,10 @@ area = "adapters"
 ruby = "test_connection_no_db"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "compile-fail"
+decision = "D1824"
 
+tags = ["d1824:was:deferred(sqlite-config)", "ui:be_sqlite_no_db"]
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_bad_timeout"
 src = "adapters/sqlite3/sqlite3_adapter_test.rb:134"
@@ -110,8 +112,10 @@ area = "adapters"
 ruby = "test_bad_timeout"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "compile-fail"
+decision = "D1824"
 
+tags = ["d1824:was:deferred(sqlite-config)", "ui:be_sqlite_bad_timeout"]
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_nil_timeout"
 src = "adapters/sqlite3/sqlite3_adapter_test.rb:147"
