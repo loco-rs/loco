@@ -749,7 +749,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>;           // §4.9 (D71.4)
     // -- loading (§5.3); not available after select()
     pub fn with<P: Preload<M>>(self, relation: P) -> Query<M, S, L::Plus<P::Loaded>>;
-    pub fn with_count<R: Relation<Source = M>>(self, relation: R) -> Query<M, S, L::Plus<Counted<R>>>;
+    pub fn with_count<R: Relation<Source = M, Card = Many>>(self, relation: R) -> Query<M, S, L::Plus<WithCount<R>>>;  // D1324
     // -- projection and grouping (§4.6)
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>;
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>;
@@ -1421,7 +1421,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64`.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`.
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.
@@ -1433,7 +1433,7 @@ pub trait RelationOps: Relation {
     fn with<P: Preload<Self::Target>>(self, nested: P) -> Nested<Self, P>;
     fn filter<C, I>(self, cond: C) -> Refined<Self> where C: IntoCond<Self::Target, I>;
     fn order_by<O, I>(self, order: O) -> Refined<Self> where O: IntoOrder<Self::Target, I>;
-    fn limit_per_parent(self, n: u64) -> Refined<Self>;      // ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()>;  // D1325: ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
     fn with_deleted(self) -> Refined<Self> where Self::Target: SoftDelete;
     // conditions on the source (§5.4)
     fn any<C, I>(self, cond: C) -> Cond<Self::Source> where C: IntoCond<Self::Target, I>;
@@ -1475,7 +1475,7 @@ is a type, so N+1 cannot be written by accident.
 
 `Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
 
-`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (Rails `limit_per_parent`, D1022). Composes with `with(..)` preloads.
+`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (D1022). Rails' `limit_per_parent` on a preload is `Rel::limit_per_parent(n)` inside `with(..)` (D1325, guide §352). Composes with `with(..)` preloads.
 
 ### 5.5 Polymorphic relations
 
@@ -3132,7 +3132,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
 | `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
-| — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` is not built: `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
