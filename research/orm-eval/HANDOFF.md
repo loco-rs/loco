@@ -103,7 +103,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SX | bf4c1ee8b | |
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
-| AR | e22d53dc5 | D2016 adapter alias registry, D2017 change-table audit (supersedes 519cfffcb) |
+| AR | d8e9c5064 | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
 | BE | 3fc555b61 | 962d6b211 is ON HOLD: pg_type duplicates CW's #[db_enum(native=..)] D782 |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
@@ -125,7 +125,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 
 | Unit | Assignment | D range |
 |---|---|---|
-| AR | generated-columns 17 / collation 8 audit; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2018+, range D2010-2029 |
+| AR | after b159 merge: switch migration__change_table.rs to t.remove_reference; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | dedupe enum write against CW D782; ui case for invalid_enum_update (then the coordinator applies compile-fail); then quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements | D1985+ |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
