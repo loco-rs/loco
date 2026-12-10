@@ -1,7 +1,7 @@
 //! `migration/check_constraint_test.rb`.
 //!
 //! Setup (`check_constraint_test.rb:16`): `trades` and `purchases`, each with an
-//! integer `price` and `quantity`. loco-orm names a check `ck_<table>_<name>`
+//! integer `price` and `quantity`. loco-orm names a check as given (D2201)
 //! (SPEC §10.3), where Rails keeps the name it was given, so each port strips
 //! that prefix before it compares a name. `check_constraints` is a raw catalog
 //! read (`catx`). `remove_check` takes the expression as well as the name, so the
@@ -32,15 +32,13 @@ async fn checks(m: &mut Mig, table: &str) -> Vec<catx::Check> {
     catx::check_constraints(m, table)
         .await
         .into_iter()
-        .filter(|c| c.name.starts_with("ck_"))
+        .filter(|c| !c.name.starts_with("loco_"))
         .collect()
 }
 
-/// The constraint's Rails name: loco-orm's `ck_<table>_` prefix removed.
-fn rails_name(table: &str, name: &str) -> String {
-    name.strip_prefix(&format!("ck_{table}_"))
-        .unwrap_or(name)
-        .to_owned()
+/// The constraint's name: Rails uses the name given (`name: :price_check`), and so does loco-orm (D2201).
+fn rails_name(_table: &str, name: &str) -> String {
+    name.to_owned()
 }
 
 #[tokio::test]
@@ -195,7 +193,7 @@ async fn reflected(m: &Mig, table: &str) -> Vec<loco_orm::reflect::DbCheck> {
         .await
         .unwrap_or_else(|e| panic!("check_constraints: {e}"))
         .into_iter()
-        .filter(|c| c.name.as_deref().is_some_and(|n| n.starts_with("ck_")))
+        .filter(|c| c.name.as_deref().is_some_and(|n| !n.starts_with("loco_")))
         .collect()
 }
 
@@ -240,7 +238,7 @@ async fn migration__check_constraint__test_check_constraint_exists() {
     let db = m.db();
     let exists = |table: &'static str, name: &'static str| async move {
         db.schema()
-            .check_constraint_name_exists(table, &format!("ck_{table}_{name}"))
+            .check_constraint_name_exists(table, name)
             .await
             .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"))
     };

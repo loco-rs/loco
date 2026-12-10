@@ -209,7 +209,8 @@ impl Rec {
         if fk.ref_columns != ["id".to_owned()] {
             o.insert(":primary_key".into(), json!(fk.ref_columns.join("_")));
         }
-        if fk.name != format!("fk_{}_{}", fk.table, fk.columns.join("_")) {
+        // The derived name is Rails' `fk_rails_<hash>` (D1934): the recorder carries only a given name.
+        if !fk.name.starts_with("fk_rails_") {
             o.insert(":name".into(), json!(fk.name));
         }
         if let Some(a) = fk.on_delete {

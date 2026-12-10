@@ -1665,6 +1665,23 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
+    /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
+    pub async fn subscribed<F, T>(
+        &self,
+        hook: impl Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+        fut: F,
+    ) -> T
+    where
+        F: std::future::Future<Output = T>,
+    {
+        let hook: Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync> = Arc::new(hook);
+        self.inner.hooks.add(Arc::clone(&hook));
+        let out = fut.await;
+        self.inner.hooks.remove(&hook);
+        out
+    }
+
     /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
     /// `tracing` debug event on the `loco_orm::sql` target, so the subscriber's level and
     /// filters decide whether anything is written. Binary binds show `<N bytes of binary
