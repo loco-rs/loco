@@ -124,6 +124,13 @@ impl PgKind {
                 Self::Inet => "inet[]",
                 Self::Cidr => "cidr[]",
                 Self::MacAddr => "macaddr[]",
+                Self::Xml => "xml[]",
+                Self::Int4Range => "int4range[]",
+                Self::Int8Range => "int8range[]",
+                Self::NumRange => "numrange[]",
+                Self::DateRange => "daterange[]",
+                Self::TsRange => "tsrange[]",
+                Self::TstzRange => "tstzrange[]",
                 _ => "text[]",
             },
         }
@@ -2126,6 +2133,24 @@ impl<T: RangeBound> SqlType for PgMultirange<T> {
     }
     fn from_bind(b: &Bind) -> Option<Self> {
         typed(b, T::MULTI)
+    }
+}
+
+/// `Vec<PgRange<T>>` is a range-array column (`int4range[]`, `tstzrange[]`).
+impl<T: RangeBound> SqlType for Vec<PgRange<T>> {
+    const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&T::RANGE));
+    fn to_bind(&self) -> Bind {
+        let text = array_text(self.iter().map(range_text));
+        bind(PgKind::Array(&T::RANGE), text, self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(read_array::<PgRange<T>>(&bytes, index)?))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed(b, PgKind::Array(&T::RANGE))
     }
 }
 

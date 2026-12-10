@@ -8255,3 +8255,19 @@ Shift::query().filter(Shift::hours.contains_value(11));
 Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
 Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
 ```
+
+## 329. Range arrays and range value fidelity (CO, D1613)
+
+`Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; migrations create the element
+range type, the array type is declared in SQL or the dump). Equality, create and read work as for any
+array; the bind is cast to the right array type. Discrete ranges (`int4range`, `int8range`,
+`daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
+keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
+change what reads back. A range with an infinite timestamp bound is a decode error (chrono cannot
+hold it).
+
+```rust,ignore
+Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;
+Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
+Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
+```
