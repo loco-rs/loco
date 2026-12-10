@@ -333,7 +333,7 @@ impl Fixtures {
             }
             None => yaml,
         };
-        let (rows, _) = parse(table, yaml)?;
+        let (rows, _) = parse(table, yaml, None)?;
         self.joins.push(JoinSet {
             table,
             refs: Vec::new(),

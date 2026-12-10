@@ -40,13 +40,13 @@ pub fn create_database(name: &str, options: &crate::ast::ddl::CreateDatabase) ->
         format!("'{}'", value.replace('\'', "''"))
     }
     let mut sql = format!("CREATE DATABASE {}", quote(name));
+    let _ = write!(sql, " ENCODING = {}", text(&options.encoding));
     if let Some(owner) = &options.owner {
         let _ = write!(sql, " OWNER = {}", quote(owner));
     }
     if let Some(template) = &options.template {
         let _ = write!(sql, " TEMPLATE = {}", quote(template));
     }
-    let _ = write!(sql, " ENCODING = {}", text(&options.encoding));
     if let Some(provider) = options.locale_provider {
         let _ = write!(sql, " LOCALE_PROVIDER = {}", text(provider.sql()));
     }

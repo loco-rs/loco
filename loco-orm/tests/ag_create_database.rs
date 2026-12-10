@@ -36,7 +36,7 @@ fn locale_provider_template_owner_limits() {
         .connection_limit(5);
     assert_eq!(
         opts.sql("it's"),
-        r#"CREATE DATABASE "it's" OWNER = "app" TEMPLATE = "template0" ENCODING = 'utf8' LOCALE_PROVIDER = 'icu' LOCALE = 'en-US' TABLESPACE = "fast" CONNECTION LIMIT = 5"#
+        r#"CREATE DATABASE "it's" ENCODING = 'utf8' OWNER = "app" TEMPLATE = "template0" LOCALE_PROVIDER = 'icu' LOCALE = 'en-US' TABLESPACE = "fast" CONNECTION LIMIT = 5"#
     );
 }
 
