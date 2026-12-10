@@ -2639,3 +2639,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2110 | XB | asyncx2 corpus app (6 steps, 0 diffs); Loading::then (Rails Promise#then) | decisions/D2110.md |
 | D2111 | XB | nplusonex corpus app (6 steps, 0 diffs): reload keeps the strict_loading mark; strict_loading!(false) and the class-level mode reported as not built | decisions/D2111.md |
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
+| D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |

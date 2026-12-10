@@ -181,7 +181,38 @@ where
     <crate::serialized::AsText<crate::types::Json<T>> as SqlType>::from_bind(bind).map(|j| j.0 .0)
 }
 
+fn decode_text_serialized<T>(bind: &Bind) -> Option<T>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+{
+    <crate::serialized::AsText<crate::serialized::Serialized<T>> as SqlType>::from_bind(bind)
+        .map(|j| j.0 .0)
+}
+
 impl<M: Model, T, V> Key<M, T, V> {
+    /// The key `read` of a store kept in a `text` column that writes the empty store as NULL
+    /// (`AsText<Serialized<T>>`, Rails `store :settings, coder: JSON`):
+    /// `Key::text_serialized(Account::settings, |s| s.color.clone())`.
+    pub const fn text_serialized<C>(_column: C, read: fn(&T) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::serialized::AsText<crate::serialized::Serialized<T>>>,
+        T: serde::Serialize
+            + serde::de::DeserializeOwned
+            + Default
+            + PartialEq
+            + Clone
+            + Send
+            + Sync
+            + 'static,
+    {
+        Self {
+            column: C::NAME,
+            decode: decode_text_serialized::<T>,
+            read,
+            _model: PhantomData,
+        }
+    }
+
     /// The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default `store
     /// :settings, coder: JSON` over a `text` column: `Key::text_json(Profile::settings, |s| s.color.clone())`.
     pub const fn text_json<C>(_column: C, read: fn(&T) -> V) -> Self
