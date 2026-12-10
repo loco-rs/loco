@@ -227,10 +227,7 @@ fn empty_any_of_is_one_equals_zero() {
             .select(Note::id)
             .to_sql(dialect)
             .unwrap();
-        assert_eq!(
-            empty,
-            r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE 1=0"#
-        );
+        assert_eq!(empty, r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE 1=0"#);
         let never = Note::query()
             .filter(Cond::<Note>::never())
             .select(Note::id)

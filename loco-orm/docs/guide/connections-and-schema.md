@@ -1590,3 +1590,32 @@ committed files.
 ## 528. Query-log tags on COMMIT and ROLLBACK (XB, D1941)
 
 A transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it (`COMMIT /*application:blog*/`), as Rails writes it. The driver sends `BEGIN`, `COMMIT` and `ROLLBACK` itself (no sqlx `Transaction`), and a transaction dropped before it ended rolls back on a task of its own. `loco-orm-corpus/apps/querylogs` QL16 matches ActiveRecord on SQLite and PostgreSQL.
+
+## 530. `default_timezone`: local wall time (XF, D2500)
+
+Rails' `ActiveRecord.default_timezone = :local` stores and reads `timestamp` values as local wall time instead of UTC. Rails keeps
+the setting in a process global; here it is an option of one connection, `Utc` unless asked:
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new(url).default_timezone(DefaultTimezone::Local),
+).await?;
+assert_eq!(db.default_timezone(), DefaultTimezone::Local); // a transaction taken from `db` inherits it
+```
+
+`Timestamp` stays a UTC instant in Rust on both settings: only the stored spelling changes. The process zone is the one `TZ` (or
+`/etc/localtime`) names.
+
+| path | under `Local` |
+|---|---|
+| SQLite write | a `Timestamp` is written as `YYYY-MM-DD HH:MM:SS.ffffff` in the process zone (a winter instant in New York is `07:00` for `12:00Z`) |
+| SQLite read | a text with no offset is wall time in the process zone, read as Ruby's `Time.local` does: a time that happens twice (clocks back) is the first, a time that does not exist (clocks forward) is read with the offset before the change; a text with an offset (`Z`, `-05:00`) keeps its meaning |
+| a literal written into the SQL (`prepared_statements(false)`, `to_sql_inline`'s value form) | local wall time |
+| PostgreSQL | the session `TimeZone` is the process zone instead of `UTC`; a `timestamptz` carries its own offset, so every instant is the same on both settings |
+| `Date`, `time`, `timestamptz`, arrays and ranges of `timestamptz`, `COPY` | unchanged: Rails does not zone-convert them, and an instant has one spelling |
+
+Differences from Rails: the setting is per connection (no ambient state); on PostgreSQL Rails keeps the *server's* zone as the
+session zone and Loco sets the *process* zone, so a wall-time literal means the same instant in the database and in the process.
+
+`loco-orm/tests/xf_default_timezone.rs` runs each row on SQLite and PostgreSQL with `TZ=America/New_York`, summer and winter
+instants and both daylight-saving edges.

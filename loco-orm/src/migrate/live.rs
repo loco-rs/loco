@@ -38,6 +38,7 @@ fn unsupported(feature: &'static str) -> Error {
 
 fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
     Statement {
+        local: false,
         reports: Vec::new(),
         skip_cache: true,
         asynchronous: false,

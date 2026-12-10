@@ -156,9 +156,23 @@ pub fn strict_strings_by_default() -> bool {
     STRICT_STRINGS_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How `timestamp` values are spelled in the database (Rails `ActiveRecord.default_timezone`).
+/// A per-connection option here, not process state (D1849).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DefaultTimezone {
+    /// UTC wall time (the default).
+    #[default]
+    Utc,
+    /// The process time zone (`TZ`): SQLite stores and reads local wall time, an inlined timestamp
+    /// literal is local wall time, and PostgreSQL keeps the server's session `TimeZone` instead of
+    /// forcing UTC (Rails' `variables["timezone"] = @local_tz`). `Timestamp` stays a UTC instant in Rust.
+    Local,
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
+    default_timezone: DefaultTimezone,
     url: String,
     max_connections: u32,
     min_connections: u32,
@@ -195,6 +209,7 @@ impl ConnectOptions {
     /// Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
+            default_timezone: DefaultTimezone::Utc,
             url: url.into(),
             max_connections: 10,
             min_connections: 0,
@@ -472,6 +487,14 @@ impl ConnectOptions {
                 dialect,
             }),
         }
+    }
+
+    /// Rails `ActiveRecord.default_timezone`: [`DefaultTimezone::Local`] writes and reads `timestamp`
+    /// text as local wall time (default [`DefaultTimezone::Utc`]).
+    #[must_use]
+    pub const fn default_timezone(mut self, zone: DefaultTimezone) -> Self {
+        self.default_timezone = zone;
+        self
     }
 
     /// Prepared statements each connection keeps (least recently used out; default 100).
@@ -1032,6 +1055,7 @@ fn percent_decode(text: &str) -> String {
 
 fn plain(sql: String) -> Statement {
     Statement {
+        local: false,
         reports: Vec::new(),
         skip_cache: false,
         asynchronous: false,
@@ -1453,6 +1477,7 @@ impl Db {
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
+            local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
@@ -1495,6 +1520,7 @@ impl Db {
         let hooks = Arc::new(Hooks::default());
         hooks.set_prepared_capacity(options.statement_cache_capacity);
         hooks.set_dialect(dialect);
+        hooks.set_local(options.default_timezone == DefaultTimezone::Local);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1961,6 +1987,7 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
@@ -2019,6 +2046,16 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
+    }
+
+    /// Rails `ActiveRecord.default_timezone` for this pool (D1849).
+    #[must_use]
+    pub fn default_timezone(&self) -> DefaultTimezone {
+        if self.inner.hooks.local() {
+            DefaultTimezone::Local
+        } else {
+            DefaultTimezone::Utc
+        }
     }
 
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
@@ -2631,6 +2668,7 @@ impl Drop for TxOpen {
 
 fn bare(sql: String) -> Statement {
     Statement {
+        local: false,
         reports: Vec::new(),
         skip_cache: false,
         asynchronous: false,

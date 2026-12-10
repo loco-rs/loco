@@ -39,7 +39,7 @@ pub struct CacheStats {
 }
 
 struct Entries {
-    map: HashMap<String, Vec<Arc<RowInner>>>,
+    map: HashMap<String, Vec<(Arc<RowInner>, bool)>>,
     /// Keys from least to most recently used.
     order: VecDeque<String>,
     capacity: usize,
@@ -292,7 +292,7 @@ impl<'a, E: Executor> Cached<'a, E> {
             .map
             .get(key)?
             .iter()
-            .map(|inner| Row::from_shared(Arc::clone(inner)))
+            .map(|(inner, local)| Row::from_shared(Arc::clone(inner), *local))
             .collect();
         if let Some(at) = entries.order.iter().position(|k| k == key) {
             let touched = entries.order.remove(at);
@@ -309,10 +309,10 @@ impl<'a, E: Executor> Cached<'a, E> {
         if entries.generation != generation || entries.capacity == 0 {
             return rows;
         }
-        let kept: Vec<Arc<RowInner>> = rows.into_iter().map(Row::into_shared).collect();
+        let kept: Vec<(Arc<RowInner>, bool)> = rows.into_iter().map(Row::into_shared).collect();
         let rows: Vec<Row> = kept
             .iter()
-            .map(|inner| Row::from_shared(Arc::clone(inner)))
+            .map(|(inner, local)| Row::from_shared(Arc::clone(inner), *local))
             .collect();
         if entries.map.insert(key.clone(), kept).is_none() {
             entries.order.push_back(key);

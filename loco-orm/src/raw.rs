@@ -66,6 +66,7 @@ impl RawExecute {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
         db.__execute(Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
@@ -293,6 +294,7 @@ impl<T: FromRow> RawQuery<T> {
         }
         let rows = db
             .__fetch(Statement {
+                local: false,
                 reports: Vec::new(),
                 skip_cache: false,
                 asynchronous: false,
@@ -661,6 +663,7 @@ impl SelectAll {
         }
         let rows = db
             .__fetch(Statement {
+                local: false,
                 reports: Vec::new(),
                 skip_cache: self.dirties,
                 asynchronous: false,
@@ -743,6 +746,7 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
     );
     let rows = db
         .__fetch(Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: true,
             asynchronous: false,
@@ -804,6 +808,7 @@ impl ExecQuery {
             db.__dirty_cache();
             let n = db
                 .__execute(Statement {
+                    local: false,
                     reports: Vec::new(),
                     skip_cache: true,
                     asynchronous: false,
@@ -881,6 +886,7 @@ impl RawInsert {
     /// Run it and answer the new id.
     pub async fn run<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
