@@ -32,8 +32,8 @@ impl Ser for Breed {
 
 /// `LiveParrot < Parrot`: `has_and_belongs_to_many :treasures`, `:pirates`.
 #[model(table = "parrots")]
-#[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures")]
-#[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
+#[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
+#[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates", foreign_key = "parrot_id", association_foreign_key = "pirate_id")]
 #[belongs_to(killer: Pirate, foreign_key = killer_id)]
 pub struct LiveParrot {
     pub id: Id<LiveParrot>,
@@ -60,7 +60,7 @@ crate::ser_model!(LiveParrot);
 /// `Pirate`: `belongs_to :parrot`, `has_and_belongs_to_many :parrots`.
 #[model(table = "pirates")]
 #[belongs_to(parrot: LiveParrot, foreign_key = parrot_id)]
-#[has_and_belongs_to_many(parrots: LiveParrot, join_table = "parrots_pirates")]
+#[has_and_belongs_to_many(parrots: LiveParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id")]
 pub struct Pirate {
     pub id: Id<Pirate>,
     pub catchphrase: Option<String>,
@@ -129,7 +129,7 @@ crate::ser_model!(Matey);
 /// `Developer` (`developer.rb`): `has_and_belongs_to_many :shared_computers, class_name:
 /// "Computer"`; `alias_attribute :created_at, :legacy_created_at` is spelled out in the tests.
 #[model(table = "developers")]
-#[has_and_belongs_to_many(shared_computers: Computer, join_table = "computers_developers")]
+#[has_and_belongs_to_many(shared_computers: Computer, join_table = "computers_developers", foreign_key = "developer_id", association_foreign_key = "computer_id")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: Option<String>,
@@ -152,7 +152,7 @@ crate::ser_model!(Developer);
 /// `Computer` (`computer.rb`): `belongs_to :developer, foreign_key: "developer"`, a relation
 /// named like its own column, so the column is read directly.
 #[model(table = "computers")]
-#[has_and_belongs_to_many(developers: Developer, join_table = "computers_developers")]
+#[has_and_belongs_to_many(developers: Developer, join_table = "computers_developers", foreign_key = "computer_id", association_foreign_key = "developer_id")]
 pub struct Computer {
     pub id: Id<Computer>,
     pub system: Option<String>,

@@ -148,6 +148,7 @@ async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_ke
     let fx = Fixtures::new()
         .table_file::<Developer>(file("developers.yml"))
         .unwrap()
+        .habtm(Developer::shared_computers)
         .table_file::<Computer>(file("computers.yml"))
         .unwrap();
     fx.load(&tx).await.unwrap();
