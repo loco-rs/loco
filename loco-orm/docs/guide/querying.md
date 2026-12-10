@@ -8076,3 +8076,19 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## 433. Timestamp, datetime and decimal arrays (D779)
+
+PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
+(`timestamptz[]`) and `Vec<Decimal>` (`numeric[]`), alongside the existing element types. They
+bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
+answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "prices")]
+pub struct Price {
+    pub id: Id<Price>,
+    pub at: Vec<NaiveDateTime>,
+    pub amounts: Vec<Decimal>,
+}
+```

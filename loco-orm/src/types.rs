@@ -60,6 +60,12 @@ pub enum Element {
     Double,
     Text,
     Uuid,
+    /// `timestamp[]`.
+    NaiveDateTime,
+    /// `timestamptz[]`.
+    Timestamp,
+    /// `numeric[]`.
+    Decimal,
     /// `jsonb[]` (a `json[]` column reads and takes the same values).
     Json,
 }
@@ -448,7 +454,7 @@ impl SqlType for i128 {
 }
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
-/// `f64`, `String`, `Uuid` and `Json<T>` (`jsonb[]`).
+/// `f64`, `String`, `Uuid`, `NaiveDateTime`, `Timestamp`, `Decimal` and `Json<T>` (`jsonb[]`).
 #[diagnostic::on_unimplemented(
     message = "`Vec<{Self}>` is not a column type",
     note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
@@ -502,6 +508,9 @@ array_item! {
     f64, Double, get_array_f64;
     String, Text, get_array_string;
     Uuid, Uuid, get_array_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp;
+    Decimal, Decimal, get_array_decimal;
 }
 
 /// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and

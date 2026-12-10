@@ -152,6 +152,9 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Double => query.bind(None::<Vec<f64>>),
                     Element::Text => query.bind(None::<Vec<String>>),
                     Element::Uuid => query.bind(None::<Vec<Uuid>>),
+                    Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
+                    Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
+                    Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
                 },
             },
@@ -209,6 +212,9 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Double => typed!(F64, f64),
                     Element::Text => typed!(Text, String),
                     Element::Uuid => typed!(Uuid, Uuid),
+                    Element::NaiveDateTime => typed!(NaiveDateTime, NaiveDateTime),
+                    Element::Timestamp => typed!(Timestamp, Timestamp),
+                    Element::Decimal => typed!(Decimal, Decimal),
                     Element::Json => typed!(Json, serde_json::Value),
                 }
             }
@@ -407,6 +413,9 @@ exact! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 

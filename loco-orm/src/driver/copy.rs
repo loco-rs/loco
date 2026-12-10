@@ -64,6 +64,9 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
                 Element::Double => "double precision[]",
                 Element::Text => "text[]",
                 Element::Uuid => "uuid[]",
+                Element::NaiveDateTime => "timestamp without time zone[]",
+                Element::Timestamp => "timestamp with time zone[]",
+                Element::Decimal => "numeric[]",
                 Element::Json => "jsonb[]",
             }
         }
