@@ -168,7 +168,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
+        Db, Executor, InTransaction, Isolation, Primary, Transact, Transaction, TransactionHandle,
+        TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
