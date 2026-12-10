@@ -1317,7 +1317,7 @@ F = []
 [[tag]]
 test = "kpi12_scope::s_scope"
 D = ["sqlite", "postgres"]
-C = ["pool", "tx"]
+C = ["pool"]
 S = ["soft.deleted_mix"]
 F = ["select.scope"]
 
@@ -1333,51 +1333,61 @@ test = "kpi12_apps::app_analytics"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["analytics"]
+F = ["agg.count", "agg.group_by", "agg.sum", "bulk.insert_many", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.in_subquery", "filter.is_not_null", "filter.is_null", "filter.like", "filter.lt", "filter.lte", "find.all", "find.first", "migrate.create_table", "order.by", "order.nulls", "page.distinct", "page.limit", "select.columns", "tx.transaction", "type.bool", "type.date", "type.decimal", "type.f64", "type.i16", "type.i32", "type.i64", "type.json", "type.string", "type.text", "write.create", "write.delete_all", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_booking"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["booking"]
+F = ["agg.count", "agg.sum", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.is_null", "filter.lt", "filter.lte", "filter.ne", "find.all", "find.first", "migrate.create_table", "order.by", "page.limit", "tx.transaction", "type.bool", "type.date", "type.decimal", "type.i16", "type.i32", "type.i64", "type.string", "type.text", "write.create", "write.delete", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_cms"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["cms"]
+F = ["agg.count", "agg.group_by", "agg.having", "agg.max", "agg.sum", "filter.contains", "filter.eq", "filter.gt", "filter.in", "filter.is_not_null", "filter.is_null", "filter.lte", "filter.not_in", "filter.starts_with", "find.all", "find.first", "find.ids", "migrate.create_table", "order.by", "page.limit", "page.offset", "select.columns", "tx.rollback", "tx.savepoint", "tx.transaction", "type.i16", "type.i32", "type.i64", "type.json", "type.string", "type.text", "write.create", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_commerce"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["commerce"]
+F = ["agg.count", "agg.group_by", "agg.having", "agg.sum", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.in_subquery", "filter.is_not_null", "filter.is_null", "filter.lt", "filter.lte", "filter.ne", "find.all", "find.first", "join.inner", "migrate.create_table", "order.by", "order.nulls", "page.limit", "select.columns", "tx.isolation", "tx.transaction", "type.bool", "type.decimal", "type.i16", "type.i32", "type.i64", "type.json", "type.string", "type.text", "write.create", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_jobs"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["jobs"]
+F = ["agg.count", "agg.group_by", "filter.eq", "filter.gte", "filter.in", "filter.in_subquery", "filter.is_null", "filter.lt", "filter.lte", "filter.starts_with", "find.all", "find.first", "migrate.create_table", "order.by", "page.limit", "page.offset", "select.columns", "tx.isolation", "tx.transaction", "type.bool", "type.datetime", "type.i16", "type.i32", "type.i64", "type.json", "type.string", "type.text", "write.create", "write.delete", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_ledger"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["ledger"]
+F = ["agg.count", "agg.group_by", "agg.having", "agg.sum", "bulk.insert_many", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.lt", "filter.lte", "filter.ne", "filter.starts_with", "find.all", "find.first", "migrate.create_table", "order.by", "page.limit", "page.offset", "select.columns", "tx.isolation", "tx.savepoint", "tx.transaction", "type.bool", "type.date", "type.decimal", "type.i16", "type.i32", "type.i64", "type.string", "write.create", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_legacy"
 D = ["sqlite","postgres"]
 C = ["pool"]
 A = ["legacy"]
+F = ["agg.count", "agg.group_by", "agg.sum", "filter.between", "filter.contains", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.in_subquery", "filter.is_not_null", "filter.is_null", "filter.lt", "filter.lte", "find.all", "migrate.create_table", "order.by", "order.nulls", "page.distinct", "page.limit", "select.columns", "type.date", "type.decimal", "type.f64", "type.i16", "type.i32", "type.string", "write.create", "write.delete", "write.delete_all", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_messaging"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["messaging"]
+F = ["agg.count", "bulk.insert_many", "filter.contains", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.is_not_null", "filter.is_null", "filter.lt", "filter.lte", "filter.ne", "find.all", "find.first", "migrate.create_table", "order.by", "page.limit", "page.offset", "tx.transaction", "type.bool", "type.datetime", "type.i32", "type.i64", "type.json", "type.string", "type.text", "type.uuid", "write.create", "write.delete_all", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_saas"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["saas"]
+F = ["agg.count", "agg.group_by", "agg.having", "filter.eq", "filter.gt", "filter.gte", "filter.ilike", "filter.in", "filter.is_not_null", "filter.is_null", "filter.lt", "filter.ne", "find.all", "find.first", "join.inner", "migrate.create_table", "order.by", "order.nulls", "page.limit", "page.offset", "select.columns", "tx.isolation", "tx.transaction", "type.date", "type.decimal", "type.i16", "type.i32", "type.i64", "type.json", "type.string", "type.text", "write.create", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 [[tag]]
 test = "kpi12_apps::app_social"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["social"]
+F = ["agg.count", "agg.group_by", "filter.eq", "filter.gt", "filter.gte", "filter.in", "filter.in_subquery", "filter.is_not_null", "filter.is_null", "filter.lt", "filter.lte", "filter.ne", "find.all", "find.first", "join.inner", "migrate.create_table", "order.by", "page.limit", "page.offset", "page.paginate", "select.columns", "tx.rollback", "type.bool", "type.i16", "type.i32", "type.i64", "type.string", "write.create", "write.delete", "write.delete_all", "write.timestamps", "write.update", "write.update_all"]
 
 # ---- KPI 12 pairs F x S: one feature sweep per value shape (kpi12_fs)
 [[tag]]
@@ -1434,3 +1444,174 @@ D = ["sqlite", "postgres"]
 C = ["pool"]
 S = ["time.precision"]
 F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+
+# ---- KPI 12 pairs C x A and E x A: contexts and faults each app run executes (SPEC step tables, verified per app)
+[[tag]]
+test = "kpi12_apps::app_jobs"
+D = ["sqlite", "postgres"]
+C = ["conc.2", "conc.32", "conc.8", "tx"]
+A = ["jobs"]
+
+[[tag]]
+test = "kpi12_apps::app_jobs"
+D = ["postgres"]
+C = ["pool"]
+E = ["lock_timeout"]
+A = ["jobs"]
+
+[[tag]]
+test = "kpi12_apps::app_booking"
+D = ["sqlite", "postgres"]
+C = ["conc.2", "conc.8", "tx"]
+A = ["booking"]
+
+[[tag]]
+test = "kpi12_apps::app_booking"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["race.unique"]
+A = ["booking"]
+
+[[tag]]
+test = "kpi12_apps::app_commerce"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+A = ["commerce"]
+
+[[tag]]
+test = "kpi12_apps::app_commerce"
+D = ["postgres"]
+C = ["pool"]
+E = ["deadlock", "lock_timeout"]
+A = ["commerce"]
+
+[[tag]]
+test = "kpi12_apps::app_ledger"
+D = ["sqlite", "postgres"]
+C = ["conc.2", "savepoint.d1", "tx"]
+A = ["ledger"]
+
+[[tag]]
+test = "kpi12_apps::app_ledger"
+D = ["postgres"]
+C = ["pool"]
+E = ["deadlock"]
+A = ["ledger"]
+
+[[tag]]
+test = "kpi12_apps::app_ledger"
+D = ["postgres"]
+C = ["tx.serializable"]
+E = ["serialization_failure"]
+A = ["ledger"]
+
+[[tag]]
+test = "kpi12_apps::app_messaging"
+D = ["sqlite", "postgres"]
+C = ["conc.8", "tx"]
+A = ["messaging"]
+
+[[tag]]
+test = "kpi12_apps::app_messaging"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["race.unique"]
+A = ["messaging"]
+
+[[tag]]
+test = "kpi12_apps::app_saas"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+A = ["saas"]
+
+[[tag]]
+test = "kpi12_apps::app_social"
+D = ["postgres"]
+C = ["pool"]
+E = ["deadlock"]
+A = ["social"]
+
+[[tag]]
+test = "kpi12_apps::app_analytics"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+A = ["analytics"]
+
+[[tag]]
+test = "kpi12_apps::app_cms"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1", "tx"]
+A = ["cms"]
+
+
+# ---- KPI 12 pairs S x A: value shapes the app SPEC names as carried by its tables (the app run reads and writes them)
+[[tag]]
+test = "kpi12_apps::app_analytics"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "dec.precision", "float.special", "in.empty", "in.over_bind_limit", "in.single", "int.bounds", "int.overflow", "json.structure", "null.heavy", "rows.empty", "rows.large_1e6", "rows.single", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.dst", "time.precision", "time.range", "uni.astral", "uni.normalization"]
+A = ["analytics"]
+
+[[tag]]
+test = "kpi12_apps::app_booking"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["dec.precision", "null.heavy", "rows.empty", "rows.large_1e6", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.dst", "time.offset", "time.range", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["booking"]
+
+[[tag]]
+test = "kpi12_apps::app_cms"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "dec.precision", "float.special", "in.empty", "in.over_bind_limit", "in.single", "int.bounds", "json.null", "json.structure", "null.heavy", "rows.empty", "rows.large_1e5", "rows.single", "sort.ties", "str.empty_ws", "str.large_1mb", "str.like_meta", "str.quoting", "time.dst", "time.precision", "tree.self_ref_50", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["cms"]
+
+[[tag]]
+test = "kpi12_apps::app_commerce"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "dec.precision", "float.special", "in.empty", "in.over_bind_limit", "in.single", "int.bounds", "int.overflow", "json.null", "json.structure", "null.heavy", "rows.empty", "rows.large_1e5", "rows.single", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.dst", "time.precision", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["commerce"]
+
+[[tag]]
+test = "kpi12_apps::app_jobs"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["in.empty", "in.over_bind_limit", "in.single", "int.bounds", "json.null", "json.structure", "key.integer", "null.heavy", "rows.empty", "rows.large_1e6", "rows.single", "sort.ties", "str.empty_ws", "str.large_1mb", "str.like_meta", "str.quoting", "time.precision", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["jobs"]
+
+[[tag]]
+test = "kpi12_apps::app_ledger"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["dec.precision", "null.heavy", "rows.empty", "rows.large_1e6", "rows.single", "sort.ties", "time.range", "uni.astral", "uni.bidi_invisible"]
+A = ["ledger"]
+
+[[tag]]
+test = "kpi12_apps::app_legacy"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["dec.precision", "float.special", "ident.odd", "ident.reserved", "int.bounds", "key.composite2", "key.composite3", "key.string", "null.heavy", "rows.empty", "rows.large_1e6", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.range", "uni.astral", "uni.normalization", "wide.120cols"]
+A = ["legacy"]
+
+[[tag]]
+test = "kpi12_apps::app_messaging"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "in.empty", "int.bounds", "json.structure", "key.uuid", "null.heavy", "rows.empty", "rows.large_1e6", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.dst", "time.offset", "time.precision", "time.range", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["messaging"]
+
+[[tag]]
+test = "kpi12_apps::app_saas"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "dec.precision", "float.special", "in.empty", "in.over_bind_limit", "in.single", "int.bounds", "int.overflow", "json.null", "json.structure", "null.heavy", "rows.empty", "rows.large_1e5", "rows.large_1e6", "rows.single", "sort.ties", "str.empty_ws", "str.large_1mb", "str.like_meta", "str.limit", "str.quoting", "time.dst", "time.precision", "time.range", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["saas"]
+
+[[tag]]
+test = "kpi12_apps::app_social"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["blob.edge", "dec.precision", "float.special", "in.empty", "in.over_bind_limit", "in.single", "int.bounds", "json.null", "json.structure", "null.heavy", "rows.empty", "rows.large_1e6", "rows.single", "sort.ties", "str.empty_ws", "str.like_meta", "str.quoting", "time.precision", "tree.self_ref_50", "uni.astral", "uni.bidi_invisible", "uni.normalization"]
+A = ["social"]
+

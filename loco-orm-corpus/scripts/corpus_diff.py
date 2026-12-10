@@ -45,12 +45,6 @@ def norm(v):
         m = _TS.match(v)
         if m:
             return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
-        # D1036: loco keeps a JSON object's key order, AR's text differs; the document is the same.
-        if v[:1] in "{[" and v[-1:] in "}]":
-            try:
-                return json.loads(v)
-            except ValueError:
-                pass
     return v
 
 
@@ -66,12 +60,14 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+# D1714: M40 also masks reactions.id: PostgreSQL ON CONFLICT DO NOTHING burns a sequence value per ignored racer,
+# so which id the winning row carries depends on how many racers reached the INSERT first.
 # D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]}),
+                                              "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
