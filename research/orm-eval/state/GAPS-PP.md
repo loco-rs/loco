@@ -778,3 +778,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D935 (CO): rr_features stack overflow
 `rr_features::sqlite_then_postgres` overflowed a test thread's stack in a debug build. Cause: `guide_record_page` was one ~300-line async fn, so its future held every awaited sub-future inline. Fixed in the test by splitting it into four boxed steps (no `RUST_MIN_STACK`, no big-stack thread). No loco-orm src change. `au_features`, `r2_recorder` and `kpi15_proxy` already pass on the ec8a09fa9 base. `x1_features` postgres compares a whole-database dump, so it fails when other tests leave tables in the shared test DB (not a src bug).
+
+## D936 (CO): x1_features postgres isolation
+The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
