@@ -250,7 +250,7 @@ impl Ser for Language {
 }
 
 macro_rules! name_enum {
-    ($(#[$m:meta])* $name:ident { $($v:ident = $n:literal => $text:literal),+ $(,)? }) => {
+    ($(#[$m:meta])* $name:ident { $($v:ident = $n:tt => $text:literal),+ $(,)? }) => {
         $(#[$m])*
         #[db_enum(int)]
         pub enum $name { $($v = $n),+ }
