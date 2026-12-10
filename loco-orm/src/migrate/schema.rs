@@ -299,6 +299,8 @@ column_types! {
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `ltree` (needs the extension).
     ltree => ColType::Pg(PgKind::Ltree);
+    /// PostgreSQL `tsvector`.
+    tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).

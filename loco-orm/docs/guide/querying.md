@@ -7360,7 +7360,17 @@ let n = Edge::query()
 # Ok(()) }
 ```
 
-## PostgreSQL intervals (RF, D961)
+## 188. `tsvector` and domain columns (AH, D1250)
+
+```rust,ignore
+use loco_orm::pg::Tsvector;
+
+// A `tsvector` column is a typed field; migration spelling is `t.tsvector("body_tsv")`.
+Doc::new().body_tsv(Tsvector::new("'a':1A,3 'b':2")).create(&db).await?;
+```
+
+A column of a `CREATE DOMAIN` type reads and writes as its base type (a `text` domain is a `String`).
+
 ## 206. PostgreSQL intervals (RF, D961)
 
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
