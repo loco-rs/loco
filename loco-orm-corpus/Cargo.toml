@@ -176,6 +176,10 @@ name = "stiassoc"
 path = "apps/stiassoc/src/main.rs"
 
 [[bin]]
+name = "largedata"
+path = "apps/largedata/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
