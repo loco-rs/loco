@@ -5,8 +5,9 @@ unit index (base 36, "-" when none). Codes:
   d done (passes on every database it applies to)
   w being worked on now by a unit (blinks)   x queued next for a unit (yellow)
   t built, no Rails trace yet (deferred: the feature exists, the oracle trace is missing, D960)
-  r ported, not yet run by any verify (added after the last run of its database)
-  o open (ported and failing on a database it applies to)
+  r ported, not yet run on some database (added after that database's last run), nothing failed
+  s ran, but every check was skipped on some database (volatile/opaque, or Rails skips it there): not a pass
+  o failing (a run on a database it applies to failed)
   u untriaged
 Not-applicable rows are left out of the areas and returned as one list at the end.
 Unit assignments ("work" in coord/status-data.json) match rows by area:, file:,
@@ -22,7 +23,7 @@ import gapslugs
 AREAS = ["associations", "querying", "migrations", "persistence", "arel",
          "transactions", "validations", "callbacks", "attributes", "misc", "serialization",
          "adapters", "encryption", "fixtures"]
-ORDER = "dwxtrou"
+ORDER = "dwxtrsou"
 
 def code(r, res):
     kind = (O.parse_status(r["status"]) or ("untriaged",))[0]
@@ -30,9 +31,15 @@ def code(r, res):
     if kind == "na": return "n"
     if kind == "deferred": return "t"
     ds = r.get("dialects") or O.DIALECTS
-    if all(O.passed_on(r["id"], res.get(d, [])) for d in ds): return "d"
-    seen = [d for d in ds if any(r["id"] in run for run in res.get(d, []))]
-    return "o" if seen else "r"
+    st = []
+    for d in ds:
+        vals = [run[r["id"]] for run in res.get(d, []) if r["id"] in run]
+        st.append("notrun" if not vals else "ok" if all(v == "ok" for v in vals)
+                  else "skip" if all(v in ("ok", "skipped") for v in vals) else "fail")
+    if all(x == "ok" for x in st): return "d"
+    if "fail" in st: return "o"
+    if "notrun" in st: return "r"
+    return "s"
 
 def matches(m, area, file, slug, feat=""):
     k, v = m.split(":", 1)

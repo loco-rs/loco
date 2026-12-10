@@ -59,7 +59,7 @@ help: the trait `Writable` is implemented for `Book`
 note: required by a bound in `delete`
   --> src/model.rs
    |
-   |     fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
    |        ------ required by a bound in this associated function
    |     where
    |         Self: Writable,
@@ -85,7 +85,7 @@ help: the trait `Writable` is implemented for `Book`
 note: required by a bound in `delete`
   --> src/model.rs
    |
-   |     fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
    |        ------ required by a bound in this associated function
    |     where
    |         Self: Writable,

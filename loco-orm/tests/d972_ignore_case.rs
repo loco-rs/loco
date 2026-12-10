@@ -132,7 +132,9 @@ async fn update_rewrites_both_columns() {
 #[tokio::test]
 async fn row_without_original_returns_the_stored_value() {
     let db = setup().await;
-    raw::execute("INSERT INTO d972_people (id, name) VALUES (1, 'plain Value')")
+    // The folded column holds downcased text, and Rails' clean-text candidate downcases too
+    // (D985), so unencrypted legacy data is found only in its folded form.
+    raw::execute("INSERT INTO d972_people (id, name) VALUES (1, 'plain value')")
         .run(&db)
         .await
         .unwrap();
@@ -140,10 +142,10 @@ async fn row_without_original_returns_the_stored_value() {
     assert!(p.original_name.is_none());
     assert_eq!(
         Name::read(p.name.as_ref(), p.original_name.as_ref()).as_deref(),
-        Some("plain Value")
+        Some("plain value")
     );
     // queries also reach unencrypted data when the encryptor supports it
-    let hits = Person::filter(Person::name.in_list(Name::queries("plain Value")))
+    let hits = Person::filter(Person::name.in_list(Name::queries("Plain VALUE")))
         .all(&db)
         .await
         .unwrap();
