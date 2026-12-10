@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_pool_config_works_without_deprecation"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_pool_is_deprecated"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_pool_is_deprecated"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_raises_when_pool_and_max_connections_have_different_values"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_raises_when_pool_and_max_connections_have_different_values"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_allows_pool_and_max_connections_when_same_value"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_raises_when_pool_and_min_connections_are_set"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_age_default_when_nil"
@@ -380,7 +380,7 @@ area = "adapters"
 ruby = "test_schema_dump_value_set_to_filename"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_dump_value_set_to_nil"
@@ -389,7 +389,7 @@ area = "adapters"
 ruby = "test_schema_dump_value_set_to_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_dump_value_set_to_false"
@@ -398,7 +398,7 @@ area = "adapters"
 ruby = "test_schema_dump_value_set_to_false"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_database_tasks_defaults_to_true"
@@ -407,7 +407,7 @@ area = "adapters"
 ruby = "test_database_tasks_defaults_to_true"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_database_tasks_overrides_with_value"
@@ -416,7 +416,7 @@ area = "adapters"
 ruby = "test_database_tasks_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_cache_path_default_for_primary"
@@ -425,7 +425,7 @@ area = "adapters"
 ruby = "test_schema_cache_path_default_for_primary"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_cache_path_default_for_custom_name"
@@ -434,7 +434,7 @@ area = "adapters"
 ruby = "test_schema_cache_path_default_for_custom_name"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_cache_path_default_for_different_db_dir"
@@ -443,7 +443,7 @@ area = "adapters"
 ruby = "test_schema_cache_path_default_for_different_db_dir"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_cache_path_configuration_hash"
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_schema_cache_path_configuration_hash"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_lazy_schema_cache_path"
@@ -461,7 +461,7 @@ area = "adapters"
 ruby = "test_lazy_schema_cache_path"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_lazy_schema_cache_path_uses_default_if_config_is_not_present"
@@ -470,7 +470,7 @@ area = "adapters"
 ruby = "test_lazy_schema_cache_path_uses_default_if_config_is_not_present"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_validate_checks_the_adapter_exists"
@@ -497,4 +497,4 @@ area = "adapters"
 ruby = "test_seeds_defaults_to_primary"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
