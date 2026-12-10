@@ -11,8 +11,7 @@ use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
     ArrayItem, BinaryElement, Bind, Date, Decimal, Element, Id, Json, LogicalType, NaiveDateTime,
-    NotNull,
-    Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
+    NotNull, Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
