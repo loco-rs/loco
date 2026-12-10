@@ -92,3 +92,9 @@ Totals: rust 109, ruby 129, unsure 271.
 | validations/absence_validation_test | 0 | 0 | 1 |
 | validations/presence_validation_test | 0 | 0 | 1 |
 | validations/uniqueness_validation_test | 0 | 0 | 1 |
+
+## What a first build needs (found while sampling core_test / attribute_methods_test)
+
+- **Rails-shaped `inspect`** (core_test 12 rows, attribute_methods_test 5, associations_test 2, relations_test 8): a `Model::inspect()` writing `#<Topic id: 1, title: "The First Topic", .., written_on: "2003-07-16 14:28:11.223300000 +0000", last_read: "2004-04-15", important: nil, ..>` in column order, Ruby literals (String#inspect escapes, `nil`, `true`, floats, BigDecimal `0.1e1`), `[FILTERED]` for filtered columns, plus `attribute_for_inspect` (strings cut at 50 chars with `...`, arrays cut at 10). `loco_orm::filter::attribute_for_inspect` today is the Rust `Debug` text, not Rails'. The traces hold the exact strings (`oracle/traces/sqlite/core_test.json`). Rows whose expected text holds a `created_at` of the recording run need `check_match`-style handling or a clock-fixed fixture.
+- **Equality / hashing**: `==` exists (D403); Ruby `hash` integers (`test_records_without_an_id_have_unique_hashes`, `..different_classes..`, composite-pk `hash` rows) are Ruby object protocol and stay R09.
+- **Stay R09** (Ruby-only): `respond_to?`, `method_missing`, `Marshal`/YAML/Psych round trips, `object_id`, generated-module names, `proxy_association`/stubbing, `*_respects_access_control`, `connection_removed_from_pool_*` thread cases, MessagePack/type-map registries.
