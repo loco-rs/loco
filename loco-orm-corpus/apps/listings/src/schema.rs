@@ -31,7 +31,10 @@ impl Change for CreateListings {
             t.string("status").limit(16);
             t.timestamp("listed_at");
             t.foreign_key("agent_id", "agents", "id");
-            t.check("chk_listings_status", "status IN ('active','sold','withdrawn')");
+            t.check(
+                "chk_listings_status",
+                "status IN ('active','sold','withdrawn')",
+            );
             t.index(&["city", "price_cents"][..]);
         });
         s.create_table("price_history", |t| {

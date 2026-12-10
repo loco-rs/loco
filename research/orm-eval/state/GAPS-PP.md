@@ -756,6 +756,10 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
 - D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
 - D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
+| scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
 | shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
 | shapes-gaps | BK | S.tree/large/time shapes applied (D894); booking PG tier still open | D894 |
@@ -776,6 +780,7 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
 | order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
 | order-by-aggregate | EA | CLOSED (D697): `Grouped::order_by` takes grouped columns and aggregates; tested on SQLite and PG | D697 |
+| kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
 | pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
 | pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
@@ -841,6 +846,8 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | adapters | resolved by D706 (EA): `pg-hstore` (45 rows: 40 port via `ea_pg_hstore` and `Key::hstore`, 5 na(R04/R09/R11/R14)) | `ea_pg_hstore` | — | §422 |
 | adapters | correction to D706 (EA): the 5 hstore rows stay `deferred(pg-hstore)` until the coordinator rules on n/a (none marked na) | — | — | §422 |
 | adapters | resolved by D707 (EA): `pg-geometric` (28 of 29 rows ported via `ea_pg_geometric`; `test_hash_assignment` still deferred: Hash assignment to a point has no typed form) | `ea_pg_geometric` | — | §423 |
+| querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
+| sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
 | pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
 | pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |

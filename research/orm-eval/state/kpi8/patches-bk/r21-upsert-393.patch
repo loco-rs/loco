@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/upsert.rs b/loco-orm/src/upsert.rs
+index d1bb5dead..89e42ea71 100644
+--- a/loco-orm/src/upsert.rs
++++ b/loco-orm/src/upsert.rs
+@@ -390,7 +390,7 @@ async fn check_target<M: Model, E: Executor>(
+                     && same(&index.columns)
+             });
+     }
+-    if !found {
++    if found {
+         return Err(crate::error::Error::Configuration(format!(
+             "No unique index found for {}",
+             target.join(", ")

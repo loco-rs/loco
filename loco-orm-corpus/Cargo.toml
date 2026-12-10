@@ -50,12 +50,12 @@ name = "inventory"
 path = "apps/inventory/src/main.rs"
 
 [[bin]]
-name = "library"
-path = "apps/library/src/main.rs"
-
-[[bin]]
 name = "telemetry"
 path = "apps/telemetry/src/main.rs"
+
+[[bin]]
+name = "library"
+path = "apps/library/src/main.rs"
 
 [[bin]]
 name = "ticketing"
@@ -88,12 +88,32 @@ chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
 
 [[bin]]
+name = "lms"
+path = "apps/lms/src/main.rs"
+
+[[bin]]
+name = "rentals"
+path = "apps/rentals/src/main.rs"
+
+[[bin]]
+name = "newsroom"
+path = "apps/newsroom/src/main.rs"
+
+[[bin]]
+name = "listings"
+path = "apps/listings/src/main.rs"
+
+[[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
 
 [[bin]]
 name = "warehouse"
 path = "apps/warehouse/src/main.rs"
+
+[[bin]]
+name = "school"
+path = "apps/school/src/main.rs"
 
 [[bin]]
 name = "clinic"
@@ -104,28 +124,12 @@ name = "payroll"
 path = "apps/payroll/src/main.rs"
 
 [[bin]]
-name = "lms"
-path = "apps/lms/src/main.rs"
-
-[[bin]]
-name = "listings"
-path = "apps/listings/src/main.rs"
-
-[[bin]]
-name = "newsroom"
-path = "apps/newsroom/src/main.rs"
-
-[[bin]]
 name = "auditlog"
 path = "apps/auditlog/src/main.rs"
 
 [[bin]]
 name = "payments"
 path = "apps/payments/src/main.rs"
-
-[[bin]]
-name = "rentals"
-path = "apps/rentals/src/main.rs"
 
 [[bin]]
 name = "recruiting"

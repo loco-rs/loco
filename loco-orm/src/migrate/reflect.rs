@@ -694,14 +694,13 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        // Rails asks `pg_extension` by name: `citext` is enabled however its schema is spelled, and
-        // `other.citext` names the one installed there (`extensions` writes that form).
+        // A schema-qualified entry (`other_schema.hstore`) answers to its bare name too.
         Ok(name == "plpgsql"
             || self
                 .extensions()
                 .await?
                 .iter()
-                .any(|e| e == name || (!name.contains('.') && e.rsplit('.').next() == Some(name))))
+                .any(|e| e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
@@ -844,6 +843,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }

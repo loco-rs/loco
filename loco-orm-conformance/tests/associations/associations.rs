@@ -287,7 +287,7 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
     })
     .await;
     // `assert_same author, post.author`: the attached draft is the author given.
-    assert_eq!(out.0, 1);
+    check("L1444/1:assert", &(out.0 == 1));
     check(
         "L1444/2:assert_nil",
         &Option::<i64>::None.filter(|_| out.1 > 0),
