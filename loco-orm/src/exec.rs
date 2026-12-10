@@ -201,6 +201,9 @@ pub struct ConnectOptions {
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     lazy_pool: bool,
+    slot_keepalive: Option<Duration>,
+    reaping: Option<Option<Duration>>,
+    unlimited: bool,
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
@@ -231,7 +234,7 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
-            max_age_jitter: 0.0,
+            max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -242,6 +245,9 @@ impl ConnectOptions {
             statement_cache_capacity: 100,
             row_buffer_size: None,
             lazy_pool: false,
+            slot_keepalive: None,
+            reaping: None,
+            unlimited: false,
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
@@ -549,6 +555,29 @@ impl ConnectOptions {
         } else if self.statement_cache_capacity == 0 {
             self.statement_cache_capacity = 100;
         }
+        self
+    }
+
+    /// Rails `keepalive`: the reaper pings a slot silent this long (less its jitter) and disconnects it when it does not
+    /// answer. `None` (the default) never does.
+    #[must_use]
+    pub const fn slot_keepalive(mut self, after: Option<Duration>) -> Self {
+        self.slot_keepalive = after;
+        self
+    }
+
+    /// Rails `reaping_frequency`: how often the pool's reaper runs; `None` is no reaper (`reaping_frequency: nil`).
+    /// Unset, it is the least of 20 s, `idle_timeout` and `max_lifetime`.
+    #[must_use]
+    pub const fn reaping_frequency(mut self, every: Option<Duration>) -> Self {
+        self.reaping = Some(every);
+        self
+    }
+
+    /// Rails `max_connections: nil` or `-1`: the pool opens as many connections as are asked for.
+    #[must_use]
+    pub const fn unlimited_connections(mut self, on: bool) -> Self {
+        self.unlimited = on;
         self
     }
 
@@ -1590,10 +1619,11 @@ impl Db {
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
             lazy: options.lazy_pool,
+            keepalive: options.slot_keepalive,
+            reaping: options.reaping,
+            unlimited: options.unlimited,
+            max_age_jitter: options.max_age_jitter,
         };
-        if let Some(age) = config.max_lifetime {
-            config.max_lifetime = Some(jittered(age, options.max_age_jitter));
-        }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
         if options.preconnect {

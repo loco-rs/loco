@@ -123,6 +123,14 @@ pub struct PoolConfig {
     pub row_buffer_size: usize,
     /// Rails' pool: nothing kept open after the first check, not active (see `ConnectOptions::lazy_pool`).
     pub lazy: bool,
+    /// Rails `keepalive`.
+    pub keepalive: Option<Duration>,
+    /// Rails `reaping_frequency`: `None` unset, `Some(None)` no reaper.
+    pub reaping: Option<Option<Duration>>,
+    /// `max_connections: nil`.
+    pub unlimited: bool,
+    /// Rails `pool_jitter`.
+    pub max_age_jitter: f64,
 }
 
 /// SQLite `journal_mode`.

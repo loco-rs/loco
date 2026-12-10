@@ -1223,21 +1223,20 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
         Self::now(self)
     }
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
-        Box::pin(async move {
-            Ok(Box::new(self.checkout_lazy().await?) as Box<dyn LeaseOps>)
-        })
+        Box::pin(async move { Ok(Box::new(self.checkout_lazy().await?) as Box<dyn LeaseOps>) })
     }
     fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
         Box::pin(async move {
-            Ok(Box::new(self.checkout_lazy_within(timeout, Instant::now()).await?)
-                as Box<dyn LeaseOps>)
+            Ok(
+                Box::new(self.checkout_lazy_within(timeout, Instant::now()).await?)
+                    as Box<dyn LeaseOps>,
+            )
         })
     }
 }
 
 #[cfg(test)]
 mod tests;
-
 
 /// A lease without its connection type, for the public pool handle.
 pub(crate) trait LeaseOps: Send {

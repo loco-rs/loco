@@ -93,8 +93,8 @@ pub(super) async fn connect(
         checkout_timeout: config.acquire_timeout,
         idle_timeout: config.idle_timeout,
         max_age: config.max_lifetime,
-        keepalive: None,
-        max_jitter: 0.0,
+        keepalive: config.keepalive,
+        max_jitter: config.max_age_jitter,
         always_verify: config.test_before_acquire,
     };
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
@@ -119,18 +119,26 @@ pub(super) async fn connect(
         // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
         pool.prepopulate().await.ok();
     }
-    // Rails' `Reaper`: every `reaping_frequency` (default the least of 20 s, `idle_timeout`, `max_age`).
-    let every = [
-        Some(Duration::from_secs(20)),
-        config.idle_timeout,
-        config.max_lifetime,
-    ]
-    .into_iter()
-    .flatten()
-    .min()
-    .unwrap_or(Duration::from_secs(20))
-    .max(Duration::from_millis(50));
-    pool.start_reaper(every);
+    // Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`, `keepalive`;
+    // `nil`: none).
+    let every = match config.reaping {
+        Some(every) => every,
+        None => Some(
+            [
+                Some(Duration::from_secs(20)),
+                config.idle_timeout,
+                config.max_lifetime,
+                config.keepalive,
+            ]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(Duration::from_secs(20)),
+        ),
+    };
+    if let Some(every) = every {
+        pool.start_reaper(every.max(Duration::from_millis(10)));
+    }
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.

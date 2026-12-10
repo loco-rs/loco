@@ -225,7 +225,9 @@ pub struct PoolConnection {
 
 impl PoolConnection {
     fn lease(&self) -> &dyn LeaseOps {
-        self.lease.as_deref().expect("a pool connection holds its lease until it is dropped")
+        self.lease
+            .as_deref()
+            .expect("a pool connection holds its lease until it is dropped")
     }
 
     /// The slot's number in [`PoolHandle::connections`].
