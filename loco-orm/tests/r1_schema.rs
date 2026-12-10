@@ -177,10 +177,10 @@ async fn precision_and_timestamps_options_sql() {
     assert_eq!(
         plan(op, Dialect::Sqlite).await,
         [
-            "CREATE TABLE \"events\" ( \"id\" integer NOT NULL PRIMARY KEY AUTOINCREMENT, \
-          \"at\" datetime(6) NOT NULL, \"plain\" datetime NOT NULL, \"seen\" datetime(3) NULL, \
-          \"e\" decimal NOT NULL, \"created_at\" datetime(0) NULL, \
-          \"updated_at\" datetime(0) NULL )"
+            "CREATE TABLE \"events\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \
+          \"at\" datetime(6) NOT NULL, \"plain\" datetime NOT NULL, \"seen\" datetime(3), \
+          \"e\" decimal NOT NULL, \"created_at\" datetime(0), \
+          \"updated_at\" datetime(0))"
         ]
     );
     assert_eq!(
@@ -265,7 +265,7 @@ async fn foreign_key_options_sql() {
     assert!(
         sqlite[0].ends_with(
             "CONSTRAINT \"fk_rails_04d13ef8c7\" FOREIGN KEY (\"author_id\") REFERENCES \
-             \"authors\" (\"id\") DEFERRABLE INITIALLY IMMEDIATE )"
+             \"authors\" (\"id\") DEFERRABLE INITIALLY IMMEDIATE)"
         ),
         "{sqlite:?}"
     );
@@ -425,13 +425,25 @@ async fn morph_options_and_removal() {
         });
     }
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        // Rails' sqlite3 adapter writes `ADD "x" type [DEFAULT ..]` and says nothing of a NULL column.
+        let (add, null) = if dialect == Dialect::Sqlite {
+            ("ADD", "")
+        } else {
+            ("ADD COLUMN", " NULL")
+        };
+        let default = if dialect == Dialect::Sqlite {
+            " DEFAULT 'Photo'"
+        } else {
+            " NULL DEFAULT 'Photo'"
+        };
         assert_eq!(
             plan(op, dialect).await,
             [
-                "ALTER TABLE \"posts\" ADD COLUMN \"taggable_type\" varchar NULL DEFAULT 'Photo'",
-                "ALTER TABLE \"posts\" ADD COLUMN \"taggable_id\" varchar NULL",
+                format!("ALTER TABLE \"posts\" {add} \"taggable_type\" varchar{default}"),
+                format!("ALTER TABLE \"posts\" {add} \"taggable_id\" varchar{null}"),
                 "CREATE INDEX \"index_posts_on_taggable\" ON \"posts\" \
-                 (\"taggable_type\", \"taggable_id\")",
+                 (\"taggable_type\", \"taggable_id\")"
+                    .to_owned(),
             ],
             "{dialect:?}"
         );

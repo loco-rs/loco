@@ -122,9 +122,10 @@ async fn erb_in_fixtures() -> Result<()> {
             .table::<Dev>("<% if x %>\na:\n  name: x\n  salary: 1\n<% end %>")
             .is_err());
         assert!(none.table::<Dev>("a:\n  name: <%= x\n").is_err());
-        // with no template set, a tag is an error at load, as before
-        let plain = Fixtures::new().table::<Dev>("a:\n  name: <%= x %>\n  salary: 1\n")?;
-        assert!(plain.load(&db).await.is_err());
+        // with no template set, an unknown tag is an error when the table is added
+        assert!(Fixtures::new()
+            .table::<Dev>("a:\n  name: <%= x %>\n  salary: 1\n")
+            .is_err());
     }
     Ok(())
 }

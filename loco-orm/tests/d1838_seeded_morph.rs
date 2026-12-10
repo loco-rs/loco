@@ -68,7 +68,7 @@ async fn owner_is_set_without_a_statement() {
     );
     assert_eq!(notes.len(), 2);
     for note in &notes {
-        match note.subject::<loco_orm::__private::Here, _>() {
+        match note.subject() {
             SubjectRecord::Post(p) => assert_eq!(p.title, "P"),
             SubjectRecord::Page(_) => panic!("wrong owner"),
         }
