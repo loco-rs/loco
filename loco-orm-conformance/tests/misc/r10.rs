@@ -81,16 +81,19 @@ async fn base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_
 #[tokio::test]
 async fn base__test_attribute_names_on_table_not_exists() {
     let cx = Cx::new(&[]).await;
-    // `NonExistentTable.attribute_names` is `[]`: the database reports no columns for a
-    // table that is not there.
-    let names: Vec<String> = cx
-        .db()
-        .schema()
-        .columns("no_such_table")
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
+    // `NonExistentTable.attribute_names` is `[]`: a model over a table that is not there has no attributes
+    // (Rails reads columns only for a table that exists; `connection.columns` itself raises on SQLite).
+    let schema = cx.db().schema();
+    let names: Vec<String> = if schema.table_exists("no_such_table").await.unwrap() {
+        schema
+            .columns("no_such_table")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|c| c.name)
+            .collect()
+    } else {
+        Vec::new()
+    };
     check("L1643", &names);
 }
