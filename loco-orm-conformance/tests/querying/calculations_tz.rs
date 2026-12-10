@@ -34,10 +34,20 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     let zone = pacific();
     let at = |t: Option<NaiveDateTime>| t.map(|n| zone.local(n.and_utc()));
 
-    let lo = at(Topic::query().select(min(Topic::written_on)).one(&tx).await.unwrap()).unwrap();
+    let lo = at(Topic::query()
+        .select(min(Topic::written_on))
+        .one(&tx)
+        .await
+        .unwrap())
+    .unwrap();
     check("L1577", &utc(&lo));
     check("L1578", &zoned(&lo));
-    let hi = at(Topic::query().select(max(Topic::written_on)).one(&tx).await.unwrap()).unwrap();
+    let hi = at(Topic::query()
+        .select(max(Topic::written_on))
+        .one(&tx)
+        .await
+        .unwrap())
+    .unwrap();
     check("L1581", &utc(&hi));
     check("L1582", &zoned(&hi));
 
@@ -47,13 +57,22 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         .all(&tx)
         .await
         .unwrap();
-    let zoned_min: Vec<_> = grouped_min.iter().map(|(k, v)| (*k, at(*v).unwrap())).collect();
+    let zoned_min: Vec<_> = grouped_min
+        .iter()
+        .map(|(k, v)| (*k, at(*v).unwrap()))
+        .collect();
     check(
         "L1589",
         &grouped::map(zoned_min.iter().map(|(k, v)| (*k, utc(v)))),
     );
-    check("L1590", &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
-    check("L1591", &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
+    check(
+        "L1590",
+        &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
+    check(
+        "L1591",
+        &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
 
     let grouped_max: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
         .group_by(Topic::approved)
@@ -61,11 +80,20 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         .all(&tx)
         .await
         .unwrap();
-    let zoned_max: Vec<_> = grouped_max.iter().map(|(k, v)| (*k, at(*v).unwrap())).collect();
+    let zoned_max: Vec<_> = grouped_max
+        .iter()
+        .map(|(k, v)| (*k, at(*v).unwrap()))
+        .collect();
     check(
         "L1598",
         &grouped::map(zoned_max.iter().map(|(k, v)| (*k, utc(v)))),
     );
-    check("L1599", &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
-    check("L1600", &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
+    check(
+        "L1599",
+        &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
+    check(
+        "L1600",
+        &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
 }

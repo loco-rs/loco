@@ -1738,11 +1738,7 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
 }
 
 /// Run the runtime callbacks that apply to this write (`on:` filter), after the static ones.
-fn run_dynamic<M: Model>(
-    list: &[crate::exec::DynamicRun],
-    record: &M,
-    op: Op,
-) {
+fn run_dynamic<M: Model>(list: &[crate::exec::DynamicRun], record: &M, op: Op) {
     for (on, run) in list {
         if on.is_none_or(|wanted| wanted == op) {
             run(record, op);

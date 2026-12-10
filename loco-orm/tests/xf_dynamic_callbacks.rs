@@ -24,10 +24,12 @@ async fn db(in_order: bool) -> Db {
     )
     .await
     .unwrap();
-    raw::execute("CREATE TABLE xf_dyn_topics (id integer primary key autoincrement, title text not null)")
-        .run(&db)
-        .await
-        .unwrap();
+    raw::execute(
+        "CREATE TABLE xf_dyn_topics (id integer primary key autoincrement, title text not null)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     db
 }
 
@@ -45,7 +47,10 @@ async fn set_skip_and_on_filters() {
     recorder(&db, "one", Some(Op::Update), &log);
     recorder(&db, "two", Some(Op::Update), &log);
     let topic = Topic::new().title("a").create(&db).await.unwrap();
-    assert!(log.lock().unwrap().is_empty(), "on: update does not run for a create");
+    assert!(
+        log.lock().unwrap().is_empty(),
+        "on: update does not run for a create"
+    );
     topic.clone().change().title("b").update(&db).await.unwrap();
     // Reverse of the order set.
     assert_eq!(*log.lock().unwrap(), ["two", "one"]);

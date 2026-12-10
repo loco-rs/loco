@@ -117,13 +117,13 @@ pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
-    Cached, Clock, ConnectOptions, Connection, Db, CallbackPhase, DefaultTimezone, DeprecatedAssociations,
-    DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction,
-    InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites,
-    Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing,
-    StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact,
-    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
-    TransactionState,
+    Cached, CallbackPhase, Clock, ConnectOptions, Connection, Db, DefaultTimezone,
+    DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
+    FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
+    Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint,
+    SessionValue, Signing, StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed,
+    SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
+    TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
