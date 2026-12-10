@@ -3092,7 +3092,12 @@ fn inject_implied_fields(
             }
             RelationKind::HasMany if !relation.counter_inactive => {
                 if let Some(column) = &relation.counter_cache {
-                    add(fields, column, quote!(i64), Some(quote!(#[column(default)])));
+                    add(
+                        fields,
+                        column,
+                        quote!(i64),
+                        Some(quote!(#[column(default)])),
+                    );
                 }
             }
             _ => {}
@@ -3142,7 +3147,12 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[model]` needs a struct with named fields",
         ));
     };
-    inject_implied_fields(&mut named.named, &relations, args.timestamps, args.krate.as_ref());
+    inject_implied_fields(
+        &mut named.named,
+        &relations,
+        args.timestamps,
+        args.krate.as_ref(),
+    );
     let mut parsed = Vec::new();
     for field in &mut named.named {
         // `id: Id<Self>` reads as the model's own key (D756).

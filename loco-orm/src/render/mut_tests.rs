@@ -6,7 +6,7 @@ use crate::ast::{
     BinOp, ConflictAction, ConflictAst, InsertAst, JoinAst, OrderAst, UpdateAst, UpdateFromAst,
     UPDATE_ALIAS,
 };
-use crate::render::dialect::{Postgres, Sqlite, SqlDialect};
+use crate::render::dialect::{Postgres, SqlDialect, Sqlite};
 use crate::types::Bind;
 
 fn col(table: &'static str, column: &'static str) -> Node {
@@ -36,7 +36,10 @@ fn limited_ids_postgres_aliases_order_then_key() {
     let (st, at) = limited_ids(&ordered(), col("posts", "id"), Dialect::Postgres).unwrap();
     assert_eq!(at, 1);
     let sql: String = st.sql.into();
-    assert!(sql.starts_with(r#"SELECT DISTINCT "posts"."title" AS "alias_0", "posts"."id" FROM"#), "{sql}");
+    assert!(
+        sql.starts_with(r#"SELECT DISTINCT "posts"."title" AS "alias_0", "posts"."id" FROM"#),
+        "{sql}"
+    );
 }
 
 #[test]
@@ -44,7 +47,10 @@ fn limited_ids_sqlite_selects_the_key_alone() {
     let (st, at) = limited_ids(&ordered(), col("posts", "id"), Dialect::Sqlite).unwrap();
     assert_eq!(at, 0);
     let sql: String = st.sql.into();
-    assert!(sql.starts_with(r#"SELECT DISTINCT "posts"."id" FROM"#), "{sql}");
+    assert!(
+        sql.starts_with(r#"SELECT DISTINCT "posts"."id" FROM"#),
+        "{sql}"
+    );
     assert!(!sql.contains("alias_0"), "{sql}");
 }
 
@@ -119,7 +125,11 @@ fn boundary<D: SqlDialect>(dialect: Dialect) {
     assert_eq!(at.binds.len(), D::BIND_LIMIT);
     // One more crosses it: the statement is rendered with literals and keeps only the SET bind.
     let over = update(&update_with_list(D::BIND_LIMIT), dialect).unwrap();
-    assert_eq!(over.binds.len(), 1, "the IN list is inlined; the SET bind stays");
+    assert_eq!(
+        over.binds.len(),
+        1,
+        "the IN list is inlined; the SET bind stays"
+    );
 }
 
 #[test]
@@ -160,7 +170,10 @@ fn insert_owned_writes_rows_and_returning() {
         r#"INSERT INTO "posts" ("a", "b") VALUES (?, ?), (?, ?) RETURNING "id""#
     );
     let none = insert_owned(ins(0), Dialect::Sqlite).unwrap();
-    assert_eq!(text(none), r#"INSERT INTO "posts" ("a", "b") RETURNING "id""#);
+    assert_eq!(
+        text(none),
+        r#"INSERT INTO "posts" ("a", "b") RETURNING "id""#
+    );
 }
 
 #[test]
@@ -189,7 +202,10 @@ fn owned_limit<D: SqlDialect>(dialect: Dialect) {
         ..ins(0)
     };
     assert_eq!(
-        insert_owned(narrow(D::BIND_LIMIT), dialect).unwrap().binds.len(),
+        insert_owned(narrow(D::BIND_LIMIT), dialect)
+            .unwrap()
+            .binds
+            .len(),
         D::BIND_LIMIT
     );
     assert!(insert_owned(narrow(D::BIND_LIMIT + 1), dialect).is_err());
@@ -255,16 +271,18 @@ fn source(join: bool, filter: bool) -> SelectAst {
 
 #[test]
 fn insert_select_ignore_ends_a_sqlite_join_with_where_1() {
-    let run = |j, f, d| {
-        text(insert_select_ignore("t", &["x", "y"], &source(j, f), d).unwrap())
-    };
+    let run = |j, f, d| text(insert_select_ignore("t", &["x", "y"], &source(j, f), d).unwrap());
     assert!(run(true, false, Dialect::Sqlite).ends_with(" WHERE 1 ON CONFLICT DO NOTHING"));
     assert!(!run(true, true, Dialect::Sqlite).contains("WHERE 1 "));
     assert!(!run(false, false, Dialect::Sqlite).contains("WHERE 1"));
     assert!(!run(true, false, Dialect::Postgres).contains("WHERE 1"));
     assert!(run(false, false, Dialect::Postgres).ends_with(" ON CONFLICT DO NOTHING"));
-    let plain = text(insert_select("t", &["x", "y"], &source(true, false), Dialect::Sqlite).unwrap());
-    assert!(!plain.contains("WHERE 1") && !plain.contains("CONFLICT"), "{plain}");
+    let plain =
+        text(insert_select("t", &["x", "y"], &source(true, false), Dialect::Sqlite).unwrap());
+    assert!(
+        !plain.contains("WHERE 1") && !plain.contains("CONFLICT"),
+        "{plain}"
+    );
 }
 
 #[test]
