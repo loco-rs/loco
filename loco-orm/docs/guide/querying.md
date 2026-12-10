@@ -8083,3 +8083,33 @@ Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"))
 Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
 the same way), so the generator only removes such a column from an empty table.
 Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.
+
+## 303. Data steps in migrations: `run` and `run_with_down` (ST, D1407)
+
+Rails does a data migration with `execute` or `reversible { |dir| dir.up { Model.update_all(..) } }`.
+`Schema::run` is the typed form: a Rust closure that gets the migration's own `Connection`, so models,
+`raw` and the query builder all work, and it runs **inside the migration's transaction** (on a
+non-transactional migration it counts as one operation of the dirty-state progress, §10.4). If it
+fails, the whole migration rolls back, schema changes included.
+
+```rust,ignore
+impl Change for Backfill {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("posts", "slug", |c| { c.string().null(); });
+        s.run_with_down(
+            |db| Box::pin(async move {
+                for p in Post::all(db).await? { p.set_slug_from_title(db).await?; }
+                Ok(())
+            }),
+            |db| Box::pin(async move { raw::execute("UPDATE posts SET slug = NULL").run(db).await?; Ok(()) }),
+        );
+    }
+}
+```
+
+`run(up)` has no down: going down (or `revert_migration`) fails with `Error::Irreversible` **before any
+statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a backfill that needs no undo.
+`run_with_down(up, down)` is reversible and swaps when reverted. Closures return a boxed `Send` future
+(`Box::pin(async move { .. })`) because the migration is stored type-erased; `plan()` prints
+`-- run <closure type>` where a step runs. A data step is opaque to the schema catalog: do DDL with
+`execute`/the schema methods, not inside `run`.

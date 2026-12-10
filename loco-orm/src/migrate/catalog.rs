@@ -678,6 +678,7 @@ impl Catalog {
             DdlOp::DropView { name } => {
                 self.views.remove(name);
             }
+            DdlOp::Data { .. } => {}
             DdlOp::Execute(sql) => {
                 if ddl_like(sql) {
                     for (name, table) in &mut self.tables {

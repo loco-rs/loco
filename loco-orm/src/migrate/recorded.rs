@@ -567,6 +567,12 @@ pub enum RecordedOp {
         sql: String,
         down: Option<String>,
     },
+    /// `run(|db| ..)` / `run_with_down(up, down)`: a Rust data step. `label` names the up
+    /// closure; `down` names the down closure when there is one.
+    Data {
+        label: String,
+        down: Option<String>,
+    },
     /// The inverse of an operation that has none; running it fails with
     /// `Error::Irreversible` before any statement.
     Irreversible(Box<Self>),
@@ -645,6 +651,7 @@ impl RecordedOp {
             Self::CreateView { .. } => "create_view",
             Self::DropView { .. } => "drop_view",
             Self::Execute { .. } => "execute",
+            Self::Data { .. } => "run",
             Self::Irreversible(op) => op.verb(),
             Self::UpOnly => "change",
             Self::Reversible { .. } => "reversible",
