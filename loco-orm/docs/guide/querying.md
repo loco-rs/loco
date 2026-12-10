@@ -7481,6 +7481,11 @@ let rows: Vec<(Date, i64, i64)> = days
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
 
+## Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
 ```rust,ignore

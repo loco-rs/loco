@@ -519,11 +519,14 @@ impl ColumnBuilder {
         if self.def.precision != Precision::Default
             && !matches!(
                 self.def.ty,
-                ColType::Timestamp | ColType::DateTime | ColType::Time
+                ColType::Timestamp
+                    | ColType::DateTime
+                    | ColType::Time
+                    | ColType::Pg(PgKind::Interval)
             )
         {
             errors.push(format!(
-                "column {table}.{}: precision() applies to timestamp, datetime and time columns",
+                "column {table}.{}: precision() applies to timestamp, datetime, time and interval columns",
                 self.def.name
             ));
         }

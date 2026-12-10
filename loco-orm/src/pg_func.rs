@@ -36,7 +36,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] Citext;
+    [] Money; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] Citext;
     [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
@@ -332,4 +332,29 @@ impl<X: IntoExpr> NetOps for X where X::Type: NetType {}
 impl crate::expr::Summable for Money {
     type Sum = Money;
     const CAST: Option<crate::types::LogicalType> = None;
+}
+
+/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// [`select`](crate::query::select) on one connection: the lock belongs to that
+/// session. PostgreSQL only.
+pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_try_advisory_lock"),
+        vec![key.into_node()],
+    ))
+}
+
+/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
+/// `false` when the session did not hold it (D1064). PostgreSQL only.
+pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_advisory_unlock"),
+        vec![key.into_node()],
+    ))
 }
