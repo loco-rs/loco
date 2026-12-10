@@ -576,3 +576,186 @@ async fn adapters__postgresql__range__test_update_int8range() {
     equal_round_trip!(m, 101, int8_range, |v| v.ser(), Open::Float, span(60000, 10_000_000));
     nil_round_trip!(m, int8_range, |v| v.ser(), Open::Float, span(39999, 39999));
 }
+
+// ---- where, update_all, text bounds, endless ---------------------------------------------
+
+fn between(lo: i32, hi: i32) -> PgRange<i32> {
+    PgRange::new(Bound::Included(lo), Bound::Included(hi))
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_where_by_attribute_with_range() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let record = PostgresqlRange::new()
+        .int4_range(Some(between(1, 100)))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create!: {e}"));
+    let found = PostgresqlRange::query()
+        .filter(PostgresqlRange::int4_range.eq(between(1, 100)))
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("take: {e}"));
+    check("L508", &found.map(|r| rec(&r)));
+    let _ = record;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_where_by_attribute_with_range_in_array() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    PostgresqlRange::new()
+        .int4_range(Some(between(1, 100)))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create!: {e}"));
+    let found = PostgresqlRange::query()
+        .filter(PostgresqlRange::int4_range.in_list([between(1, 100)]))
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("take: {e}"));
+    check("L514", &found.map(|r| rec(&r)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_all_with_ranges() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    PostgresqlRange::query()
+        .filter(PostgresqlRange::id.gt(105_i64))
+        .delete_all(m.db())
+        .await
+        .ok();
+    PostgresqlRange::new()
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create!: {e}"));
+    for _ in 0..2 {
+        PostgresqlRange::query()
+            .all_rows()
+            .change()
+            .int8_range(Some(PgRange::new(Bound::Included(1_i64), Bound::Included(100))))
+            .update_all(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("update_all: {e}"));
+    }
+    let first = PostgresqlRange::query()
+        .order_by(PostgresqlRange::id)
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("first: {e}"));
+    check(
+        "L522",
+        &first.map_or(Value::Null, |r| rng(&r.int8_range, |v| v.ser(), Open::Float)),
+    );
+}
+
+/// `@connection.execute("INSERT INTO postgresql_ranges (id, string_range) VALUES (<id>, '<text>')")`
+/// and `PostgresqlRange.find(id).string_range`.
+async fn string_range_of(m: &Mig, id: i64, value_sql: &str) -> Value {
+    sql(
+        m,
+        &format!("INSERT INTO postgresql_ranges (id, string_range) VALUES ({id}, {value_sql})"),
+    )
+    .await;
+    rng(&find(m, id).await.string_range, |v| v.0.ser(), Open::Nil)
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_correctly_unescape_output() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L541", &string_range_of(&m, 106, r#"'["ca""t","do\\g")'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_correctly_parse_quoted_bounds_with_commas() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L551", &string_range_of(&m, 107, r#"'["a,b","c,d")'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_parse_quoted_bounds_with_commas_quotes_and_backslashes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L562", &string_range_of(&m, 108, r#"'["a,""b","c\\,d")'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_parse_partially_quoted_bounds_with_commas() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L573", &string_range_of(&m, 109, r#"'["x,y",z)'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_parse_open_bounds_with_commas() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L582", &string_range_of(&m, 110, r#"'["a,b",)'"#).await);
+    check("L589", &string_range_of(&m, 111, r#"'[,"c,d")'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_parse_bounds_containing_newlines() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check(
+        "L600",
+        &string_range_of(
+            &m,
+            112,
+            "stringrange('a' || chr(10) || 'b', 'c' || chr(10) || 'd', '[)')",
+        )
+        .await,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_ranges_parse_empty_string_bounds() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check("L611", &string_range_of(&m, 113, r#"'["","z")'"#).await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_endless_range_values() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let created = PostgresqlRange::new()
+        .int4_range(Some(PgRange::new(Bound::Included(1), Bound::Unbounded)))
+        .int8_range(Some(PgRange::new(Bound::Included(10_i64), Bound::Unbounded)))
+        .float_range(Some(PgRange::new(Bound::Included(CustomRange(0.5)), Bound::Unbounded)))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create!: {e}"));
+    let r = find(&m, created.id).await;
+    check("L635", &rng(&r.int4_range, |v| v.ser(), Open::Float));
+    check("L636", &rng(&r.int8_range, |v| v.ser(), Open::Float));
+    check("L637", &rng(&r.float_range, |v| v.0.ser(), Open::Float));
+}
