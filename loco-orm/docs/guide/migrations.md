@@ -362,6 +362,30 @@ error. On SQLite the three go through the table rebuild of §8.3. Outside a bloc
 takes the column's definition so it can be put back), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
+**Asking the live schema.** `t.column_exists("c")` and `t.index_exists(["a", "b"])` (and
+`s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
+database being migrated, so a migration can be re-run safely. Inside a block they also
+see the block's own earlier `column`, `remove`, `rename`, `index` and `remove_index`.
+They answer `false` where there is no database (`Migrator::plan`, `recorded`, catalog
+replay), a table created by the same migration is not yet live, and `timestamps` /
+`references` are not overlaid. The body is recorded twice (once to learn which tables it
+asks about), so keep it free of side effects.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::Schema;
+# fn m(s: &mut Schema) {
+s.change_table("posts", |t| {
+    if !t.column_exists("slug") {
+        t.string("slug").null();
+    }
+    if !t.index_exists("slug") {
+        t.index("slug");
+    }
+});
+# }
+```
+
 ### 3.8 Changing columns
 
 `s.change_null(table, column, false)` makes a column `NOT NULL`;

@@ -1,0 +1,125 @@
+//! D2011: `column_exists` / `index_exists` inside `change_table` (Rails
+//! `Table#column_exists?`, `Table#index_exists?`) and on `Schema`. The answers are the
+//! live schema's, read before the migration body is recorded the second time.
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "w4_support/common.rs"]
+mod common;
+
+use std::cell::RefCell;
+
+use common::{dbs, two, F};
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::{Direction, Migrator};
+use loco_orm::{Db, Dialect, Reflect};
+
+// `#[tokio::test]` runs each test on its own thread, so this is per test.
+thread_local! {
+    static SEEN: RefCell<Vec<(String, bool)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn note(what: &str, answer: bool) {
+    SEEN.with(|s| s.borrow_mut().push((what.to_owned(), answer)));
+}
+
+fn base(s: &mut Schema) {
+    s.create_table("posts", |t| {
+        t.id();
+        t.string("title").null();
+        t.string("slug").null();
+        t.index("slug");
+    });
+}
+
+/// Adds what is missing and leaves what is there alone: run twice, it adds `slug` and
+/// its index only the first time they are absent.
+fn guarded(s: &mut Schema) {
+    let schema_level = s.column_exists("posts", "title");
+    note("schema title", schema_level);
+    s.change_table("posts", |t| {
+        note("slug before", t.column_exists("slug"));
+        if !t.column_exists("slug") {
+            t.string("slug").null();
+        }
+        note("slug after add", t.column_exists("slug"));
+        note("kind before", t.column_exists("kind"));
+        if !t.column_exists("kind") {
+            t.string("kind").null();
+        }
+        note("kind after add", t.column_exists("kind"));
+        note("slug index", t.index_exists("slug"));
+        if !t.index_exists("slug") {
+            t.index("slug");
+        }
+        note("kind index", t.index_exists("kind"));
+        if !t.index_exists("kind") {
+            t.index("kind");
+        }
+        note("kind index after add", t.index_exists("kind"));
+        t.rename("title", "headline");
+        note("title after rename", t.column_exists("title"));
+        note("headline after rename", t.column_exists("headline"));
+    });
+}
+
+async fn columns(db: &Db) -> Vec<String> {
+    let mut c: Vec<String> = db
+        .schema()
+        .columns("posts")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    c.sort();
+    c
+}
+
+fn answers() -> std::collections::BTreeMap<String, bool> {
+    SEEN.with(|s| s.borrow_mut().drain(..).collect())
+}
+
+#[tokio::test]
+async fn probes_answer_from_the_live_schema() {
+    for db in dbs("ar_change_exists").await {
+        answers();
+        let m = Migrator::new(&db, two(F(base), F(guarded)));
+        m.up().await.unwrap();
+        let seen = answers();
+        let d = db.dialect();
+        // The live read: `slug` and its index exist, `kind` and its index do not.
+        assert!(seen["schema title"], "{d:?} {seen:?}");
+        assert!(seen["slug before"], "{d:?} {seen:?}");
+        assert!(seen["slug index"], "{d:?} {seen:?}");
+        assert!(!seen["kind before"], "{d:?} {seen:?}");
+        assert!(!seen["kind index"], "{d:?} {seen:?}");
+        // What the block did above the call counts.
+        assert!(seen["kind after add"], "{d:?} {seen:?}");
+        assert!(seen["kind index after add"], "{d:?} {seen:?}");
+        assert!(!seen["title after rename"], "{d:?} {seen:?}");
+        assert!(seen["headline after rename"], "{d:?} {seen:?}");
+        // `slug` was not added a second time (that would have failed), `kind` was.
+        assert_eq!(
+            columns(&db).await,
+            ["headline", "id", "kind", "slug"],
+            "{d:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn without_a_database_probes_answer_false() {
+    answers();
+    let db = common::sqlite().await;
+    let plan = Migrator::new(&db, two(F(base), F(guarded)))
+        .plan(Direction::Up, Dialect::Postgres)
+        .unwrap();
+    let seen = answers();
+    assert!(!seen["slug before"], "{seen:?}");
+    // So `plan` shows the statements for a database that has none of it.
+    assert!(
+        plan.iter().any(|l| l.contains("ADD COLUMN \"kind\"")),
+        "{plan:?}"
+    );
+}

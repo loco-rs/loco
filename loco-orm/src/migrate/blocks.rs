@@ -111,7 +111,7 @@ impl Schema {
     /// Rails' `up_only { .. }`: operations that run going up and are skipped going
     /// down (a backfill of a column the same migration adds).
     pub fn up_only(&mut self, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         f(&mut inner);
         let up = self.absorb(&inner);
         let up_rec = recorded(&up);
@@ -133,7 +133,7 @@ impl Schema {
     /// `down` has an operation with no inverse (a hand-written `down` such as
     /// `drop_table(name)`) is recorded as one `Reversible` of its `down` and `up`.
     pub fn revert_migration<M: Change + ?Sized>(&mut self, migration: &M) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         migration.down(&mut inner);
         let down = self.absorb(&inner);
         if down
@@ -145,7 +145,7 @@ impl Schema {
             }
             return;
         }
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         migration.up(&mut inner);
         let up = self.absorb(&inner);
         let (up_rec, down_rec) = (recorded(&up), recorded(&down));

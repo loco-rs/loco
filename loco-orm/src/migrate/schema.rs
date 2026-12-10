@@ -9,6 +9,7 @@ use crate::ast::ddl::{
 use crate::error::Dialect;
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
+use super::probe::Probe;
 
 use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
@@ -1504,9 +1505,55 @@ pub struct TableBuilder {
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    probe: Probe,
 }
 
 impl TableBuilder {
+    /// `change_table` only: Rails `t.column_exists?(column)`. The live schema read before
+    /// the migration runs (D2011), as this block has changed it so far: columns added,
+    /// removed or renamed above this call count, as they do in Rails where each runs at
+    /// once. Columns added through `timestamps` or `references` do not.
+    #[must_use]
+    pub fn column_exists(&self, column: &str) -> bool {
+        let mut set = self.probe.columns(&self.name).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Column(i) => {
+                    set.insert(self.columns[*i].def.name.clone());
+                }
+                TableItem::Remove(name) => {
+                    set.remove(name);
+                }
+                TableItem::Rename(from, to) => {
+                    if set.remove(from) {
+                        set.insert(to.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+        set.contains(column)
+    }
+
+    /// `change_table` only: Rails `t.index_exists?(columns)`; see
+    /// [`TableBuilder::column_exists`]. Indexes added or removed above this call count.
+    #[must_use]
+    pub fn index_exists(&self, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        let mut list = self.probe.indexes(&self.name).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Index(i) => list.push(self.indexes[*i].def.columns.clone()),
+                TableItem::RemoveIndex(i) => {
+                    let gone = &self.indexes[*i].def.columns;
+                    list.retain(|columns| columns != gone);
+                }
+                _ => {}
+            }
+        }
+        list.contains(&wanted)
+    }
+
     /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
     /// unlogged (PostgreSQL has no `CREATE TEMPORARY UNLOGGED TABLE`).
     pub const fn temporary(&mut self) -> &mut Self {
@@ -1542,6 +1589,7 @@ impl TableBuilder {
             unlogged: false,
             items: Vec::new(),
             errors: Vec::new(),
+            probe: Probe::default(),
         }
     }
 
@@ -2992,9 +3040,39 @@ pub struct Schema {
     nulls: Vec<ChangeNullBuilder>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    pub(super) probe: Probe,
 }
 
 impl Schema {
+    /// A recording whose `column_exists` / `index_exists` answer through `probe` (D2011).
+    pub(super) fn with_probe(probe: Probe) -> Self {
+        Self {
+            probe,
+            ..Self::default()
+        }
+    }
+
+    /// Rails `column_exists?(table, column)`: whether the table has the column when the
+    /// migration runs. Answers from the live schema read before the body is recorded
+    /// again (D2011); `false` where there is no database (`plan`, `recorded`) and for a
+    /// table the migration itself creates, which the live read cannot know yet.
+    #[must_use]
+    pub fn column_exists(&self, table: &str, column: &str) -> bool {
+        self.probe
+            .columns(table)
+            .is_some_and(|columns| columns.contains(column))
+    }
+
+    /// Rails `index_exists?(table, columns)`: an index on exactly these columns; see
+    /// [`Schema::column_exists`].
+    #[must_use]
+    pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        self.probe
+            .indexes(table)
+            .is_some_and(|indexes| indexes.contains(&wanted))
+    }
+
     /// An empty recording.
     #[must_use]
     pub fn new() -> Self {
@@ -3239,6 +3317,7 @@ impl Schema {
     /// recorded as its own operation.
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.probe = self.probe.clone();
         f(&mut t);
         for op in t.change_ops(&mut self.errors) {
             self.push(op);
@@ -3252,6 +3331,7 @@ impl Schema {
     /// in reverse order.
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.probe = self.probe.clone();
         f(&mut t);
         let ops = t.change_ops(&mut self.errors);
         let recorded = RecordedOp::ChangeTable {
@@ -3971,7 +4051,7 @@ impl Schema {
 
     /// Operations that run on one dialect only.
     pub fn on(&mut self, dialect: Dialect, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
@@ -3984,7 +4064,7 @@ impl Schema {
     /// Record the inverse of the block, in reverse order. An operation with no inverse
     /// becomes a step that fails with `Error::Irreversible` before any statement runs.
     pub fn revert(&mut self, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
