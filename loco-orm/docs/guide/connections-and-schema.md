@@ -1609,7 +1609,7 @@ assert_eq!(db.default_timezone(), DefaultTimezone::Local); // a transaction take
 | path | under `Local` |
 |---|---|
 | SQLite write | a `Timestamp` is written as `YYYY-MM-DD HH:MM:SS.ffffff` in the process zone (a winter instant in New York is `07:00` for `12:00Z`) |
-| SQLite read | a text with no offset is wall time in the process zone, read as Ruby's `Time.local` does: a time that happens twice (clocks back) is the first, a time that does not exist (clocks forward) is read with the offset before the change; a text with an offset (`Z`, `-05:00`) keeps its meaning |
+| SQLite read | a text with no offset is wall time in the process zone, read as Ruby's `Time.local` does: a time that happens twice (clocks back) is the later one, a time that does not exist (clocks forward) is read with the offset before the change; a text with an offset (`Z`, `-05:00`) keeps its meaning |
 | a literal written into the SQL (`prepared_statements(false)`, `to_sql_inline`'s value form) | local wall time |
 | PostgreSQL | the session `TimeZone` is the process zone instead of `UTC`; a `timestamptz` carries its own offset, so every instant is the same on both settings |
 | `Date`, `time`, `timestamptz`, arrays and ranges of `timestamptz`, `COPY` | unchanged: Rails does not zone-convert them, and an instant has one spelling |

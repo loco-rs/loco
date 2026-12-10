@@ -184,8 +184,8 @@ async fn sqlite_decodes_wall_time_with_dst_edges() {
                 at("2026-07-15T12:00:00Z"),
                 // 02:30 does not exist on 2026-03-08: read with the offset before the change (EST), 03:30 EDT.
                 at("2026-03-08T07:30:00Z"),
-                // 01:30 happens twice on 2026-11-01: the first (EDT).
-                at("2026-11-01T05:30:00Z"),
+                // 01:30 happens twice on 2026-11-01: Ruby's `Time.local` (Rails) reads the later one (EST).
+                at("2026-11-01T06:30:00Z"),
                 at("2026-01-15T12:00:00Z"),
             ]
         );

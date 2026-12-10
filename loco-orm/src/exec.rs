@@ -3313,7 +3313,9 @@ impl Transaction<'_> {
                 Err(poisoned) => poisoned.into_inner(),
             };
             for entry in later {
-                let statement = entry.statement;
+                let mut statement = entry.statement;
+                // Tagged like any statement: query logs and `default_timezone` apply (D1849).
+                open.hooks.tag(&mut statement, open.context.as_deref());
                 let traced = open.hooks.start(&statement, dialect);
                 if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
                     sent = Err(e);
