@@ -660,3 +660,29 @@ test = "kpi12_valid::v_pool_size_1"
 D = ["sqlite", "postgres"]
 C = ["pool_size_1"]
 F = ["valid.uniqueness", "write.increment", "write.timestamps", "write.touch"]
+# ---- KPI 12 set, cte, window, bulk and expression cells (D1702)
+[[tag]]
+test = "kpi12_sets::c_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["cte.with", "cte.with_recursive", "set.union", "set.union_all", "window.over", "bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "select.expr", "order.by_expr", "select.none", "order.in_order_of", "page.keyset"]
+[[tag]]
+test = "kpi12_sets::c_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "page.keyset"]
+[[tag]]
+test = "kpi12_sets::c_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "page.keyset"]
+[[tag]]
+test = "kpi12_sets::c_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "page.keyset"]
+[[tag]]
+test = "kpi12_sets::c_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = ["bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "page.keyset"]

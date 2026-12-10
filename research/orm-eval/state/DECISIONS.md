@@ -2129,3 +2129,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D932 | CM | KPI 12 column type cells (18 types) on SQLite and PG; pool-only per the space; native PG enum not bound by the model (spec TODO); no src change | decisions/D932.md |
 | D1700 | CM | KPI 12 join cells (inner, left, relation, self) on SQLite and PG; pool-only per the space; no src change | decisions/D1700.md |
 | D1701 | CM | KPI 12 validation (6) and write-helper (3) cells on SQLite and PG; pool-only per the space; no src change | decisions/D1701.md |
+| D1702 | CM | KPI 12 cte/set/window/bulk/expression cells (13) on SQLite and PG; distinct_on has no typed API; no src change | decisions/D1702.md |

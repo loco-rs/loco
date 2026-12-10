@@ -8264,6 +8264,14 @@ row is stored. Timestamps set `created_at` and `updated_at` equal on create and 
 moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
 `.touch()` is chained.
 
+## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
+
+`cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
+`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
+`Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
+one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
+inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
