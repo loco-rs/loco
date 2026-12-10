@@ -12,8 +12,8 @@ ruby = "test_quoted_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quoted_false"
@@ -23,8 +23,8 @@ ruby = "test_quoted_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quote_column_name"
@@ -64,8 +64,8 @@ ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quoted_date"
@@ -178,8 +178,8 @@ ruby = "test_quote_true"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quote_false"
@@ -189,8 +189,8 @@ ruby = "test_quote_false"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quote_float"
@@ -270,8 +270,8 @@ ruby = "test_quote_string_no_column"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R17)"
-tags = ["spec-gap:12.35", "spec:12.35"]
 decision = "D255"
+tags = ["spec-gap:12.35", "spec:12.35"]
 
 [[test]]
 id = "quoting__test_quote_as_mb_chars_no_column"

@@ -900,6 +900,15 @@ where
             .await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
+    if pending.skipped().is_some() {
+        // An `around_*` that did not yield: Rails' record is unsaved, in memory, and still gets its after halves and
+        // `after_*` callbacks. A create has no stored row to hand them (the key is not assigned), so it ends as a
+        // halt, after halves only.
+        if let Some(chain) = M::__chain() {
+            chain.unwind_skipped(pending);
+        }
+        return Err(Error::aborted::<M>(Op::Create));
+    }
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
@@ -2775,6 +2784,18 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
             None => callbacks::Staged::none(),
         };
+        if let Some(skipped) = pending.skipped() {
+            // An `around_*` that did not yield: nothing is written, the record is as it was, and the after halves
+            // and `after_*` callbacks still run. An `around_save` makes the update `false`, an `around_update` leaves it
+            // a success (`create_or_update` returns `result != false`).
+            if let Some(chain) = M::__chain() {
+                chain.finish_skipped(&record, Op::Update, pending)?;
+            }
+            return match skipped {
+                callbacks::Skipped::Save => Err(Error::aborted::<M>(Op::Update)),
+                callbacks::Skipped::Write => Ok((record, Vec::new())),
+            };
+        }
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -3380,6 +3401,15 @@ async fn delete_in<M: Keyed, E: Executor>(
     done
 }
 
+/// A destroy an `around_destroy` did not yield to: the row stays, the after halves and `after_destroy` still run
+/// (Rails' `run_callbacks` does not count a skipped block as a halt), and the destroy is `false`.
+fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Result<()> {
+    if let Some(chain) = M::__chain() {
+        chain.finish_destroy(record, pending)?;
+    }
+    Err(Error::aborted::<M>(Op::Delete))
+}
+
 async fn delete_body<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
@@ -3438,12 +3468,18 @@ async fn delete_body<M: Keyed, E: Executor>(
                     let staged = chain
                         .before_destroy_until(record, by_association, at)
                         .map_err(not_destroyed)?;
+                    if staged.skipped().is_some() {
+                        return skipped_destroy(record, staged).map_err(not_destroyed);
+                    }
                     marker = Some((at, staged));
                 }
                 _ if hooks_first => {
                     pending = chain
                         .begin_destroy(record, by_association)
                         .map_err(not_destroyed)?;
+                    if pending.skipped().is_some() {
+                        return skipped_destroy(record, pending).map_err(not_destroyed);
+                    }
                     begun = true;
                 }
                 _ => {}
@@ -3487,6 +3523,9 @@ async fn delete_body<M: Keyed, E: Executor>(
                     .begin_destroy(record, by_association)
                     .map_err(not_destroyed)?,
             };
+            if pending.skipped().is_some() {
+                return skipped_destroy(record, pending).map_err(not_destroyed);
+            }
         }
     }
     let statement = match soft {

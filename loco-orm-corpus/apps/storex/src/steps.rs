@@ -194,10 +194,19 @@ async fn z05(db: &Db) -> Value {
                            options_of(&blank).language]})
 }
 
-/// Z06 what a typed record does not have.
-async fn z06(_db: &Db) -> Value {
-    json!({"stored_attributes": na("keys are the fields of the store's struct (or `Key` consts): there is no class-level list of them"),
-           "indifferent": na("a typed store reads a field; a dynamic store is a map with string keys")})
+/// Z06 the keys of the stores, and reading a store by key name.
+async fn z06(db: &Db) -> Value {
+    let attrs: serde_json::Map<String, Value> = Account::stored_attributes()
+        .into_iter()
+        .map(|(column, keys)| (column.to_owned(), json!(keys)))
+        .collect();
+    let a = named(db, "seeded").await;
+    let blank = named(db, "blank").await;
+    json!({"stored_attributes": attrs,
+           "indifferent": [a.settings.stored("color"), a.settings.stored("color"), a.settings.stored_keys()],
+           "options": [a.options.stored("language"), a.options.stored("sound"), a.options.stored_keys()],
+           "extras": [a.extras.stored("a"), a.extras.stored("b"), a.extras.stored("zz"), a.extras.stored_keys()],
+           "blank": [blank.settings.stored("color"), blank.settings.stored_keys()]})
 }
 
 #[allow(dead_code)]
