@@ -1,0 +1,378 @@
+//! KPI 12 (D918): the find and write features executed under the contexts of the maturity
+//! space (`loco-orm-corpus/maturity`): on the pool, in a transaction, at savepoint depths 1, 2
+//! and 5, under repeatable-read and serializable isolation, on a one-connection pool, on a
+//! current-thread runtime, with a statement timeout, through a reader, in a non-default
+//! schema, in-memory and WAL SQLite. One battery of operations runs in every context on both
+//! dialects (PostgreSQL when `ORM_PG_URL` is set); `tags.toml` claims exactly the features
+//! the battery executes. Every battery run carries its own `owner` value so runs sharing a
+//! table never see each other's rows.
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "w4_support/common.rs"]
+mod common;
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
+
+#[model(table = "kc_notes")]
+pub struct Note {
+    pub id: Id<Note>,
+    pub owner: String,
+    pub body: String,
+    pub qty: i32,
+}
+
+const SQLITE_DDL: &str = "CREATE TABLE kc_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+    owner TEXT NOT NULL, body TEXT NOT NULL, qty INTEGER NOT NULL, UNIQUE (owner, body))";
+const PG_DDL: &str = "CREATE TABLE kc_notes (id bigserial PRIMARY KEY, \
+    owner text NOT NULL, body text NOT NULL, qty integer NOT NULL, UNIQUE (owner, body))";
+
+fn mine(owner: &str) -> Query<Note, Note> {
+    Note::filter(Note::owner.eq(owner))
+}
+
+/// Every operation of the find and write features, once, on one executor. `owner` keeps the
+/// rows of this run apart from any other run on the same table.
+async fn battery(ex: &(impl Writes<Note> + Executor), owner: &str) -> Result<()> {
+    // write.create
+    let a = Note::new().owner(owner).body("a").qty(1).create(ex).await?;
+    let b = Note::new().owner(owner).body("b").qty(2).create(ex).await?;
+    let c = Note::new().owner(owner).body("c").qty(3).create(ex).await?;
+
+    // find.by_key, find.many_by_keys, find.ids
+    assert_eq!(Note::find(a.id, ex).await?.body, "a");
+    let two = mine(owner).find_many([a.id, c.id], ex).await?;
+    assert_eq!(two.len(), 2);
+    assert_eq!(
+        mine(owner).order_by(Note::id).ids(ex).await?,
+        [a.id, b.id, c.id]
+    );
+
+    // find.by, find.first, find.last, find.sole, find.exists, find.all
+    let by = mine(owner).find_by(Note::body.eq("b"), ex).await?;
+    assert_eq!(by.map(|n| n.id), Some(b.id));
+    assert!(mine(owner)
+        .find_by(Note::body.eq("zz"), ex)
+        .await?
+        .is_none());
+    assert_eq!(
+        mine(owner).order_by(Note::id).first(ex).await?.unwrap().id,
+        a.id
+    );
+    assert_eq!(
+        mine(owner).order_by(Note::id).last(ex).await?.unwrap().id,
+        c.id
+    );
+    assert_eq!(mine(owner).filter(Note::qty.eq(2)).one(ex).await?.id, b.id);
+    assert!(matches!(
+        mine(owner).one(ex).await,
+        Err(loco_orm::Error::MultipleRows { .. })
+    ));
+    assert!(matches!(
+        mine(owner).filter(Note::qty.eq(99)).one(ex).await,
+        Err(loco_orm::Error::NotFound { .. })
+    ));
+    assert!(mine(owner).filter(Note::qty.eq(3)).exists(ex).await?);
+    assert!(!mine(owner).filter(Note::qty.eq(99)).exists(ex).await?);
+    assert_eq!(mine(owner).all(ex).await?.len(), 3);
+
+    // find.pluck
+    let bodies: Vec<String> = mine(owner)
+        .order_by(Note::id)
+        .select(Note::body)
+        .all(ex)
+        .await?;
+    assert_eq!(bodies, ["a", "b", "c"]);
+
+    // find.or_create, find.create_or_find
+    let (made, created) = mine(owner)
+        .find_or_create_by(
+            Note::body.eq("d"),
+            Note::new().owner(owner).body("d").qty(4),
+            ex,
+        )
+        .await?;
+    assert!(created);
+    let (found, created) = mine(owner)
+        .find_or_create_by(
+            Note::body.eq("d"),
+            Note::new().owner(owner).body("d").qty(9),
+            ex,
+        )
+        .await?;
+    assert!(!created && found.id == made.id && found.qty == 4);
+    let (_, created) = mine(owner)
+        .create_or_find_by(
+            Note::body.eq("e"),
+            Note::new().owner(owner).body("e").qty(5),
+            ex,
+        )
+        .await?;
+    assert!(created);
+    let (again, created) = mine(owner)
+        .create_or_find_by(
+            Note::body.eq("e"),
+            Note::new().owner(owner).body("e").qty(6),
+            ex,
+        )
+        .await?;
+    assert!(!created && again.qty == 5);
+
+    // write.update, find.reload
+    let updated = b.clone().change().qty(20).update(ex).await?;
+    assert_eq!(updated.qty, 20);
+    assert_eq!(b.reload(ex).await?.qty, 20);
+
+    // write.update_all
+    let n = mine(owner)
+        .filter(Note::qty.ge(4))
+        .change()
+        .qty(7)
+        .update_all(ex)
+        .await?;
+    assert_eq!(n, 3);
+
+    // write.delete, write.delete_all
+    let aid = a.id;
+    a.delete(ex).await?;
+    assert!(matches!(
+        Note::find(aid, ex).await,
+        Err(loco_orm::Error::NotFound { .. })
+    ));
+    let gone = mine(owner).filter(Note::qty.eq(7)).delete_all(ex).await?;
+    assert_eq!(gone, 3);
+    assert_eq!(mine(owner).count(ex).await?, 1);
+    mine(owner).delete_all(ex).await?;
+    assert_eq!(mine(owner).count(ex).await?, 0);
+    Ok(())
+}
+
+/// A read-only battery, for an executor that cannot write.
+async fn reads(ex: &impl Executor, owner: &str) -> Result<()> {
+    assert_eq!(mine(owner).count(ex).await?, 3);
+    assert_eq!(
+        Note::find(mine(owner).first(ex).await?.unwrap().id, ex)
+            .await?
+            .owner,
+        owner
+    );
+    assert!(mine(owner).filter(Note::body.eq("b")).exists(ex).await?);
+    assert_eq!(mine(owner).order_by(Note::id).ids(ex).await?.len(), 3);
+    assert_eq!(
+        mine(owner)
+            .find_many([mine(owner).first(ex).await?.unwrap().id], ex)
+            .await?
+            .len(),
+        1
+    );
+    assert!(mine(owner).find_by(Note::body.eq("c"), ex).await?.is_some());
+    assert_eq!(mine(owner).filter(Note::qty.eq(2)).one(ex).await?.body, "b");
+    assert_eq!(mine(owner).all(ex).await?.len(), 3);
+    assert!(mine(owner).order_by(Note::id).last(ex).await?.is_some());
+    let bodies: Vec<String> = mine(owner)
+        .order_by(Note::id)
+        .select(Note::body)
+        .all(ex)
+        .await?;
+    assert_eq!(bodies, ["a", "b", "c"]);
+    Ok(())
+}
+
+async fn seed(db: &Db, owner: &str) {
+    for (body, qty) in [("a", 1), ("b", 2), ("c", 3)] {
+        Note::new()
+            .owner(owner)
+            .body(body)
+            .qty(qty)
+            .create(db)
+            .await
+            .unwrap();
+    }
+}
+
+/// A fresh SQLite database (a file, so WAL and multi-connection pools both work) and, when
+/// `ORM_PG_URL` is set, a fresh schema. `opts` shapes the pool of each.
+async fn each_db(
+    name: &str,
+    opts: impl Fn(ConnectOptions) -> ConnectOptions,
+) -> Vec<(&'static str, Db)> {
+    let mut out = Vec::new();
+    let dir = std::env::temp_dir().join(format!("kpi12_{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&dir);
+    let url = format!("sqlite://{}?mode=rwc", dir.display());
+    if name != "stmt" {
+        // statement_timeout is PostgreSQL-only; SQLite rejects it
+        let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+            .await
+            .unwrap();
+        raw::execute(SQLITE_DDL).run(&db).await.unwrap();
+        out.push(("sqlite", db));
+    }
+    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+        let admin = Db::connect(&pg_url).await.unwrap();
+        let schema = format!("kc_{name}");
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
+            .run(&admin)
+            .await
+            .unwrap();
+        raw::execute(&format!("CREATE SCHEMA {schema}"))
+            .run(&admin)
+            .await
+            .unwrap();
+        let opts = opts(
+            ConnectOptions::new(&pg_url)
+                .session_variable("search_path", loco_orm::SessionValue::Text(schema.clone())),
+        );
+        let db = Db::connect_with(opts).await.unwrap();
+        raw::execute(PG_DDL).run(&db).await.unwrap();
+        out.push(("postgres", db));
+    }
+    out
+}
+
+macro_rules! nest {
+    ($ex:expr, $owner:expr;) => { battery($ex, $owner).await };
+    ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
+        $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
+    };
+}
+
+// ---- C.pool: autocommit on the pool
+#[tokio::test]
+async fn pool() {
+    for (d, db) in each_db("pool", |o| o).await {
+        battery(&db, d).await.unwrap();
+    }
+}
+
+// ---- C.tx
+#[tokio::test]
+async fn tx() {
+    for (d, db) in each_db("tx", |o| o).await {
+        nest!(&db, d; t).unwrap();
+    }
+}
+
+// ---- C.savepoint.d1, d2, d5
+#[tokio::test]
+async fn savepoint_d1() {
+    for (d, db) in each_db("sp1", |o| o).await {
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+#[tokio::test]
+async fn savepoint_d2() {
+    for (d, db) in each_db("sp2", |o| o).await {
+        nest!(&db, d; t s1 s2).unwrap();
+    }
+}
+#[tokio::test]
+async fn savepoint_d5() {
+    for (d, db) in each_db("sp5", |o| o).await {
+        nest!(&db, d; t s1 s2 s3 s4 s5).unwrap();
+    }
+}
+
+// ---- C.tx.repeatable_read, C.tx.serializable (PostgreSQL)
+async fn at_isolation(name: &str, level: Isolation) {
+    for (d, db) in each_db(name, |o| o).await {
+        if d != "postgres" {
+            continue;
+        }
+        db.transaction_with(
+            TxOptions::new().isolation(level),
+            async |tx| -> Result<()> { battery(tx, d).await },
+        )
+        .await
+        .unwrap();
+    }
+}
+#[tokio::test]
+async fn tx_repeatable_read() {
+    at_isolation("rr", Isolation::RepeatableRead).await;
+}
+#[tokio::test]
+async fn tx_serializable() {
+    at_isolation("ser", Isolation::Serializable).await;
+}
+
+// ---- C.pool_size_1: one connection; every operation takes it and gives it back
+#[tokio::test]
+async fn pool_size_1() {
+    for (d, db) in each_db("p1", |o| o.max_connections(1)).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+// ---- C.rt.current_thread
+#[tokio::test(flavor = "current_thread")]
+async fn rt_current_thread() {
+    for (d, db) in each_db("rtc", |o| o).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+// ---- C.stmt_timeout: a 100 ms statement timeout that nothing hits (PostgreSQL)
+#[tokio::test]
+async fn stmt_timeout() {
+    let opts = |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_millis(100)));
+    for (d, db) in each_db("stmt", opts).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+// ---- C.replica: the reader executor
+#[tokio::test]
+async fn replica() {
+    for (d, db) in each_db("rep", |o| o).await {
+        seed(&db, d).await;
+        reads(&db.replica(), d).await.unwrap();
+    }
+}
+
+// ---- C.sqlite.wal, C.sqlite.memory, C.pg.schema
+#[tokio::test]
+async fn sqlite_wal() {
+    for (d, db) in each_db("wal", |o| o).await {
+        if d != "sqlite" {
+            continue;
+        }
+        let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(mode, "wal");
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+#[tokio::test]
+async fn sqlite_memory() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute(SQLITE_DDL).run(&db).await.unwrap();
+    battery(&db, "sqlite").await.unwrap();
+    nest!(&db, "sqlite"; t s1).unwrap();
+}
+#[tokio::test]
+async fn pg_schema() {
+    let Some(db) = common::pg("kc_schema").await else {
+        return;
+    };
+    // Same-named table in public; the unqualified name must resolve to the schema's.
+    raw::execute(PG_DDL).run(&db).await.unwrap();
+    battery(&db, "postgres").await.unwrap();
+    let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
+        .first(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(schema, "kc_schema");
+}

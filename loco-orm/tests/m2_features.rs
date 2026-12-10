@@ -324,12 +324,14 @@ async fn guide_extensions_and_schemas() {
     .up()
     .await
     .unwrap();
+    // Rails `extensions`: qualified with its schema unless that schema is on the search path.
     assert!(db
         .schema()
         .extensions()
         .await
         .unwrap()
-        .contains(&"citext".to_owned()));
+        .iter()
+        .any(|e| e == "citext" || e.ends_with(".citext")));
     // The dump names the extension in the DSL.
     let dump = db
         .dump_schema(&loco_orm::migrate::DumpOptions::new())
