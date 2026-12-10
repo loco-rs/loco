@@ -115,6 +115,9 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
             }),
         };
     }
+    if let Some(model) = ast.irreversible {
+        return Err(Error::IrreversibleOrder { model });
+    }
     if let Some(feature) = ast.pending {
         return Err(Error::Unsupported {
             feature,

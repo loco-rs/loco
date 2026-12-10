@@ -15,7 +15,7 @@
 //!
 //! A relation `assert_not_empty` / `assert_includes` records the relation with its SQL text, so
 //! those lines are asserted by their size or contents on the next line, not with a key.
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::sql::sum;
 use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
@@ -371,12 +371,21 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_a_colle
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_distinct_order_preserved() {
-    // Rails masks the fixture timestamps of two of the three recorded developers and not the
-    // third, so the recorded relation cannot be matched by any run (the instants differ).
-    if gap("oracle-mixed-timestamp-mask") {
-        return;
-    }
-    unreachable!("known gap: oracle-mixed-timestamp-mask");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let active_record = Project::find(1, &tx).await.unwrap();
+    let distinct = active_record
+        .related(Project::non_unique_developers)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L281", &relation("Developer", &Ok(distinct)));
+    let developers = active_record
+        .related(Project::developers)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L282", &relation("Developer", &Ok(developers)));
 }
 
 #[tokio::test]

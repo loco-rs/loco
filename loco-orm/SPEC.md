@@ -1114,7 +1114,7 @@ is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
-`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
 the call (Rails' null executor). The executor is an argument, so there is no ambient connection
@@ -3083,6 +3083,7 @@ One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_ta
 | `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
 | `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
 | `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
+| `ActiveRecord::SchemaMigration` (`create_table`, `create_version("foo")`, `delete_version`, `versions`; D1832) | `SchemaMigration` (text versions, executor-taking value like `InternalMetadata`) |
 
 The inverse of a conditional call does only what the call did (a skipped `add_column_if_not_exists` is
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
@@ -3157,7 +3158,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
 | `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
@@ -3624,3 +3625,15 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
 - RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.
 - D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.
+- D1833 (XB): `Encrypted::from_utf8_lossy` (forced UTF-8 with replacement, Rails `encryptor.rb:179-180`); `ConnectOptions::pragma` refuses a `journal_mode`, `synchronous`, `journal_size_limit`, `mmap_size` or `cache_size` value Rails rejects (guide §515).
+- D1876 (XB): `EnumLabels` on `#[db_enum]` (`label`, `from_label`, `LABELS`) and `validate::enum_label` (Rails `validate: true`); guide §515.
+- D1883 (XB): `expr::avg_distinct_decimal`; a SQLite `REAL` read as `Decimal` keeps 16 significant digits (Ruby `Float#to_d`); guide §515.
+- D1899 (XB): `ExplainOptions`, `Query::explain_with`, `explain_collected_with` (Rails `explain(:analyze, ..)`, PostgreSQL; SQLite ignores); guide §515.
+- D1904 (XB): a `#[column(generated)]` field is not refreshed by `update` (kept as loaded) and reads NULL after an insert on SQLite, as Rails; guide §515.
+- D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
+- D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
+- D1921 (XB): `sum`/`minimum`/`maximum`/`average` over a relation with `limit(0)` or an offset above 0 find no row (Rails keeps both on the statement, where they bound the one aggregate row); a limit above 0 still aggregates every row; guide §515.
+
+Association corpus findings (XI, D1841, guide §503): `exists` / `missing` / `any` over a relation whose target is the owner's own table read the target under `<table>_1` (Rails `where.missing(:apprentices)`); `HasOneOf::set_new(new, db)` is `owner.badge = Badge.new(..)` (old target leaves as `dependent` says, then the insert); a has_many collection `destroy` / `destroy_all` / `replace_with` is not `destroyed_by_association`; `Query::find_each` / `find_in_batches` hand over the loaded value of the query's `with` / `eager_load`; `#[has_many(.., strict_loading)]` refuses the lazy `related(..)` of that relation and marks no row.
+
+Callback order and reads (XI, D1925): `dependent: :destroy` children are destroyed before the owner's own `before_destroy` callbacks (`Chain::destroy_hooks_before_dependents()` restores hooks-first); `Draft::current(col)` is the value after the write (set, else stored); `Query::first_or_initialize_with(|| shape, db)` builds the shape only when no row matched.

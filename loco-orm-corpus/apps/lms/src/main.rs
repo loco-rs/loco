@@ -4,6 +4,8 @@
 #[path = "../gen.rs"]
 mod r#gen;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 
 #[tokio::main]
@@ -40,10 +42,16 @@ async fn main() {
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await
                 .expect("connect");
+            let stats = stats::install(&db);
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                    let started = stats.as_ref().map(stats::Stats::start);
+                    let value = f(&db).await;
+                    if let (Some(s), Some(t)) = (&stats, started) {
+                        s.report(id, t);
+                    }
+                    println!("{}", serde_json::json!({"step": id, "value": value}));
                 }
             }
         }

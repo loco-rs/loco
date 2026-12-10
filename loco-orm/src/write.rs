@@ -904,6 +904,19 @@ where
     } else {
         record.__with_binds(&kept)
     };
+    // Rails' SQLite adapter does not read a generated column back after an insert (its value is
+    // nil until the record is reloaded); PostgreSQL returns it.
+    let record =
+        if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+            let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .filter(|c| c.generated)
+                .map(|c| (c.name, Bind::Null(c.logical)))
+                .collect();
+            record.__with_binds(&nulls)
+        } else {
+            record
+        };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -2054,6 +2067,15 @@ impl<M: Model, T> Changes<M, T> {
         self.set(column, Node::Bind(bind))
     }
 
+    /// Mark `column` as stored with `was` although the record in hand holds another value (a
+    /// `becomes!` from a row whose discriminator is NULL, which the target cannot hold): the
+    /// update writes the pending value and `attribute_change` reads `(was, pending)`.
+    pub(crate) fn stored_as(mut self, column: &'static str, was: crate::types::Bind) -> Self {
+        self.forced.retain(|(name, _)| *name != column);
+        self.forced.push((column, was));
+        self
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
@@ -2372,7 +2394,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )
@@ -2380,7 +2404,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         for (name, was) in &self.forced {
             if !changes.iter().any(|c| c.column().name() == *name) {
-                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+                // A forced column with a different value pending was stored as `was`.
+                let now = self
+                    .sets
+                    .iter()
+                    .find(|(set, _)| set == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| was.clone());
+                changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
         changes
@@ -2689,6 +2723,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
+        // A generated column is not refreshed by an update (Rails reads it again only on
+        // `reload`): the record keeps the value it was loaded with.
+        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+            let held: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .zip(record.__binds())
+                .filter(|(c, _)| c.generated)
+                .map(|(c, bind)| (c.name, bind))
+                .collect();
+            stored.__with_binds(&held)
+        } else {
+            stored
+        };
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;
         }
@@ -2726,6 +2773,16 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
     {
         return x == y;
+    }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS
+        .iter()
+        .find(|c| c.name == name)
+        .and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
     }
     same_bind(a, b)
 }
@@ -3169,6 +3226,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::HOOKED {
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
+    }
+    // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
+    // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
+    // the dependents already gone (a halt then takes them back with the savepoint). A chain
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    if M::HOOKED && hooks_first {
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record, by_association)?;
         }
@@ -3188,6 +3252,11 @@ async fn delete_body<M: Keyed, E: Executor>(
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
+    }
+    if M::HOOKED && !hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record, by_association)?;
+        }
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

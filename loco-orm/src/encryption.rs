@@ -325,6 +325,16 @@ impl<S: Scheme> Encrypted<S> {
         Self(plaintext.into(), PhantomData, None)
     }
 
+    /// Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust
+    /// form of Rails' `forced_encoding_for_deterministic_encryption` (`value.encode(UTF_8,
+    /// invalid: :replace, undef: :replace)`, `encryption/encryptor.rb:179-180`). Rust strings
+    /// carry no encoding tag, so the other half of that option (keeping or forcing a tag) has no
+    /// counterpart.
+    #[must_use]
+    pub fn from_utf8_lossy(bytes: &[u8]) -> Self {
+        Self::new(String::from_utf8_lossy(bytes).into_owned())
+    }
+
     fn lowered(plaintext: &str) -> String {
         // Without encryption the value is stored as given (Rails: the `Null` encryptor skips
         // the downcase along with the cipher).

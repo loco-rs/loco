@@ -76,9 +76,16 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         # XF/D1863: encrypt. Random-IV columns (bio, note, original_email) are masked (D985); the deterministic ones (ssn, email, nick)
         # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
+        "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
+        "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
+        # D1904: defaults F01-F08 let the database fill a random token and the clock; those two columns differ by run.
+        "defaults": ({f"F{n:02d}" for n in range(1, 9)}, {"items": ["token", "stamped_at"]}),
+        # D1910: Rails writes a Date given to a datetime column as the bare date text; loco-orm writes midnight.
+        # The reads (Y03) are compared by the steps; the stored spelling of that one column is masked.
+        "datetimes": ({f"Y{n:02d}" for n in range(1, 8)}, {"events": ["at"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
         "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
@@ -408,4 +415,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

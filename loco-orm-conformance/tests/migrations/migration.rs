@@ -2295,16 +2295,56 @@ async fn migration__test_filtering_migrations() {
 /// ledger here keys on the migration's number, which is a `bigint` (`ledger-text-versions`).
 #[tokio::test]
 async fn migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache() {
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "ledger-text-versions",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "ledger-text-versions",
-    ) {
-        return;
+    use loco_orm::migrate::SchemaMigration;
+    let m = Mig::new().await;
+    // `@schema_migration.drop_table`: the ledger the harness made is dropped, then a ledger of
+    // text versions (D1832) is created and written inside the caller's own transaction.
+    let ledger = SchemaMigration::new();
+    ledger
+        .drop_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check(
+        "L820",
+        &!ledger
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+    for (version, exists, got) in [("foo", "L825", "L827"), ("bar", "L833", "L835")] {
+        // `connection.transaction { .. raise ActiveRecord::Rollback }`.
+        let tx = m
+            .db()
+            .begin()
+            .await
+            .unwrap_or_else(|e| panic!("begin: {e}"));
+        ledger
+            .create_table(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("create_table: {e}"));
+        check(
+            exists,
+            &ledger
+                .table_exists(&tx)
+                .await
+                .unwrap_or_else(|e| panic!("table_exists: {e}")),
+        );
+        check(
+            got,
+            &ledger
+                .create_version(&tx, version)
+                .await
+                .unwrap_or_else(|e| panic!("create_version: {e}")),
+        );
+        tx.rollback()
+            .await
+            .unwrap_or_else(|e| panic!("rollback: {e}"));
     }
-    unreachable!("known gap: ledger-text-versions");
+    // `ensure @schema_migration.create_table`.
+    ledger
+        .create_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
 }
 
 #[tokio::test]

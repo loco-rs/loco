@@ -182,6 +182,7 @@ ruby = "test_xml_creates_xml_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__change_table__test_exclusion_constraint_creates_exclusion_constraint"
