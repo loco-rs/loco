@@ -2248,6 +2248,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1823 | coord | fixtures test_nil_raises → compile-fail (be_fixture_nil_label); composite fixture accessor: build, drop probe | decisions/D1823.md |
 | D1824 | coord | sqlite3 test_connection_no_db, test_bad_timeout → compile-fail (BE probes) | decisions/D1824.md |
 | D1832 | XA | rows that record 0 checks on SQLite: PG-only rows marked, volatile/opaque checks built, SchemaMigration, SQLite remove_column keeps index | decisions/D1832.md |
+| D1846 | XA | corpus app `locks`: 17 steps (with_lock, lock SQL, optimistic, savepoints, isolation, advisory), 0 diffs on SQLite and PG | decisions/D1846.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
