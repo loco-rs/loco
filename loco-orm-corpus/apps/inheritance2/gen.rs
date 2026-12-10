@@ -21,7 +21,10 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
             .execute(&mut c)
             .await?;
     }
-    for (id, ty, body) in [(1, "memo", "first"), (2, "Admin::Boss", "looks like a class")] {
+    for (id, ty, body) in [
+        (1, "memo", "first"),
+        (2, "Admin::Boss", "looks like a class"),
+    ] {
         sqlx::query("INSERT INTO notes (id, type, body) VALUES (?, ?, ?)")
             .bind(id)
             .bind(ty)
