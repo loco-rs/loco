@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::xo::{
     Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure,
     TreasureLooter, TreasureRow,
 };
-use loco_orm_conformance::oracle::{self, Instants};
+use loco_orm_conformance::oracle::{self, check_holds, Instants};
 use loco_orm_conformance::prelude::*;
 
 fn file(name: &str) -> PathBuf {
