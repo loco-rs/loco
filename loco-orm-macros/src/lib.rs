@@ -9687,7 +9687,6 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
-    let mut pg_type: Option<String> = None;
     if !args.is_empty() {
         let metas =
             syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
@@ -9699,16 +9698,6 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
-                // `pg_type = "mood"`: the value is bound under a cast to that PostgreSQL enum type.
-                Meta::NameValue(pair) if pair.path.is_ident("pg_type") => match &pair.value {
-                    syn::Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(lit),
-                        ..
-                    }) => pg_type = Some(lit.value()),
-                    other => {
-                        return Err(Error::new(other.span(), "`pg_type` takes a string literal"));
-                    }
-                },
                 _ => {
                     // TODO(spec §2.4): `#[db_enum(native = "..")]`.
                     return Err(Error::new(
@@ -9725,12 +9714,6 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let name = item.ident.clone();
     let name = &name;
     let name_text = name.to_string();
-    if pg_type.is_some() && (int || float) {
-        return Err(Error::new(
-            name.span(),
-            "`pg_type` applies to `#[db_enum(text)]` only",
-        ));
-    }
     if int {
         return db_enum_int(item, &p);
     }
@@ -9762,16 +9745,6 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         variants.push(variant.ident.clone());
         stored.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
-    let (to_bind, from_pg) = match &pg_type {
-        None => (
-            quote!(#p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))),
-            quote!(),
-        ),
-        Some(pg) => (
-            quote!(#p::named_pg_bind(#pg, #p::DbEnum::as_db(self), *self)),
-            quote!(#p::Bind::Pg(..) => #p::named_pg_value::<#name>(bind),),
-        ),
-    };
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
@@ -9794,12 +9767,11 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         impl #p::SqlType for #name {
             const LOGICAL: #p::LogicalType = #p::LogicalType::Text;
             fn to_bind(&self) -> #p::Bind {
-                #to_bind
+                #p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))
             }
             fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
                 match bind {
                     #p::Bind::Text(text) => <#name as #p::DbEnum>::from_db(text),
-                    #from_pg
                     _ => ::core::option::Option::None,
                 }
             }

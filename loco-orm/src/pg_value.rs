@@ -182,24 +182,6 @@ fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
     Bind::Pg(kind, Held::by_text(text, value))
 }
 
-/// A text value bound under a cast to the PostgreSQL type `name` (an enum): the macro-facing
-/// form of [`PgKind::Composite`], whose cast is a bare type name.
-#[doc(hidden)]
-#[must_use]
-pub fn named_pg_bind(name: &'static str, text: &str, value: impl Send + Sync + 'static) -> Bind {
-    bind(PgKind::Composite(name), text.to_owned(), value)
-}
-
-/// The value a [`named_pg_bind`] carries, if `bind` is one.
-#[doc(hidden)]
-#[must_use]
-pub fn named_pg_value<T: Copy + 'static>(bind: &Bind) -> Option<T> {
-    match bind {
-        Bind::Pg(PgKind::Composite(_), held) => held.get::<T>().copied(),
-        _ => None,
-    }
-}
-
 fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
 where
     T: Clone,
