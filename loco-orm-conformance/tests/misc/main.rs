@@ -23,6 +23,7 @@ mod inherited;
 mod instrumentation;
 mod pg_database_tasks;
 mod quoting;
+mod quoting_ansi;
 mod r10;
 mod resolver;
 mod small;

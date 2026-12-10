@@ -21,3 +21,38 @@ R10 (moved to XH, one batch done by XF): see D2514.
 
 ## Remaining DatabaseTasks R09 rows (~39) judged legit
 `create_current` / `drop_current` / `truncate_all` / `purge` rows stub the per-environment selection (`ENV["RAILS_ENV"]`, dev+test pairing, `skip_test_database`); loco-orm's `DatabaseTasks` takes configs explicitly (D61), and the recorded value is only "the stub was called" (`assert true`).
+
+## Rows tagged `spec-gap:*` while na (D205: a gap is never na), XF reasons
+- na(R09) `transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack` spec:no-ambient-current-transaction, spec-gap:12.16
+- na(R09) `transaction_callbacks__test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both` spec-gap:12.16
+- na(R17) `transaction_callbacks__test_set_callback_with_on` spec-gap:12.16
+- na(R17) `locking__test_lock_raises_when_the_record_is_dirty` spec-gap:12.8, spec:12.8
+- na(R17) `relations__test_to_sql_on_eager_join` spec-gap:12.5
+- na(R17) `finder__test_condition_utc_time_interpolation_with_default_timezone_local` spec-gap:12.20, spec:12.20
+- na(R17) `finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local` spec-gap:12.20, spec:12.20
+- na(R17) `quoting__test_quoted_true` spec-gap:12.35, spec:12.35
+- na(R17) `quoting__test_quoted_false` spec-gap:12.35, spec:12.35
+- na(R17) `quoting__test_quote_string` spec-gap:12.35, spec:12.35
+- na(R17) `quoting__test_quote_true` spec-gap:12.35, spec:12.35
+- na(R17) `quoting__test_quote_false` spec-gap:12.35, spec:12.35
+- na(R17) `quoting__test_quote_string_no_column` spec-gap:12.35, spec:12.35
+- na(R17) `active_record_schema__test_schema_without_version_is_the_current_version_schema` spec-gap:12.24, spec:12.24
+- na(R17) `active_record_schema__test_schema_version_accessor` spec-gap:12.24, spec:12.24
+- na(R17) `active_record_schema__test_schema_define` spec-gap:12.24, spec:12.24
+- na(R17) `active_record_schema__test_schema_define_with_table_name_prefix` spec-gap:12.24, spec:12.24
+- na(R17) `active_record_schema__test_schema_subclass` spec-gap:12.24, spec:12.24
+- na(R17) `dirty__test_changed_attributes_should_be_preserved_if_save_failure` spec:12.91, spec-gap:12.8
+- na(R17) `relation__test_create_with_value` spec-gap:12.7, spec:type-guaranteed:create-with-key
+- na(R12) `relation__test_merging_an_empty_hash_into_a_relation` spec-gap:11:merge
+- na(R17) `calculations__test_minimum_and_maximum_on_tz_aware_attributes` spec-gap:12.20, spec:12.20
+- na(R09) `relation__mutation__test_extending` spec-gap:11:extending
+- na(R09) `relation__mutation__test_extending_with_empty_args` spec-gap:11:extending
+- na(R09) `relation__mutation__test_create_with` spec-gap:12.7
+- na(R09) `relation__mutation__test_regroup` spec-gap:11:regroup
+- na(R09) `tasks__database_tasks__test_k_structure_dump` spec-gap:12.24
+- na(R09) `tasks__database_tasks__test_k_structure_load` spec-gap:12.24
+- na(R09) `tasks__database_tasks__test_check_schema_file` spec-gap:12.24
+- na(R12) `scoping__default_scoping__test_unscope_merging` spec-gap:11:unscope
+- na(R17) `associations__extension__test_proxy_association_after_scoped` spec-gap:11:association-extensions, spec:type-guaranteed:proxy-identity
+
+D2517 flipped the four boolean quoting rows. The rest need a library feature or a harness change (default_timezone local needs TZ in the Cx; schema define/version; transaction callback `on:`; relation `extending`, `regroup`, `create_with` value, `unscope` merging).
