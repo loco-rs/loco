@@ -2009,6 +2009,89 @@ impl RangeBound for Decimal {
     }
 }
 
+// ----- ranges over a user-defined subtype -------------------------------------------------
+
+/// A subtype a user-defined range can be over (`float8`, `text`).
+pub trait RangeSubtype: Clone + Send + Sync + 'static {
+    /// The bound as PostgreSQL text.
+    fn bound_text(&self) -> String;
+    /// A bound from its binary form.
+    ///
+    /// # Errors
+    /// A decode error when the bytes are not a value of the subtype.
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
+}
+
+impl RangeSubtype for f64 {
+    fn bound_text(&self) -> String {
+        self.to_string()
+    }
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
+        Ok(Self::from_be_bytes(fixed(bytes, index, "float8 range")?))
+    }
+}
+
+impl RangeSubtype for String {
+    fn bound_text(&self) -> String {
+        self.clone()
+    }
+    fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
+        std::str::from_utf8(bytes)
+            .map(str::to_owned)
+            .map_err(|e| Error::decode(index, e.to_string()))
+    }
+}
+
+/// A user-defined range type (`CREATE TYPE floatrange AS RANGE (subtype = float8)`), Rails'
+/// `test_custom_range_values`. `PgRange<CustomRange<R>>` is a column of it; a bound is the
+/// subtype value `.0`.
+pub trait CustomRangeType: Send + Sync + 'static {
+    /// The range type's name as the database knows it.
+    const NAME: &'static str;
+    /// Its multirange type's name (PostgreSQL names it `<name>_multirange` unless told).
+    const MULTI_NAME: &'static str;
+    /// The element type.
+    type Subtype: RangeSubtype;
+}
+
+/// A bound of the user-defined range type `R`.
+pub struct CustomRange<R: CustomRangeType>(pub R::Subtype);
+
+impl<R: CustomRangeType> Clone for CustomRange<R> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<R: CustomRangeType> fmt::Debug for CustomRange<R>
+where
+    R::Subtype: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("CustomRange").field(&self.0).finish()
+    }
+}
+
+impl<R: CustomRangeType> PartialEq for CustomRange<R>
+where
+    R::Subtype: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<R: CustomRangeType> RangeBound for CustomRange<R> {
+    const RANGE: PgKind = PgKind::Composite(R::NAME);
+    const MULTI: PgKind = PgKind::Composite(R::MULTI_NAME);
+    fn text(&self) -> String {
+        self.0.bound_text()
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        R::Subtype::read_bound(bytes, index).map(Self)
+    }
+}
+
 /// A binary `numeric` as a [`Decimal`].
 fn numeric(bytes: &[u8], index: usize) -> Result<Decimal> {
     let mut c = Cur::new(bytes, index, "numrange");
