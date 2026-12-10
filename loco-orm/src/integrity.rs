@@ -19,7 +19,7 @@ fn quote(name: &str) -> String {
 /// superuser. Without one the switch is skipped with a warning and the block still runs,
 /// so a transaction is never broken by the attempt (Rails
 /// `test_does_not_break_transactions`); a [`Error::ForeignKeyViolation`] from the block is
-/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`, which belongs to one connection: on a pool pass a pinned `Connection` (`db.acquire()`) and run the block on it, or the block's statements may use a connection that still enforces the keys. Errors that are not database errors bubble up untouched.
+/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`, which belongs to one connection: on a pool use [`disable_referential_integrity_pinned`] (or pass a pinned `Connection` from `db.acquire()` and run the block on it), or the block's statements may use a connection that still enforces the keys. Errors that are not database errors bubble up untouched.
 pub async fn disable_referential_integrity<E, T, Er, F>(db: &E, f: F) -> core::result::Result<T, Er>
 where
     E: Primary,
@@ -76,6 +76,24 @@ where
         );
     }
     outcome
+}
+
+/// [`disable_referential_integrity`] on one connection taken from `db`: the block gets that
+/// connection and runs every statement on it, so SQLite's per-connection `PRAGMA foreign_keys`
+/// switch covers them (Rails' `disable_referential_integrity` is a method of one connection).
+///
+/// # Errors
+/// The block's, or `Error::PoolTimeout` when no connection is free.
+pub async fn disable_referential_integrity_pinned<T, Er, F>(
+    db: &crate::exec::Db,
+    f: F,
+) -> core::result::Result<T, Er>
+where
+    F: AsyncFnOnce(&crate::exec::Connection) -> core::result::Result<T, Er>,
+    Er: From<Error> + AsDbError,
+{
+    let conn = db.acquire().await?;
+    disable_referential_integrity::<_, _, Er, _>(&conn, async || f(&conn).await).await
 }
 
 /// Fail if any row of any table breaks a foreign key
