@@ -7969,3 +7969,36 @@ one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` st
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
 `Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
+
+## 490. Locale switching for validation and error messages (BE, D1039)
+
+Rails reads the locale from `I18n.locale` and swaps it with `I18n.with_locale(:es) { .. }`. Here a
+`Locales` holds one `Messages` catalogue per tag, and the locale is either an argument (per call) or a
+task-scoped value (per scope). Nothing is process-global.
+
+```rust
+use loco_orm::locale::{with_locale, Locales};
+
+let locales = Locales::new()
+    .locale("en", Messages::new())
+    .locale("es", Messages::new().default_message(&ErrorKind::Taken, "ya está en uso"))
+    .locale("es-MX", Messages::new().default_message(&ErrorKind::Taken, "ya existe"))
+    .fallback("es-MX", "es")        // I18n::Backend::Fallbacks: es-MX asks es for what it lacks
+    .default_locale("en");
+
+// Per call: the tag is an argument.
+let es = locales.translate_in::<Page>("es", &errors)?;
+
+// Per scope: `with_locale` holds across `.await` and is the task's own (a spawned task sees the default).
+let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+```
+
+* `Locales::in_locale(tag)` is the catalogue with its parent chain attached; use it for
+  `generate_message`, `full_messages_in` and the rest of `Messages`.
+* `Locales::current()` is the innermost `with_locale` tag, else the default. `with_locale_sync` is the
+  same for code that does not `.await`; nesting shadows and restores.
+* An unregistered tag is `UnknownLocale` (Rails `I18n::InvalidLocale`), never a silent fallback to the
+  default. A fallback cycle ends where it closes.
+
+`be_locale` (`tests/be_locale.rs`) runs it against validation errors that come from a real `create` on
+SQLite and PostgreSQL.
