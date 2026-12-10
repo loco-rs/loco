@@ -8,6 +8,7 @@ error[E0277]: `Connection` cannot run this write
   |
   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
   = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
+  = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>

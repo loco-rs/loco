@@ -5,6 +5,7 @@ error[E0277]: column `tagged::scores` is `Vec<i32>`; it cannot be compared with 
    |                            ^^^^^^^^ expected `Vec<i32>` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<tagged::scores, Vec<i32>>` is not implemented for `{integer}`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
    = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
              `f32` implements `loco_orm::expr::Operand<X, f32>`
              `f64` implements `loco_orm::expr::Operand<X, f64>`
