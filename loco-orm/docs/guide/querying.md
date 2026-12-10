@@ -8096,3 +8096,15 @@ Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
 ```
 
 Integer arguments are typed, so write `1i64` and `24i32`.
+
+## 323. Interval arithmetic (CO, D1605)
+
+`PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
+PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Span::query().select((Span::len.plus(PgInterval::days(2)), Span::len.times(2.0f64)));
+Span::query().filter(Span::len.justify().gt(PgInterval::days(30)));
+Span::query().select((Span::len.epoch_seconds(),));          // f64
+Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestamptz + interval
+```

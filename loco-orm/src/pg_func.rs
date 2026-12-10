@@ -450,6 +450,100 @@ where
 impl<X: IntoExpr> NetFuncs for X where X::Type: NetType {}
 
 #[doc(hidden)]
+pub trait IntervalType: SqlType {}
+impl IntervalType for PgInterval {}
+
+/// Arithmetic and functions of an `interval` expression. PostgreSQL only.
+pub trait IntervalOps: IntoExpr
+where
+    Self::Type: IntervalType,
+{
+    /// `self + other`.
+    fn plus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), other.operand_node().0),
+        )
+    }
+    /// `self - other`.
+    fn minus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+    /// `self * factor`: each part scaled.
+    fn times<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
+        self,
+        factor: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("*"), factor.operand_node().0),
+        )
+    }
+    /// `self / divisor`.
+    fn divided_by<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
+        self,
+        divisor: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("/"), divisor.operand_node().0),
+        )
+    }
+    /// `- self`.
+    fn negate(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("-"), vec![self.into_node()]))
+    }
+    /// `justify_hours(self)`: 24 hours become a day.
+    fn justify_hours(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("justify_hours"),
+            vec![self.into_node()],
+        ))
+    }
+    /// `justify_days(self)`: 30 days become a month.
+    fn justify_days(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("justify_days"), vec![self.into_node()]))
+    }
+    /// `justify_interval(self)`: both of the above, with signs aligned.
+    fn justify(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("justify_interval"),
+            vec![self.into_node()],
+        ))
+    }
+    /// `EXTRACT(EPOCH FROM self)`: the length in seconds (a month counts as 30 days).
+    fn epoch_seconds(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("date_part"),
+            vec![Node::Bind(Bind::Text("epoch".to_owned())), self.into_node()],
+        ))
+    }
+}
+impl<X: IntoExpr> IntervalOps for X where X::Type: IntervalType {}
+
+/// `timestamp ± interval`. PostgreSQL only.
+pub trait TimestampShift: IntoExpr<Type = crate::types::Timestamp> {
+    /// `self + interval`.
+    fn shifted_by<V: Operand<Expr<Self::Scope, PgInterval, Self::Null>, PgInterval>>(
+        self,
+        by: V,
+    ) -> Expr<V::Out, crate::types::Timestamp, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg("+"), by.operand_node().0))
+    }
+    /// `self - interval`.
+    fn shifted_back_by<V: Operand<Expr<Self::Scope, PgInterval, Self::Null>, PgInterval>>(
+        self,
+        by: V,
+    ) -> Expr<V::Out, crate::types::Timestamp, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg("-"), by.operand_node().0))
+    }
+}
+impl<X: IntoExpr<Type = crate::types::Timestamp>> TimestampShift for X {}
+
+#[doc(hidden)]
 pub trait MacType: SqlType {}
 impl MacType for MacAddr {}
 
