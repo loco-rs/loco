@@ -178,3 +178,7 @@ path = "apps/calcs/src/main.rs"
 [[bin]]
 name = "composedof"
 path = "apps/composedof/src/main.rs"
+
+[[bin]]
+name = "tenancy"
+path = "apps/tenancy/src/main.rs"
