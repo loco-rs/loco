@@ -10,6 +10,7 @@ DIALECT = ar_connect(path)
 class User < ActiveRecord::Base
   validates :email, presence: true, format: { with: /\A[^@\s]+@[^@\s]+\z/ }, uniqueness: true
   validates :handle, presence: true, length: { minimum: 3, maximum: 12 }, uniqueness: { scope: :org_id }
+  validate :handle_not_reserved
   validates :nick, uniqueness: { case_sensitive: false }
   validates :code, uniqueness: true
   validates :slug, uniqueness: { conditions: -> { where(status: "active") } }
@@ -20,7 +21,6 @@ class User < ActiveRecord::Base
   validates :password, presence: true, on: :create
   validates :note, presence: true, on: :update
   validates :source, presence: true, on: :import
-  validate :handle_not_reserved
 
   def handle_not_reserved
     errors.add(:handle, "is reserved") if %w[admin root].include?(handle)

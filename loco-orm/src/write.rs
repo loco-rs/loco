@@ -635,12 +635,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         };
         chain.validate_all(draft, op, &mut errors);
     }
-    if M::VALIDATED {
-        M::__validate(draft, &mut errors);
-    }
-    if M::QUERY_RULES {
-        M::__validate_queries(draft, db, &mut errors).await?;
-    }
+    M::__validate_ordered(draft, db, &mut errors).await?;
     if errors.is_empty() {
         Ok(())
     } else {

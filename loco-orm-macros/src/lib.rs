@@ -2097,6 +2097,85 @@ fn parse_validate(
                 // without `allow_nil`), which Rails reports as `not_a_number`.
                 quote! { let __r = #p::validate::numericality(__v); #add }
             }
+            ("numericality", Meta::List(list)) => {
+                // `numericality(greater_than = n, less_than = n, .., odd, even, only_integer, allow_nil,
+                // message = "..")`: Rails' NumericalityValidator options. Each failing option adds its own
+                // error, in the order written (`only_integer` first, as Rails parses before comparing).
+                let mut checks: Vec<(Tokens, Tokens)> = Vec::new();
+                let mut only_integer = false;
+                let mut allow_nil = false;
+                let mut message = None;
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                for pair in pairs {
+                    match &pair {
+                        Meta::Path(path) if path.is_ident("odd") => {
+                            checks.push((quote!(Odd), quote!(::core::option::Option::None)));
+                        }
+                        Meta::Path(path) if path.is_ident("even") => {
+                            checks.push((quote!(Even), quote!(::core::option::Option::None)));
+                        }
+                        Meta::Path(path) if path.is_ident("only_integer") => only_integer = true,
+                        Meta::Path(path) if path.is_ident("allow_nil") => allow_nil = true,
+                        Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                            message = Some(string_value(&pair.value)?);
+                        }
+                        Meta::NameValue(pair) => {
+                            let which = [
+                                ("greater_than", "Gt"),
+                                ("greater_than_or_equal_to", "Ge"),
+                                ("equal_to", "Eq"),
+                                ("less_than", "Lt"),
+                                ("less_than_or_equal_to", "Le"),
+                                ("other_than", "Ne"),
+                            ]
+                            .into_iter()
+                            .find(|(k, _)| pair.path.is_ident(k));
+                            let Some((_, variant)) = which else {
+                                return Err(Error::new(pair.span(), "unknown `numericality` option"));
+                            };
+                            let variant = format_ident!("{}", variant);
+                            let value = &pair.value;
+                            checks.push((quote!(#variant), quote!(::core::option::Option::Some(&(#value)))));
+                        }
+                        other => {
+                            return Err(Error::new(
+                                other.span(),
+                                "expected `greater_than = n`, `greater_than_or_equal_to`, `equal_to`, `less_than`, \
+                                 `less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` or `message = \"..\"`",
+                            ));
+                        }
+                    }
+                }
+                if only_integer {
+                    checks.insert(0, (quote!(OnlyInteger), quote!(::core::option::Option::None)));
+                }
+                let push = match message {
+                    Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
+                    None => quote! { __e.add_kind(#col, __k); },
+                };
+                let check_kinds: Vec<&Tokens> = checks.iter().map(|c| &c.0).collect();
+                let check_bounds: Vec<&Tokens> = checks.iter().map(|c| &c.1).collect();
+                let missing = if allow_nil {
+                    quote! {}
+                } else {
+                    quote! { __e.add_kind(#col, #p::error::ErrorKind::NotANumber { value: None }); }
+                };
+                quote! {
+                    match __v {
+                        ::core::option::Option::None => { #missing }
+                        ::core::option::Option::Some(__n) => {
+                            #(
+                                if let ::core::option::Option::Some(__k) =
+                                    #p::validate::numeric_check(__n, #p::validate::NumCheck::#check_kinds, #check_bounds)
+                                {
+                                    #push
+                                }
+                            )*
+                        }
+                    }
+                }
+            }
             ("length", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None), quote!(None)];
                 let mut message = None;
@@ -4913,6 +4992,42 @@ impl<'a> Generator<'a> {
                     })
                     .collect()
             };
+            // Every rule of a field in declaration order, the sync ones gated by `__applies` and the query ones
+            // gating themselves: the order Rails lists errors in (D1850).
+            let ordered_field_blocks: Vec<Tokens> = self
+                .fields
+                .iter()
+                .chain(self.transients.iter())
+                .filter(|f| !f.rules.is_empty())
+                .map(|f| {
+                    let ident = &f.ident;
+                    let rules = f.rules.iter().map(|r| {
+                        let stmt = &r.stmt;
+                        let body = if r.contexts.is_empty() {
+                            stmt.clone()
+                        } else {
+                            let masks = r
+                                .contexts
+                                .iter()
+                                .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                            quote! { if __d.__in_context(0u64 #(#masks)*) { #stmt } }
+                        };
+                        if r.query {
+                            body
+                        } else {
+                            quote! { if __d.__applies(Self::#ident) { #body } }
+                        }
+                    });
+                    quote! {
+                        {
+                            let __value = __d.get(Self::#ident);
+                            let __v = __value.as_ref();
+                            let _ = __v;
+                            #(#rules)*
+                        }
+                    }
+                })
+                .collect();
             let rule_infos: Vec<Tokens> = self
                 .fields
                 .iter()
@@ -4920,6 +5035,7 @@ impl<'a> Generator<'a> {
                 .map(|(column, rule)| quote!(#krate::validate::RuleInfo { column: #column, rule: #rule }))
                 .collect();
             let mut sync_blocks = blocks_of(false);
+            let sync_field_blocks = sync_blocks.len();
             // Model-level validators (D221): after the field rules, in the order written.
             for (path, contexts) in &self.validators {
                 let call_validator = quote_spanned! { path.span() =>
@@ -4942,12 +5058,18 @@ impl<'a> Generator<'a> {
                 });
             }
             let mut query_blocks = blocks_of(true);
+            let query_field_blocks = query_blocks.len();
             // `belongs_to .. required` (D260): the parent exists, checked with the other query rules.
             for r in self.relations.iter().filter(|r| r.required.is_some()) {
                 let always = r.required == Some(true);
                 let target = &r.target;
                 let name = r.name.to_string();
-                let columns = r.foreign_key.iter().chain(r.foreign_key_rest.iter());
+                // The implicit key of `belongs_to(org: Org)` is `org_id`, as everywhere else it is read.
+                let mut columns: Vec<Ident> = vec![r
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", r.name.unraw()))];
+                columns.extend(r.foreign_key_rest.iter().cloned());
                 let scope = r.scope.as_ref().map_or_else(
                     || quote! { ::core::option::Option::None },
                     |scope| {
@@ -5009,8 +5131,25 @@ impl<'a> Generator<'a> {
                     }
                 });
             }
+            // Field rules in declaration order, then the model-level validators, then the parent checks.
+            let ordered_blocks: Vec<Tokens> = ordered_field_blocks
+                .iter()
+                .chain(sync_blocks[sync_field_blocks..].iter())
+                .chain(query_blocks[query_field_blocks..].iter())
+                .cloned()
+                .collect();
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
+                    fn __validate_ordered<E: #p::Executor>(
+                        __d: &#p::Draft<'_, Self>,
+                        __db: &E,
+                        __e: &mut #krate::error::ValidationErrors,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        async move {
+                            #(#ordered_blocks)*
+                            ::core::result::Result::Ok(())
+                        }
+                    }
                     const QUERY_RULES: bool = true;
                     fn __validate_queries<E: #p::Executor>(
                         __d: &#p::Draft<'_, Self>,

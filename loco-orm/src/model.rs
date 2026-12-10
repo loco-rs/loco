@@ -215,6 +215,26 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
+    /// Every rule in the order the fields and rules are declared (Rails runs validations in declaration
+    /// order, so `errors` lists a `taken` where its `validates` stood, XF D1850). The default is the sync
+    /// rules and then the query rules; a model with query rules generates the interleaved version.
+    #[doc(hidden)]
+    fn __validate_ordered<E: Executor>(
+        draft: &Draft<'_, Self>,
+        db: &E,
+        errors: &mut crate::error::ValidationErrors,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async move {
+            if Self::VALIDATED {
+                Self::__validate(draft, errors);
+            }
+            if Self::QUERY_RULES {
+                Self::__validate_queries(draft, db, errors).await?;
+            }
+            Ok(())
+        }
+    }
+
     /// Whether a `belongs_to .. default = f` runs before validation (D403).
     #[doc(hidden)]
     const DEFAULTS: bool = false;

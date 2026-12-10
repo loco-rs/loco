@@ -93,7 +93,7 @@ pub struct User {
     pub code: Option<String>,
     #[validate(unique(conditions = active_only))]
     pub slug: Option<String>,
-    // NUMERICALITY-PENDING
+    #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
     pub age: Option<i32>,
     #[validate(inclusion = ["admin".to_string(), "guest".to_string(), "user".to_string()])]
     pub kind: String,
