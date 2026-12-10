@@ -310,7 +310,7 @@ area = "adapters"
 ruby = "test_mutate_value_in_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_datetime_with_timezone_awareness"
@@ -356,7 +356,7 @@ area = "adapters"
 ruby = "test_where_by_attribute_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_uniqueness_validation"

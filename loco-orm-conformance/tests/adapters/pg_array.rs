@@ -1,9 +1,7 @@
-//! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows over one-dimensional
-//! arrays (unit XN, D3300). Left out, each with its reason:
-//! * `test_where_by_attribute_with_array` (Rails records the whole `PgArray` record, with the
-//!   `datetimes`, `hstores` and `decimals` columns this model does not map);
-//! * `test_mutate_value_in_array` (`hstore[]`), `test_default*` and `test_column` (column
-//!   metadata objects: `column.array?`, `column_defaults`).
+//! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows (unit XN, D3300): every
+//! row of the file that has a recording is ported across this file and `postgresql_array.rs`.
+//! Two rows have no counterpart: `test_not_compatible_with_serialize_array` and
+//! `test_datetime_with_timezone_awareness` (Rails' `serialize` and `in_time_zone`).
 use loco_orm::array_text::{ArrayText, ArrayValue};
 use loco_orm::prelude::*;
 use loco_orm::raw;
