@@ -51,7 +51,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 39. Query-log comments on COMMIT/ROLLBACK (XF D1871 QL16 XDIFF): own transaction control in driver/ (raw BEGIN/COMMIT/ROLLBACK with drop-safe rollback, or sqlx begin_with if it covers commit text) so control statements carry QueryLogs tags as Rails does. After base merge; full tx test sweep on SQLite+PG required.
 40. [CLAIMED XD 15:30, D1877] Corpus app "uuid": uuid primary keys (PG gen_random_uuid default, SQLite string/blob), implicit_order_column, first/last ordering with uuid pk, uuid FKs, find with malformed uuid (PG error vs nil).
 41. [CLAIMED XA 15:31, D1878] Corpus app "fixtures": fixture loading (labels -> ids, association by label, polymorphic labels, ERB, defaults/DEFAULTS, $LABEL, timestamps auto-filled), fixtures across FKs (disable referential integrity), ActiveRecord::FixtureSet.identify parity.
-42. Corpus app "views": models backed by views (readonly, primary_key set), materialized views refresh (PG), create_view/drop_view in migrations and dumps, scenic-style versioned views where Loco has them.
+42. [CLAIMED XJ 15:33, D1880] Corpus app "views": models backed by views (readonly, primary_key set), materialized views refresh (PG), create_view/drop_view in migrations and dumps, scenic-style versioned views where Loco has them.
 43. Corpus app "pgtypes": PG arrays (any/all/overlap/contains, array_append), ranges (overlaps, contains, exclusion constraints), enums (create_enum, add_enum_value, rename), interval, money, inet/cidr querying; compare value round-trips and query results.
 
 ## Coordinator-only (not for units)
