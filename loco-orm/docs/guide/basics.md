@@ -1964,6 +1964,26 @@ model's query may be read as a query of `N`, an ancestor up to the base declared
 `Record::touch_columns_later` is `touch_later(:col)`, also stamping the named columns; `Draft::is_set` says whether a write
 sets a column (to a value, an expression or NULL); `Record::related_through` is `related` of a `through` relation.
 
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+# #[model(table = "tl_widgets")]
+# pub struct Widget { pub id: Id<Widget>, pub name: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE tl_widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
+let widget = Widget::new().name("w").create(&db).await?;
+// `touch_later(:created_at)`: both stamps are queued, one UPDATE at the commit.
+let tx = db.begin().await?;
+widget.touch_columns_later(Widget::created_at, &tx).await?;
+tx.commit().await?;
+// `reload(unscoped: true)`: the row again, without any default scope.
+let again = widget.reload_unscoped(&db).await?;
+assert_eq!(again.id, widget.id);
+# Ok(()) }
+```
+
 **Preloading.** `Counted` is a `has_many` declared with `counter_cache = col`; only such a relation can be `reset` by
 `Model::counters`. `MorphLoaded` is a polymorphic reference loaded with relations of its target models
 (`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
@@ -1995,6 +2015,42 @@ chain already in hand, so it skips the stages up to it.
   Note::new().body("b").create(guard.allowing_writes()).await?;
   assert_eq!(Note::query().count(&guard).await?, 1);
   # Ok(()) }
+  ```
+- `Db::connected_to(Role::Reading)` is Rails' `connected_to(role: :reading)`: it answers a `RoleDb`
+  (`loco_orm::exec::RoleDb`), an executor bound to a `Role` that you read with `.role()`. A
+  statement that changes rows sent through the `Reading` role is `Error::ReadOnly`; a typed write
+  needs the plain `Db`, and does not compile for a `RoleDb`.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::exec::Role;
+  # use loco_orm::raw;
+  # #[model(table = "ro_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE ro_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let reader = db.connected_to(Role::Reading);
+  assert_eq!(reader.role(), Role::Reading);
+  assert!(raw::query::<(i64,)>("SELECT id FROM ro_notes").all(&reader).await?.is_empty());
+  // With no `replica_url` the reading role reads the primary.
+  assert_eq!(Note::query().count(&reader).await?, 0);
+  # Ok(()) }
+  ```
+- `Locales::current_messages()` is the catalogue of the locale in force, and
+  `locale::scoped_locale()` is the tag `with_locale` set around the code that asks, or `None`
+  outside any (querying.md, "Locale switching").
+
+  ```rust
+  # use loco_orm::locale::{scoped_locale, with_locale_sync, Locales};
+  # use loco_orm::messages::Messages;
+  let locales = Locales::new().locale("en", Messages::new()).locale("es", Messages::new());
+  assert_eq!(scoped_locale(), None);
+  with_locale_sync("es", || {
+      assert_eq!(scoped_locale().as_deref(), Some("es"));
+      assert!(locales.current_messages().is_ok());
+  });
   ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).

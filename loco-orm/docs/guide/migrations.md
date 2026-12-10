@@ -689,6 +689,49 @@ async fn main() -> Result<()> {
 }
 ```
 
+## Data steps
+
+`Schema::run(|db| ..)` and `Schema::run_with_down(up, down)` put a Rust closure in the operation
+list. It gets the migration's own `Connection`, runs inside the migration's transaction, and
+returns a `DataFuture` (`loco_orm::migrate::DataFuture`, a boxed future of `Result<()>`); the
+closure with its name is a `DataStep` (`loco_orm::migrate::DataStep`), which is what `up` and
+`down` show in a plan. `run` has no inverse, so going down fails with `Error::Irreversible`
+before anything runs; `run_with_down` is reversible.
+
+```rust
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::raw;
+use loco_orm::prelude::*;
+
+struct Seeded;
+impl Change for Seeded {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("seed_tags", |t| { t.id(); t.string("name"); });
+        s.run_with_down(
+            |db| Box::pin(async move {
+                raw::execute("INSERT INTO seed_tags (name) VALUES ('rust')").run(db).await?;
+                Ok(())
+            }),
+            |db| Box::pin(async move {
+                raw::execute("DELETE FROM seed_tags").run(db).await?;
+                Ok(())
+            }),
+        );
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    let migrator = Migrator::new(&db, Migrations::new().add(20240101, "Seed tags", Seeded));
+    migrator.up().await?;
+    assert_eq!(raw::query::<(String,)>("SELECT name FROM seed_tags").all(&db).await?.len(), 1);
+    migrator.down(1).await?;   // the down step runs, then the table is dropped
+    Ok(())
+}
+```
+
 ## 6. Transactions and safety
 
 ### 6.1 Transactions
@@ -783,8 +826,30 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 `db.schema()` is a `SchemaReader`. It answers by typed column or by table name:
 `schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
 `check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
-(an index on exactly that one column) for a model; `index_name_exists("by_slug")`,
+(an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")`,
 `data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+# #[model(table = "sr_authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "sr_posts")]
+# #[belongs_to(author: Author)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub slug: String }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE sr_authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL)").run(&db).await?;
+# raw::execute("CREATE TABLE sr_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES sr_authors(id), slug TEXT NOT NULL)").run(&db).await?;
+raw::execute("CREATE INDEX by_slug ON sr_posts (slug)").run(&db).await?;
+let schema = db.schema();
+assert!(schema.index_exists_of(Post::slug).await?);          // an index on exactly that column
+assert!(!schema.index_exists_of(Post::author_id).await?);
+assert!(schema.foreign_key_exists_of(Post::author_id).await?);
+assert!(schema.index_name_exists("sr_posts", "by_slug").await?);
+# Ok(()) }
+```
+
 What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
 for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is
 what it does when the referenced row changes), a `DbCheck`, a `DbUnique`, a `DbExclusion` and a
@@ -840,8 +905,8 @@ contains an operation with no inverse.
 
 - Schema dumps (`schema.rb` / `structure.sql`) are built: see "Dumping and database
   tasks" (`SchemaDump`, `DumpOptions`, `DatabaseTasks::dump_all`).
-- Data steps inside the operation list (`run`, `run_with_down`) are not built; use
-  `execute` / `execute_with_down` in the operation list, or `up`/`down`.
+- Data steps inside the operation list are built: `Schema::run` and `Schema::run_with_down`
+  take a Rust closure (a `DataStep`), see "Data steps" below.
 - Seeds and engines' migrations belong to the Loco app, not the ORM.
 
 ## Schemas, extensions, foreign tables, structure loads
