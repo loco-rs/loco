@@ -88,14 +88,13 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 - **Manifest:** port 5550, na 3398, deferred 928, compile-fail 324. The largest deferred bucket is deferred(oracle-trace) (171). Recording oracle traces is PARKED pending owner permission. Per D960, traceless features are built anyway and their statuses stay unchanged.
 
 **Merge pipeline (SR, session_01KLubvhXELXjdPhAQRq72hQ)**
-- **b158** = origin/claude/orm-unit-sr 04dc87370. layers, banned, oracle_lint, fmt, check and bins pass. Not GREEN yet: guide fences.
-  - basics.md ~L724/~745 and associations.md ~L703 each have a "```rust" opener stacked on "```rust,no_run".
-  - querying.md has the same at ~L117, ~9936, 11270, 13500/13512, 13659-13681 and 14103.
-- When SR reports b158 GREEN:
-  - merge it into zen-cerf (merge, never rebase; no force-push);
-  - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh <N>`;
-  - add state/verify/<N>/ to .git/info/exclude while it runs;
-  - commit the verify dir and rebuild the board.
+- **b158** GREEN at SR 52da671a6 (guide doctests 459/0, check 0 errors, corpus ok). MERGED into zen-cerf as f69bd9bcd; fast gates (manifest lint, layers, banned, oracle lint) pass on the merge.
+- Verify after b158 is NOT run. Two cargo jobs at once OOM this 4-core box, and SR is running b159's cargo check. Run one verify after b159 merges:
+  - merge SR's b159 tip into zen-cerf (merge, never rebase; no force-push);
+  - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh 118`;
+  - add state/verify/118/ to .git/info/exclude while it runs;
+  - commit the verify dir and rebuild the board (`python3 kit/build_status.py ../state/verify/118` in coord/).
+- **b159** in progress at SR: worktree /home/user/loco-b159, branch claude/orm-unit-sr-b159 (not pushed yet).
 - **b159 queue** (latest tips; SR has every update):
 
 | Unit | Tip | Notes |
