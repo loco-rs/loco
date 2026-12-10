@@ -36,4 +36,5 @@ mod small;
 mod sqlite_config;
 mod sqlite_rake;
 mod sqlite_transaction;
+mod xm_multiple_db;
 mod xo_foxy;
