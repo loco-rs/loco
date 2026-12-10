@@ -386,6 +386,16 @@ fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
 
 /// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
 pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
+    if name.starts_with('"') || name.contains(".\"") {
+        // Pre-quoted parts (`s."t.u"`) stay whole, as `ddl::quote_table` keeps them.
+        let (schema, table) = super::ddl::split_table_name(name);
+        if let Some(schema) = schema {
+            out.ident(&schema);
+            out.push_char('.');
+        }
+        out.ident(&table);
+        return;
+    }
     match name.split_once('.') {
         Some((schema, table)) => {
             out.ident(schema);
