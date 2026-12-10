@@ -149,7 +149,16 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 }
 
 /// The guide page: readonly rows, normalized writes, secure tokens, deferred touches.
+/// The guide page, in four steps: one async fn for all of it has a future that overflows a test
+/// thread's stack in a debug build, so each step is its own boxed future.
 async fn guide_record_page(db: &Db) -> Result<()> {
+    let widget = Box::pin(normalizes(db)).await?;
+    let stored = Box::pin(tokens_readonly_and_touch(db, widget)).await?;
+    let held = Box::pin(touch_later_marks(db, &stored)).await?;
+    Box::pin(transient_and_guards(db, held, &stored)).await
+}
+
+async fn normalizes(db: &Db) -> Result<Widget> {
     // `normalizes`: create and update write the normalized value; the finder normalizes too.
     let widget = Widget::new()
         .name("fly HIGH")
@@ -260,7 +269,10 @@ async fn guide_record_page(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(bulk.code, "BULK");
     bulk.delete(db).await?;
+    Ok(widget)
+}
 
+async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     // `has_secure_token`: generated on create, kept when given, replaced by `regenerate`.
     assert_eq!(widget.token.len(), 24);
     assert_eq!(widget.auth_token.len(), 36);
@@ -337,6 +349,12 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     let merged = old.reload(db).await?;
     assert_ne!(merged.updated_at, at("2014-01-01T00:00:00Z"));
     assert_ne!(merged.created_at, at("2014-01-01T00:00:00Z"));
+    let _ = merged;
+    Ok(stored)
+}
+
+async fn touch_later_marks(db: &Db, stored: &Widget) -> Result<Widget> {
+    let then = at("2015-02-16T00:00:00Z");
     // A savepoint that rolls back drops what it queued, even after an earlier entry was taken by
     // an immediate touch (the marks are sequence numbers, not positions).
     let make = |code: &'static str| Widget::new().code(code).create(db);
@@ -382,6 +400,11 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     outer.commit().await?;
     assert_ne!(fixed.reload(&tx).await?.updated_at, then);
     tx.rollback().await?;
+    Ok(held)
+}
+
+async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<()> {
+    let then = at("2015-02-16T00:00:00Z");
     // `#[transient]`: validated, never stored.
     assert_eq!(<Pet as loco_orm::Model>::COLUMNS.len(), 2);
     let pet = Pet::new()
@@ -460,14 +483,14 @@ async fn guide_record_page(db: &Db) -> Result<()> {
 async fn sqlite_then_postgres() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
-    guide_record_page(&db).await?;
+    Box::pin(guide_record_page(&db)).await?;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("rr_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = connect(&url).await?;
     seed(&db, &POSTGRES_DDL).await?;
-    guide_record_page(&db).await?;
+    Box::pin(guide_record_page(&db)).await?;
     raw::execute("DROP TABLE rr_widgets").run(&db).await?;
     raw::execute("DROP TABLE rr_toys").run(&db).await?;
     raw::execute("DROP TABLE rr_pets").run(&db).await?;

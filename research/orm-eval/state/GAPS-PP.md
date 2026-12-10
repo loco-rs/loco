@@ -792,3 +792,22 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D932 (CO): db-error-classes built and tested
 - The classes (`Deadlock`, `SerializationFailure`, `LockTimeout`, `StatementTimeout`) were already mapped by SQLSTATE in `driver::by_code`. New `loco-orm/tests/db_error_classes.rs` covers the 9 deferred rows: serialization failure plain and in a savepoint block, its recovery, deadlock plain / nested / recovered, lock wait timeout, statement timeout and `pg_cancel_backend` (same class, `StatementTimeout`), and an interrupted (dropped) block; plus SQLite nested-savepoint recovery. Manifest statuses left alone (D960).
+
+## D933 (CO): pg-network built and tested
+- New typed `Inet`, `Cidr`, `MacAddr` (`loco_orm::types`): text-backed like `Numeric`; `parse()` returns `None` for text that is not an address (Rails nil); `Cidr` clears host bits, `Inet` prints a host address bare, `MacAddr` is lowercase colon-separated. Bound as `Bind::Net(kind, text)`; `render/sql.rs::normalise` casts to `inet`/`cidr`/`macaddr` on PG only (a `CAST(.. AS cidr)` on SQLite has NUMERIC affinity and turned `192.168.0.0/24` into `192.168`, so SQLite gets no cast). PG decode reads the binary form (six bytes is a `macaddr`, checked before the address layout).
+- DDL: `ColType::Inet/Cidr/MacAddr` (`t.inet/cidr/macaddr`), `inet`/`cidr`/`macaddr` on PG and `text` on SQLite; reflection `DbColumnType::Inet/Cidr/MacAddr`; drift `type_fits` knows `LogicalType::Net`. COPY declines `Net` binds.
+- `loco-orm/tests/pg_network.rs` (7 tests, SQLite and PG): the 10 deferred rows. Same-value and case-only MAC sets are not changes; a prefix change is.
+- Pre-existing, not mine: `au_features` and `rr_features` overflow the stack; `b7s_features`, `i1_features`, `proof_pg`, `r2_recorder`, `rq_features`, `kpi15_proxy` and `ui` fail identically without D933. Manifest statuses left alone (D960).
+
+## D934 (CO): pg-foreign-table built and tested
+- New `Schema::foreign_tables()` and `foreign_table_exists()` (`Reflect::ForeignTables` / `HasForeignTable`, `pg_class.relkind = 'f'` in the current schema); `data_source_exists()` and `data_sources()` now include foreign tables. `table_exists()` stays false for them (it already read `BASE TABLE` only). On SQLite there are no foreign tables: the list is empty and the probe false, not an error. Columns, `find`, `create`, `change().update` and `delete` already worked on a foreign table.
+- `loco-orm/tests/pg_foreign_table.rs` (3 tests): a `postgres_fdw` server back at the test database, a foreign table over `ft_professors`, the keyless `ForeignProfessor` and the keyed `ProfessorWithPk`. The PG half needs `ORM_PG_URL` and a role that may `CREATE EXTENSION postgres_fdw` (the local `orm` role is a superuser); without the URL only the SQLite assertions run. Statuses left alone (D960).
+| unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
+| generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
+| db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+
+## D935 (CO): rr_features stack overflow
+`rr_features::sqlite_then_postgres` overflowed a test thread's stack in a debug build. Cause: `guide_record_page` was one ~300-line async fn, so its future held every awaited sub-future inline. Fixed in the test by splitting it into four boxed steps (no `RUST_MIN_STACK`, no big-stack thread). No loco-orm src change. `au_features`, `r2_recorder` and `kpi15_proxy` already pass on the ec8a09fa9 base. `x1_features` postgres compares a whole-database dump, so it fails when other tests leave tables in the shared test DB (not a src bug).
+
+## D936 (CO): x1_features postgres isolation
+The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
