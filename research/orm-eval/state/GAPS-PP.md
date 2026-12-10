@@ -824,3 +824,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
 | querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
+| sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |

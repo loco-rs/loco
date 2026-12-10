@@ -7024,8 +7024,8 @@ let years = Event::query()
 ```
 
 Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
-`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
-`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`EXTRACT(YEAR FROM "events"."at")` on PostgreSQL, the text Arel's ToSql writes. SQLite has no `EXTRACT`, so there the
+part is read with `strftime` (see "Portable date parts, SQLite extract (SA, D956)"). The part is a closed enum (`Year`, `Month`,
 `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
 and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
 integer.
@@ -7493,7 +7493,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
-NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
+NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract (SA, D956)".)
 
 ## 205. Read a JSON key (SA, D945)
 
@@ -8273,3 +8273,18 @@ in the same direction, so the pages do not overlap; an index over them is what m
 either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
 `tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
 §4 is still planned; this predicate is the part of it that needs the database.
+
+## 237. Portable date parts, SQLite extract (SA, D956)
+
+`extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
+`EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
+(`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
+The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite rejects `extract`; that was wrong, and it was
+the cause of a failure the first workload found ("near FROM: syntax error"). `tests/cw_extract.rs` runs the same
+values on both dialects.
+
+Maturity-round notes (a library workload found it; `loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
+one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
+unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
+primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
+`Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.

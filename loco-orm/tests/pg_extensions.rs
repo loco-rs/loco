@@ -92,7 +92,7 @@ async fn postgres() {
     run(&db, 5, |s| s.disable_extension("other_schema.hstore"))
         .await
         .unwrap();
-    assert!(!schema.extension_enabled("hstore").await.unwrap());
+    assert!(!schema.extension_enabled("other_schema.hstore").await.unwrap());
     exec(&db, "DROP SCHEMA other_schema CASCADE").await;
 
     // Extensions created outside the DSL read the same way: one in a custom schema carries it,
