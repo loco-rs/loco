@@ -12,9 +12,11 @@
 
 mod adapter;
 mod database_statements;
+mod pg_adapter_exec;
 mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
+mod pg_distinct;
 mod pg_enum;
 mod pg_numbers;
 mod pg_quoting;
@@ -50,8 +52,6 @@ mod xm_pg_connection;
 mod xm_pg_datatype;
 mod xm_pg_deferred;
 mod xm_pg_integrity;
-mod xm_pg_invertible;
 mod xm_pg_prepared;
-mod xm_pg_schema;
 mod xm_pg_support;
 mod xm_pg_types;

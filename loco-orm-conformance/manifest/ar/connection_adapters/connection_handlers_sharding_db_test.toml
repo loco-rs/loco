@@ -71,7 +71,8 @@ area = "adapters"
 ruby = "test_connected_to_raises_without_a_shard_or_role"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "compile-fail"
+decision = "D2710"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -81,7 +82,8 @@ area = "adapters"
 ruby = "test_connects_to_raises_with_a_shard_and_database_key"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "compile-fail"
+decision = "D2710"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

@@ -42,10 +42,11 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
-    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, CallbackPhase, DeprecatedAssociations, DeprecationMode, InstantiationEvent,
+    Operation, StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind,
+    TransactionOutcome,
 };
-pub(crate) use instrument::{Hooks, TxEvents};
+pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -1845,6 +1846,45 @@ impl Db {
     #[must_use]
     pub fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
+    }
+
+    /// Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called
+    /// with the record and the write's [`Op`](crate::Op) after a commit (or rollback, by `phase`), once the static
+    /// [`Callbacks`](crate::Callbacks) have run. A callback is last in the chain; setting a name again replaces it
+    /// (which also turns a skipped one back on). `on` limits it to one operation. Nothing is paid for until a
+    /// callback is set: a write asks the registry once.
+    pub fn set_callback<M: Send + Sync + 'static>(
+        &self,
+        phase: CallbackPhase,
+        name: &str,
+        on: Option<crate::error::Op>,
+        run: impl Fn(&M, crate::error::Op) + Send + Sync + 'static,
+    ) {
+        self.inner.hooks.dynamic.set(
+            std::any::TypeId::of::<M>(),
+            phase,
+            name,
+            on,
+            Arc::new(move |any, op| {
+                if let Some(record) = any.downcast_ref::<M>() {
+                    run(record, op);
+                }
+            }),
+        );
+    }
+
+    /// Rails' `skip_callback(:commit, :after, name)`: the named runtime callback stays in the chain but does not
+    /// run until [`set_callback`](Self::set_callback) names it again.
+    pub fn skip_callback<M: 'static>(&self, phase: CallbackPhase, name: &str) {
+        self.inner
+            .hooks
+            .dynamic
+            .skip(std::any::TypeId::of::<M>(), phase, name);
+    }
+
+    /// Forget every runtime callback (Rails `reset_callbacks`).
+    pub fn reset_callbacks(&self) {
+        self.inner.hooks.dynamic.clear();
     }
 
     /// Replace the pool's verifiers (see [`ConnectOptions::message_verifiers`]); every handle,

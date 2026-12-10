@@ -410,7 +410,6 @@ ruby = "test_reset_pk_sequence"
 class = "SchemaTest"
 kind = "def"
 status = "port"
-decision = "D3209"
 
 [[test]]
 id = "adapters__postgresql__schema__test_set_pk_sequence"
@@ -420,7 +419,6 @@ ruby = "test_set_pk_sequence"
 class = "SchemaTest"
 kind = "def"
 status = "port"
-decision = "D3209"
 
 [[test]]
 id = "adapters__postgresql__schema__test_rename_index"

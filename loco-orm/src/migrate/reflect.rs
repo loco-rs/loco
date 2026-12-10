@@ -179,6 +179,13 @@ pub struct DbColumn {
 }
 
 impl DbColumn {
+    /// Rails `column.sql_type`: the declared type without the array suffix
+    /// (`character varying(255)` for a `varchar(255)[]`; [`array`](Self::array) says it is one).
+    #[must_use]
+    pub fn rails_sql_type(&self) -> &str {
+        self.sql_type.strip_suffix("[]").unwrap_or(&self.sql_type)
+    }
+
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
     /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
     #[must_use]
