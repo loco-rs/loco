@@ -77,9 +77,13 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 65. [CLAIMED XJ 15:55, D1900] Corpus app "concurrency": optimistic lock retry loops, StaleObjectError details, lock_version with update_columns/touch/increment!, concurrent upserts, with_lock reload semantics, advisory locks (PG) across sessions.
 66. [CLAIMED XF 15:55, D1901] Corpus app "statements": prepared statement use (PG prepared_statements true/false), statement cache eviction, statement_limit, binds vs inline literals in to_sql vs executed SQL.
 67. [CLAIMED XG 15:55, D1902] Corpus app "selfref": self-referential associations (parent/children trees, has_many through self join, counter_cache on self, recursive CTE traversal, dependent destroy down a tree, aliasing of the same table twice in joins).
-68. Corpus app "stiassoc": associations declared on STI subclasses and on the base, preload across subclasses, polymorphic to an STI base (stored base_class name), has_many through an STI model.
-69. Corpus app "defaults": DB defaults vs attribute defaults (attribute :x, default: / proc), defaults on new vs create, default functions (now(), gen_random_uuid()) reflected after create (RETURNING), virtual/generated columns read after write.
+68. [CLAIMED XH 16:00, D1903] Corpus app "stiassoc": associations declared on STI subclasses and on the base, preload across subclasses, polymorphic to an STI base (stored base_class name), has_many through an STI model.
+69. [CLAIMED XB 16:00, D1904] Corpus app "defaults": DB defaults vs attribute defaults (attribute :x, default: / proc), defaults on new vs create, default functions (now(), gen_random_uuid()) reflected after create (RETURNING), virtual/generated columns read after write.
 70. Corpus app "largedata": text/blob sizes, binary round trip with NUL bytes, very long strings, unicode (4-byte emoji, combining marks) in where/like/order/length per adapter, collation-sensitive ordering.
+71. (post-merge) Write LEFT OUTER JOIN as Rails does (XB D1899 flagged: loco writes LEFT JOIN); re-record the affected SQL snapshots in one commit; drop the explain app's normalisation.
+72. Corpus app "predicates": where with ranges (endless/beginless, exclusive), where.not with NULLs (NOT IN containing NULL, where.not(a: nil, b: 1) NAND semantics), or/and/not combinations and their parenthesisation, where with arrays containing nil, matches/LIKE escaping per adapter.
+73. Corpus app "schemacache": columns_hash/column_names after a migration in-process, reset_column_information, schema cache dump/load, ignored_columns (excluded from select * and errors on write), attribute_names on new vs loaded.
+74. Corpus app "nplusone": strict_loading_by_default, strict_loading mode :n_plus_one_only, strict_loading on associations (has_many strict_loading: true), action_on_strict_loading_violation log vs raise, preload clearing the violation.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
