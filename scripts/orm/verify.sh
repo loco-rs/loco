@@ -306,10 +306,59 @@ prebuild() {  # prebuild TIER: build every test binary of the tier under the car
   echo "  test build FAILED, see $D/$1-build-*.log"
   return 1
 }
+# D1423: V4's loco-orm tests ran serially (435 s) because the binaries share one Postgres database.
+# With FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 (default 2) and loco-orm/tools/pg_isolate.sh present, each
+# prebuilt test binary instead runs in its own database (pg_isolate.sh creates and drops it), JOBS at
+# a time (parallel-3 measured 140 s). The binaries come from `cargo test --all-targets --no-run
+# --message-format=json` (a no-op build after prebuild). Each runs from the loco-orm dir with
+# CARGO_MANIFEST_DIR and ORM_UI_SKIP=1, as cargo would run it. The outputs are joined in path order
+# into the same tests-loco-orm-postgres.txt, each section opened by a cargo-style `     Running <bin>`
+# line before its libtest output, so ormlib.parse_libtest (`test X ... ok`), kpi.py and
+# perturb_aborts see what they saw before. Any failing binary fails the step. Otherwise (FILTER=1,
+# JOBS<=1, no pg_isolate.sh on this branch) unit_tests keeps the single serial `cargo test`.
+pg_unit_parallel() {  # pg_unit_parallel OUT JOBS
+  local out="$1" jobs="$2" tmp="$D/pgunit" iso="$L/loco-orm/tools/pg_isolate.sh"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  "$CARGO" test -p loco-orm --all-targets --no-run --message-format=json 2>"$tmp/list.err" \
+    | $PY -c '
+import sys, json
+for l in sys.stdin:
+    try: m = json.loads(l)
+    except Exception: continue
+    if m.get("executable") and m.get("profile", {}).get("test"): print(m["executable"])' \
+    | sort -u >"$tmp/bins.txt"
+  if [ ! -s "$tmp/bins.txt" ]; then
+    { echo "pg_unit_parallel: no loco-orm test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    return 1
+  fi
+  pg_one() {  # pg_one BIN TMP ISO PKGDIR: one binary in its own database; its rc goes to <name>.rc
+    local n; n="$(basename "$1")"
+    ( cd "$4" && ORM_UI_SKIP=1 CARGO_MANIFEST_DIR="$4" bash "$3" "$1" ) >"$2/$n.out" 2>&1
+    echo $? >"$2/$n.rc"
+  }
+  export -f pg_one
+  xargs -a "$tmp/bins.txt" -P "$jobs" -I{} bash -c 'pg_one "$@"' _ {} "$tmp" "$iso" "$L/loco-orm"
+  local rc=0 b n r
+  : >"$out"
+  while IFS= read -r b; do
+    n="$(basename "$b")"
+    printf '     Running %s\n' "$b" >>"$out"
+    cat "$tmp/$n.out" >>"$out" 2>/dev/null
+    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "pg_unit_parallel: $n exited $r" >>"$out"; }
+  done <"$tmp/bins.txt"
+  rm -rf "$tmp"
+  return $rc
+}
 unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
   local rc=0
   local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
-  ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  local pgjobs="${ORM_VERIFY_PG_UNIT_JOBS:-2}"
+  if [ "$1" = postgres ] && [ $FILTER -eq 0 ] && [ "$pgjobs" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    pg_unit_parallel "$D/tests-loco-orm-$1.txt" "$pgjobs" || rc=1
+  else
+    ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  fi
   run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
   # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
   [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
