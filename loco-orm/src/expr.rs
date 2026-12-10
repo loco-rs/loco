@@ -2502,6 +2502,26 @@ pub trait RowCompare: Sized {
         }
     }
 
+    /// `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on (D1155).
+    fn gt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Gt, Self::values_node(values)))
+    }
+
+    /// `(a, b) >= (1, 2)` (D1155).
+    fn ge(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Ge, Self::values_node(values)))
+    }
+
+    /// `(a, b) < (1, 2)` (D1155).
+    fn lt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Lt, Self::values_node(values)))
+    }
+
+    /// `(a, b) <= (1, 2)` (D1155).
+    fn le(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Le, Self::values_node(values)))
+    }
+
     /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is
     /// `NOT (a = ? AND b = ?)`, as Rails writes it (D394).
     fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
