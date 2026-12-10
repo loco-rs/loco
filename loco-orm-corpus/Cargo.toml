@@ -782,6 +782,10 @@ name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
 
 [[bin]]
+name = "schemadumpx"
+path = "apps/schemadumpx/src/main.rs"
+
+[[bin]]
 name = "findersx2"
 path = "apps/findersx2/src/main.rs"
 
@@ -796,3 +800,4 @@ path = "apps/dependentx2/src/main.rs"
 [[bin]]
 name = "decimalx"
 path = "apps/decimalx/src/main.rs"
+
