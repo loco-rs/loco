@@ -57,7 +57,8 @@ area = "adapters"
 ruby = "test_db_create_with_error_prints_message"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R17)"
+decision = "D2403"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_checks_db_dir_is_absolute"
@@ -120,7 +121,8 @@ area = "adapters"
 ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::SqliteDBCollationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R17)"
+decision = "D2403"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump"
@@ -147,7 +149,7 @@ area = "adapters"
 ruby = "test_structure_dump_execution_fails"
 class = "ActiveRecord::SqliteStructureDumpTest"
 kind = "def"
-status = "deferred(structure-dump)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_load"

@@ -683,3 +683,30 @@ async fn adapters__postgresql__postgresql_rake__test_structure_load_accepts_path
         &loaded("l7", "awesome file.sql", &StructureLoad::default()).await,
     );
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_rake__test_structure_dump_execution_fails() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // Rails stubs `Kernel.system` to fail; here `pg_dump` runs against a database that is not there.
+    let u = format!("{}/my-app-db", base().rsplit_once('/').unwrap().0);
+    let file = std::path::Path::new("awesome-file.sql");
+    let out = structure::dump(&u, file, &StructureDump::default()).await;
+    let command = structure::dump_command(&u, file, &StructureDump::default()).unwrap();
+    check_err("L508", &out);
+    check(
+        "L511",
+        &out.as_ref().err().map(|e| match e {
+            loco_orm::Error::Configuration(m) => m.clone(),
+            other => other.to_string(),
+        }),
+    );
+    check(
+        "L502",
+        &out.as_ref()
+            .err()
+            .is_some_and(|e| e.to_string().contains(&command)),
+    );
+}
