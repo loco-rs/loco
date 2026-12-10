@@ -616,7 +616,10 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         if real && let Some(f) = get_f64(row, index)? {
             // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
             // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
-            if let Some(cut) = truncate_16_digits(f)
+            // A whole number stays exact (`2**62` in a `decimal(20, 0)` column, Rails reads an Integer).
+            let whole = f.fract() == 0.0 && f.abs() < 9.2e18;
+            if !whole
+                && let Some(cut) = truncate_16_digits(f)
                 && let Ok(d) = Decimal::from_scientific(&cut)
             {
                 return Ok(Some(d.normalize()));
