@@ -179,7 +179,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 153. [DONE XB, D2106] Corpus app "scopingx": default_scope all_queries: true, unscoped on associations, scoping { create }, default_scope with where on create, unscope inside a scope.
 154. [DONE XB, D2107] Corpus app "securepass2": has_secure_password with a custom attribute, password_challenge, authenticate_by, validations: false, reset_token (Rails 8).
 155. [ASSIGNED XE] Corpus app "datetimex": time columns with time zones, date columns, datetime precision 0/3/6 on both adapters, PG infinite dates, time-zone-aware time vs datetime.
-156. [ASSIGNED XJ] Corpus app "uuidx2": uuid primary keys with a DB default (gen_random_uuid), uuid foreign keys, implicit_order_column, first/last with uuid keys, uuid on SQLite as text.
+156. [DONE XJ D2903, 4c94441ac] Corpus app "uuidx2": uuid primary keys with a DB default (gen_random_uuid), uuid foreign keys, implicit_order_column, first/last with uuid keys, uuid on SQLite as text.
 157. [DONE XF, D2504] Corpus app "cachekeyx": cache_key, cache_version, cache_key_with_version, collection cache_key with limit/joins/select, cache_timestamp_format.
 158. [ASSIGNED XH] Corpus app "jsonx2": as_json only/except/methods/include nested with options, serializable_hash, include_root_in_json, attribute_names order.
 159. [ASSIGNED XJ] Corpus app "cpkx2": query_constraints, has_many with a composite foreign key, find with arrays of arrays, update/delete/reload by composite key, where(cpk => [..]).
