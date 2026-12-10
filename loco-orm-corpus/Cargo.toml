@@ -190,3 +190,7 @@ path = "apps/explain/src/main.rs"
 [[bin]]
 name = "defaults"
 path = "apps/defaults/src/main.rs"
+
+[[bin]]
+name = "datetimes"
+path = "apps/datetimes/src/main.rs"

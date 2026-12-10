@@ -3,6 +3,7 @@
 use std::str::FromStr;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
+use chrono::Timelike as _;
 use sqlx::Row as _;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
@@ -13,7 +14,6 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
-const TIME_FORMAT: &str = "%H:%M:%S%.6f";
 
 /// An in-memory SQLite database lives in one connection, so the pool is capped at one.
 pub(super) fn is_in_memory(url: &str) -> bool {
@@ -221,7 +221,13 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Timestamp(v) => query.bind(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()),
             Bind::NaiveDateTime(v) => query.bind(v.format(TIMESTAMP_FORMAT).to_string()),
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
-            Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
+            // Rails stores a time of day as a datetime on 2000-01-01, with the fraction only when
+            // the microseconds are not zero (`quoted_time`, `quoted_date`).
+            Bind::Time(v) => query.bind(if v.nanosecond() / 1000 > 0 {
+                format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
+            } else {
+                format!("2000-01-01 {}", v.format("%H:%M:%S"))
+            }),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             Bind::Decimal(v) => match decimal_as_real(&v) {
                 Some(real) => query.bind(real),
@@ -506,7 +512,8 @@ pub(super) const fn get_array_dims(
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),
-        Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
+        // The bare time loco-orm used to write, and Rails' `2000-01-01 12:34:56.789000`.
+        Some(value) => Time::parse_from_str(value.get(11..).filter(|_| value.len() > 10 && value.as_bytes()[10] == b' ').unwrap_or(&value), "%H:%M:%S%.f")
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
     }

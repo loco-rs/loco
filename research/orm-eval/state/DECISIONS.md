@@ -2515,3 +2515,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1896 | XB | tenancy corpus app (9 steps, 0 diffs): default_scope + task-local tenant, scoped unique, table_prefix models, search_path per pool / SET LOCAL block; nothing built | decisions/D1896.md |
 | D1899 | XB | explain corpus app (8 steps, 0 diffs): ExplainOptions, explain_with, explain_collected_with, JSON plan text | decisions/D1899.md |
 | D1904 | XB | defaults corpus app (8 steps, 0 diffs); generated columns: stale after update, NULL after SQLite insert (Rails) | decisions/D1904.md |
+| D1910 | XB | datetimes corpus app (7 steps, 0 diffs): SQLite time-of-day stored as Rails does; time zones stay application code (D1849 is XF) | decisions/D1910.md |

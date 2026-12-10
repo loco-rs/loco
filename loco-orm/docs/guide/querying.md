@@ -14384,3 +14384,5 @@ sends several statements (`with(..)`, `count`, `first`), collect them on a regis
 
 A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
 (Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
+
+On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
