@@ -428,18 +428,6 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     }
 }
 
-/// `schema.table` as quoted identifiers.
-fn pg_ident_path(name: &str) -> String {
-    name.split('.')
-        .map(|part| format!("\"{}\"", part.replace('"', "\"\"")))
-        .collect::<Vec<_>>()
-        .join(".")
-}
-
-fn pg_literal(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
-}
-
 fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())
 }

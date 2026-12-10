@@ -4078,6 +4078,39 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     }
 }
 
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let recorded_drop = RecordedOp::DropType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let created = DdlOp::CreateType {
+        name: name.to_owned(),
+        fields,
+    };
+    let dropped = DdlOp::DropType {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateDomain {
         name: name.to_owned(),

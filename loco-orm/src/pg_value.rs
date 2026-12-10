@@ -42,8 +42,6 @@ pub enum PgKind {
     Tsvector,
     Tsquery,
     Bits,
-    Tsvector,
-    Oid,
     Point,
     Line,
     LSeg,
@@ -94,8 +92,6 @@ impl PgKind {
             Self::Tsquery => "tsquery",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
-            Self::Tsvector => "tsvector",
-            Self::Oid => "oid",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -156,8 +152,6 @@ impl PgKind {
             Self::Tsvector => "tsvector columns",
             Self::Tsquery => "tsquery values",
             Self::Bits => "bit string columns",
-            Self::Tsvector => "tsvector columns",
-            Self::Oid => "oid columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -1442,97 +1436,6 @@ pg_type!(
     |v| v.to_string(),
     |c| { read_bits(&mut c) }
 );
-
-// ----- tsvector --------------------------------------------------------------------------
-
-/// A `tsvector` (full-text search document), held as PostgreSQL prints it:
-/// `'fat':2 'cat':3` (lexemes sorted, positions with a weight letter when not `D`).
-/// Written text is cast by the server, so `'text' 'vector'` and `to_tsvector(..)` output
-/// round-trip.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
-pub struct Tsvector(pub String);
-
-impl Tsvector {
-    /// A tsvector from its text form.
-    #[must_use]
-    pub fn new(text: impl Into<String>) -> Self {
-        Self(text.into())
-    }
-    /// The text form.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-fn read_tsvector(cur: &mut Cur<'_>) -> Result<Tsvector> {
-    let count = cur.i32()?;
-    let mut out = String::new();
-    for i in 0..count {
-        if i > 0 {
-            out.push(' ');
-        }
-        let mut lexeme = Vec::new();
-        loop {
-            let b = cur.u8()?;
-            if b == 0 {
-                break;
-            }
-            lexeme.push(b);
-        }
-        let lexeme = String::from_utf8(lexeme).map_err(|_| bad(cur.index, cur.what))?;
-        out.push('\'');
-        for ch in lexeme.chars() {
-            if ch == '\'' || ch == '\\' {
-                out.push(ch);
-            }
-            out.push(ch);
-        }
-        out.push('\'');
-        let hi = cur.u8()?;
-        let lo = cur.u8()?;
-        let positions = u16::from_be_bytes([hi, lo]);
-        for n in 0..positions {
-            let hi = cur.u8()?;
-            let lo = cur.u8()?;
-            let word = u16::from_be_bytes([hi, lo]);
-            out.push(if n == 0 { ':' } else { ',' });
-            out.push_str(&(word & 0x3fff).to_string());
-            match word >> 14 {
-                3 => out.push('A'),
-                2 => out.push('B'),
-                1 => out.push('C'),
-                _ => {}
-            }
-        }
-    }
-    Ok(Tsvector(out))
-}
-
-pg_type!(
-    Tsvector,
-    PgKind::Tsvector,
-    "tsvector",
-    |v| v.0.clone(),
-    |c| read_tsvector(&mut c)
-);
-
-// ----- oid --------------------------------------------------------------------------------
-
-/// An `oid` column: an object identifier, an unsigned 32-bit number (Rails' `t.oid`; the value
-/// `2147483648` does not fit an `i32`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub struct Oid(pub u32);
-
-impl From<u32> for Oid {
-    fn from(value: u32) -> Self {
-        Self(value)
-    }
-}
-
-pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
-    c.i32().map(|n| Oid(n.cast_unsigned()))
-});
 
 // ----- xml --------------------------------------------------------------------------------
 
