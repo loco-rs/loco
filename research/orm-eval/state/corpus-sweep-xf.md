@@ -72,18 +72,12 @@ Also found while running `cargo test -p loco-orm --lib`: three snapshot tests fa
 
 ## encrypt (D1863)
 
-15 steps: stored message shape (top-level and header keys, decoded payload length, compression), where / find_by on deterministic columns,
-uniqueness VALIDATIONS on encrypted attributes (also against previous-scheme and clear-text rows), key rotation, dirty tracking,
-nil / empty / blank values, `without_encryption`, `protecting_encrypted_data`, predicates and equal plaintexts. Random-IV columns
-(bio, note, original_email) are masked in the table dump; deterministic ssn / email / nick are not masked: EN15 and `table:people` are in
-`EXPECTED_DIFF` until D1838.
+15 steps, SQLite 0 differences, PG 0 differences. Stored message shape, deterministic lookups, uniqueness validations on encrypted
+attributes (against previous-key and clear-text rows), rotation, dirty tracking, nil / empty / blank values, `without_encryption`,
+`protecting_encrypted_data`, predicates. Random-IV columns are masked in the table dump; deterministic ssn / email / nick are not:
+EN15 and `table:people` are `XDIFF` until D1838.
 
-Script findings (Ruby side, not Loco): the oracle must install `ExtendedDeterministicUniquenessValidator` as the railtie does (vault's
-oracle installs only the query half); `without_encryption` reads are lazy in Rails (read the attribute inside the block, and
-`encryptor.encrypted?` is false under the null encryptor); `ciphertext_for` on a record returns the stored message for an unchanged
-attribute (the class-level Loco call corresponds to `type.serialize`).
-
-
-value and once per previous type (`extended_deterministic_uniqueness_validator.rb`), and reports a `taken` error for EACH query that
-finds a row, so `errors.details` / `full_messages` hold the same message twice (a current-key row, and a previous-key row). Loco reports it
-once. This is a Rails quirk (duplicate error); ruling requested whether Loco should reproduce the duplicate.
+Loco fix: uniqueness on a deterministic encrypted attribute runs one query per key and files one `taken` per matching query, as Rails'
+`ExtendedDeterministicUniquenessValidator` does (details in `decisions/D1863.md`; test `xf_encrypt_unique.rs`). Ruby-oracle fixes: install the
+railtie's uniqueness-validator extension; read attributes inside `without_encryption`; `ciphertext_for` semantics. Rails finding: `key:` is ignored
+for a deterministic attribute, so the deterministic previous schemes in the corpus models use the current encryptor.
