@@ -5,7 +5,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::OnceLock;
 
-use loco_orm::expr::{avg, avg_decimal, avg_distinct, count, count_distinct, count_of, max, min, sum, sum_distinct};
+use loco_orm::expr::{
+    avg, avg_decimal, avg_distinct, count, count_distinct, count_of, max, min, sum, sum_distinct,
+};
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
@@ -159,7 +161,13 @@ async fn ag06(db: &Db) -> Value {
 
 /// AG07: per-group averages, minima, maxima and sums.
 async fn ag07(db: &Db) -> Value {
-    let rows: Vec<(String, Option<f64>, Option<Decimal>, Option<Date>, Option<i64>)> = Entry::query()
+    let rows: Vec<(
+        String,
+        Option<f64>,
+        Option<Decimal>,
+        Option<Date>,
+        Option<i64>,
+    )> = Entry::query()
         .group_by(Entry::grp)
         .select((
             Entry::grp,
