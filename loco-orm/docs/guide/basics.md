@@ -747,7 +747,6 @@ pub struct Article {
 A failed validation is `Error::Validation`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust
 ```rust,no_run
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {

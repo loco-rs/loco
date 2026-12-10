@@ -46,24 +46,6 @@ headers; decryption then picks the key by id before trying the others.
 Per attribute, a scheme names its provider (`encrypts :x, key_provider: ..`):
 
 ```rust
-# use std::sync::OnceLock;
-# use loco_orm::{Encryptor, Scheme, EncryptionConfig};
-# use loco_orm::key_provider::{KeyProvider, StaticKeyProvider};
-# struct Card;
-# static KEYS: OnceLock<Encryptor> = OnceLock::new();
-# fn keys() -> &'static Encryptor {
-#     KEYS.get_or_init(|| {
-#         let config: EncryptionConfig = serde_json::from_value(serde_json::json!({
-#             "primary_key": "primary-secret", "deterministic_key": "det-secret",
-#             "key_derivation_salt": "salt",
-#         })).unwrap();
-#         Encryptor::new(&config).unwrap()
-#     })
-# }
-# static PROVIDER: OnceLock<StaticKeyProvider> = OnceLock::new();
-# fn provider() -> &'static StaticKeyProvider {
-#     PROVIDER.get_or_init(|| StaticKeyProvider::new(vec![]))
-# }
 # use loco_orm::crypto::Key;
 # use loco_orm::key_provider::*;
 # use loco_orm::encryption_context::*;
@@ -252,7 +234,7 @@ and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` fin
 # async fn load(db: &Db) -> Result<()> {
 let fx = Fixtures::new()
     .table::<Book>("rfr:\n  name: Ruby for Rails\n")?
-    .encrypted::<Name>("books", "name");
+    .encrypted::<Name>(Book::name);
 fx.load(db).await?;
 // The row holds ciphertext on disk; a deterministic column answers an equality filter.
 let hit = Book::filter(Book::name.eq(Encrypted::<Name>::new("Ruby for Rails"))).all(db).await?;

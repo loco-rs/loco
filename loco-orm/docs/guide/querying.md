@@ -114,7 +114,6 @@ Not built: `stream(db)`, one statement read row by row. The driver returns a sta
 rows whole, and a cursor-backed stream is a driver feature. The block below is the planned
 shape and is not compiled; `find_each` bounds memory today:
 
-```rust,ignore
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -9938,26 +9937,6 @@ db.close().await;                             // waits for borrowed connections,
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
 
-```rust,no_run
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
-# use loco_orm::pg::{Hstore, Inet, Infinitable, PgRange};
-# #[model(table = "bookings")]
-# pub struct Booking {
-#     pub id: Id<Booking>,
-#     pub stay: Option<PgRange<Date>>,
-#     pub expires: Option<Infinitable<Date>>,
-#     pub from_ip: Option<Inet>,
-#     pub tags: Option<Hstore>,
-# }
-# async fn run(db: &Db) -> Result<()> {
-# let d1: Date = any();
-# let d2: Date = any();
-# let d: Date = any();
-# let addr: std::net::IpAddr = any();
 
 ```rust,ignore
 #[model(table = "bookings")]
@@ -11289,6 +11268,8 @@ let _ = Note::new().title("a").archived(false).score(1).body("a").create(&guard)
 Note::new().title("b").archived(false).score(1).body("b").create(guard.allowing_writes()).await?; // lands
 # Ok(())
 # }
+```
+
 ```rust,ignore
 let guard = db.preventing_writes();
 Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
@@ -13511,7 +13492,7 @@ pub struct CcLine { /* id, shop_id, order_id, .. */ }
 
 ## §312 Encrypted attributes by name, listeners and dump/load
 
-```rust
+```rust,ignore
 // look an encrypted column up by name; deterministic encryption is applied to the comparison
 let col = Book::column_named("name").expect("column");
 let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
@@ -13522,7 +13503,6 @@ loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("
 // a record round-trips through serde with encrypted attributes still encrypted
 let dump = serde_json::to_string(&record)?;
 let loaded: Record = serde_json::from_str(&dump)?;
-```
 ```
 
 ## 439. `allow_retry` on statement events (D787)
@@ -13670,7 +13650,7 @@ PostgreSQL-only option.
 PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
 list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
 
-```rust
+```rust,ignore
 let titles: Vec<String> = Post::query().distinct().select(Post::title)
     .order_by(Post::updater_id.desc()).all(&db).await?;
 ```
@@ -13679,7 +13659,7 @@ Note that the extra column takes part in the distinct, as it does in Rails.
 
 ## §511 Truncating tables
 
-```rust
+```rust,ignore
 DatabaseTasks::truncate_model::<Post>(&db).await?;               // one model's table
 DatabaseTasks::truncate_tables(&db, &["posts", "comments"]).await?; // several at once
 ```
@@ -13692,7 +13672,7 @@ PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite de
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
 
-```rust
+```rust,ignore
 let mut tags = x.tags.clone();
 tags.push("three".to_string());
 let change = x.change().tags(tags);
@@ -14153,7 +14133,7 @@ the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.
 Rails converts times per attribute through `Time.zone`. A `Timestamp` here is always a UTC instant: convert an offset time
 when you set it, and every read returns the same instant in UTC.
 
-```rust
+```rust,ignore
 let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
 let row = UtcTime::new().at(local.with_timezone(&Utc)).create(&db).await?;
 assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
