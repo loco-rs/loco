@@ -376,4 +376,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
 | 537 | [Constraint names are Rails' (XC, D1934)](migrations.md#537-constraint-names-are-rails-xc-d1934) | migrations |
 | 538 | [`references` types and `change_column` nullability (XC, D2203, D2204)](migrations.md#538-references-types-and-change_column-nullability-xc-d2203-d2204) | migrations |
-| 537 | [`dependent = delete` on a polymorphic reference (XC, D2202)](associations-loading.md#537-dependent--delete-on-a-polymorphic-reference-xc-d2202) | associations-loading |
+| 539 | [`dependent = delete` on a polymorphic reference (XC, D2202)](associations-loading.md#539-dependent--delete-on-a-polymorphic-reference-xc-d2202) | associations-loading |
