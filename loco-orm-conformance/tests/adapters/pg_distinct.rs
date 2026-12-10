@@ -1,7 +1,7 @@
 //! `adapters/postgresql/postgresql_adapter_test.rb`, the `columns_for_distinct` rows (unit XN,
-//! D3300): `loco_orm::pg_func::columns_for_distinct`. Rails' `with_arel_order` passes an Arel
+//! D3300): `loco_orm::pg::columns_for_distinct`. Rails' `with_arel_order` passes an Arel
 //! node, which the visitor writes as `posts.created_at DESC`; the string is passed here.
-use loco_orm::pg_func::columns_for_distinct;
+use loco_orm::pg::columns_for_distinct;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
