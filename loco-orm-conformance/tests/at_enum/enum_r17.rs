@@ -1,0 +1,66 @@
+//! `enum_test.rb` rows that were `na(R17)` and have a typed form (D3018): `validate:` on an enum
+//! and a value named `id` under a prefix. A name outside the declared variants cannot be built
+//! (`from_name` answers `None`), which is where Rails' `validate: { allow_nil: true }` rejects it.
+use super::models::*;
+use loco_orm::prelude::*;
+use loco_orm::types::DbIntEnum;
+use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::prelude::*;
+
+/// Rails `validate: true`: the value must be one of the declared ones, nil is not.
+fn declared(v: &Validator<ValidatedBook>) {
+    if v.get(ValidatedBook::status).is_none() {
+        v.error(ValidatedBook::status, "is not included in the list");
+    }
+}
+
+/// `enum :status, [:proposed, :written], validate: true`: nil (and so an unknown name) is invalid.
+#[model(table = "books", validate = declared)]
+pub struct ValidatedBook {
+    pub id: Id<ValidatedBook, i32>,
+    pub status: Option<Status1>,
+}
+
+/// `enum :status, [:proposed, :written], validate: { allow_nil: true }`.
+#[model(table = "books")]
+pub struct NilOkBook {
+    pub id: Id<NilOkBook, i32>,
+    pub status: Option<Status1>,
+}
+
+/// `enum :status_1, [:id], prefix: true`: a variant named `Id` is fine.
+#[db_enum(int)]
+pub enum StatusWithId {
+    Id = 0,
+}
+
+#[tokio::test]
+async fn enum__test_validation_with_validate_true_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let named = |n: &str| ValidatedBook::new().status(Status1::from_name(n));
+    check("L323", &named("proposed").validate().is_ok());
+    check("L326", &named("written").validate().is_ok());
+    check("L329", &ValidatedBook::new().validate().is_err());
+    check("L332", &named("unknown").validate().is_err());
+}
+
+#[tokio::test]
+async fn enum__test_validation_with_validate_hash_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let named = |n: &str| NilOkBook::new().status(Status1::from_name(n));
+    check("L342", &named("proposed").validate().is_ok());
+    check("L345", &named("written").validate().is_ok());
+    check("L348", &NilOkBook::new().validate().is_ok());
+    // "unknown" is no variant: the cast has nothing to hand the column.
+    check("L351", &Status1::from_name("unknown").is_none());
+}
+
+#[tokio::test]
+async fn enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // Declaring the enum compiled: no generated scope or method name can clash with `id`.
+    check_holds("L573", StatusWithId::from_int(0).is_some());
+}
