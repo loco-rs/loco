@@ -16,19 +16,6 @@ async fn with_example_table(cx: &Cx) {
     .unwrap();
 }
 
-/// `postgresql_specific_schema.rb`: a parent whose insert trigger moves the row to a child table
-/// and returns NULL, so `INSERT .. RETURNING` on the parent answers nothing.
-async fn partitioned_parent(cx: &Cx) {
-    for sql in [
-        "CREATE TABLE postgresql_partitioned_table_parent (id SERIAL PRIMARY KEY, number integer)",
-        "CREATE TABLE postgresql_partitioned_table () INHERITS (postgresql_partitioned_table_parent)",
-        "CREATE OR REPLACE FUNCTION partitioned_insert_trigger() RETURNS TRIGGER AS $$ BEGIN INSERT INTO postgresql_partitioned_table VALUES (NEW.*); RETURN NULL; END; $$ LANGUAGE plpgsql",
-        "CREATE TRIGGER insert_partitioning_trigger BEFORE INSERT ON postgresql_partitioned_table_parent FOR EACH ROW EXECUTE PROCEDURE partitioned_insert_trigger()",
-    ] {
-        raw::execute(sql).run(cx.db()).await.unwrap();
-    }
-}
-
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_exec_no_binds() {
     if rails_skipped() {
@@ -113,7 +100,7 @@ macro_rules! insert_row {
                 return;
             }
             let cx = Cx::isolated(&[]).await;
-            partitioned_parent(&cx).await;
+            // `postgresql_partitioned_table_parent` and its trigger come with the test schema.
             let id = raw::insert($sql)
                 .read_back("postgresql_partitioned_table_parent", "id")
                 .run(cx.db())
