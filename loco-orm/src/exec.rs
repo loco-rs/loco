@@ -42,10 +42,11 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
-    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, CallbackPhase, DeprecatedAssociations, DeprecationMode, InstantiationEvent,
+    Operation, StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind,
+    TransactionOutcome,
 };
-pub(crate) use instrument::{Hooks, TxEvents};
+pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -188,6 +189,7 @@ pub struct ConnectOptions {
     test_before_acquire: bool,
     keepalive_interval: Option<Duration>,
     preconnect: bool,
+    advisory_locks: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -227,6 +229,7 @@ impl ConnectOptions {
             test_before_acquire: false,
             keepalive_interval: None,
             preconnect: false,
+            advisory_locks: true,
             max_age_jitter: 0.0,
             journal_mode: None,
             synchronous: None,
@@ -379,6 +382,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn preconnect(mut self, on: bool) -> Self {
         self.preconnect = on;
+        self
+    }
+
+    /// Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two
+    /// processes from migrating at once. Default on.
+    #[must_use]
+    pub const fn advisory_locks(mut self, on: bool) -> Self {
+        self.advisory_locks = on;
         self
     }
 
@@ -1124,6 +1135,9 @@ struct DbInner {
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
     shared_cache: bool,
+    /// The `read_uncommitted` pragma the connections open with: an isolated SQLite transaction
+    /// puts it back there (Rails `reset_isolation_level`).
+    read_uncommitted: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
     /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
@@ -1131,6 +1145,8 @@ struct DbInner {
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
+    /// `ConnectOptions::advisory_locks`.
+    advisory_locks: bool,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1327,6 +1343,43 @@ impl CreateOptions {
 }
 
 impl Db {
+    /// Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL;
+    /// `ConnectOptions::advisory_locks`, default on).
+    #[must_use]
+    pub fn advisory_locks_enabled(&self) -> bool {
+        self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
+    }
+
+    /// Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost.
+    /// `retry` is `None` for a call that may not be retried (the error surfaces), else how many more
+    /// attempts follow the first and the time budget of the whole sequence (`Retry::times(1).deadline(..)`,
+    /// Rails `connection_retries` and `retry_deadline`): once the budget has passed, the failure surfaces
+    /// instead of another attempt. Only [`Error::ConnectionLost`] is retried; any other error surfaces.
+    ///
+    /// # Errors
+    /// What `f` returns when it is not retried.
+    pub async fn with_raw_connection<T, F, Fut>(&self, retry: Option<Retry>, mut f: F) -> Result<T>
+    where
+        F: FnMut() -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let started = std::time::Instant::now();
+        let mut attempt = 0_u32;
+        loop {
+            match f().await {
+                Err(Error::ConnectionLost { .. })
+                    if retry.is_some_and(|r| {
+                        attempt < r.attempts_after_first()
+                            && r.deadline_budget().is_none_or(|d| started.elapsed() < d)
+                    }) =>
+                {
+                    attempt += 1;
+                }
+                other => return other,
+            }
+        }
+    }
+
     /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
     /// not there answers `false` (it is not created); an in-memory database answers `true`;
     /// PostgreSQL asks the server.
@@ -1492,6 +1545,10 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
+        let read_uncommitted = options
+            .pragmas
+            .iter()
+            .any(|(n, v)| n == "read_uncommitted" && v == "1");
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -1580,9 +1637,11 @@ impl Db {
                 hooks,
                 concurrent,
                 shared_cache: options.shared_cache,
+                read_uncommitted,
                 min_connections: options.min_connections,
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
+                advisory_locks: options.advisory_locks,
             }),
         })
     }
@@ -1789,6 +1848,45 @@ impl Db {
         truncate_micros(self.inner.clock.now())
     }
 
+    /// Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called
+    /// with the record and the write's [`Op`](crate::Op) after a commit (or rollback, by `phase`), once the static
+    /// [`Callbacks`](crate::Callbacks) have run. A callback is last in the chain; setting a name again replaces it
+    /// (which also turns a skipped one back on). `on` limits it to one operation. Nothing is paid for until a
+    /// callback is set: a write asks the registry once.
+    pub fn set_callback<M: Send + Sync + 'static>(
+        &self,
+        phase: CallbackPhase,
+        name: &str,
+        on: Option<crate::error::Op>,
+        run: impl Fn(&M, crate::error::Op) + Send + Sync + 'static,
+    ) {
+        self.inner.hooks.dynamic.set(
+            std::any::TypeId::of::<M>(),
+            phase,
+            name,
+            on,
+            Arc::new(move |any, op| {
+                if let Some(record) = any.downcast_ref::<M>() {
+                    run(record, op);
+                }
+            }),
+        );
+    }
+
+    /// Rails' `skip_callback(:commit, :after, name)`: the named runtime callback stays in the chain but does not
+    /// run until [`set_callback`](Self::set_callback) names it again.
+    pub fn skip_callback<M: 'static>(&self, phase: CallbackPhase, name: &str) {
+        self.inner
+            .hooks
+            .dynamic
+            .skip(std::any::TypeId::of::<M>(), phase, name);
+    }
+
+    /// Forget every runtime callback (Rails `reset_callbacks`).
+    pub fn reset_callbacks(&self) {
+        self.inner.hooks.dynamic.clear();
+    }
+
     /// Replace the pool's verifiers (see [`ConnectOptions::message_verifiers`]); every handle,
     /// connection and transaction of this pool sees them.
     pub fn set_message_verifiers(&self, verifiers: MessageVerifiers) {
@@ -1866,6 +1964,7 @@ impl Db {
             Some(level),
             true,
             self.inner.shared_cache,
+            self.inner.read_uncommitted,
         )?;
         Ok(Db {
             inner: self.inner.clone(),
@@ -1945,6 +2044,7 @@ impl Db {
             self.default_isolation,
             lazy,
             inner.shared_cache,
+            inner.read_uncommitted,
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
@@ -1968,6 +2068,7 @@ impl Db {
                 joinable: options.is_joinable(),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
+                invalidated: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
                 callback_error: StdMutex::new(None),
@@ -2610,6 +2711,9 @@ pub(crate) struct TxCore {
     joinable: bool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
+    /// A transaction-rollback error (deadlock, serialization failure) ended a statement on PostgreSQL: the
+    /// transaction cannot go on (Rails `Transaction#invalidated?`).
+    invalidated: AtomicBool,
     /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
     state: Arc<AtomicU8>,
     deferred: StdMutex<Vec<Deferred>>,
@@ -3230,6 +3334,32 @@ impl TransactionHandle {
 }
 
 impl Transaction<'_> {
+    /// [`Db::with_raw_connection`] inside this transaction. An error that is a transaction rollback (a deadlock or a
+    /// serialization failure) invalidates it on PostgreSQL, whose server has rolled the transaction back (Rails
+    /// `invalidate_transaction`, `savepoint_errors_invalidate_transactions?`).
+    ///
+    /// # Errors
+    /// What `f` returns when it is not retried.
+    pub async fn with_raw_connection<T, F, Fut>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let out = f().await;
+        if matches!(out, Err(Error::Deadlock | Error::SerializationFailure))
+            && Executor::dialect(self) == Dialect::Postgres
+        {
+            self.core.invalidated.store(true, Ordering::Relaxed);
+        }
+        out
+    }
+
+    /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
+    #[must_use]
+    pub fn is_invalidated(&self) -> bool {
+        self.core.invalidated.load(Ordering::Relaxed)
+    }
+
     /// The state of this transaction: always `Open` while you hold it.
     #[must_use]
     pub fn state(&self) -> TransactionState {

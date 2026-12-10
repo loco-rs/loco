@@ -1793,6 +1793,19 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         let sql = statement.sql.to_string();
         let prefix = options.prefix(db.dialect());
+        // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
+        // explains each: the SELECT goes out first, then the EXPLAIN.
+        db.__fetch(crate::ast::Statement {
+            local: false,
+            sql: sql.clone().into(),
+            binds: statement.binds.clone(),
+            reports: Vec::new(),
+            skip_cache: true,
+            internal: false,
+            label: None,
+            asynchronous: false,
+        })
+        .await?;
         let rows = db
             .__fetch(crate::ast::Statement {
                 local: false,

@@ -1267,6 +1267,18 @@ pub trait Compare: IntoExpr {
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         let node = match (range.start_bound(), range.end_bound()) {
             (Bound::Unbounded, Bound::Unbounded) => Node::Const(true),
+            // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
+            (Bound::Included(lo), Bound::Included(hi))
+                if infinite_bind(&lo.clone().into_bind())
+                    && infinite_bind(&hi.clone().into_bind()) =>
+            {
+                // `attribute.not_in([])`, which Arel writes `1=1`.
+                Node::In {
+                    expr: Box::new(expr),
+                    list: Vec::new(),
+                    negated: true,
+                }
+            }
             (Bound::Included(lo), Bound::Included(hi)) => Node::Between {
                 expr: Box::new(expr),
                 low: Box::new(bind(lo)),
@@ -3436,4 +3448,15 @@ pub(crate) fn where_attribute<M: Model>(
             .collect(),
         negated: false,
     }))
+}
+
+/// Whether a bound is Ruby's `infinite?`: a float infinity, or `infinity` / `-infinity` in a date column.
+fn infinite_bind(bind: &crate::types::Bind) -> bool {
+    use crate::types::Bind;
+    match bind {
+        Bind::F64(v) => v.is_infinite(),
+        Bind::F32(v) => v.is_infinite(),
+        Bind::Pg(_, held) => matches!(held.message(), "infinity" | "-infinity"),
+        _ => false,
+    }
 }

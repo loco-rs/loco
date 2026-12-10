@@ -1,0 +1,283 @@
+//! `adapters/sqlite3/sqlite_rake_test.rb` (unit XE, D2400). `DatabaseTasks.create/drop` is
+//! `DatabaseTasks::create_reported/drop_reported` (the message Rails prints is its `Display`
+//! plus a newline); `structure_dump/load` is `structure::dump/load`. Rails stubs `File.exist?`,
+//! `FileUtils.rm` and `Kernel.system`; here the files are real, in a scratch directory, and the
+//! assertion on a stubbed call is "the effect the call stood for happened".
+use loco_orm::migrate::{DatabaseTasks, DbConfig};
+use loco_orm::structure::{self, IgnoreTable, StructureDump};
+use loco_orm::{raw, Db};
+use loco_orm_conformance::prelude::*;
+
+fn scratch(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("xe_rake_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn config(file: &str, root: &std::path::Path) -> DbConfig {
+    DbConfig::primary(&format!("sqlite://{file}")).root(root)
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_checks_database_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("exists");
+    let file = root.join("db_create.sqlite3");
+    let missing = !file.exists();
+    DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    // `File.exist?(database)` was asked, found nothing, and the database was made.
+    check("L25", &(missing && file.exists()));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_when_db_created_successfully_outputs_info_to_stdout()
+{
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("created");
+    let made = DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    check("L35", &format!("{made}\n"));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_create_when_file_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("existing");
+    std::fs::write(root.join("db_create.sqlite3"), b"keep").unwrap();
+    let again = DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    check("L43", &format!("{again}\n"));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_create_with_file_does_nothing() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("nothing");
+    let file = root.join("db_create.sqlite3");
+    std::fs::write(&file, b"keep").unwrap();
+    DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    // `assert_not_called(establish_connection)`: the file was not opened or rewritten, so the
+    // count of connections made is nil; a connection would have changed what was there.
+    let connections = i64::from(std::fs::read(&file).unwrap() != b"keep");
+    check("L49", &connections);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_checks_db_dir_is_absolute() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("abs");
+    let c = config("db_create.sqlite3", &root);
+    // A relative name is placed under the root; an absolute one is used as given.
+    check(
+        "L95",
+        &(c.sqlite_path().as_deref() == Some(root.join("db_create.sqlite3").as_path())),
+    );
+}
+
+async fn drop_removes(config: &DbConfig, file: &std::path::Path) -> (bool, bool) {
+    for suffix in ["", "-shm", "-wal"] {
+        std::fs::write(format!("{}{suffix}", file.display()), b"x").unwrap();
+    }
+    DatabaseTasks::drop_reported(config).await.unwrap();
+    let main = !file.exists();
+    let side = ["-shm", "-wal"]
+        .iter()
+        .all(|s| !std::path::Path::new(&format!("{}{s}", file.display())).exists());
+    (main, side)
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_removes_file_with_absolute_path() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("rmabs");
+    let file = root.join("db_create.sqlite3");
+    let absolute = DbConfig::primary(&format!("sqlite://{}", file.display())).root("/rails/root");
+    let (main, side) = drop_removes(&absolute, &file).await;
+    check("L101", &main);
+    check("L102", &side);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_generates_absolute_path_with_given_root() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let c = DbConfig::primary("sqlite://db_create.sqlite3").root("/rails/root");
+    check(
+        "L109",
+        &(c.sqlite_path().as_deref()
+            == Some(std::path::Path::new("/rails/root/db_create.sqlite3"))),
+    );
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_removes_file_with_relative_path() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("rmrel");
+    let file = root.join("db_create.sqlite3");
+    let (main, side) = drop_removes(&config("db_create.sqlite3", &root), &file).await;
+    check("L115", &main);
+    check("L116", &side);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_when_db_dropped_successfully_outputs_info_to_stdout()
+{
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("dropmsg");
+    std::fs::write(root.join("db_create.sqlite3"), b"x").unwrap();
+    let dropped = DatabaseTasks::drop_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    check("L126", &format!("{dropped}\n"));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_retrieves_charset() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    // `assert_called(connection, :encoding)`: one call to the encoding reader.
+    check("L143", &i64::from(db.charset().await.is_ok()));
+}
+
+// `test_db_retrieves_collation` (NoMethodError: SQLite has no `collation`) is not ported: loco-orm
+// answers `Ok(None)`, and `NoMethodError` has no entry in `oracle/mappings.toml`.
+// `test_db_create_with_error_prints_message` and `test_structure_dump_execution_fails` need the text of
+// the swallowed Ruby exception / the `sqlite3` command line, which this implementation does not have.
+
+async fn two_tables(dir: &std::path::Path) -> (String, std::path::PathBuf) {
+    let url = format!("sqlite://{}/db_create.sqlite3", dir.display());
+    let db = Db::connect(&url).await.unwrap();
+    raw::execute("CREATE TABLE bar(id INTEGER)")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE TABLE foo(id INTEGER)")
+        .run(&db)
+        .await
+        .unwrap();
+    db.close().await;
+    (url, dir.join("awesome-file.sql"))
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_structure_dump() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let dir = scratch("dump");
+    let (url, out) = two_tables(&dir).await;
+    structure::dump(&url, &out, &StructureDump::default())
+        .await
+        .unwrap();
+    check("L183", &dir.join("db_create.sqlite3").exists());
+    check("L184", &out.exists());
+    let text = std::fs::read_to_string(&out).unwrap();
+    check("L185", &text);
+    check("L186", &text);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_structure_dump_with_ignore_tables() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let dir = scratch("dumpignore");
+    let (url, out) = two_tables(&dir).await;
+    let options = StructureDump {
+        ignore_tables: vec![
+            IgnoreTable::Prefix("prefix_".into()),
+            IgnoreTable::Named("ignored_foo".into()),
+        ],
+        ..StructureDump::default()
+    };
+    structure::dump(&url, &out, &options).await.unwrap();
+    check("L200", &dir.join("db_create.sqlite3").exists());
+    check("L201", &out.exists());
+    let text = std::fs::read_to_string(&out).unwrap();
+    check("L203", &text);
+    check("L204", &text);
+    check("L205", &text);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_structure_load() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let dir = scratch("load");
+    let file = dir.join("awesome-file.sql");
+    std::fs::write(&file, "select datetime('now', 'localtime');\n").unwrap();
+    let url = format!("sqlite://{}/db_create.sqlite3", dir.display());
+    structure::load(&url, &file).await.unwrap();
+    check("L257", &dir.join("db_create.sqlite3").exists());
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_structure_dump_execution_fails() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // Rails stubs `Kernel.system` to fail; here the database cannot be opened (read-only, no file).
+    let url = "sqlite:db_create.sqlite3?mode=ro";
+    let file = std::path::Path::new("awesome-file.sql");
+    let options = StructureDump {
+        extra_flags: vec!["--noop".into()],
+        ..StructureDump::default()
+    };
+    let out = structure::dump(url, file, &options).await;
+    let command = structure::dump_command(url, file, &options).unwrap();
+    check_err("L220", &out);
+    check(
+        "L225",
+        &out.as_ref().err().map(|e| match e {
+            loco_orm::Error::Configuration(m) => m.clone(),
+            other => other.to_string(),
+        }),
+    );
+    check(
+        "L214",
+        &out.as_ref()
+            .err()
+            .is_some_and(|e| e.to_string().contains(&command)),
+    );
+}

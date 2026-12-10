@@ -61,12 +61,19 @@ impl Plan {
     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
     /// makes the statement for a chunk of keys.
     pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
-        let at = match self
-            .entries
-            .iter()
-            .position(|entry| !entry.ran && entry.shape == shape)
-        {
-            Some(at) => at,
+        let at = match self.entries.iter().position(|entry| {
+            !entry.ran && (entry.shape == shape || star_twin(&entry.shape, &shape))
+        }) {
+            Some(at) => {
+                // A middle stage (`t.*`) and a plain read of the same table share one statement
+                // (Rails' preloader reads `t.*` once for both): the one that names its columns
+                // stays, the middle stage finds its keys by name.
+                if is_star(&self.entries[at].shape) && !is_star(&shape) {
+                    self.entries[at].shape = shape;
+                    self.entries[at].build = build;
+                }
+                at
+            }
             None => {
                 self.entries.push(PlanEntry {
                     shape,
@@ -171,11 +178,54 @@ pub struct Fetched {
 
 impl Fetched {
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
+        // The statement itself; only when none ran, the twin that reads the same rows with
+        // named columns (see `Plan::add`).
+        let exact = self.entries.iter().any(|(known, _)| known == shape);
         self.entries
             .iter()
-            .filter(move |(known, _)| known == shape)
+            .filter(move |(known, _)| {
+                if exact {
+                    known == shape
+                } else {
+                    star_twin(known, shape)
+                }
+            })
             .flat_map(|(_, rows)| rows.iter())
     }
+}
+
+/// A statement that reads `t.*` of its table (a middle stage of a through chain).
+fn is_star(shape: &SelectAst) -> bool {
+    matches!(shape.columns.as_slice(), [Node::TableStar(_)])
+}
+
+/// Two statements that differ only in the columns, one of them reading `t.*`.
+fn star_twin(a: &SelectAst, b: &SelectAst) -> bool {
+    if is_star(a) == is_star(b) {
+        return false;
+    }
+    // The shape of a plain read holds a placeholder key term (`col = 0`) a middle stage's does not.
+    let bare = |ast: &SelectAst| {
+        let mut ast = ast.clone();
+        ast.columns.clear();
+        ast.filter = ast.filter.take().and_then(|filter| {
+            Node::from_terms(
+                filter
+                    .terms()
+                    .into_iter()
+                    .filter(|term| {
+                        !matches!(
+                            term,
+                            Node::Binary(_, BinOp::Eq, right)
+                                if matches!(right.as_ref(), Node::Bind(Bind::I64(0)))
+                        )
+                    })
+                    .collect(),
+            )
+        });
+        ast
+    };
+    bare(a) == bare(b)
 }
 
 /// How many target rows a relation reaches from one source row.
@@ -4748,24 +4798,25 @@ where
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
-        // The position of each target in the final statement's rows: Rails sorts an owner's targets by it when the association's
-        // scope orders them (`preload_index`), whatever order the middle rows came in.
-        let mut position: crate::error::fx::FxHashMap<String, usize> = Default::default();
-        for row in fetched.rows(&stage_select::<R>(&hops, last, None)) {
+        let mut finals: crate::error::fx::FxHashMap<String, Vec<(usize, R::Target)>> =
+            Default::default();
+        for (index, row) in fetched
+            .rows(&stage_select::<R>(&hops, last, None))
+            .into_iter()
+            .enumerate()
+        {
             if let Some(key) = decode_last(row, width)? {
                 let name = format!("{key:?}");
-                let next = position.len();
-                position.entry(name.clone()).or_insert(next);
                 finals
                     .entry(name)
                     .or_default()
-                    .push(<R::Target as Model>::__found(row, 0)?);
+                    .push((index, <R::Target as Model>::__found(row, 0)?));
             }
         }
+        // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
+        // returned them when the scope has an order (`through_association.rb:33`).
+        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
         let pooled = self.pool_by_key(&hops[last]);
-        // The final statement orders its rows when the include or the association's scope names an order.
-        let ordered = !self.order.is_empty() || !hops[last].scope.order.is_empty();
         let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
             .into_iter()
             .map(|pairs| {
@@ -4792,25 +4843,19 @@ where
                     .flat_map(|b| map.get(&format!("{b:?}")).cloned().unwrap_or_default())
                     .collect();
             }
-            let from = rows.len();
-            let mut order: Vec<usize> = Vec::new();
+            let mut mine: Vec<(usize, R::Target)> = Vec::new();
             for b in at {
                 let name = format!("{b:?}");
                 if let Some(row) = pooled.get(&name) {
-                    rows.push((row.clone(), Some(key.clone())));
-                    order.push(position.get(&name).copied().unwrap_or(usize::MAX));
+                    mine.push((0, row.clone()));
                 } else if let Some(list) = finals.get(&name) {
-                    let at = position.get(&name).copied().unwrap_or(usize::MAX);
-                    rows.extend(list.iter().cloned().map(|row| (row, Some(key.clone()))));
-                    order.extend(std::iter::repeat_n(at, list.len()));
+                    mine.extend(list.iter().cloned());
                 }
             }
             if ordered {
-                let mut tagged: Vec<(usize, (R::Target, Option<R::Key>))> =
-                    order.into_iter().zip(rows.split_off(from)).collect();
-                tagged.sort_by_key(|(at, _)| *at);
-                rows.extend(tagged.into_iter().map(|(_, row)| row));
+                mine.sort_by_key(|(index, _)| *index);
             }
+            rows.extend(mine.into_iter().map(|(_, row)| (row, Some(key.clone()))));
         }
         Ok(rows)
     }

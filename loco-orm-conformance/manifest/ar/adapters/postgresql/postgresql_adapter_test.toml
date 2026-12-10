@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_false_when_the_database_does_not_exist"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_database_exists_returns_true_when_the_database_exists"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_serial_sequence"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_exec_no_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_with_binds"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_exec_with_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_exec_typecasts_bind_vals"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_partial_index"
@@ -407,7 +407,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_zero_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_one_order"
@@ -416,7 +416,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_one_order"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_few_orders"
@@ -425,7 +425,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_few_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_case"
@@ -434,7 +434,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_case"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_blank_not_nil_orders"
@@ -443,7 +443,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_blank_not_nil_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_arel_order"
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_arel_order"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_nulls"
@@ -461,7 +461,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_nulls"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_without_order_specifiers"
@@ -470,7 +470,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_without_order_specifiers"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raise_error_when_cannot_translate_exception"
@@ -515,7 +515,7 @@ area = "adapters"
 ruby = "test_only_warn_on_first_encounter_of_unrecognized_oid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving"
@@ -542,7 +542,7 @@ area = "adapters"
 ruby = "test_extensions_omits_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name"
@@ -551,7 +551,7 @@ area = "adapters"
 ruby = "test_extensions_includes_non_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_behavior_ignore"
@@ -578,7 +578,9 @@ area = "adapters"
 ruby = "test_raises_warnings_when_behavior_raise"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reports_when_behavior_report"
@@ -587,7 +589,7 @@ area = "adapters"
 ruby = "test_reports_when_behavior_report"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_warnings_behavior_can_be_customized_with_a_proc"
@@ -596,7 +598,9 @@ area = "adapters"
 ruby = "test_warnings_behavior_can_be_customized_with_a_proc"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_clears_warnings_after_handling_non_execute_query"
@@ -605,7 +609,9 @@ area = "adapters"
 ruby = "test_clears_warnings_after_handling_non_execute_query"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_clears_warnings_after_non_execute_warning_action_raises"
@@ -614,7 +620,9 @@ area = "adapters"
 ruby = "test_clears_warnings_after_non_execute_warning_action_raises"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_handles_warnings_after_non_execute_query_raises"
@@ -623,7 +631,9 @@ area = "adapters"
 ruby = "test_handles_warnings_after_non_execute_query_raises"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_warning_action_does_not_hide_non_execute_query_error"
@@ -632,7 +642,9 @@ area = "adapters"
 ruby = "test_warning_action_does_not_hide_non_execute_query_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to_ignore"
@@ -641,7 +653,9 @@ area = "adapters"
 ruby = "test_allowlist_of_warnings_to_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_allowlist_of_warning_codes_to_ignore"
@@ -650,7 +664,9 @@ area = "adapters"
 ruby = "test_allowlist_of_warning_codes_to_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_does_not_raise_notice_level_warnings"
@@ -659,7 +675,9 @@ area = "adapters"
 ruby = "test_does_not_raise_notice_level_warnings"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2703"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_date_decoding_enabled"
@@ -686,7 +704,7 @@ area = "adapters"
 ruby = "test_disable_extension_with_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_disable_extension_without_schema"
@@ -695,4 +713,4 @@ area = "adapters"
 ruby = "test_disable_extension_without_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"

@@ -12,6 +12,7 @@ ruby = "test_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_mode"
@@ -21,6 +22,7 @@ ruby = "test_sqlite3_mode"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_header"
@@ -30,6 +32,7 @@ ruby = "test_sqlite3_header"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_db_absolute_path"
@@ -39,6 +42,7 @@ ruby = "test_sqlite3_db_absolute_path"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_db_with_defined_rails_root"
@@ -48,6 +52,7 @@ ruby = "test_sqlite3_db_with_defined_rails_root"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_can_use_alternative_cli"
@@ -57,3 +62,4 @@ ruby = "test_sqlite3_can_use_alternative_cli"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"

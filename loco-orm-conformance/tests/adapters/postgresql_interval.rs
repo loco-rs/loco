@@ -1,0 +1,212 @@
+//! `adapters/postgresql/interval_test.rb` (D2911): `interval` columns, with a precision, in an array and with a default.
+use loco_orm::migrate::prelude::*;
+use loco_orm::pg::PgInterval;
+use loco_orm::prelude::*;
+use loco_orm::sql::avg_interval;
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
+
+#[model(table = "interval_data_types")]
+pub struct IntervalDataType {
+    pub id: Id<IntervalDataType>,
+    pub maximum_term: Option<PgInterval>,
+    pub minimum_term: Option<PgInterval>,
+    #[column(default)]
+    pub default_term: Option<PgInterval>,
+    pub all_terms: Option<Vec<PgInterval>>,
+    pub legacy_term: Option<PgInterval>,
+}
+
+/// `setup`.
+async fn with_table() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("interval_data_types", |t| {
+            t.id();
+            t.interval("maximum_term").null();
+            t.interval("minimum_term").precision(3).null();
+            t.interval("default_term").default("P3Y").null();
+            t.interval("all_terms")
+                .array(|e| {
+                    e.interval();
+                })
+                .null();
+            t.interval("legacy_term").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    m
+}
+
+fn iso(v: &Option<PgInterval>) -> Value {
+    v.map_or(Value::Null, |i| json!(i.iso8601()))
+}
+
+/// The `setup` assertions: `@column_max.precision` is nil and `@column_min.precision` is 3.
+async fn precisions(m: &Mig) -> (Option<u32>, Option<u32>) {
+    let schema = m.db().schema();
+    let max = schema
+        .column("interval_data_types", "maximum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    let min = schema
+        .column("interval_data_types", "minimum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    (max.precision, min.precision)
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let schema = m.db().schema();
+    let max = schema
+        .column("interval_data_types", "maximum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    let min = schema
+        .column("interval_data_types", "minimum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    let (pmax, pmin) = precisions(&m).await;
+    check("L28", &pmax);
+    check("L29", &pmin);
+    check("L39", &max.sql_type);
+    check("L40", &min.sql_type);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_interval_type() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let max = PgInterval::years(6)
+        .plus(PgInterval::months(5))
+        .plus(PgInterval::days(4))
+        .plus(PgInterval::hours(3))
+        .plus(PgInterval::minutes(2))
+        .plus(PgInterval::seconds(1));
+    // `6.234567.seconds`
+    let min = PgInterval::years(1)
+        .plus(PgInterval::months(2))
+        .plus(PgInterval::days(3))
+        .plus(PgInterval::hours(4))
+        .plus(PgInterval::minutes(5))
+        .plus(PgInterval::new(0, 0, 6_234_567));
+    IntervalDataType::new()
+        .maximum_term(Some(max))
+        .minimum_term(Some(min))
+        .all_terms(Some(vec![
+            PgInterval::months(1),
+            PgInterval::years(1),
+            PgInterval::hours(1),
+        ]))
+        // `legacy_term: "33 years"`, read back as the ISO text
+        .legacy_term(Some(PgInterval::years(33)))
+        .create(m.db())
+        .await
+        .unwrap();
+    let i = IntervalDataType::query()
+        .last(m.db())
+        .await
+        .unwrap()
+        .unwrap();
+    check("L51", &iso(&i.maximum_term));
+    check("L52", &iso(&i.minimum_term));
+    check("L53", &iso(&i.default_term));
+    check(
+        "L54",
+        &i.all_terms
+            .as_ref()
+            .map(|v| v.iter().map(|t| t.iso8601()).collect::<Vec<_>>()),
+    );
+    check("L55", &iso(&i.legacy_term));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_interval_type_cast_from_invalid_string() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    // Rails casts "1 year 2 minutes" (not ISO 8601) to nil.
+    let i = IntervalDataType::new()
+        .maximum_term(PgInterval::parse_iso8601("1 year 2 minutes"))
+        .create(m.db())
+        .await
+        .unwrap();
+    let i = IntervalDataType::find(i.id, m.db()).await.unwrap();
+    check("L61", &iso(&i.maximum_term));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    // `minimum_term: 36000` (seconds)
+    let i = IntervalDataType::new()
+        .minimum_term(Some(PgInterval::seconds(36000)))
+        .create(m.db())
+        .await
+        .unwrap();
+    let i = IntervalDataType::find(i.id, m.db()).await.unwrap();
+    check("L67", &iso(&i.minimum_term));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_interval_type_cast_string_and_numeric_from_user() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let max = PgInterval::parse_iso8601("P1YT2M");
+    let min = PgInterval::parse_iso8601("PT10H");
+    let legacy = PgInterval::parse_iso8601("P1DT1H");
+    check("L72", &max.is_some());
+    check("L73", &legacy.is_some());
+    check("L74", &iso(&max));
+    check("L75", &iso(&min));
+    check("L76", &iso(&legacy));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__interval__test_average_interval_type() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    IntervalDataType::new()
+        .maximum_term(Some(PgInterval::years(6)))
+        .create(m.db())
+        .await
+        .unwrap();
+    IntervalDataType::new()
+        .maximum_term(Some(PgInterval::months(4)))
+        .create(m.db())
+        .await
+        .unwrap();
+    let value: Vec<Option<PgInterval>> = IntervalDataType::query()
+        .select(avg_interval(IntervalDataType::maximum_term))
+        .all(m.db())
+        .await
+        .unwrap();
+    check("L83", &json!({"__duration": value[0].map(|i| i.iso8601())}));
+    // `assert_instance_of ActiveSupport::Duration`: an interval, not a number
+    check(
+        "L84",
+        &value[0].map(|_| json!({"__class": "ActiveSupport::Duration"})),
+    );
+}

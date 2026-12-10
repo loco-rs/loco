@@ -57,6 +57,7 @@ pub mod pg {
     pub use crate::pg_value::*;
 }
 pub use types::cast;
+pub mod array_text;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -98,7 +99,7 @@ pub mod upsert;
 pub mod validate;
 /// Server warnings (`Db::warnings`).
 pub mod warnings {
-    pub use crate::driver::warnings::{WarningAction, WarningPolicy};
+    pub use crate::driver::warnings::{forget_unknown_oids, WarningAction, WarningPolicy};
     pub use crate::error::Warning;
 }
 pub mod write;
@@ -116,13 +117,13 @@ pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
-    Cached, Clock, ConnectOptions, Connection, Db, DefaultTimezone, DeprecatedAssociations,
-    DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction,
-    InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites,
-    Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing,
-    StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact,
-    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
-    TransactionState,
+    Cached, CallbackPhase, Clock, ConnectOptions, Connection, Db, DefaultTimezone,
+    DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
+    FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
+    Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint,
+    SessionValue, Signing, StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed,
+    SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
+    TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};

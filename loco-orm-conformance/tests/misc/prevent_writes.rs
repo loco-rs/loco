@@ -1,0 +1,544 @@
+//! `adapter_prevent_writes_test`, `sqlite3_adapter_prevent_writes_test`,
+//! `base_prevent_writes_test` and the `preventing_writes?` rows of `connection_swapping_nested_test`
+//! (unit XE, D2400). `ActiveRecord::Base.while_preventing_writes { .. }` is a
+//! `db.preventing_writes()` guard (a value that carries the flag, not a thread-local), so each
+//! Rails block is the statements issued through the guard. `ReadOnlyError` is `Error::ReadOnly`.
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+use loco_orm_conformance::models::Bird;
+use loco_orm_conformance::prelude::*;
+
+/// The tests share one PostgreSQL database and the `subscribers` / `birds` tables in it (Rails runs
+/// each in a transaction it rolls back): one at a time.
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+const SUBSCRIBER: &str = "INSERT INTO subscribers(nick) VALUES ('138853948594')";
+
+/// The database persists between tests on PostgreSQL (Rails runs each in a transaction it rolls
+/// back): start from an empty table.
+async fn clean(db: &Db) {
+    for t in ["subscribers", "birds"] {
+        raw::execute(&format!("DELETE FROM {t}"))
+            .run(db)
+            .await
+            .unwrap();
+    }
+}
+
+async fn seed(db: &Db) {
+    clean(db).await;
+    raw::execute(SUBSCRIBER).run(db).await.unwrap();
+}
+
+async fn refused(key: &str, db: &Db, sql: &str) {
+    let g = db.preventing_writes();
+    check_err(key, &raw::execute(sql).run(&g).await);
+}
+
+async fn rows_through_guard(db: &Db, sql: &str) -> i64 {
+    let g = db.preventing_writes();
+    raw::query::<(String,)>(sql).all(&g).await.unwrap().len() as i64
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_preventing_writes_predicate() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let db = cx.db();
+    // `refute_predicate` records whether the assertion held.
+    check("L17", &!db.is_preventing_writes());
+    let g = db.preventing_writes();
+    check("L20", &g.is_preventing_writes());
+    drop(g);
+    check("L23", &!db.is_preventing_writes());
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused("L28", cx.db(), SUBSCRIBER).await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    refused(
+        "L38",
+        cx.db(),
+        "UPDATE subscribers SET nick = '9989' WHERE nick = '138853948594'",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes()
+{
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    refused(
+        "L48",
+        cx.db(),
+        "DELETE FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(
+        cx.db(),
+        "SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
+    check("L80", &n);
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_a_cte_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(
+        cx.db(),
+        "WITH matching_subscribers AS (SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594')\nSELECT * FROM matching_subscribers\n",
+    )
+    .await;
+    check("L93", &n);
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_with_a_slash_star_comment_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(
+        cx.db(),
+        "/* some comment */ SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
+    check("L103", &n);
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused("L109", cx.db(), &format!("/* some comment */ {SUBSCRIBER}")).await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_with_double_dash_comments_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(cx.db(), "-- some comment\n-- comment about INSERT\nSELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
+    check("L120", &n);
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused("L126", cx.db(), &format!("-- some comment\n{SUBSCRIBER}")).await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_multiline_double_dash_comment_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    // Rails wraps this in `Timeout.timeout(0.1)`: classifying the statement must not be a slow parse.
+    refused(
+        "L134",
+        cx.db(),
+        &format!("{}{SUBSCRIBER}", "-- comment\n".repeat(50)),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_containing_read_command_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused("L144", cx.db(), &format!("/* SELECT */ {SUBSCRIBER}")).await;
+}
+
+#[tokio::test]
+async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_containing_read_command_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused("L152", cx.db(), &format!("-- SELECT\n{SUBSCRIBER}")).await;
+}
+
+// ---- sqlite3_adapter_prevent_writes_test --------------------------------------------------
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_insert_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused(
+        "L20",
+        cx.db(),
+        "INSERT INTO subscribers(nick) VALUES ('138853948594')",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    refused(
+        "L32",
+        cx.db(),
+        "UPDATE subscribers SET nick = '9989' WHERE nick = '138853948594'",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    refused(
+        "L44",
+        cx.db(),
+        "DELETE FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_replace_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    refused(
+        "L56",
+        cx.db(),
+        "REPLACE INTO subscribers(nick) VALUES ('138853948594')",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(
+        cx.db(),
+        "SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
+    check("L68", &n);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    seed(cx.db()).await;
+    let n = rows_through_guard(cx.db(), "\t\r\n /*action:index*/\n SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
+    check("L78", &n);
+}
+
+// ---- base_prevent_writes_test -------------------------------------------------------------
+
+#[tokio::test]
+async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let g = cx.db().preventing_writes();
+    let out = Bird::new().name("Bluejay").create(&g).await;
+    // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
+    // error is checked.
+    check_err("L10", &out);
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let g = cx.db().preventing_writes();
+    let out = bird.change().name("Robin").update(&g).await;
+    // L26 matches the UPDATE text; Loco appends `RETURNING` to every write, so only the error.
+    check_err("L22", &out);
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let g = cx.db().preventing_writes();
+    let out = bird.delete(&g).await;
+    check_err("L34", &out);
+    check("L38", &out.as_ref().err().map(ToString::to_string));
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    // `Bird.create! name: "Bluejay"`, with the key Rails' fresh sequence gave it.
+    raw::execute("INSERT INTO birds (id, name) VALUES (1, 'Bluejay')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let g = cx.db().preventing_writes();
+    let found = Bird::query()
+        .filter(Bird::name.eq("Bluejay"))
+        .last(&g)
+        .await;
+    check("L46", &found);
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_in_block() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let g = cx.db().preventing_writes();
+    let first = Bird::new().name("Bluejay").create(&g).await;
+    // L76 / L86 match the INSERT text, whose `RETURNING` list differs (see above).
+    check_err("L70", &first);
+    let second = loco_orm_conformance::models::Professor::new()
+        .name("Professor Bluejay")
+        .create(&g)
+        .await;
+    check_err("L80", &second);
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_current_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let g = cx.db().preventing_writes();
+    check("L92", &g.is_preventing_writes());
+}
+
+// ---- connection_swapping_nested_test (the `preventing_writes?` rows) -----------------------
+
+const PRIMARY: Base = Base("primary");
+const SECONDARY: Base = Base("secondary");
+
+async fn registry(bases: &[Base]) -> Registry {
+    let mut r = Registry::new();
+    for b in bases {
+        let db = Db::connect_with(loco_orm::ConnectOptions::new("sqlite::memory:"))
+            .await
+            .unwrap();
+        r = r.connect(*b, ShardKey::DEFAULT, db);
+    }
+    r
+}
+
+fn prevented(r: &Registry, base: Base, scope: &Scope) -> bool {
+    r.route(base, scope).unwrap().is_preventing_writes()
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_swapping_nested__test_prevent_writes_can_be_changed_granularly(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let r = registry(&[PRIMARY, SECONDARY]).await;
+    let writing = Scope::new().role(Role::Writing);
+    // `ActiveRecord::Base.lease_connection` is the writing default (primary) pool.
+    check("L440", &!prevented(&r, PRIMARY, &writing));
+    check("L441", &!prevented(&r, PRIMARY, &writing));
+    check("L442", &!prevented(&r, SECONDARY, &writing));
+    let p_read = writing.on(&[PRIMARY]).role(Role::Reading);
+    check("L446", &prevented(&r, PRIMARY, &p_read));
+    check("L447", &!prevented(&r, SECONDARY, &p_read));
+    let read_all = p_read.role(Role::Reading);
+    check("L451", &prevented(&r, PRIMARY, &read_all));
+    check("L452", &prevented(&r, SECONDARY, &read_all));
+    let s_write = read_all.on(&[SECONDARY]).role(Role::Writing);
+    check("L456", &prevented(&r, PRIMARY, &s_write));
+    check("L457", &!prevented(&r, SECONDARY, &s_write));
+    check("L461", &prevented(&r, PRIMARY, &read_all));
+    check("L462", &prevented(&r, SECONDARY, &read_all));
+    let all_write = p_read.role(Role::Writing);
+    check("L467", &!prevented(&r, PRIMARY, &all_write));
+    check("L468", &!prevented(&r, SECONDARY, &all_write));
+    check("L471", &prevented(&r, PRIMARY, &p_read));
+    check("L472", &!prevented(&r, SECONDARY, &p_read));
+    check("L476", &!prevented(&r, PRIMARY, &writing));
+    check("L477", &!prevented(&r, SECONDARY, &writing));
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_swapping_nested__test_application_record_prevent_writes_can_be_changed(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let r = registry(&[PRIMARY]).await;
+    let app = Scope::new().role(Role::Writing);
+    check("L496", &!prevented(&r, PRIMARY, &app));
+    check("L497", &!prevented(&r, PRIMARY, &app));
+    check(
+        "L500",
+        &prevented(&r, PRIMARY, &app.on(&[PRIMARY]).role(Role::Reading)),
+    );
+    check(
+        "L506",
+        &prevented(
+            &r,
+            PRIMARY,
+            &app.on(&[PRIMARY]).role_preventing(Role::Writing, true),
+        ),
+    );
+}
+
+// ---- the two `assert_queries_count(2)` rows -------------------------------------------------
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let g = cx.db().preventing_writes();
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        Bird::query()
+            .filter(Bird::name.eq("Bluejay"))
+            .explain(&g)
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L54", &(queries.queries.len() as i64));
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        cx.db()
+            .transaction(async |tx| {
+                let _g = tx.preventing_writes();
+                tx.materialize().await?;
+                Ok::<_, loco_orm::Error>(())
+            })
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L60", &(queries.all.len() as i64));
+}

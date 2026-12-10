@@ -242,7 +242,7 @@ async fn migration__columns__test_change_type_of_not_null_column() {
     for _ in 0..2 {
         step(&mut m, "change_column", |s| {
             s.change_column("test_models", "updated_at", |c| {
-                c.datetime();
+                c.datetime().not_null();
             });
         })
         .await;
@@ -266,7 +266,7 @@ async fn migration__columns__test_change_column_nullability() {
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "funny", |c| {
-            c.boolean().default(true);
+            c.boolean().not_null().default(true);
         });
     })
     .await;
@@ -359,7 +359,10 @@ async fn migration__columns__test_change_column_with_nil_default() {
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "contributor", |c| {
-            c.boolean().null();
+            // `default: nil` drops the default (no `default:` keeps it).
+            c.boolean()
+                .null()
+                .default(loco_orm::migrate::DefaultValue::none());
         });
     })
     .await;
@@ -392,7 +395,10 @@ async fn migration__columns__test_change_column_to_drop_default_with_null_false(
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "contributor", |c| {
-            c.boolean();
+            // `default: nil, null: false`
+            c.boolean()
+                .not_null()
+                .default(loco_orm::migrate::DefaultValue::none());
         });
     })
     .await;

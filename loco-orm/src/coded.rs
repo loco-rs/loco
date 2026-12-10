@@ -23,6 +23,11 @@ use crate::types::{Bind, LogicalType, NotNull, SqlType};
 pub trait Codec: Send + Sync + 'static {
     /// The Rust value the column holds.
     type Value: Clone + Send + Sync + 'static;
+    /// Whether a value equal to what the coder loads from NULL is written as NULL: Rails'
+    /// `serialize` does (`Type::Serialized#serialize`, `default_value?`, D2118), a custom attribute
+    /// type over a text column does not. `true` is the `serialize` reading; a codec standing for
+    /// a plain attribute type sets it `false`.
+    const NULL_FOR_DEFAULT: bool = true;
     /// The column text for a value; `None` writes SQL NULL (Rails' coder `dump` returning nil).
     fn dump(value: &Self::Value) -> Option<String>;
     /// The value for the column text; `None` is SQL NULL. An `Err` is a decode error.
@@ -62,7 +67,9 @@ impl<C: Codec> SqlType for Coded<C> {
         // Rails `Type::Serialized#serialize`: a value equal to what the coder loads from NULL is
         // written as NULL (`return if default_value?(value)`, D2118). Compared by its dump.
         let dumped = C::dump(&self.0);
-        let default = C::load(None).ok().and_then(|v| C::dump(&v));
+        let default = C::NULL_FOR_DEFAULT
+            .then(|| C::load(None).ok().and_then(|v| C::dump(&v)))
+            .flatten();
         match dumped {
             Some(text) if default.as_deref() != Some(text.as_str()) => Bind::Text(text),
             _ => Bind::Null(LogicalType::Text),

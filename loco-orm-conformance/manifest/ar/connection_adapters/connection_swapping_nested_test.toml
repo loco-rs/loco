@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_roles_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2709"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_shards_can_be_swapped_granularly"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_shards_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2709"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_shard_swapping_prohibition_exception_recovery"
@@ -29,7 +33,9 @@ area = "adapters"
 ruby = "test_shard_swapping_prohibition_exception_recovery"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2709"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_roles_and_shards_can_be_swapped_granularly"
@@ -38,7 +44,9 @@ area = "adapters"
 ruby = "test_roles_and_shards_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2709"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_connected_to_many"
@@ -47,7 +55,9 @@ area = "adapters"
 ruby = "test_connected_to_many"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2709"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_prevent_writes_can_be_changed_granularly"
@@ -56,7 +66,7 @@ area = "adapters"
 ruby = "test_prevent_writes_can_be_changed_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_application_record_prevent_writes_can_be_changed"
@@ -65,7 +75,7 @@ area = "adapters"
 ruby = "test_application_record_prevent_writes_can_be_changed"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_prevent_writes_handles_class_reloading"

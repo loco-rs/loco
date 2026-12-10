@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_defaults"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_enum_defaults"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_mapping"
@@ -29,7 +33,9 @@ area = "adapters"
 ruby = "test_enum_mapping"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_invalid_enum_update"
@@ -58,7 +64,9 @@ area = "adapters"
 ruby = "test_enum_type_cast"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_assigning_enum_to_nil"
@@ -67,7 +75,9 @@ area = "adapters"
 ruby = "test_assigning_enum_to_nil"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump"
@@ -130,7 +140,7 @@ area = "adapters"
 ruby = "test_drop_enum"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_works_with_activerecord_enum"
@@ -139,7 +149,9 @@ area = "adapters"
 ruby = "test_works_with_activerecord_enum"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3015"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_type_scoped_to_schemas"
@@ -148,7 +160,7 @@ area = "adapters"
 ruby = "test_enum_type_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_type_explicit_schema"
@@ -157,7 +169,7 @@ area = "adapters"
 ruby = "test_enum_type_explicit_schema"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_scoped_to_schemas"

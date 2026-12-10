@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_not_compatible_with_serialize_array"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_default"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_default_strings"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_default_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_with_array"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_column_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_from_non_array_to_array"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_column_from_non_array_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_cant_make_non_array_column_to_array"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_change_column_cant_make_non_array_column_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_default_with_array"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_change_column_default_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_type_cast_array"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_type_cast_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_type_cast_integers"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_type_cast_integers"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_schema_dump_with_shorthand"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_select_with_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_rewrite_with_strings"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_rewrite_with_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_select_with_integers"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_select_with_integers"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_rewrite_with_integers"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_rewrite_with_integers"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_multi_dimensional_with_strings"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_multi_dimensional_with_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_with_empty_strings"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_with_empty_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_with_multi_dimensional_empty_strings"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_with_multi_dimensional_empty_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_with_arbitrary_whitespace"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_with_arbitrary_whitespace"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_multi_dimensional_with_integers"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_multi_dimensional_with_integers"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_strings_with_quotes"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_strings_with_quotes"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_strings_with_commas"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_strings_with_commas"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_strings_with_array_delimiters"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_strings_with_array_delimiters"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_strings_with_null_strings"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_strings_with_null_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_contains_nils"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_contains_nils"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_insert_fixture"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_insert_fixture"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_attribute_for_inspect_for_array_field"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_escaping"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_string_quoting_rules_match_pg_behavior"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_string_quoting_rules_match_pg_behavior"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_quoting_non_standard_delimiters"
@@ -290,7 +290,7 @@ area = "adapters"
 ruby = "test_quoting_non_standard_delimiters"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_mutate_array"
@@ -310,7 +310,7 @@ area = "adapters"
 ruby = "test_mutate_value_in_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_datetime_with_timezone_awareness"
@@ -329,7 +329,7 @@ area = "adapters"
 ruby = "test_assigning_non_array_value"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_assigning_empty_string"
@@ -338,7 +338,7 @@ area = "adapters"
 ruby = "test_assigning_empty_string"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_assigning_valid_pg_array_literal"
@@ -347,7 +347,7 @@ area = "adapters"
 ruby = "test_assigning_valid_pg_array_literal"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_where_by_attribute_with_array"
@@ -356,7 +356,7 @@ area = "adapters"
 ruby = "test_where_by_attribute_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_uniqueness_validation"
@@ -365,7 +365,7 @@ area = "adapters"
 ruby = "test_uniqueness_validation"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_encoding_arrays_of_utf8_strings"
@@ -374,7 +374,7 @@ area = "adapters"
 ruby = "test_encoding_arrays_of_utf8_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_precision_is_respected_on_timestamp_columns"
@@ -383,4 +383,4 @@ area = "adapters"
 ruby = "test_precision_is_respected_on_timestamp_columns"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"

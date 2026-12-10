@@ -61,7 +61,9 @@ area = "adapters"
 ruby = "test_group_by_date"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_load_infinity_and_beyond"
@@ -70,7 +72,9 @@ area = "adapters"
 ruby = "test_load_infinity_and_beyond"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_save_infinity_and_beyond"
@@ -79,7 +83,9 @@ area = "adapters"
 ruby = "test_save_infinity_and_beyond"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp"
@@ -88,7 +94,9 @@ area = "adapters"
 ruby = "test_bc_timestamp"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp_leap_year"
@@ -97,7 +105,9 @@ area = "adapters"
 ruby = "test_bc_timestamp_leap_year"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp_year_zero"
@@ -106,7 +116,9 @@ area = "adapters"
 ruby = "test_bc_timestamp_year_zero"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3014"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_timestamp"
@@ -115,7 +127,7 @@ area = "adapters"
 ruby = "test_adds_column_as_timestamp"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_timestamptz_if_datetime_type_changed"
@@ -124,7 +136,7 @@ area = "adapters"
 ruby = "test_adds_column_as_timestamptz_if_datetime_type_changed"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_custom_type"
@@ -133,4 +145,4 @@ area = "adapters"
 ruby = "test_adds_column_as_custom_type"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
