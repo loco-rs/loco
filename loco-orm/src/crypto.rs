@@ -642,7 +642,10 @@ impl<C: Compressor> TextEncryptor for ContentEncryptor<C> {
         )?))
     }
     fn decrypt(&self, text: &str, keys: &[Key]) -> Res<Vec<u8>> {
-        self.decrypt_message(&JsonSerializer::load(text).map_err(EncryptionError::decrypting)?, keys)
+        self.decrypt_message(
+            &JsonSerializer::load(text).map_err(EncryptionError::decrypting)?,
+            keys,
+        )
     }
     fn is_encrypted(&self, text: &str) -> bool {
         JsonSerializer::load(text).is_ok()

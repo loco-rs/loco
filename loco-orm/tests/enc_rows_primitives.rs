@@ -548,13 +548,7 @@ fn encryption__message_serializer__test_won_t_load_classes_from_json() {
 
 #[test]
 fn encryption__message_serializer__test_detects_random_json_data_and_raises_a_decryption_error() {
-    for text in [
-        "\"just a string\"",
-        "42",
-        "true",
-        "null",
-        "[1,2,3]",
-    ] {
+    for text in ["\"just a string\"", "42", "true", "null", "[1,2,3]"] {
         assert_eq!(
             JsonSerializer::load(text).unwrap_err().kind(),
             ErrorKind::Decryption,

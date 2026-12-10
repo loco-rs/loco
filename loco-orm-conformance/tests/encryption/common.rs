@@ -65,6 +65,7 @@ pub fn built_nested() -> Message {
     let mut inner = Message::new(Some(b"some other secret payload".to_vec()));
     inner.add_header("some_header", "some other value").unwrap();
     let mut m = built();
-    m.add_header("other_message", Header::Message(Box::new(inner))).unwrap();
+    m.add_header("other_message", Header::Message(Box::new(inner)))
+        .unwrap();
     m
 }
