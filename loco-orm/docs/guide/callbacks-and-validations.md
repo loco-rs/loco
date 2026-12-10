@@ -124,7 +124,7 @@ impl Callbacks for Note {
             })
             .around_create(|_| {
                 let started = Instant::now();
-                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+                Ok(Box::new(move |note| { if let Some(note) = note { audit_took(note.id, started); } Ok(()) }))
             })
             .after_commit_on(&[Op::Create], |note, _| publish(note.id));
     }

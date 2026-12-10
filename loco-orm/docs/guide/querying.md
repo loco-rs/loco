@@ -1941,7 +1941,7 @@ let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
 let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db);
+let mut count = Post::query().count_async(db)?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
@@ -2990,7 +2990,7 @@ zero), so round in Rust first when the stored number must match what was shown.
 ## 235. Joining back to the table you started from
 
 `Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
-the second read for you; so does `join`: it is read under an alias (`<table>_1`), so the statement
+the second read for you; so does `join`: it is read under an alias named as Rails names it (`<association>_<table>`: `managers_employees`), so the statement
 is valid and the join still narrows the rows.
 
 ```rust
@@ -2999,7 +2999,7 @@ is valid and the join still narrows the rows.
 # use loco_orm::Dialect;
 # fn main() -> Result<()> {
 let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
-# assert!(sql.contains(r#"INNER JOIN "employees" AS "employees_1""#), "{sql}");
+# assert!(sql.contains(r#"INNER JOIN "employees" AS "managers_employees""#), "{sql}");
 let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
 # assert!(back.contains(r#"AS "authors_1""#), "{back}");
 # Ok(())
