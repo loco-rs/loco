@@ -23,8 +23,7 @@ mod guard;
 mod routing;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
-    ExplainOptions, ExplainPayload,
-    ExplainRegistry, IGNORED_NAMES,
+    ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;
 mod log;
@@ -40,8 +39,8 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
-    TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
+    StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
@@ -594,7 +593,32 @@ pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clon
         .cloned()
 }
 
+/// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
+/// `async_enabled?` (the pool runs statements concurrently) and `current_transaction.joinable?`.
+pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
+    let (joinable, enabled) = match db.__tx_ref() {
+        Some(TxRef::Tx(t)) => (
+            t.is_joinable(),
+            t.core.pool.supports_concurrent_connections(),
+        ),
+        Some(TxRef::Savepoint(s)) => (
+            s.is_joinable(),
+            s.core.pool.supports_concurrent_connections(),
+        ),
+        None => return Ok(()),
+    };
+    if joinable && enabled {
+        return Err(Error::AsynchronousQueryInsideTransaction);
+    }
+    Ok(())
+}
+
 /// Something statements can be run on. Sealed.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not something statements can run on",
+    label = "not an executor",
+    note = "pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)"
+)]
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.
     fn dialect(&self) -> Dialect;
@@ -1947,12 +1971,53 @@ impl Db {
         self.__fetch(statement).await.map(|_| ())
     }
 
+    /// The pool's cached columns of `table`, if read (the schema cache; D1906).
+    pub(crate) fn cached_table_columns(
+        &self,
+        table: &str,
+    ) -> Option<Arc<Vec<instrument::CachedColumn>>> {
+        self.inner.hooks.cached_columns(table)
+    }
+
+    /// Keep `columns` as the pool's read of `table` (D1906).
+    pub(crate) fn store_table_columns(
+        &self,
+        table: &str,
+        columns: Arc<Vec<instrument::CachedColumn>>,
+    ) {
+        self.inner.hooks.store_columns(table, columns);
+    }
+
+    /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
+    /// [`Db::columns_hash`] reads it again.
+    pub fn reset_column_information(&self, table: &str) {
+        self.inner.hooks.forget_table(table);
+    }
+
     /// Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
     /// indexes a uniqueness validation looks at are read again on the next check. Call it
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
+    }
+
+    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
+    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
+    /// file and hand to [`Db::load_schema_cache`] at boot.
+    #[must_use]
+    pub fn dump_schema_cache(&self) -> String {
+        self.inner.hooks.dump_schema_cache()
+    }
+
+    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
+    /// tables in `text` are answered from it, so the first write to each sends no reflection
+    /// statement.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `text` is not a dump.
+    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
+        self.inner.hooks.load_schema_cache(text)
     }
 
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
@@ -2206,9 +2271,9 @@ impl Executor for Replica {
                 .await
         }
     }
-    fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         // Nothing that changes rows is sent through a replica.
-        async move { Err(Error::ReadOnly) }
+        async move { Err(Error::read_only(statement.sql.as_str())) }
     }
 }
 
@@ -2273,7 +2338,7 @@ impl Executor for RoleDb {
         async move {
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,
-                Role::Reading => Err(Error::ReadOnly),
+                Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
     }
@@ -2896,8 +2961,40 @@ impl TxCore {
         Ok(())
     }
 
-    fn defer(&self, deferred: Deferred) {
+    fn defer(&self, mut deferred: Deferred) {
+        // Rails `begin_transaction`: a transaction begun under a non-joinable one runs its own
+        // commit callbacks (`run_commit_callbacks = !current_transaction.joinable?`). A write
+        // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
+        // `save`, so its callbacks run as the write ends (D1838).
+        if !self.joinable && lock(&self.blocks).stack.is_empty() {
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+            return;
+        }
         lock(&self.deferred).push(deferred);
+    }
+
+    /// The outermost block of a `joinable(false)` transaction ends well: its writes' commit
+    /// callbacks run now, as for any transaction begun under a non-joinable one (Rails
+    /// `run_commit_callbacks`), instead of waiting for the outermost commit.
+    fn commit_since(&self, mark: usize) {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            queue.split_off(at)
+        };
+        for mut deferred in taken {
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+        }
     }
 
     /// Take back what was queued since `mark`: the rollback work runs, the commit work
@@ -3548,6 +3645,9 @@ impl Savepoint<'_> {
         // for the outermost commit.
         if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
             self.core.flush_later(self.later_mark).await?;
+        }
+        if self.depth == 1 && !self.core.joinable {
+            self.core.commit_since(self.mark);
         }
         Ok(())
     }

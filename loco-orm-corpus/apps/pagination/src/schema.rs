@@ -17,10 +17,13 @@ impl Change for CreateItems {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260301000001, "create_items", CreateItems))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260301000001, "create_items", CreateItems),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 #[model(table = "items")]

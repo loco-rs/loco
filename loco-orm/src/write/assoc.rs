@@ -519,10 +519,14 @@ async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
 /// Take `children` out of the association the way `dependent` says: `Delete` destroys each
 /// (hooks and dependents run), `DeleteAll` deletes the rows, anything else clears the
 /// foreign key (Rails' default for a `has_many`, `nullify`).
+/// `by_association` is Rails' `destroyed_by_association`: a `has_one` removal sets it
+/// (`has_one_association.rb` `remove_target!`), a has_many collection operation does not (only the
+/// owner's own `dependent: :destroy` does, `has_many_association.rb` `handle_dependency`).
 async fn remove_children<R, E>(
     hop: &Hop,
     children: &[R::Target],
     how: Option<Dependent>,
+    by_association: bool,
     db: &E,
 ) -> Result<()>
 where
@@ -533,7 +537,11 @@ where
     for child in children {
         match how {
             Some(Dependent::Delete) => {
-                crate::write::delete_record_by_association::<R::Target, E>(child, db).await?;
+                if by_association {
+                    crate::write::delete_record_by_association::<R::Target, E>(child, db).await?;
+                } else {
+                    crate::write::delete_record::<R::Target, E>(child, db).await?;
+                }
             }
             Some(Dependent::DeleteAll) => {
                 delete_row::<R::Target, E>(child, db).await?;
@@ -1044,7 +1052,7 @@ where
     for child in found {
         // A `before_destroy` that stops a `dependent: :destroy` leaver is Rails'
         // `RecordNotDestroyed`, which names the row.
-        match remove_children::<R, E>(&hop, std::slice::from_ref(child), how, db).await {
+        match remove_children::<R, E>(&hop, std::slice::from_ref(child), how, false, db).await {
             Err(Error::Aborted {
                 operation: Op::Delete,
                 ..
@@ -1142,14 +1150,54 @@ where
             E: Executor,
         {
             let created = insert_in::<R::Target, E>(values, db).await;
+            // Rails `save` answers false for a failed validation or a halted callback (the old
+            // target still goes), and raises for the database's own refusal: the error is the
+            // caller's, and on Postgres the aborted transaction would answer any further read
+            // with `TransactionAborted` instead (D1841).
+            if let Err(e) = &created
+                && !matches!(e, Error::Validation(_) | Error::Aborted { .. })
+            {
+                return created;
+            }
             let keep = created.as_ref().ok().map(Keyed::key);
             let old: Vec<R::Target> = members::<R, E>(key, None, db)
                 .await?
                 .into_iter()
                 .filter(|c| Some(c.key()) != keep)
                 .collect();
-            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
             created
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &key, values)
+    }
+
+    /// Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves
+    /// as `dependent` says, *then* the new row is inserted with this owner's key. Rails' `replace`
+    /// removes the old target before it saves the new one (`has_one_association.rb`
+    /// `replace`: `remove_target!` then `record.save`), so a unique index on the key does not
+    /// refuse the swap, which [`create`](Self::create) (save first) would. The old target goes
+    /// even when the new row fails to save.
+    pub async fn set_new<E, N>(&self, new: N, db: &E) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        let values = self.build(new).values;
+        async fn run<R, E>(
+            key: &R::Key,
+            values: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let old: Vec<R::Target> = members::<R, E>(key, None, db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
+            insert_in::<R::Target, E>(values, db).await
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, values)
@@ -1223,7 +1271,7 @@ where
                 .into_iter()
                 .filter(|c| c.key() != target.key())
                 .collect();
-            remove_children::<R, E>(&hop, &old, R::DEPENDENT, db).await?;
+            remove_children::<R, E>(&hop, &old, R::DEPENDENT, true, db).await?;
             write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db)
                 .await
                 .map(|stored| (stored, was_linked))
@@ -1262,7 +1310,7 @@ where
         {
             let hop = one_hop::<R>();
             let old: Vec<R::Target> = held.into_iter().cloned().collect();
-            remove_children::<R, E>(&hop, &old, R::DEPENDENT, db).await?;
+            remove_children::<R, E>(&hop, &old, R::DEPENDENT, true, db).await?;
             write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
         }
         let key = self.key();
@@ -1282,7 +1330,7 @@ where
             E: Executor,
         {
             let old = members::<R, E>(key, None, db).await?;
-            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
             Ok(!old.is_empty())
         }
         let key = self.key();
@@ -1310,6 +1358,7 @@ where
                 &one_hop::<R>(),
                 std::slice::from_ref(held),
                 R::DEPENDENT,
+                true,
                 db,
             )
             .await?;
@@ -2632,7 +2681,7 @@ where
                 return Ok(n);
             }
             let found = members::<R, E>(key, None, db).await?;
-            remove_children::<R, E>(&one_hop::<R>(), &found, Some(how), db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &found, Some(how), false, db).await?;
             move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found.len() as u64)
         }

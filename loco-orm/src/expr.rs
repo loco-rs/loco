@@ -181,6 +181,12 @@ impl<S> Not for Cond<S> {
 
 /// Something accepted where a condition over scope `S` is expected.
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a condition over `{S}`",
+    label = "not a condition",
+    note = "a condition is built from a column constant: `Post::title.eq(\"x\")`, `Post::views.gt(5)`, combined with `&`, `|` and `!` (Rails `where(\"title = 'x'\")` has no text form)",
+    note = "for SQL you must write by hand, `raw::condition(..)` is the explicit way"
+)]
 pub trait IntoCond<S, I> {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;
@@ -750,6 +756,7 @@ impl<X, T, S, U, N> Present<X, T> for Expr<S, U, N> {}
 impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
+impl<X, T, A: crate::types::AttributeType> Present<X, T> for crate::types::Attr<A> {}
 
 /// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
 /// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The
@@ -1081,6 +1088,51 @@ pub trait Compare: IntoExpr {
         })
     }
 
+    /// Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`,
+    /// and a `None` among them adds `OR self IS NULL`. Only `None`s is `self IS NULL`; an empty list
+    /// matches nothing. `!` of it is `NOT (self IN (..) OR self IS NULL)`, so NULL rows are out.
+    fn in_list_nullable<L, V>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator<Item = Option<V>>,
+        V: Value<Self, Self::Type>,
+    {
+        let expr = self.into_node();
+        let mut list: Vec<Node> = Vec::new();
+        let mut nil = false;
+        let mut any = false;
+        for v in values {
+            any = true;
+            match v {
+                Some(v) => list.push(Node::Bind(v.into_bind())),
+                None => nil = true,
+            }
+        }
+        let is_null = |e: Node| Node::IsNull(Box::new(e));
+        let node = match (list.is_empty(), nil) {
+            (true, false) => {
+                debug_assert!(!any);
+                Node::In {
+                    expr: Box::new(Node::Const(false)),
+                    list: Vec::new(),
+                    negated: false,
+                }
+            }
+            (true, true) => is_null(expr),
+            (false, false) => Node::In {
+                expr: Box::new(expr),
+                list,
+                negated: false,
+            },
+            (false, true) => Node::In {
+                expr: Box::new(expr.clone()),
+                list,
+                negated: false,
+            }
+            .or(is_null(expr)),
+        };
+        Cond::from_node(node)
+    }
+
     /// `self NOT IN (values)`. An empty list matches every row.
     fn not_in_list<L>(self, values: L) -> Cond<Self::Scope>
     where
@@ -1109,6 +1161,45 @@ pub trait Compare: IntoExpr {
             low: Box::new(Node::Bind(low.into_bind())),
             high: Box::new(Node::Bind(high.into_bind())),
         })
+    }
+
+    /// Rails `where(col: range)`: any Rust range, as Arel's `between` writes it (`RangeHandler`):
+    /// `a..=b` is `BETWEEN`, `a..b` is `>= a AND < b`, `a..` is `>= a`, `..=b` is `<= b`, `..b`
+    /// is `< b`, and `..` has no bounds (always true). NULL rows match none of them.
+    fn in_range<R, V>(self, range: R) -> Cond<Self::Scope>
+    where
+        R: std::ops::RangeBounds<V>,
+        V: Clone + Value<Self, Self::Type>,
+    {
+        use std::ops::Bound;
+        let expr = self.into_node();
+        let bind = |v: &V| Node::Bind(v.clone().into_bind());
+        let node = match (range.start_bound(), range.end_bound()) {
+            (Bound::Unbounded, Bound::Unbounded) => Node::Const(true),
+            (Bound::Included(lo), Bound::Included(hi)) => Node::Between {
+                expr: Box::new(expr),
+                low: Box::new(bind(lo)),
+                high: Box::new(bind(hi)),
+            },
+            (lo, hi) => {
+                let mut parts = Vec::new();
+                match lo {
+                    Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
+                    Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
+                    Bound::Unbounded => {}
+                }
+                match hi {
+                    Bound::Included(v) => parts.push(expr.binary(BinOp::Le, bind(v))),
+                    Bound::Excluded(v) => parts.push(expr.binary(BinOp::Lt, bind(v))),
+                    Bound::Unbounded => {}
+                }
+                parts
+                    .into_iter()
+                    .reduce(Node::and)
+                    .unwrap_or(Node::Const(true))
+            }
+        };
+        Cond::from_node(node)
     }
 
     /// `self IS NULL`.
@@ -2637,6 +2728,23 @@ pub fn round_mode<X: IntoExpr>(
 /// argument's.
 pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
     Expr::from_node(Node::Cast(Box::new(expr.into_node()), T::LOGICAL))
+}
+
+/// Read an expression through an attribute type, with no change to the SQL: Rails types a plucked
+/// column or a select alias by the attribute of the same name (`pluck("price * 2 AS price")` is read
+/// by `attribute :price, :cents`). `X` is what the column stores; the result is the attribute (D1909).
+pub fn typed_as<A: crate::types::AttributeType, X: IntoExpr<Type = A::Db>>(
+    expr: X,
+) -> Expr<X::Scope, crate::types::Attr<A>, X::Null> {
+    Expr::from_node(expr.into_node())
+}
+
+/// The stored value of an attribute column, for SQL that works on it (`price * 2`); the inverse of
+/// [`typed_as`].
+pub fn as_db<A: crate::types::AttributeType, X: IntoExpr<Type = crate::types::Attr<A>>>(
+    expr: X,
+) -> Expr<X::Scope, A::Db, X::Null> {
+    Expr::from_node(expr.into_node())
 }
 
 /// `length(expr)` in characters.

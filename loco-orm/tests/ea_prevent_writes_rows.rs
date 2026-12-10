@@ -48,7 +48,10 @@ async fn through_the_guard(db: &Db) {
     }
     for sql in WRITES {
         let out = raw::execute(sql).run(&guard).await;
-        assert!(matches!(out, Err(Error::ReadOnly)), "{sql:?}: {out:?}");
+        assert!(
+            matches!(out, Err(Error::ReadOnly { .. })),
+            "{sql:?}: {out:?}"
+        );
     }
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ea_pw_rows")
         .one(db)
@@ -133,7 +136,7 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
         "DELETE FROM ea_pw_rows",
     ] {
         let out = raw::execute(sql).run(&ro).await;
-        assert!(matches!(out, Err(Error::ReadOnly)), "{sql}: {out:?}");
+        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     drop(ro);
     let _ = std::fs::remove_dir_all(&dir);

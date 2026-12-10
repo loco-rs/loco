@@ -2,8 +2,8 @@
 
 use std::str::FromStr;
 
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use chrono::Timelike as _;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::Row as _;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
@@ -520,8 +520,11 @@ pub(super) const fn get_array_dims(
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),
-        // The bare time loco-orm used to write, and Rails' `2000-01-01 12:34:56.789000`.
-        Some(value) => Time::parse_from_str(value.get(11..).filter(|_| value.len() > 10 && value.as_bytes()[10] == b' ').unwrap_or(&value), "%H:%M:%S%.f")
+        // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
+        Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
+            .or_else(|_| {
+                NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
+            })
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
     }
@@ -550,7 +553,9 @@ pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
 fn truncate_16_digits(f: f64) -> Option<String> {
     let text = format!("{f:e}");
     let (mantissa, exp) = text.split_once('e')?;
-    let (sign, digits) = mantissa.strip_prefix('-').map_or(("", mantissa), |m| ("-", m));
+    let (sign, digits) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |m| ("-", m));
     let mut kept = 0;
     let mut out = String::new();
     for c in digits.chars() {

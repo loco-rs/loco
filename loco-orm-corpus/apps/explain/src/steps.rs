@@ -53,9 +53,19 @@ fn json_nodes(node: &Value, out: &mut Vec<String>) {
 fn dropped(line: &str) -> bool {
     let t = line.trim();
     t.is_empty()
-        || ["Planning Time", "Execution Time", "Planning:", "Buffers:", "Sort Method", "Heap Fetches", "JIT", "Storage", "Settings:"]
-            .iter()
-            .any(|p| t.starts_with(p))
+        || [
+            "Planning Time",
+            "Execution Time",
+            "Planning:",
+            "Buffers:",
+            "Sort Method",
+            "Heap Fetches",
+            "JIT",
+            "Storage",
+            "Settings:",
+        ]
+        .iter()
+        .any(|p| t.starts_with(p))
 }
 
 fn norm_plan(dialect: Dialect, lines: &[String]) -> Vec<String> {
@@ -76,8 +86,15 @@ fn norm_plan(dialect: Dialect, lines: &[String]) -> Vec<String> {
     while lines.last().is_some_and(String::is_empty) {
         lines = &lines[..lines.len() - 1];
     }
-    let body: &[String] = if lines.len() >= 3 { &lines[2..lines.len() - 1] } else { &[] };
-    let text: Vec<String> = body.iter().map(|l| l.strip_prefix(' ').unwrap_or(l).to_owned()).collect();
+    let body: &[String] = if lines.len() >= 3 {
+        &lines[2..lines.len() - 1]
+    } else {
+        &[]
+    };
+    let text: Vec<String> = body
+        .iter()
+        .map(|l| l.strip_prefix(' ').unwrap_or(l).to_owned())
+        .collect();
     if text.first().is_some_and(|l| l.starts_with('[')) {
         let mut nodes = Vec::new();
         if let Ok(doc) = serde_json::from_str::<Value>(&text.join("\n")) {
@@ -89,7 +106,8 @@ fn norm_plan(dialect: Dialect, lines: &[String]) -> Vec<String> {
         .filter(|l| !dropped(l))
         .map(|l| {
             let cut = l.find("(cost=").map_or(l.as_str(), |i| l[..i].trim_end());
-            cut.strip_suffix(" (never executed)").map_or_else(|| cut.to_owned(), str::to_owned)
+            cut.strip_suffix(" (never executed)")
+                .map_or_else(|| cut.to_owned(), str::to_owned)
         })
         .collect()
 }
@@ -116,7 +134,9 @@ fn norm_header(line: &str) -> Value {
     };
     let sql = match sql.strip_prefix("SELECT ") {
         Some(after) => {
-            let (distinct, after) = after.strip_prefix("DISTINCT ").map_or(("", after), |a| ("DISTINCT ", a));
+            let (distinct, after) = after
+                .strip_prefix("DISTINCT ")
+                .map_or(("", after), |a| ("DISTINCT ", a));
             match after.find(" FROM ") {
                 Some(i) => format!("SELECT {distinct}* FROM {}", &after[i + 6..]),
                 None => sql.to_owned(),
@@ -154,12 +174,20 @@ async fn run_explained(db: &Db, options: &ExplainOptions, run: impl AsyncFnOnce(
     registry.set_collect(true);
     run().await;
     registry.set_collect(false);
-    let text = explain_collected_with(&registry, db, options).await.unwrap();
+    let text = explain_collected_with(&registry, db, options)
+        .await
+        .unwrap();
     shape(db.dialect(), &text)
 }
 
 async fn x01(db: &Db) -> Value {
-    shape(db.dialect(), &Author::filter(Author::id.eq(Id::new(1))).explain(db).await.unwrap())
+    shape(
+        db.dialect(),
+        &Author::filter(Author::id.eq(Id::new(1)))
+            .explain(db)
+            .await
+            .unwrap(),
+    )
 }
 
 async fn x02(db: &Db) -> Value {
@@ -173,21 +201,34 @@ async fn x02(db: &Db) -> Value {
 
 async fn x03(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
-        Author::filter(Author::id.eq(Id::new(1))).with(Author::posts).all(db).await.unwrap();
+        Author::filter(Author::id.eq(Id::new(1)))
+            .with(Author::posts)
+            .all(db)
+            .await
+            .unwrap();
     })
     .await
 }
 
 async fn x04(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
-        Author::query().with(Author::posts).order_by(Author::id).all(db).await.unwrap();
+        Author::query()
+            .with(Author::posts)
+            .order_by(Author::id)
+            .all(db)
+            .await
+            .unwrap();
     })
     .await
 }
 
 async fn x05(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
-        Author::filter(Author::id.eq(Id::new(1))).eager_load(Author::posts).all(db).await.unwrap();
+        Author::filter(Author::id.eq(Id::new(1)))
+            .eager_load(Author::posts)
+            .all(db)
+            .await
+            .unwrap();
     })
     .await
 }
@@ -207,7 +248,12 @@ async fn x06(db: &Db) -> Value {
 
 async fn x07(db: &Db) -> Value {
     let rel = || Post::filter(Post::author_id.eq(Id::new(1))).order_by(Post::id);
-    let go = async |options: ExplainOptions| shape(db.dialect(), &rel().explain_with(db, &options).await.unwrap());
+    let go = async |options: ExplainOptions| {
+        shape(
+            db.dialect(),
+            &rel().explain_with(db, &options).await.unwrap(),
+        )
+    };
     json!({
         "analyze": go(ExplainOptions::new().analyze()).await,
         "verbose": go(ExplainOptions::new().verbose()).await,
@@ -220,7 +266,11 @@ async fn x07(db: &Db) -> Value {
 
 async fn x08(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new().analyze(), async || {
-        Author::filter(Author::id.eq(Id::new(1))).with(Author::posts).all(db).await.unwrap();
+        Author::filter(Author::id.eq(Id::new(1)))
+            .with(Author::posts)
+            .all(db)
+            .await
+            .unwrap();
     })
     .await
 }

@@ -32,10 +32,24 @@ async fn sqlite_reads_the_text_rails_writes() {
     assert_eq!(rows[0].at, Some(midnight));
     assert_eq!(
         rows[0].stamp,
-        Some(NaiveDate::from_ymd_opt(2026, 3, 2).unwrap().and_hms_opt(0, 0, 0).unwrap())
+        Some(
+            NaiveDate::from_ymd_opt(2026, 3, 2)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap()
+        )
     );
-    assert_eq!(rows[0].clock, NaiveTime::from_hms_micro_opt(12, 34, 56, 789_000));
-    assert_eq!(rows[1].at, Some(Utc.with_ymd_and_hms(2026, 3, 2, 10, 0, 0).unwrap()));
+    assert_eq!(
+        rows[0].clock,
+        NaiveTime::from_hms_micro_opt(12, 34, 56, 789_000)
+    );
+    assert_eq!(
+        rows[1].at,
+        Some(Utc.with_ymd_and_hms(2026, 3, 2, 10, 0, 0).unwrap())
+    );
     assert_eq!(rows[1].clock, NaiveTime::from_hms_opt(0, 0, 0));
-    assert_eq!(rows[2].clock, NaiveTime::from_hms_micro_opt(23, 59, 59, 999_999));
+    assert_eq!(
+        rows[2].clock,
+        NaiveTime::from_hms_micro_opt(23, 59, 59, 999_999)
+    );
 }

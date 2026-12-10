@@ -1114,7 +1114,7 @@ is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
-`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
 the call (Rails' null executor). The executor is an argument, so there is no ambient connection
@@ -2339,14 +2339,14 @@ advisory lock or open transaction leaks to the next user of a connection.
 | Setting | PostgreSQL | SQLite | Error |
 |---|---|---|---|
 | `statement_timeout` | `statement_timeout` (server) | none on the server side | `StatementTimeout` |
-| `lock_timeout` | `lock_timeout` | `busy_timeout` | `LockTimeout` |
+| `lock_timeout` | `lock_timeout` | `busy_timeout` (a wait that runs out is `StatementTimeout`, D1838) | `LockTimeout` (PostgreSQL) |
 | client deadline | every statement: `statement_timeout` + 1 s | every statement: `statement_timeout` | `StatementTimeout { by: Client }` |
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
 PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`, D216); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
-SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
+SQLite `SQLITE_BUSY` (and its subcodes) is `StatementTimeout { by: Server }`, as Rails maps `SQLite3::BusyException` (`sqlite3_adapter.rb:739-740`; D1838, was `LockTimeout` under D22); `SQLITE_LOCKED` stays `LockTimeout` (Rails has no mapping). `StatementTimeout` is not retryable: a caller that retries a busy SQLite write says so.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
 is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
 statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
@@ -2573,8 +2573,8 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
 | `Deadlock` | 40P01 | — | yes |
 | `SerializationFailure` | 40001 | — | yes |
-| `LockTimeout` | 55P03 | 5 (BUSY), 6 (LOCKED), 261, 517 | yes |
-| `StatementTimeout` | 57014 | client deadline; 9 (INTERRUPT) | no |
+| `LockTimeout` | 55P03 | 6 (LOCKED), 262, 518 | yes |
+| `StatementTimeout` | 57014 | 5 (BUSY), 261, 517, 773 (D1838, Rails `sqlite3_adapter.rb:739`); client deadline; 9 (INTERRUPT) | no |
 | `TransactionAborted` | 25P02 | — | no (roll back, then the cause decides) |
 | `ReadOnly` | 25006 | 8 (READONLY) | no |
 | `ConnectionLost` | 08xxx, 57P01–03, I/O errors | I/O errors on the file | `BeforeSend`, `InTransaction`: yes; `AutocommitWrite`, `Commit`: no |
@@ -3083,6 +3083,7 @@ One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_ta
 | `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
 | `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
 | `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
+| `ActiveRecord::SchemaMigration` (`create_table`, `create_version("foo")`, `delete_version`, `versions`; D1832) | `SchemaMigration` (text versions, executor-taking value like `InternalMetadata`) |
 
 The inverse of a conditional call does only what the call did (a skipped `add_column_if_not_exists` is
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
@@ -3157,7 +3158,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
 | `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
@@ -3330,7 +3331,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 23 | columns nullable by default in migrations | NOT NULL by default | matches `T` vs `Option<T>` |
 | 24 | `schema.rb` | none | one source of truth per concern: struct for code, migrations for history |
 | 25 | migrations refer to symbols, run imperatively | recorded operations | reversible by construction, plannable without a database |
-| 26 | SQLite busy reported as a statement timeout | `LockTimeout` | classified by cause (D22) |
+| 26 | (removed, D1838) | SQLite busy is `StatementTimeout`, as Rails | none |
 | 27 | STI discriminator is any class name | a closed `#[db_enum]` of kinds, `sti(column = .., kinds = [..])` per model, `#[sti_enum]` for the family | exhaustive `match`; an unknown discriminator is `Error::Decode` (D126, D131) |
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
@@ -3632,5 +3633,16 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
 - D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
 - D1921 (XB): `sum`/`minimum`/`maximum`/`average` over a relation with `limit(0)` or an offset above 0 find no row (Rails keeps both on the statement, where they bound the one aggregate row); a limit above 0 still aggregates every row; guide §515.
+
+Association corpus findings (XI, D1841, guide §503): `exists` / `missing` / `any` over a relation whose target is the owner's own table read the target under `<table>_1` (Rails `where.missing(:apprentices)`); `HasOneOf::set_new(new, db)` is `owner.badge = Badge.new(..)` (old target leaves as `dependent` says, then the insert); a has_many collection `destroy` / `destroy_all` / `replace_with` is not `destroyed_by_association`; `Query::find_each` / `find_in_batches` hand over the loaded value of the query's `with` / `eager_load`; `#[has_many(.., strict_loading)]` refuses the lazy `related(..)` of that relation and marks no row.
+
+Callback order and reads (XI, D1925): `dependent: :destroy` children are destroyed before the owner's own `before_destroy` callbacks (`Chain::destroy_hooks_before_dependents()` restores hooks-first); `Draft::current(col)` is the value after the write (set, else stored); `Query::first_or_initialize_with(|| shape, db)` builds the shape only when no row matched.
+- XH D1857: `Spec::method` puts a computed key on an included level; `Json<T>` is `serde::Serialize`/`Deserialize` (the document itself); `serializable::{timestamp, timestamp_opt, decimal, decimal_opt}` write a time/decimal as Rails `as_json` does; `Serializable` omits an included relation that is nil (activemodel serialization.rb:194).
+- XH D1889: the SQL log shows binds as Rails' `type_casted_binds` (quoted dates/times, decimal `1.5`, bool `1`/`0` on SQLite, array `{a,"b c"}`); `StatementEvent::type_casted_binds()`; `Model::find` keeps its statement label.
+- XH D1898: `Error::ReadOnly { sql }` reads `Write query attempted while in readonly mode: <sql>`; `Error::StrictLoading` has Rails' message (names the target model); `Readonly<T>` has `related`/`related_unscoped` (reads are allowed on a readonly row).
+- XH D1903: `#[has_many(.., as = field)]` on an STI subtype (`within = [Base, ..]`) reads the polymorphic reference by the base class name (`load::morph_hop_base`), as Rails' `polymorphic_name`.
+- XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
+- XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
+- XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
 - D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.

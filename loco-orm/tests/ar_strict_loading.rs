@@ -48,6 +48,7 @@ fn violation(error: &Error, model: &str, association: &str) {
         Error::StrictLoading {
             model: m,
             association: a,
+            ..
         } => {
             assert_eq!((*m, *a), (model, association));
         }

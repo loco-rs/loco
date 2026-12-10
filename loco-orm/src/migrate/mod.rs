@@ -31,6 +31,8 @@ mod recorder;
 pub mod reflect;
 mod runner;
 mod schema;
+mod schema_cache;
+mod schema_migration;
 mod tasks;
 
 use std::sync::Arc;
@@ -62,6 +64,7 @@ pub use schema::{
     IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
     UniqueBuilder,
 };
+pub use schema_migration::SchemaMigration;
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
     SchemaFormat, TaskMessage,

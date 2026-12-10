@@ -117,7 +117,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     .await?;
     // YAML arrays land as the column's array; DEFAULTS and $LABEL are merged; labels stay in order.
     let fx = thing(
-        "DEFAULTS:\n  name: $LABEL!\n  tags: [x, y]\nfirst: {}\nsecond:\n  name: custom\n  tags: [z]\n1:\n  tags: []\n",
+        "DEFAULTS: &DEFAULTS\n  name: $LABEL!\n  tags: [x, y]\nfirst:\n  <<: *DEFAULTS\nsecond:\n  <<: *DEFAULTS\n  name: custom\n  tags: [z]\n1:\n  <<: *DEFAULTS\n  tags: []\n",
     )?;
     let tx = db.begin().await?;
     assert_eq!(fx.load(&tx).await?, 3);

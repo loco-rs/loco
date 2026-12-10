@@ -9,7 +9,8 @@ DIALECT = ar_connect(path)
 
 ActiveRecord::Encryption.configure(
   primary_key: "secrets-primary", deterministic_key: "secrets-det",
-  key_derivation_salt: "secrets-salt", support_unencrypted_data: true, extend_queries: true
+  key_derivation_salt: "secrets-salt", support_unencrypted_data: true, extend_queries: true,
+  hash_digest_class: OpenSSL::Digest::SHA256 # load_defaults 7.1+, what Loco derives with
 )
 # `extend_queries` is wired by Rails' railtie; outside Rails the app installs it.
 ActiveRecord::Encryption::ExtendedDeterministicQueries.install_support

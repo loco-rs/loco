@@ -97,11 +97,10 @@ async fn synchronous_override_in_memory_and_file() {
 #[tokio::test]
 async fn journal_mode_in_memory_stays_memory_and_a_file_takes_the_override() {
     // An in-memory database is always in `memory` journal mode, whatever is asked.
-    let mem = Db::connect_with(
-        ConnectOptions::new("sqlite::memory:").journal_mode(JournalMode::Delete),
-    )
-    .await
-    .unwrap();
+    let mem =
+        Db::connect_with(ConnectOptions::new("sqlite::memory:").journal_mode(JournalMode::Delete))
+            .await
+            .unwrap();
     assert_eq!(value(&mem, "journal_mode").await, "memory");
     let mem =
         Db::connect_with(ConnectOptions::new("sqlite::memory:").pragma("journal_mode", "delete"))
@@ -165,7 +164,12 @@ async fn numeric_pragmas_take_a_number_or_its_text_in_memory_and_file() {
         }
     }
     // A malformed value is refused when the connection opens, in memory and on a file.
-    for name in ["journal_size_limit", "mmap_size", "cache_size", "synchronous"] {
+    for name in [
+        "journal_size_limit",
+        "mmap_size",
+        "cache_size",
+        "synchronous",
+    ] {
         let r = both("malformed", |o| o.pragma(name, "1; DROP TABLE x")).await;
         assert!(matches!(r, Err(Error::Configuration(_))), "{name}: {r:?}");
     }

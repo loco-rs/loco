@@ -272,7 +272,10 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     raw::execute("INSERT INTO d191_books (title, last_read, \"before\") VALUES ('opt', 0, 9)")
         .run(db)
         .await?;
-    let opt = Book::filter(Book::title.eq("opt")).first(db).await?.unwrap();
+    let opt = Book::filter(Book::title.eq("opt"))
+        .first(db)
+        .await?
+        .unwrap();
     assert_eq!((opt.last_read, opt.before), (LastRead::Unread, None));
     let before: Vec<Option<LastRead>> = Book::filter(Book::title.eq("opt"))
         .select(Book::before)

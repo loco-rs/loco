@@ -319,7 +319,8 @@ async fn racer_reserve(
                 if (l == "busy"
                     || l == "deadlock"
                     || l == "serialization_failure"
-                    || l == "lock_timeout")
+                    || l == "lock_timeout"
+                    || l == "statement_timeout")
                     && tries < 8 =>
             {
                 tries += 1

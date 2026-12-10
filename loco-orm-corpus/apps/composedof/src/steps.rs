@@ -24,14 +24,21 @@ steps! {
 }
 
 fn money(m: Option<Money>) -> Value {
-    m.map_or(Value::Null, |m| json!({"cents": m.cents, "currency": m.currency}))
+    m.map_or(
+        Value::Null,
+        |m| json!({"cents": m.cents, "currency": m.currency}),
+    )
 }
 fn addr(a: Option<Address>) -> Value {
     a.map_or(Value::Null, |a| json!({"street": a.street, "city": a.city}))
 }
 
 async fn by_name(db: &Db, name: &str) -> Customer {
-    Customer::filter(Customer::name.eq(name)).first(db).await.unwrap().unwrap()
+    Customer::filter(Customer::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 async fn reread(db: &Db, c: &Customer) -> Customer {
     Customer::find(Id::new(*c.id.get()), db).await.unwrap()
@@ -49,12 +56,22 @@ async fn raw(db: &Db, id: i64) -> Vec<Value> {
 }
 
 async fn names(db: &Db, cond: Cond<Customer>) -> Value {
-    json!(Customer::filter(cond).order_by(Customer::id).select(Customer::name).all(db).await.unwrap())
+    json!(Customer::filter(cond)
+        .order_by(Customer::id)
+        .select(Customer::name)
+        .all(db)
+        .await
+        .unwrap())
 }
 
 /// V01 reading.
 async fn v01(db: &Db) -> Value {
-    let rows = Customer::query().order_by(Customer::id).limit(4).all(db).await.unwrap();
+    let rows = Customer::query()
+        .order_by(Customer::id)
+        .limit(4)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
         .map(|c| json!({"id": c.id.get(), "balance": money(Money::compose(c)), "address": addr(Address::compose(c))}))
@@ -72,15 +89,33 @@ async fn v02(db: &Db) -> Value {
 /// V03 assigning a value object.
 async fn v03(db: &Db) -> Value {
     let c = by_name(db, "bob").await;
-    let change = c.change().compose(&Money { cents: 900, currency: "GBP".into() }).compose(&Address {
-        street: Some("elm".into()),
-        city: Some("rome".into()),
-    });
+    let change = c
+        .change()
+        .compose(&Money {
+            cents: 900,
+            currency: "GBP".into(),
+        })
+        .compose(&Address {
+            street: Some("elm".into()),
+            city: Some("rome".into()),
+        });
     let mut changed: Vec<&str> = [
-        ("address_city", change.will_save_change_to(Customer::address_city)),
-        ("address_street", change.will_save_change_to(Customer::address_street)),
-        ("balance_cents", change.will_save_change_to(Customer::balance_cents)),
-        ("balance_currency", change.will_save_change_to(Customer::balance_currency)),
+        (
+            "address_city",
+            change.will_save_change_to(Customer::address_city),
+        ),
+        (
+            "address_street",
+            change.will_save_change_to(Customer::address_street),
+        ),
+        (
+            "balance_cents",
+            change.will_save_change_to(Customer::balance_cents),
+        ),
+        (
+            "balance_currency",
+            change.will_save_change_to(Customer::balance_currency),
+        ),
         ("location", change.will_save_change_to(Customer::location)),
         ("name", change.will_save_change_to(Customer::name)),
     ]
@@ -121,10 +156,22 @@ async fn v05(db: &Db) -> Value {
 
 /// V06 `where` with a value object, a list of them and nil.
 async fn v06(db: &Db) -> Value {
-    let a = Address { street: Some("main".into()), city: Some("paris".into()) };
-    let b = Address { street: Some("elm".into()), city: Some("rome".into()) };
-    let usd = Money { cents: 1250, currency: "USD".into() };
-    let gbp = Money { cents: 900, currency: "GBP".into() };
+    let a = Address {
+        street: Some("main".into()),
+        city: Some("paris".into()),
+    };
+    let b = Address {
+        street: Some("elm".into()),
+        city: Some("rome".into()),
+    };
+    let usd = Money {
+        cents: 1250,
+        currency: "USD".into(),
+    };
+    let gbp = Money {
+        cents: 900,
+        currency: "GBP".into(),
+    };
     json!({
         "balance": names(db, usd.matches()).await,
         "balances": names(db, Cond::any_of([&usd, &gbp].map(Composed::matches))).await,
@@ -148,17 +195,28 @@ async fn v07(db: &Db) -> Value {
 
 /// V08 several rows at once.
 async fn v08(db: &Db) -> Value {
-    let yen = Money { cents: 1, currency: "JPY".into() };
+    let yen = Money {
+        cents: 1,
+        currency: "JPY".into(),
+    };
     Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from)))
         .change()
         .compose(&yen)
         .update_all(db)
         .await
         .unwrap();
-    let rows = Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from))).order_by(Customer::id).all(db).await.unwrap();
+    let rows = Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from)))
+        .order_by(Customer::id)
+        .all(db)
+        .await
+        .unwrap();
     let mut out = Vec::new();
     for c in rows {
-        out.push(json!([c.name, money(Money::compose(&c)), raw(db, *c.id.get()).await[0..2]]));
+        out.push(json!([
+            c.name,
+            money(Money::compose(&c)),
+            raw(db, *c.id.get()).await[0..2]
+        ]));
     }
     json!(out)
 }
@@ -166,14 +224,23 @@ async fn v08(db: &Db) -> Value {
 /// V09 the attribute API: `Attr<GpsType>` casts a struct to a text column.
 async fn v09(db: &Db) -> Value {
     let ann = by_name(db, "ann").await;
-    let ann = ann.change().location(Attr::<GpsType>(Gps { lat: 1.5, lon: 2.5 })).update(db).await.unwrap();
+    let ann = ann
+        .change()
+        .location(Attr::<GpsType>(Gps { lat: 1.5, lon: 2.5 }))
+        .update(db)
+        .await
+        .unwrap();
     let cat = by_name(db, "cat").await;
     let cast = Attr::<GpsType>::cast("3,4").unwrap().unwrap();
     let change = cat.change().location(cast);
     let changed = change.is_changed();
     let cat = change.update(db).await.unwrap();
     let again = reread(db, &cat).await;
-    let same = again.clone().change().location(Attr::<GpsType>(Gps { lat: 3.0, lon: 4.0 })).is_changed();
+    let same = again
+        .clone()
+        .change()
+        .location(Attr::<GpsType>(Gps { lat: 3.0, lon: 4.0 }))
+        .is_changed();
     let gps = |c: &Customer| c.location.as_ref().map(|l| json!([l.0.lat, l.0.lon]));
     json!({"ann": gps(&reread(db, &ann).await), "raw_ann": raw(db, *ann.id.get()).await[4],
            "cat": gps(&again), "changed": changed, "raw_cat": raw(db, *cat.id.get()).await[4],

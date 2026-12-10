@@ -56,6 +56,7 @@ pub mod pg {
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
+pub mod cast;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -144,8 +145,8 @@ pub use model::{
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
-    aggregate_of, explain_collected, explain_collected_with, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert,
-    ConvertNil, Part, Writes,
+    aggregate_of, explain_collected, explain_collected_with, AggregateInfo, Composed, ComposedNil,
+    ComposedWrite, Convert, ConvertNil, Part, Writes,
 };
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
@@ -206,6 +207,7 @@ pub mod prelude {
     pub use crate::integration::{CacheKey as _, ToParam as _};
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
+    pub use crate::model::hints::{QueryMethods as _, RailsMethods as _};
     pub use crate::model::{
         ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _,
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
@@ -229,12 +231,12 @@ pub mod prelude {
 pub mod sql {
     pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
-        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
-        coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
-        cube, date, date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined,
-        json_text, lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round,
-        row_number, rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound,
-        Frame, GroupingElement, Window,
+        abs, add_days, aliased, as_db, avg, avg_decimal, avg_distinct, avg_interval, case, case_of,
+        cast, coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct,
+        count_of, cube, date, date_trunc, days_between, dense_rank, extract, greatest,
+        grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max, min, null,
+        rank, rollup, round, row_number, rtrim, seconds_between, sum, sum_distinct, together, trim,
+        typed_as, upper, val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -262,16 +264,16 @@ pub mod __private {
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
-        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
-        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
-        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
-        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant,
-        MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse,
-        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
-        SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With,
-        WithCount,
+        load_by_keys, load_by_keys_scoped, morph_hop, morph_hop_base, morph_id_column,
+        morph_source_hop, morph_type_column, owner_only_last, same_str, scope_last, scope_link,
+        through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName,
+        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
+        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
+        Load, LoadSet, LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget,
+        MorphVariant, MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne,
+        PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo,
+        SameSet, Seeded, SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed,
+        ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -282,6 +284,7 @@ pub mod __private {
     };
     pub use crate::model::{secure_token, SecureToken};
     pub use crate::password::SecurePassword;
+    pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
     pub use crate::query::SameRows;
@@ -291,9 +294,9 @@ pub mod __private {
     pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_nullable_strict, unknown_enum_is_null, decode_required, named_nullable, named_required, ArrayItem,
-        Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumLabels, LogicalType, NotNull,
-        Nullability, Nullable, SqlType,
+        decode_key_at, decode_nullable, decode_nullable_strict, decode_required, named_nullable,
+        named_required, unknown_enum_is_null, ArrayItem, Bind, CompositeKey, DbEnum, DbFloatEnum,
+        DbIntEnum, Element, EnumLabels, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
@@ -309,11 +312,11 @@ pub mod __private {
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
         retarget_unkeyed_row, run_dependent, run_dependent_habtm, run_dependent_through,
-        touch_children, touch_parent, touch_parent_on, unique_taken, valid_record_in, validate_new,
-        validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
-        Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
-        HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,
-        NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
+        touch_children, touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in,
+        validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph,
+        BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
+        HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia,
+        NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
         ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
@@ -342,3 +345,24 @@ pub mod guide_fixtures {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/encryption.md")]
 pub mod guide_encryption {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/associations-loading.md")]
+pub mod guide_associations_loading {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/writes.md")]
+pub mod guide_writes {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/callbacks-and-validations.md")]
+pub mod guide_callbacks_and_validations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/models-and-types.md")]
+pub mod guide_models_and_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/pg-types.md")]
+pub mod guide_pg_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/connections-and-schema.md")]
+pub mod guide_connections_and_schema {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/differential-tests.md")]
+pub mod guide_differential_tests {}

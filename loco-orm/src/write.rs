@@ -654,6 +654,23 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 /// neither the column nor a scope column is not checked (unless the value is `NULL`), and
 /// the record is left out.
 #[doc(hidden)]
+pub fn unique_value<M: Model>(
+    draft: &Draft<'_, M>,
+    column: &'static str,
+) -> Option<serde_json::Value> {
+    Some(match draft.__effective(column)? {
+        Bind::Text(t) => serde_json::Value::String(t),
+        Bind::I16(n) => n.into(),
+        Bind::I32(n) => n.into(),
+        Bind::I64(n) => n.into(),
+        Bind::Bool(b) => b.into(),
+        Bind::Null(_) => serde_json::Value::Null,
+        other => serde_json::Value::String(format!("{other:?}")),
+    })
+}
+
+/// [`unique_taken`], the failing check of `#[validate(unique)]`.
+#[doc(hidden)]
 pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
@@ -816,8 +833,22 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
+    let mut first: Option<std::collections::BTreeSet<&'static str>> = None;
     for row in rows {
         let (skip, contexts) = take_marks(row);
+        // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
+        // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
+        let keys: std::collections::BTreeSet<&'static str> =
+            row.iter().map(|(name, _)| *name).collect();
+        match &first {
+            None => first = Some(keys),
+            Some(expected) if *expected != keys => {
+                return Err(Error::Configuration(
+                    "All objects being inserted must have the same keys".to_owned(),
+                ));
+            }
+            Some(_) => {}
+        }
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
@@ -892,16 +923,17 @@ where
     };
     // Rails' SQLite adapter does not read a generated column back after an insert (its value is
     // nil until the record is reloaded); PostgreSQL returns it.
-    let record = if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
-        let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
-            .iter()
-            .filter(|c| c.generated)
-            .map(|c| (c.name, Bind::Null(c.logical)))
-            .collect();
-        record.__with_binds(&nulls)
-    } else {
-        record
-    };
+    let record =
+        if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+            let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .filter(|c| c.generated)
+                .map(|c| (c.name, Bind::Null(c.logical)))
+                .collect();
+            record.__with_binds(&nulls)
+        } else {
+            record
+        };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -2379,7 +2411,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )
@@ -2756,6 +2790,16 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
     {
         return x == y;
+    }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS
+        .iter()
+        .find(|c| c.name == name)
+        .and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
     }
     same_bind(a, b)
 }
@@ -3199,6 +3243,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::HOOKED {
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
+    }
+    // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
+    // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
+    // the dependents already gone (a halt then takes them back with the savepoint). A chain
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    if M::HOOKED && hooks_first {
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record, by_association)?;
         }
@@ -3218,6 +3269,11 @@ async fn delete_body<M: Keyed, E: Executor>(
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
+    }
+    if M::HOOKED && !hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record, by_association)?;
+        }
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

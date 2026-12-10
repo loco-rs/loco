@@ -4,7 +4,7 @@
 use loco_orm::load::RelationInfo;
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::ar::dt::DtShComment;
-use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 fn not_deprecated(line: &str, info: RelationInfo) {
@@ -163,7 +163,8 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
         .await
         .unwrap();
     let (_, sql) = capture(hotel.related(Hotel::recipes).all(&tx)).await;
-    check_sql_tail("L431", &sql);
+    // Rails compares two `capture_sql` lists; the recorded list is the SQL of the loaded `recipes`.
+    check_relation_sql("L431", &sql);
 }
 
 #[tokio::test]
