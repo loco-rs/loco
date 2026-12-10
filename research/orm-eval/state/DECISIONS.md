@@ -2025,3 +2025,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D1650 | SR | PreventWrites::allowing_writes (nested while_preventing_writes(false)); prevent-writes/pool-config API audit; statuses unchanged per D960 | decisions/D1650.md |
+| D1651 | SR | ConnectOptions::{preconnect, max_age_jitter} + PoolSettings preconnect; per-pool jitter | decisions/D1651.md |

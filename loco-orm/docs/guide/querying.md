@@ -8042,3 +8042,22 @@ Note::new().body("b").create(guard.allowing_writes()).await?; // lands
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
 everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
+
+## 481. Pool preconnect and max_age jitter (SR, D1651)
+
+`preconnect` opens `min_connections` while connecting, so the first requests find ready connections
+(Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
+started together do not retire all their connections at once.
+
+```rust
+let settings = PoolSettings::from_pairs(&[
+    ("min_connections", Some("3")),
+    ("preconnect", Some("true")),
+])?;
+let db = Db::connect_with(
+    settings.apply(ConnectOptions::new(url)).max_age_jitter(0.1),
+).await?;
+assert!(db.pool_status().size >= 3);
+```
+
+The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.

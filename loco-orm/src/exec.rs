@@ -117,6 +117,26 @@ impl From<bool> for SessionValue {
     }
 }
 
+/// `age` shortened by a random share of up to `fraction` of itself.
+fn jittered(age: Duration, fraction: f64) -> Duration {
+    let fraction = if fraction.is_finite() {
+        fraction.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if fraction == 0.0 {
+        return age;
+    }
+    let bits = u64::from_le_bytes(
+        uuid::Uuid::new_v4().as_bytes()[..8]
+            .try_into()
+            .unwrap_or([0; 8]),
+    );
+    #[allow(clippy::cast_precision_loss)]
+    let unit = (bits >> 11) as f64 / (1u64 << 53) as f64;
+    age.mul_f64(1.0 - fraction * unit)
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -131,6 +151,8 @@ pub struct ConnectOptions {
     default_isolation: Option<Isolation>,
     test_before_acquire: bool,
     keepalive_interval: Option<Duration>,
+    preconnect: bool,
+    max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
@@ -164,6 +186,8 @@ impl ConnectOptions {
             default_isolation: None,
             test_before_acquire: false,
             keepalive_interval: None,
+            preconnect: false,
+            max_age_jitter: 0.0,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -304,6 +328,23 @@ impl ConnectOptions {
     #[must_use]
     pub const fn keepalive_interval(mut self, every: Option<Duration>) -> Self {
         self.keepalive_interval = every;
+        self
+    }
+
+    /// Open `min_connections` while connecting, so the first checkouts find them ready
+    /// (Rails `preconnect: true`). Default off: the pool opens connections on demand.
+    #[must_use]
+    pub const fn preconnect(mut self, on: bool) -> Self {
+        self.preconnect = on;
+        self
+    }
+
+    /// Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
+    /// drawn once per pool, so pools started together do not retire their connections in
+    /// the same instant (Rails `max_age` jitter). Default `0`: no jitter.
+    #[must_use]
+    pub const fn max_age_jitter(mut self, fraction: f64) -> Self {
+        self.max_age_jitter = fraction;
         self
     }
 
@@ -1222,8 +1263,14 @@ impl Db {
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
         };
+        if let Some(age) = config.max_lifetime {
+            config.max_lifetime = Some(jittered(age, options.max_age_jitter));
+        }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
+        if options.preconnect {
+            pool.prepopulate(config.min_connections).await?;
+        }
         if let Some(every) = options.keepalive_interval {
             let pool = pool.share();
             tokio::spawn(async move {
