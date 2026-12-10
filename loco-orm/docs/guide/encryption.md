@@ -231,7 +231,7 @@ assert!(Encrypted::<Strict>::decrypt_text("plain text").is_err());
 
 ## 5. Fixtures
 
-`Fixtures::encrypted::<S>(table, column)` encrypts that column's YAML value on load (mappings
+`Fixtures::encrypted::<S>(Book::name)` encrypts that column's YAML value on load (mappings
 and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` finds the row.
 
 ```rust,no_run
