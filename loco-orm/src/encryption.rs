@@ -148,13 +148,35 @@ impl Encryptor {
 
     /// Compress payloads over the threshold with `C` instead of zlib (Rails `encrypts :name,
     /// compressor: C`; `compress` as configured).
+    ///
+    /// # Panics
+    /// When `C` is not zlib and `compress` is `false`: Rails refuses `compress: false` together with a
+    /// `compressor:` (see [`Encryptor::try_with_compressor`] for the error).
     #[must_use]
     pub fn with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
-        mut self,
+        self,
         compress: bool,
     ) -> Self {
+        self.try_with_compressor::<C>(compress)
+            .unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with
+    /// `compress` off is `Errors::Configuration` ("compressor: can't be used with compress: false",
+    /// Rails `encryption/scheme.rb`, D2132).
+    pub fn try_with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
+        mut self,
+        compress: bool,
+    ) -> Res<Self> {
+        if !compress && std::any::TypeId::of::<C>() != std::any::TypeId::of::<crate::crypto::Zlib>()
+        {
+            return Err(EncryptionError::of(
+                ErrorKind::Configuration,
+                "compressor: can't be used with compress: false",
+            ));
+        }
         self.custom = Some(Arc::new(ContentEncryptor::<C>::new(compress)));
-        self
+        Ok(self)
     }
 
     fn codec(&self) -> &dyn ContentCodec {

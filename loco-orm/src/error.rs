@@ -1043,6 +1043,8 @@ pub enum Error {
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute { model: &'static str, name: String },
+    /// Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`).
+    MultiparameterAssignment(MultiparameterErrors),
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -1256,6 +1258,7 @@ impl Error {
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
             Self::DeleteRestricted { .. } => "delete_restricted",
@@ -1426,6 +1429,7 @@ impl fmt::Display for Error {
             Self::UnknownPrimaryKey { model, table } => {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
             }
+            Self::MultiparameterAssignment(errors) => write!(f, "{errors}"),
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }
@@ -1789,3 +1793,34 @@ impl std::fmt::Display for Warning {
 }
 
 impl std::error::Error for Warning {}
+
+/// An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssignmentError {
+    /// The attribute the parts were for.
+    pub attribute: String,
+    /// What went wrong.
+    pub message: String,
+}
+
+/// The errors of one assignment (Rails `MultiparameterAssignmentErrors`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MultiparameterErrors(pub Vec<AssignmentError>);
+
+impl fmt::Display for MultiparameterErrors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let described: Vec<String> = self
+            .0
+            .iter()
+            .map(|e| format!("error on assignment to {} ({})", e.attribute, e.message))
+            .collect();
+        write!(
+            f,
+            "{} error(s) on assignment of multiparameter attributes [{}]",
+            self.0.len(),
+            described.join(",")
+        )
+    }
+}
+
+impl std::error::Error for MultiparameterErrors {}

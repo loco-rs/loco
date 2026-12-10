@@ -33,7 +33,10 @@ async fn adapters__postgresql__connection__test_tables_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L95", &first_name(&m, |db| async move { db.schema().tables().await.ok() }).await);
+    check(
+        "L95",
+        &first_name(&m, |db| async move { db.schema().tables().await.ok() }).await,
+    );
 }
 
 #[tokio::test]
@@ -42,7 +45,14 @@ async fn adapters__postgresql__connection__test_indexes_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L100", &first_name(&m, |db| async move { db.schema().indexes("items").await.ok() }).await);
+    check(
+        "L100",
+        &first_name(
+            &m,
+            |db| async move { db.schema().indexes("items").await.ok() },
+        )
+        .await,
+    );
 }
 
 #[tokio::test]
@@ -51,7 +61,13 @@ async fn adapters__postgresql__connection__test_table_exists_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L105", &first_name(&m, |db| async move { db.schema().table_exists("items").await.ok() }).await);
+    check(
+        "L105",
+        &first_name(&m, |db| async move {
+            db.schema().table_exists("items").await.ok()
+        })
+        .await,
+    );
 }
 
 #[tokio::test]
@@ -60,7 +76,13 @@ async fn adapters__postgresql__connection__test_table_alias_length_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L111", &first_name(&m, |db| async move { db.schema().table_alias_length().await.ok() }).await);
+    check(
+        "L111",
+        &first_name(&m, |db| async move {
+            db.schema().table_alias_length().await.ok()
+        })
+        .await,
+    );
 }
 
 #[tokio::test]
@@ -69,7 +91,14 @@ async fn adapters__postgresql__connection__test_current_database_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L116", &first_name(&m, |db| async move { db.schema().current_database().await.ok() }).await);
+    check(
+        "L116",
+        &first_name(
+            &m,
+            |db| async move { db.schema().current_database().await.ok() },
+        )
+        .await,
+    );
 }
 
 #[tokio::test]
@@ -78,7 +107,10 @@ async fn adapters__postgresql__connection__test_encoding_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L121", &first_name(&m, |db| async move { db.schema().encoding().await.ok() }).await);
+    check(
+        "L121",
+        &first_name(&m, |db| async move { db.schema().encoding().await.ok() }).await,
+    );
 }
 
 #[tokio::test]
@@ -87,5 +119,12 @@ async fn adapters__postgresql__connection__test_schema_names_logs_name() {
         return;
     }
     let m = Mig::new().await;
-    check("L126", &first_name(&m, |db| async move { db.schema().schema_names().await.ok() }).await);
+    check(
+        "L126",
+        &first_name(
+            &m,
+            |db| async move { db.schema().schema_names().await.ok() },
+        )
+        .await,
+    );
 }

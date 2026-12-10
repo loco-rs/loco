@@ -657,7 +657,8 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `current_database` (PostgreSQL).
     pub async fn current_database(&self) -> Result<String> {
-        self.pg_scalar(Read::CurrentDatabase, "current_database").await
+        self.pg_scalar(Read::CurrentDatabase, "current_database")
+            .await
     }
 
     /// Rails `encoding` (PostgreSQL): the database's encoding, `UTF8`.

@@ -41,7 +41,7 @@ use std::sync::Arc;
 use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
-pub use crate::ast::ddl::ColType;
+pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use data::{DataFuture, DataStep};
@@ -531,4 +531,13 @@ fn plan_entry(
         });
     }
     Ok(out)
+}
+
+/// Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. A
+/// [`ColType::Raw`] (a type the dialect has no name for) is returned as given.
+///
+/// # Errors
+/// A type the dialect cannot express.
+pub fn type_to_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+    crate::render::ddl::type_sql(ty, Precision::Default, dialect)
 }

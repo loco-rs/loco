@@ -158,11 +158,17 @@ async fn string_to_array_needs_a_cast() {
     let Some(db) = common::pg("ag_cc_array").await else {
         return;
     };
-    assert!(Migrator::new(&db, two(F(base), F(plain))).up().await.is_err());
+    assert!(Migrator::new(&db, two(F(base), F(plain)))
+        .up()
+        .await
+        .is_err());
     let Some(db) = common::pg("ag_cc_array_cast").await else {
         return;
     };
-    Migrator::new(&db, two(F(base), F(cast))).up().await.unwrap();
+    Migrator::new(&db, two(F(base), F(cast)))
+        .up()
+        .await
+        .unwrap();
     assert_eq!(pg_type(&db).await, "ARRAY");
 }
 
