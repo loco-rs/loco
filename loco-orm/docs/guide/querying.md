@@ -8299,3 +8299,45 @@ one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` st
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
 `Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
+
+## 300. Relation-chain differential generator (ST, D1402)
+
+`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
+table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
+(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
+Rust oracle for:
+
+```rust
+Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
+exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
+Parent::kids.any(cond)
+Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
+Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
+Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
+```
+
+`NOT IN` over a set holding NULL yields no rows, and `count_distinct` skips NULL; both are
+checked. Each tree's digest is compared between SQLite and PostgreSQL (`ORM_PG_URL`).
+Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test qgen_kpi14b -- --test-threads=1`.
+
+## 301. Bulk-write differential generator (ST, D1403)
+
+`tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
+PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
+every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
+`delete_all` (predicate, `IN` subquery, joined), `insert_many` (plain and `on_conflict_ignore`),
+`upsert_many` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
+`ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
+
+```rust,ignore
+Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
+Item::query().join(Item::owner).filter(Owner::a.lt(3))
+    .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
+Item::upsert_many(rows).on_conflict(Item::code)
+    .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
+```
+
+Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
+does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
+and raises `Configuration` otherwise, which both dialects do alike.
+Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.

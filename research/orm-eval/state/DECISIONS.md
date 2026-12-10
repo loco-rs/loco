@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1403 | ST | KPI 14 bulk-write rounds: update/delete/insert/upsert/counters/touch over joins and subqueries; 5 seeds x 1500, 0 mismatches | decisions/D1403.md |
+| D1402 | ST | KPI 14 relation-chain rounds: subqueries, includes, distinct+count, pluck/pick; 3 seeds x 1500, 0 mismatches | decisions/D1402.md |
 | D1401 | ST | KPI 10 stability: extension cleanup in PG tests, 3x3 runs 0 flaky, 3 deterministic failures fixed | decisions/D1401.md |
 | D1400 | ST | KPI 14 random-query rounds: 3 seeds x 1500 trees, 0 mismatches | decisions/D1400.md |
 | D1013 | ST | ltree type and column collation in the schema dump | decisions/D1013.md |
