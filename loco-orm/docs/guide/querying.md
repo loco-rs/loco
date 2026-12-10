@@ -3001,7 +3001,7 @@ is valid and the join still narrows the rows.
 let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
 # assert!(sql.contains(r#"INNER JOIN "employees" AS "managers_employees""#), "{sql}");
 let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
-# assert!(back.contains(r#"AS "authors_1""#), "{back}");
+# assert!(back.contains(r#"AS "authors_books""#), "{back}");
 # Ok(())
 # }
 ```
