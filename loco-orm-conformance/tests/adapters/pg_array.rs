@@ -1,8 +1,5 @@
 //! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows over one-dimensional
 //! arrays (unit XN, D3300). Left out, each with its reason:
-//! * `test_multi_dimensional_*`, `test_with_multi_dimensional_empty_strings`,
-//!   `test_with_arbitrary_whitespace` (nested `text[][]` / `integer[][]` values: loco-orm reads
-//!   a multi-dimensional array only for `bytea[]`);
 //! * `test_type_cast_array`, `test_encoding_arrays_of_utf8_strings`,
 //!   `test_quoting_non_standard_delimiters` (call Rails' `OID::Array` type object);
 //! * `test_where_by_attribute_with_array` (Rails records the whole `PgArray` record, with the
@@ -258,4 +255,75 @@ async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_c
             .as_ref()
             .map(|t| t[0].and_utc().timestamp_subsec_micros()),
     );
+}
+
+/// The same table through a model that maps the columns as three-dimensional arrays.
+#[model(table = "pg_arrays")]
+pub struct PgArray3 {
+    pub id: Id<PgArray3>,
+    pub tags: Option<Vec<Vec<Vec<String>>>>,
+    pub ratings: Option<Vec<Vec<Vec<i32>>>>,
+}
+
+fn grid(items: &[&[&[&str]]]) -> Option<Vec<Vec<Vec<String>>>> {
+    Some(
+        items
+            .iter()
+            .map(|plane| {
+                plane
+                    .iter()
+                    .map(|row| row.iter().map(|s| (*s).to_owned()).collect())
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+async fn cycle_grid(array: Option<Vec<Vec<Vec<String>>>>) {
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let x = PgArray3::new().tags(array.clone()).create(cx.db()).await.unwrap();
+    check("L385", &x.reload(cx.db()).await.unwrap().tags);
+    let x = PgArray3::new().tags(Some(Vec::new())).create(cx.db()).await.unwrap();
+    let x = x.change().tags(array).update(cx.db()).await.unwrap();
+    check("L392", &x.reload(cx.db()).await.unwrap().tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_multi_dimensional_with_strings() {
+    if rails_skipped() {
+        return;
+    }
+    cycle_grid(grid(&[&[&["1"], &["2"]], &[&["2"], &["3"]]])).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_with_multi_dimensional_empty_strings() {
+    if rails_skipped() {
+        return;
+    }
+    cycle_grid(grid(&[&[&["1", "2"], &["", "4"], &["", "5"]]])).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_with_arbitrary_whitespace() {
+    if rails_skipped() {
+        return;
+    }
+    cycle_grid(grid(&[&[&["1", "2"], &["    ", "4"], &["    ", "5"]]])).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_multi_dimensional_with_integers() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let array = Some(vec![vec![vec![1], vec![7]], vec![vec![8], vec![10]]]);
+    let x = PgArray3::new().ratings(array.clone()).create(cx.db()).await.unwrap();
+    check("L385", &x.reload(cx.db()).await.unwrap().ratings);
+    let x = PgArray3::new().ratings(Some(Vec::new())).create(cx.db()).await.unwrap();
+    let x = x.change().ratings(array).update(cx.db()).await.unwrap();
+    check("L392", &x.reload(cx.db()).await.unwrap().ratings);
 }
