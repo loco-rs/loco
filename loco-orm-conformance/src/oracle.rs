@@ -1696,6 +1696,51 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
     }
 }
 
+/// [`check_equals_recorded_expected`] where some attributes of the recorded record text are the
+/// instants of the recording run (`created_at: "2026-.."`): the values of the `volatile` attributes
+/// are replaced by `~` on both sides before the texts are compared, everything else must be equal.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal` with a text `expected`, or the texts differ.
+#[track_caller]
+pub fn check_equals_recorded_expected_masked(key: &str, actual: &str, volatile: &[&str]) {
+    let mask = |text: &str| {
+        volatile.iter().fold(text.to_owned(), |t, name| {
+            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name)))
+                .map_or(t.clone(), |re| {
+                    re.replace_all(&t, format!("{name}: \"~\"").as_str()).into_owned()
+                })
+        })
+    };
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let want = rec["expected"].as_str().map(str::to_owned);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && want.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal with a text expected value",
+        st.id
+    );
+    let want = mask(&want.unwrap_or_default());
+    let want = if perturb_on() {
+        format!("{want} PERTURBED")
+    } else {
+        want
+    };
+    let got = mask(actual);
+    if want == got {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: value differs in `{id}` at {key}: Rails expected {want:?}, got {got:?}");
+    }
+}
+
 /// `assert_nothing_raised { .. }` whose block value Rails could only record as opaque (an
 /// `IndexDefinition`): `check` skips it. The recorded row must be a passing
 /// `assert_nothing_raised` and `held` (the step returned `Ok`) must be true. Perturbed, the

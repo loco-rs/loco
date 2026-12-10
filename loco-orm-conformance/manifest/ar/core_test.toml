@@ -21,8 +21,8 @@ area = "misc"
 ruby = "test_inspect_instance"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3213"
 
 [[test]]
 id = "core__test_inspect_includes_attributes_from_attributes_for_inspect"
@@ -51,8 +51,8 @@ area = "misc"
 ruby = "test_inspect_new_instance"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3213"
 
 [[test]]
 id = "core__test_inspect_singleton_instance"
@@ -101,8 +101,8 @@ area = "misc"
 ruby = "test_inspect_with_attributes_for_inspect_all_lists_all_attributes"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3213"
 
 [[test]]
 id = "core__test_inspect_relation_with_virtual_field"
@@ -131,8 +131,8 @@ area = "misc"
 ruby = "test_full_inspect_lists_all_attributes"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3213"
 
 [[test]]
 id = "core__test_pretty_print_new"

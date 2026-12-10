@@ -40,6 +40,7 @@ pub mod expr;
 pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
+pub mod inspect;
 pub mod integration;
 pub mod integrity;
 pub mod key_provider;
