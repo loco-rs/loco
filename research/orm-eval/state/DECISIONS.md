@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3500 | XP | the last 20 deferred(fixtures) rows ported; fixtures gain table_rows, has_many :through inline lists, bulk insert by default, insert_fixtures_set, read_fixture_files, YAML fallback, Rails' FK-violation error | decisions/D3500.md |
 | D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
 | D2709 | XH | the five connection_swapping_nested rows ported through the typed Registry (names read back from the routed role and shard) | decisions/D2709.md |
 | D1966 | coord | mappings: ActiveRecord::ConnectionNotDefined = Error::Configuration (XH sharding rows) | decisions/D1966.md |
