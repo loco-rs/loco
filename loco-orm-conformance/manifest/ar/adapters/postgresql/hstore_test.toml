@@ -71,8 +71,9 @@ area = "adapters"
 ruby = "test_cast_value_on_write"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "port"
-decision = "D708"
+status = "na(R17)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_type_cast_hstore"
@@ -111,8 +112,9 @@ area = "adapters"
 ruby = "test_yaml_round_trip_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "port"
-decision = "D708"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_changes_with_store_accessors"
@@ -421,8 +423,9 @@ area = "adapters"
 ruby = "test_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "port"
-decision = "D708"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes"
@@ -431,8 +434,9 @@ area = "adapters"
 ruby = "test_clone_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "port"
-decision = "D708"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_schema_dump_with_shorthand"
@@ -452,4 +456,5 @@ ruby = "test_supports_to_unsafe_h_values"
 class = "PostgresqlHstoreTest"
 kind = "def"
 status = "na(R14)"
-decision = "D708"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]

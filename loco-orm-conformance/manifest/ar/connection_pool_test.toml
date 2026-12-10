@@ -200,7 +200,9 @@ area = "adapters"
 ruby = "test_prepopulated_connections_have_allow_preconnect_true"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1811"
+tags = ["d1811:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_normal_checkout_connections_have_allow_preconnect_false"
@@ -209,7 +211,9 @@ area = "adapters"
 ruby = "test_normal_checkout_connections_have_allow_preconnect_false"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1811"
+tags = ["d1811:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_preconnect_only_connects_allow_preconnect_connections"
@@ -218,7 +222,9 @@ area = "adapters"
 ruby = "test_preconnect_only_connects_allow_preconnect_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1811"
+tags = ["d1811:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_max_age"
@@ -245,7 +251,9 @@ area = "adapters"
 ruby = "test_jitter_calculated_on_new_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1811"
+tags = ["d1811:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_jitter_evaluation"
@@ -281,7 +289,9 @@ area = "adapters"
 ruby = "test_keepalive_with_jitter"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1808"
+tags = ["d1808:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_keepalive_notices_problems"
@@ -299,7 +309,9 @@ area = "adapters"
 ruby = "test_idle_through_keepalive"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1808"
+tags = ["d1808:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_remove_connection"
