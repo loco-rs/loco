@@ -176,3 +176,86 @@ pub struct OptInBook {
     pub id: Id<OptInBook, i32>,
     pub name: Option<Encrypted<OptIn>>,
 }
+
+/// `support_unencrypted_data = false` on a post title.
+pub struct StrictPlain;
+impl Scheme for StrictPlain {
+    fn encryptor() -> &'static Encryptor {
+        strict()
+    }
+}
+
+#[model(table = "posts")]
+pub struct StrictPost {
+    pub id: Id<StrictPost>,
+    pub title: Encrypted<StrictPlain>,
+}
+
+/// `encrypts :name, deterministic: true, downcase: false` with `previous: [{ downcase: true, deterministic: true }]`.
+pub struct Old;
+impl Scheme for Old {
+    const DETERMINISTIC: bool = true;
+    fn previous() -> &'static [loco_orm::encryption::Previous] {
+        &[loco_orm::encryption::Previous { encryptor: lenient, deterministic: true, downcase: true }]
+    }
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+/// `EncryptedBookWithUniquenessValidation`.
+#[model(table = "encrypted_books")]
+pub struct UqBook {
+    pub id: Id<UqBook, i32>,
+    #[validate(unique)]
+    pub name: Option<Encrypted<Det>>,
+}
+
+/// `EncryptedBookWithDowncaseName`.
+#[model(table = "encrypted_books")]
+pub struct UqDowncase {
+    pub id: Id<UqDowncase, i32>,
+    #[validate(unique)]
+    pub name: Option<Encrypted<DetDown>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct UqOptOut {
+    pub id: Id<UqOptOut, i32>,
+    #[validate(unique)]
+    pub name: Option<Encrypted<OptOut>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct UqOptIn {
+    pub id: Id<UqOptIn, i32>,
+    #[validate(unique)]
+    pub name: Option<Encrypted<OptIn>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct UqOld {
+    pub id: Id<UqOld, i32>,
+    #[validate(unique)]
+    pub name: Option<Encrypted<Old>>,
+}
+
+/// `encrypts :logo, message_serializer: MessagePackMessageSerializer.new`.
+pub struct Blob;
+impl loco_orm::msgpack::BinaryScheme for Blob {
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+#[model(table = "encrypted_books")]
+pub struct LogoBook {
+    pub id: Id<LogoBook, i32>,
+    pub logo: Option<loco_orm::msgpack::EncryptedBinary<Blob>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct LogoDisk {
+    pub id: Id<LogoDisk, i32>,
+    pub logo: Option<Vec<u8>>,
+}

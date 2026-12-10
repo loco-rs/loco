@@ -2720,3 +2720,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
 | D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
+| D2127 | XB | encryption ports group 7: unencrypted attributes, uniqueness, msgpack binary (10 rows -> port) | decisions/D2127.md |
