@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_change_column_default"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_null_true_and_default_nil"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_add_column_with_null_true_and_default_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_default_array"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_add_column_with_default_array"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_data_type_of_uuid_types"

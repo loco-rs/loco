@@ -330,6 +330,11 @@ pub fn bind(b: &Bind) -> Value {
         Bind::Decimal(v) => v.ser(),
         Bind::Numeric(v) => json!(v),
         Bind::Json(v) => v.clone(),
+        // An `oid` is the number Rails reads (a PostgreSQL-only value travels as its text literal).
+        Bind::Pg(loco_orm::pg::PgKind::Oid, held) => held
+            .message()
+            .parse::<i64>()
+            .map_or(Value::Null, |n| json!(n)),
         Bind::Unencodable(v) => json!({ "__opaque": "unencodable", "value": v }),
         // `Bind::Null` and any variant added later
         _ => Value::Null,
