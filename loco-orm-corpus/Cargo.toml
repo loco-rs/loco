@@ -746,6 +746,10 @@ name = "calcx3"
 path = "apps/calcx3/src/main.rs"
 
 [[bin]]
+name = "serializex2"
+path = "apps/serializex2/src/main.rs"
+
+[[bin]]
 name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
 
