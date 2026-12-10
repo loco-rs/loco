@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_tables_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_indexes_logs_name"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_indexes_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_table_exists_logs_name"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_table_exists_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_table_alias_length_logs_name"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_table_alias_length_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_current_database_logs_name"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_current_database_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_encoding_logs_name"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_encoding_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_schema_names_logs_name"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_schema_names_logs_name"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_statement_key_is_logged"
@@ -138,6 +138,7 @@ ruby = "test_statement_key_is_logged"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__connection__test_prepare_false_with_binds"
@@ -146,7 +147,8 @@ area = "adapters"
 ruby = "test_prepare_false_with_binds"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__connection__test_reconnection_after_actual_disconnection_with_verify"

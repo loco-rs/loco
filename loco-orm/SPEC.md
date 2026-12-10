@@ -3742,9 +3742,12 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
+- D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
 - D2129 (XB): encryption ports group 9 (encryptor failing provider and custom compressor, configurable x2, scheme compressor/compress: 6 rows -> port); `Encryptor::compressor_id()` / `compress()` (Rails `encryptor.compressor` / `compress?`).
 
 - D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).
+
+- D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.

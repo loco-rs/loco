@@ -47,7 +47,10 @@ pub use instrument::{
     TransactionOutcome,
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
-pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
+pub use routing::{
+    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
+    SessionStore, ShardKey,
+};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 

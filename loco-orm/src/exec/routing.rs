@@ -111,31 +111,12 @@ impl Registry {
             }
         }
         let db = self.databases.get(&(base, shard)).cloned().ok_or_else(|| {
-            // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the
-            // shard unless it is the default, the role unless it is `writing`, and the connection
-            // unless it is `ActiveRecord::Base`.
-            let selector = [
-                (shard != ShardKey::DEFAULT).then(|| format!("'{}' shard", shard.0)),
-                (role != Role::Writing).then(|| format!("'{}' role", role_name(role))),
-            ]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" and ");
-            let selector = [
-                (base.0 != "ActiveRecord::Base").then(|| base.0.to_owned()),
-                (!selector.is_empty()).then_some(selector),
-            ]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" with ");
-            let selector = if selector.is_empty() {
-                String::new()
-            } else {
-                format!(" for {selector}")
-            };
-            Error::Configuration(format!("No database connection defined{selector}."))
+            // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
+            Error::ConnectionNotDefined {
+                connection_name: base.0.to_owned(),
+                shard: shard.0.to_owned(),
+                role: role_name(role).to_owned(),
+            }
         })?;
         Ok(Routed {
             db,
@@ -443,6 +424,149 @@ impl DatabaseSelector {
         Scope::new()
             .role(role)
             .preventing_writes(role == Role::Reading)
+    }
+}
+
+/// What the selector reads and writes of a request's session (Rails `DatabaseSelector::Resolver::Session`, or a subclass of
+/// it): the time of the last write, kept by the application wherever it keeps a session (a cookie, a cache, a hash).
+/// `update_last_write` is called after every write request, also one that failed (Rails' `ensure`).
+pub trait SelectorContext {
+    /// The time of the last write; the epoch when there was none (Rails `Time.at(0)`).
+    fn last_write(&self) -> Timestamp;
+    /// Record a write at `now`.
+    fn update_last_write(&mut self, now: Timestamp);
+    /// Rails `context.save(response)`: copy what the session learned into the response.
+    fn save(&mut self, _response: &mut serde_json::Map<String, serde_json::Value>) {}
+}
+
+/// Rails' `Session`: the last write in a store as milliseconds since the epoch (`session[:last_write]`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Session<S: SessionStore> {
+    store: S,
+}
+
+/// The key-value store a [`Session`] keeps `last_write` in (Rails `session[:last_write]`).
+pub trait SessionStore {
+    /// The stored timestamp in milliseconds since the epoch, if any.
+    fn last_write(&self) -> Option<i64>;
+    /// Store it.
+    fn set_last_write(&mut self, millis: i64);
+}
+
+impl SessionStore for Option<i64> {
+    fn last_write(&self) -> Option<i64> {
+        *self
+    }
+    fn set_last_write(&mut self, millis: i64) {
+        *self = Some(millis);
+    }
+}
+
+impl<S: SessionStore> Session<S> {
+    /// A session over `store`.
+    #[must_use]
+    pub const fn new(store: S) -> Self {
+        Self { store }
+    }
+
+    /// The store (Rails `session.session`).
+    #[must_use]
+    pub const fn store(&self) -> &S {
+        &self.store
+    }
+
+    /// Rails `Session.convert_time_to_timestamp`: milliseconds since the epoch.
+    #[must_use]
+    pub fn convert_time_to_timestamp(time: Timestamp) -> i64 {
+        time.timestamp_millis()
+    }
+
+    /// Rails `Session.convert_timestamp_to_time`: the epoch for no timestamp.
+    #[must_use]
+    pub fn convert_timestamp_to_time(timestamp: Option<i64>) -> Timestamp {
+        Timestamp::from_timestamp_millis(timestamp.unwrap_or(0)).unwrap_or_default()
+    }
+}
+
+impl<S: SessionStore> SelectorContext for Session<S> {
+    fn last_write(&self) -> Timestamp {
+        Self::convert_timestamp_to_time(self.store.last_write())
+    }
+    fn update_last_write(&mut self, now: Timestamp) {
+        self.store
+            .set_last_write(Self::convert_time_to_timestamp(now));
+    }
+}
+
+/// Rails `DatabaseSelector::Resolver` over a [`SelectorContext`]: `read` and `write` give the [`Scope`] the request runs
+/// under, `write` records the time afterwards. Nothing is ambient: the caller routes the scope with a [`Registry`].
+#[derive(Clone, Debug)]
+pub struct Resolver<C: SelectorContext> {
+    context: C,
+    delay: std::time::Duration,
+}
+
+impl<C: SelectorContext> Resolver<C> {
+    /// Rails `SEND_TO_REPLICA_DELAY`: 2 seconds.
+    pub const SEND_TO_REPLICA_DELAY: std::time::Duration = std::time::Duration::from_secs(2);
+
+    /// A resolver with Rails' default delay.
+    #[must_use]
+    pub const fn new(context: C) -> Self {
+        Self {
+            context,
+            delay: Self::SEND_TO_REPLICA_DELAY,
+        }
+    }
+
+    /// Rails `delay:`.
+    #[must_use]
+    pub const fn delay(mut self, delay: std::time::Duration) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// The context (Rails `resolver.context`).
+    #[must_use]
+    pub const fn context(&self) -> &C {
+        &self.context
+    }
+
+    /// Rails `read_from_primary?`: the last write is less than `delay` ago.
+    #[must_use]
+    pub fn read_from_primary(&self, now: Timestamp) -> bool {
+        now.signed_duration_since(self.context.last_write())
+            .to_std()
+            .map_or(true, |elapsed| elapsed < self.delay)
+    }
+
+    /// Rails `resolver.read { .. }`: the scope of a read request (the replica when the last write is older than
+    /// the delay, else the primary; writes refused either way).
+    #[must_use]
+    pub fn read(&self, now: Timestamp) -> Scope {
+        let role = if self.read_from_primary(now) {
+            Role::Writing
+        } else {
+            Role::Reading
+        };
+        Scope::new().role(role).preventing_writes(true)
+    }
+
+    /// Rails `resolver.write { .. }`: run `body` with the writing scope (writes allowed), then record the write at
+    /// `now`, also when `body` failed.
+    pub async fn write<T, F, Fut>(&mut self, now: Timestamp, body: F) -> T
+    where
+        F: FnOnce(Scope) -> Fut,
+        Fut: Future<Output = T>,
+    {
+        let out = body(Scope::new().role(Role::Writing).preventing_writes(false)).await;
+        self.context.update_last_write(now);
+        out
+    }
+
+    /// Rails `resolver.update_context(response)`.
+    pub fn update_context(&mut self, response: &mut serde_json::Map<String, serde_json::Value>) {
+        self.context.save(response);
     }
 }
 

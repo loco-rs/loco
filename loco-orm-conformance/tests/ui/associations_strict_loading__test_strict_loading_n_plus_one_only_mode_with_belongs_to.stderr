@@ -1,0 +1,5 @@
+error[E0599]: no method named `parts` found for reference `&Ship` in the current scope
+  --> tests/ui/associations_strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_to.rs:38:33
+   |
+38 |     let _ = dev.ship().unwrap().parts();
+   |                                 ^^^^^ method not found in `&Ship`
