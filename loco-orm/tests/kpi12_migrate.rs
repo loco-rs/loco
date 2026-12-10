@@ -419,3 +419,86 @@ async fn migrate_violations() {
         }
     }
 }
+
+/// One migration of `n` statements, each creating a table; the statement at `slow_at` first
+/// runs a statement that outlasts the timeout, so the runner's future is dropped inside it,
+/// after `slow_at - 1` statements have run. `slow_at == 0` is the fixed migration.
+struct Cut {
+    n: usize,
+    slow_at: usize,
+    slow: &'static str,
+}
+impl Change for Cut {
+    fn change(&self, s: &mut Schema) {
+        for k in 1..=self.n {
+            if k == self.slow_at {
+                s.execute_with_down(self.slow, "SELECT 1");
+            }
+            let name: &'static str = Box::leak(format!("km_cut_{k}").into_boxed_str());
+            s.create_table(name, |t| {
+                t.id();
+            });
+        }
+    }
+}
+
+/// The runner dies between two statements of a migration, for every statement: the future is
+/// dropped while statement `i` of `n` runs. The migration leaves no trace (no table, no
+/// version), the lock it held is free, and a fresh runner applies it whole.
+#[tokio::test]
+async fn migrate_interrupted() {
+    const N: usize = 4;
+    for (d, db) in each_db("cut", |o| o.max_connections(4)).await {
+        let slow = match d {
+            "postgres" => "SELECT pg_sleep(3)",
+            _ => "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x < 15000000) SELECT count(*) FROM c",
+        };
+        for i in 1..=N {
+            let cut = Migrator::new(
+                &db,
+                Migrations::new().add(
+                    1,
+                    "cut",
+                    Cut {
+                        n: N,
+                        slow_at: i,
+                        slow,
+                    },
+                ),
+            );
+            let r = tokio::time::timeout(Duration::from_millis(400), cut.up()).await;
+            assert!(r.is_err(), "{d} i={i}: finished before the timeout: {r:?}");
+            drop(cut);
+            let fresh = Migrator::new(
+                &db,
+                Migrations::new().add(
+                    1,
+                    "cut",
+                    Cut {
+                        n: N,
+                        slow_at: 0,
+                        slow,
+                    },
+                ),
+            );
+            // the interrupted run left nothing behind
+            let tables = snapshot(&db).await;
+            assert!(
+                tables.iter().all(|l| !l.contains("km_cut_")),
+                "{d} i={i}: partial migration {tables:?}"
+            );
+            assert_eq!(fresh.current_version().await.unwrap(), None, "{d} i={i}");
+            // a fresh runner applies it whole, then it is rolled back for the next i
+            assert_eq!(fresh.up().await.unwrap().len(), 1, "{d} i={i}");
+            let tables = snapshot(&db).await;
+            for k in 1..=N {
+                let t = format!("|km_cut_{k}|");
+                assert!(
+                    tables.iter().any(|l| l.contains(&t)),
+                    "{d} i={i}: {tables:?}"
+                );
+            }
+            assert_eq!(fresh.down(1).await.unwrap().len(), 1, "{d} i={i}");
+        }
+    }
+}

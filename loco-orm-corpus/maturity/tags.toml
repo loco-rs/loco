@@ -1314,3 +1314,16 @@ D = ["sqlite", "postgres"]
 C = ["pool"]
 S = ["ddl.populated"]
 F = []
+[[tag]]
+test = "kpi12_scope::s_scope"
+D = ["sqlite", "postgres"]
+C = ["pool", "tx"]
+S = ["soft.deleted_mix"]
+F = ["select.scope"]
+
+[[tag]]
+test = "kpi12_migrate::migrate_interrupted"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["migration.interrupted"]
+F = ["migrate.create_table", "migrate.raw_sql", "runner.up", "runner.down"]

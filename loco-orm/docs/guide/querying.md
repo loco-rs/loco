@@ -13096,3 +13096,7 @@ let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
 let row = UtcTime::new().at(local.with_timezone(&Utc)).create(&db).await?;
 assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
 ```
+SQLite and `i64` overflow (documented behaviour, same as Rails): `update_all` with `n + 1` at
+`i64::MAX` stores a REAL and the write reports success; the row reads back clamped, and a `sum` over such
+rows clamps too. PostgreSQL returns `ValueOutOfRange`. To refuse overflow on SQLite, add a `CHECK`
+constraint to the column or use checked math in Rust before the write.
