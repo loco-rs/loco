@@ -914,3 +914,77 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
     check("L844", &welcome);
     drop_all(&m, &["\"my.schema\""]).await;
 }
+
+// ---- has_and_belongs_to_many over schema-qualified tables ------------------------------
+
+#[model(table = "music.songs")]
+#[has_and_belongs_to_many(
+    albums: Album,
+    join_table = "music.albums_songs",
+    foreign_key = "song_id",
+    association_foreign_key = "album_id"
+)]
+pub struct Song {
+    #[key]
+    pub id: i32,
+}
+
+#[model(table = "music.albums", default_scope = |q| q.filter(Album::deleted.eq(false)))]
+#[has_and_belongs_to_many(
+    songs: Song,
+    join_table = "music.albums_songs",
+    foreign_key = "album_id",
+    association_foreign_key = "song_id"
+)]
+pub struct Album {
+    #[key]
+    pub id: i32,
+    pub deleted: bool,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    drop_all(&m, &["music"]).await;
+    for sql in [
+        "CREATE SCHEMA music",
+        "CREATE TABLE music.albums (id serial primary key, deleted boolean default false)",
+        "CREATE TABLE music.songs (id serial primary key)",
+        "CREATE TABLE music.albums_songs (album_id integer, song_id integer)",
+    ] {
+        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let db = m.db();
+    let song = Song::new()
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("Song.create: {e}"));
+    let album = song
+        .assoc(Song::albums)
+        .create(Album::new().deleted(false), db)
+        .await
+        .unwrap_or_else(|e| panic!("song.albums.create: {e}"));
+    let found = Song::query()
+        .join(Song::albums)
+        .filter(Album::id.eq(album.id))
+        .first(db)
+        .await
+        .unwrap_or_else(|e| panic!("includes: {e}"));
+    // `assert_equal song, ..`: the same record, shown as Rails shows it.
+    let record = found.map(|s| {
+        serde_json::json!({ "__record": "SchemaTest::Song", "attributes": { "id": s.id } })
+    });
+    check("L192", &record.unwrap_or(serde_json::Value::Null));
+    let ids: Vec<i32> = Song::query()
+        .join(Song::albums)
+        .select(Album::id)
+        .all(db)
+        .await
+        .unwrap_or_else(|e| panic!("pluck: {e}"));
+    check("L193", &ids);
+    check("L194", &ids);
+    drop_all(&m, &["music"]).await;
+}

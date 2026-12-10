@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_habtm_table_name_with_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_drop_schema_with_nonexisting_schema"
