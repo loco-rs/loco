@@ -628,3 +628,7 @@ path = "apps/nested/src/main.rs"
 [[bin]]
 name = "replicas"
 path = "apps/replicas/src/main.rs"
+
+[[bin]]
+name = "callbacksx3"
+path = "apps/callbacksx3/src/main.rs"

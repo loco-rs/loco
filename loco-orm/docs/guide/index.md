@@ -395,3 +395,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 548 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#548-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
 | 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
 | 551 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#551-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
+| 552 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#552-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
