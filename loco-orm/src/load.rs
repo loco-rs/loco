@@ -4748,15 +4748,23 @@ where
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
-        for row in fetched.rows(&stage_select::<R>(&hops, last, None)) {
+        let mut finals: crate::error::fx::FxHashMap<String, Vec<(usize, R::Target)>> =
+            Default::default();
+        for (index, row) in fetched
+            .rows(&stage_select::<R>(&hops, last, None))
+            .into_iter()
+            .enumerate()
+        {
             if let Some(key) = decode_last(row, width)? {
                 finals
                     .entry(format!("{key:?}"))
                     .or_default()
-                    .push(<R::Target as Model>::__found(row, 0)?);
+                    .push((index, <R::Target as Model>::__found(row, 0)?));
             }
         }
+        // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
+        // returned them when the scope has an order (`through_association.rb:33`).
+        let ordered = hops.iter().any(|h| !h.scope.order.is_empty());
         let pooled = self.pool_by_key(&hops[last]);
         let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
             .into_iter()
@@ -4784,14 +4792,19 @@ where
                     .flat_map(|b| map.get(&format!("{b:?}")).cloned().unwrap_or_default())
                     .collect();
             }
+            let mut mine: Vec<(usize, R::Target)> = Vec::new();
             for b in at {
                 let name = format!("{b:?}");
                 if let Some(row) = pooled.get(&name) {
-                    rows.push((row.clone(), Some(key.clone())));
+                    mine.push((0, row.clone()));
                 } else if let Some(list) = finals.get(&name) {
-                    rows.extend(list.iter().cloned().map(|row| (row, Some(key.clone()))));
+                    mine.extend(list.iter().cloned());
                 }
             }
+            if ordered {
+                mine.sort_by_key(|(index, _)| *index);
+            }
+            rows.extend(mine.into_iter().map(|(_, row)| (row, Some(key.clone()))));
         }
         Ok(rows)
     }
