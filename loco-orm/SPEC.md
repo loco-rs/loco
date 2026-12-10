@@ -3658,7 +3658,7 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - Foreign keys are `fk_rails_<hash>` and keep their name through renames; named checks keep the given name (D1934, guide §535).
 - D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
-- `references` columns are bigint (PG) / integer (SQLite); `change_column` keeps nullability and default unless given, `not_null()` (D2201, D2202, guide §537).
+- `references` columns are bigint (PG) / integer (SQLite); `change_column` keeps nullability and default unless given, `not_null()` (D2203, D2204, guide §537).
 - D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).

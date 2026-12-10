@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::{Base, ConnectOptions, Dialect, Registry, Role, Scope, ShardKey};
+use loco_orm::{Base, ConnectOptions, Registry, Role, Scope, ShardKey};
 use serde_json::{json, Value};
 
 use crate::schema::Widget;

@@ -1074,16 +1074,15 @@ fn change_column(
             let _ = write!(ty_clause, " USING {c}::{ty}");
         }
     }
-    // Rails' PostgreSQL `change_column` alters the type, and the default and nullability only when they are
-    // given (`change_column_sql`: `if options.key?(:default)`, `if options.key?(:null)`). The old default goes
-    // first when a new one is given: PostgreSQL casts it with the column, and refuses when it has no
-    // automatic cast (`'3'::varchar` to `integer`).
+    // The old default goes first: PostgreSQL casts it with the column, and refuses when it
+    // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
     let mut out = Vec::new();
-    if column.default_given {
+    if !column.keep_default {
         out.push(format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"));
     }
     out.push(ty_clause);
-    if column.null_given {
+    // Rails changes the nullability only when `null:` is given (`change_column_null_for_alter`).
+    if !column.keep_null {
         out.push(format!(
             "ALTER TABLE {t} ALTER COLUMN {c} {}",
             if column.null {
@@ -1093,7 +1092,8 @@ fn change_column(
             }
         ));
     }
-    if column.default_given {
+    // Likewise the default (Rails: `if options.key?(:default)`).
+    if !column.keep_default {
         out.push(match &column.default {
             Some(default) => format!(
                 "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",
