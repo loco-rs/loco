@@ -139,7 +139,8 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
     take();
     let err = task.change().title("skip").update(&db).await.unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err}");
-    assert_eq!(take(), ["save:before", "save:after:false"]);
+    // An update has the stored row to hand the after half (Rails: the record in memory).
+    assert_eq!(take(), ["save:before", "save:after:true"]);
 
     let task = Task::new().title("skip").create(&db).await;
     assert!(task.is_err());
@@ -156,7 +157,10 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
         .unwrap();
     let err = stored.delete(&db).await.unwrap_err();
     assert!(matches!(err, Error::NotDestroyed { .. }), "{err}");
-    assert_eq!(take(), ["destroy:before", "destroy:after:false"]);
+    assert_eq!(
+        take(),
+        ["destroy:before", "destroy:after:true", "after_destroy"]
+    );
     assert_eq!(
         Task::query()
             .filter(Task::title.eq("skip"))

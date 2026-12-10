@@ -18,6 +18,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
 | D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
 | D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
+| D1946 | Create through a skipping around stays a halt: no M before INSERT (Rust-forced) | coordinator |
 | D1945 | Recording Rails traces unparked (owner); XK is the single recorder; pool grows to XA-XN | coordinator |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
@@ -2645,3 +2646,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
 | D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
