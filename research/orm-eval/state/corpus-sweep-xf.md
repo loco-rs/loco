@@ -244,3 +244,11 @@ Found by the app and fixed:
   variable is copied); `Readonly<T>: Clone` is the `dup`, `into_writable` is the explicit `readonly(false)` escape. Docs fixed.
 Rails quirk kept as is (RO01b): `increment!` on a readonly record is a class-level `update_counters` and writes; Loco's keyed
 `counters` API likewise (a `Readonly<T>` has no `increment` of its own).
+
+## Queue 137 (lms JSON key order, rentals LIKE)
+
+Checked on the merged tip. rentals.02 was the `like` change of D1908 (SQLite's own LIKE): the app sets `PRAGMA case_sensitive_like`
+on its SQLite connections like its Ruby twin does around its `like` steps; 0 diffs both dialects. lms `quiz_attempts` was a
+harness order: the Loco step wrote its JSON literal with `meta` first and its nested keys sorted, the Ruby twin `q1..q3` then
+`meta` with `secs` before `flags`; the text of a `json` column keeps the written order on both sides, so the Loco literal now
+matches the Ruby one. 14 steps, 0 diffs on SQLite and PG. No library change.
