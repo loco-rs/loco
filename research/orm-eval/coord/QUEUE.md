@@ -82,7 +82,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 70. Corpus app "largedata": text/blob sizes, binary round trip with NUL bytes, very long strings, unicode (4-byte emoji, combining marks) in where/like/order/length per adapter, collation-sensitive ordering.
 71. (post-merge) Write LEFT OUTER JOIN as Rails does (XB D1899 flagged: loco writes LEFT JOIN); re-record the affected SQL snapshots in one commit; drop the explain app's normalisation.
 72. [CLAIMED XA 16:00, D1905] Corpus app "predicates": where with ranges (endless/beginless, exclusive), where.not with NULLs (NOT IN containing NULL, where.not(a: nil, b: 1) NAND semantics), or/and/not combinations and their parenthesisation, where with arrays containing nil, matches/LIKE escaping per adapter.
-73. Corpus app "schemacache": columns_hash/column_names after a migration in-process, reset_column_information, schema cache dump/load, ignored_columns (excluded from select * and errors on write), attribute_names on new vs loaded.
+73. [CLAIMED XG 16:01, D1906] Corpus app "schemacache": columns_hash/column_names after a migration in-process, reset_column_information, schema cache dump/load, ignored_columns (excluded from select * and errors on write), attribute_names on new vs loaded.
 74. Corpus app "nplusone": strict_loading_by_default, strict_loading mode :n_plus_one_only, strict_loading on associations (has_many strict_loading: true), action_on_strict_loading_violation log vs raise, preload clearing the violation.
 
 ## Coordinator-only (not for units)
