@@ -273,6 +273,36 @@ pub struct ValidationErrors {
     strict: Option<Box<Vec<usize>>>,
 }
 
+impl Error {
+    /// Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the shard unless it
+    /// is `default`, the role unless it is `writing`, and the connection unless it is `ActiveRecord::Base`.
+    #[must_use]
+    pub fn connection_not_defined_text(connection_name: &str, shard: &str, role: &str) -> String {
+        let selector = [
+            (shard != "default").then(|| format!("'{shard}' shard")),
+            (role != "writing").then(|| format!("'{role}' role")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" and ");
+        let selector = [
+            (connection_name != "ActiveRecord::Base").then(|| connection_name.to_owned()),
+            (!selector.is_empty()).then_some(selector),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" with ");
+        let selector = if selector.is_empty() {
+            String::new()
+        } else {
+            format!(" for {selector}")
+        };
+        format!("No database connection defined{selector}.")
+    }
+}
+
 impl ValidationErrors {
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
@@ -971,6 +1001,16 @@ pub enum Error {
     Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
+    /// Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role asked for
+    /// (`connected_to(role: :reading, shard: :foo)`). Carries Rails' `connection_name`, `shard` and `role`.
+    ConnectionNotDefined {
+        /// The base the lookup was for (`ActiveRecord::Base`).
+        connection_name: String,
+        /// The shard asked for (`default` when none was).
+        shard: String,
+        /// The role asked for (`writing` when none was).
+        role: String,
+    },
     /// A file could not be read, written or removed (migration files, the schema dump and
     /// cache): the path and what the operating system said (D250).
     Io {
@@ -1210,7 +1250,7 @@ impl Error {
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Warning(_) => "warning",
-            Self::Configuration(_) => "configuration",
+            Self::Configuration(_) | Self::ConnectionNotDefined { .. } => "configuration",
             Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
@@ -1358,6 +1398,11 @@ impl fmt::Display for Error {
             ),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::ConnectionNotDefined {
+                connection_name,
+                shard,
+                role,
+            } => write!(f, "configuration: {}", Self::connection_not_defined_text(connection_name, shard, role)),
             Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),
             Self::TooManyRecords {
                 relation,

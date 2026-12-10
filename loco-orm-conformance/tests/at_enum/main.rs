@@ -9,5 +9,7 @@
     clippy::type_complexity
 )]
 
+mod enum_r17;
 mod enum_test;
 mod models;
+mod r04;

@@ -823,6 +823,25 @@ impl Catalog {
 
     /// What the migrations know of `table`; `None` when they did not create it or
     /// `execute()` changed it, and then nothing can be said about what it holds.
+    /// An `add_foreign_key` that restores a removed one: if this catalog (the state before the
+    /// removal) holds the same foreign key under a name other than the derived one, the add
+    /// takes that name.
+    pub(super) fn restored_foreign_key(&self, fk: &ForeignKeyDef) -> Option<DdlOp> {
+        let derived = super::schema::fk_name(&fk.table, &fk.columns);
+        if fk.name != derived {
+            return None;
+        }
+        let held = self
+            .replayed(&fk.table)?
+            .def
+            .foreign_keys
+            .iter()
+            .find(|f| same_foreign_key(f, fk) && f.name != fk.name)?;
+        let mut restored = fk.clone();
+        restored.name = held.name.clone();
+        Some(DdlOp::AddForeignKey(restored))
+    }
+
     fn replayed(&self, table: &str) -> Option<&Table> {
         self.tables.get(table).filter(|t| !t.tainted)
     }

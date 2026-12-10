@@ -2,10 +2,8 @@
 //! `ConnectionNotDefined` messages, `prohibit_shard_swapping`, an unknown shard having no pool. Rails' class-level
 //! `connects_to` / `connected_to` is `Registry::connect` / `Registry::route` over a `Scope`; nothing is ambient.
 //!
-//! Not ported: `ActiveRecord::ConnectionNotDefined` is not in `oracle/mappings.toml`, so the `assert_raises` line
-//! itself is not checked (the message, which is the subject of the test, is); `error.connection_name`, `.shard`
-//! and `.role` are Rails exception attributes with no counterpart (`Error::Configuration` carries the text).
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -17,11 +15,20 @@ fn registry(cx: &Cx, shards: &[ShardKey]) -> Registry {
         .fold(Registry::new(), |r, s| r.connect(BASE, *s, cx.db().clone()))
 }
 
-fn message<T>(r: loco_orm::Result<T>) -> String {
+/// The refusal's `ConnectionNotDefined`: its message and Rails' attributes `connection_name`, `shard`, `role`.
+fn refused<T>(r: loco_orm::Result<T>) -> (String, String, Sym, Sym) {
     match r {
-        Err(loco_orm::Error::Configuration(text)) => text,
+        Err(loco_orm::Error::ConnectionNotDefined {
+            connection_name,
+            shard,
+            role,
+        }) => {
+            let text =
+                loco_orm::Error::connection_not_defined_text(&connection_name, &shard, &role);
+            (text, connection_name, Sym::new(&shard), Sym::new(&role))
+        }
         other => panic!(
-            "the shard was not refused as a configuration error: {:?}",
+            "the shard was not refused as ConnectionNotDefined: {:?}",
             other.err()
         ),
     }
@@ -38,7 +45,11 @@ async fn connection_adapters__connection_handlers_sharding_db__test_calling_conn
     let scope = Scope::new()
         .on(&[BASE])
         .connected_to(Role::Reading, ShardKey("foo"));
-    check("L303", &message(reg.route(BASE, &scope)));
+    let (text, connection_name, shard, role) = refused(reg.route(BASE, &scope));
+    check("L303", &text);
+    check("L304", &connection_name);
+    check("L305", &shard);
+    check("L306", &role);
 }
 
 #[tokio::test]
@@ -50,7 +61,12 @@ async fn connection_adapters__connection_handlers_sharding_db__test_calling_conn
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
     let scope = Scope::new().shard(ShardKey("foo"));
-    check("L338", &message(reg.route(BASE, &scope)));
+    check_err("L332", &reg.route(BASE, &scope).map(|_| ()));
+    let (text, connection_name, shard, role) = refused(reg.route(BASE, &scope));
+    check("L338", &text);
+    check("L339", &connection_name);
+    check("L340", &shard);
+    check("L341", &role);
 }
 
 #[tokio::test]

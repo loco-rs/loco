@@ -1317,7 +1317,7 @@ pub struct Statement {
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
-/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`).
+/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatementKind {
     /// A read of records.
@@ -1332,6 +1332,14 @@ pub enum StatementKind {
     Pluck,
     /// An insert.
     Create,
+    /// `insert` of one row (Rails `Book Insert`).
+    Insert,
+    /// `insert_all` (Rails `Book Bulk Insert`).
+    BulkInsert,
+    /// `upsert` of one row (Rails `Book Upsert`).
+    Upsert,
+    /// `upsert_all` (Rails `Book Bulk Upsert`).
+    BulkUpsert,
     /// A single-record update.
     Update,
     /// A single-record delete.
