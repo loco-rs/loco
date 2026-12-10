@@ -355,6 +355,40 @@ impl Catalog {
         self.tables.get_mut(name)
     }
 
+    /// Rails' SQLite `change_column` redefines the column from the given options alone
+    /// (`sqlite3/schema_definitions.rb`: `@columns_hash[name] = nil; column(name, type, **options)`): without
+    /// `null:` it is nullable, without `default:` it has none. PostgreSQL leaves both alone.
+    pub fn redefined_for(op: &DdlOp, dialect: Dialect) -> DdlOp {
+        match op {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                using,
+            } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
+                let mut column = column.clone();
+                if column.keep_null {
+                    column.null = true;
+                }
+                if column.keep_default {
+                    column.default = None;
+                }
+                column.keep_null = false;
+                column.keep_default = false;
+                DdlOp::ChangeColumn {
+                    table: table.clone(),
+                    column,
+                    using: using.clone(),
+                }
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// `apply` for the dialect the migrations run on: a SQLite `change_column` resets what it does not say.
+    pub fn apply_for(&mut self, op: &DdlOp, dialect: Dialect) {
+        self.apply(&Self::redefined_for(op, dialect));
+    }
+
     /// Record one operation's effect.
     #[allow(clippy::too_many_lines)]
     pub fn apply(&mut self, op: &DdlOp) {
@@ -723,32 +757,7 @@ impl Catalog {
         let Some(op) = self.checked(op)? else {
             return Ok(Vec::new());
         };
-        // Rails' SQLite `change_column` redefines the column from the given options alone
-        // (`sqlite3/schema_definitions.rb`: `@columns_hash[name] = nil; column(name, type, **options)`): without
-        // `null:` it is nullable, without `default:` it has none. PostgreSQL leaves both alone.
-        let op = match op {
-            DdlOp::ChangeColumn {
-                table,
-                column,
-                using,
-            } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
-                let mut column = column.clone();
-                if column.keep_null {
-                    column.null = true;
-                }
-                if column.keep_default {
-                    column.default = None;
-                }
-                column.keep_null = false;
-                column.keep_default = false;
-                DdlOp::ChangeColumn {
-                    table: table.clone(),
-                    column,
-                    using: using.clone(),
-                }
-            }
-            other => other.clone(),
-        };
+        let op = Self::redefined_for(&op, dialect);
         let op = &op;
         let renamed = match op {
             DdlOp::RenameColumn { table, .. } => Some((table.clone(), self.index_names(table))),

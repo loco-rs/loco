@@ -1,0 +1,195 @@
+//! Unit XO: the "foxy fixtures" models of `fixtures_test.rb` (`FoxyFixturesTest`, lines 1300 to
+//! 1500): `parrots`, `pirates`, `treasures`, `ships`, `mateys`, with Rails' own YAML
+//! (`tests/fixture_files/`). `LiveParrot` is the `parrots` row Rails builds through STI
+//! (`parrot_sti_class`); the polymorphic `looter` of a treasure is `Pirate` or `Parrot`.
+#![allow(missing_docs)]
+
+use crate::ser::Ser;
+use loco_orm::prelude::*;
+use serde_json::{json, Value};
+
+/// `Parrot.breed` (`parrot.rb`: `enum :breed, { african: 0, australian: 1 }`).
+#[db_enum(int)]
+pub enum Breed {
+    African = 0,
+    Australian = 1,
+}
+
+impl Breed {
+    pub fn name(self) -> &'static str {
+        match self {
+            Breed::African => "african",
+            Breed::Australian => "australian",
+        }
+    }
+}
+
+impl Ser for Breed {
+    fn ser(&self) -> Value {
+        json!(self.name())
+    }
+}
+
+/// `LiveParrot < Parrot`: `has_and_belongs_to_many :treasures`, `:pirates`.
+#[model(table = "parrots")]
+#[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
+#[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates", foreign_key = "parrot_id", association_foreign_key = "pirate_id")]
+#[belongs_to(killer: Pirate, foreign_key = killer_id)]
+pub struct LiveParrot {
+    pub id: Id<LiveParrot>,
+    pub name: Option<String>,
+    pub breed: Option<Breed>,
+    pub color: Option<String>,
+    pub parrot_sti_class: Option<String>,
+    pub killer_id: Option<Id<Pirate>>,
+    #[column(default)]
+    pub updated_count: Option<i32>,
+    #[column(default)]
+    pub integer: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+    /// `attribute :cancel_save_from_callback` (`parrot.rb`): virtual, `nil` until assigned.
+    #[transient]
+    pub cancel_save_from_callback: Option<bool>,
+}
+
+impl Ser for LiveParrot {
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["cancel_save_from_callback"] = json!(self.cancel_save_from_callback);
+        v
+    }
+}
+
+/// `Pirate`: `belongs_to :parrot`, `has_and_belongs_to_many :parrots`.
+#[model(table = "pirates")]
+#[belongs_to(parrot: LiveParrot, foreign_key = parrot_id)]
+#[has_and_belongs_to_many(parrots: LiveParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id")]
+pub struct Pirate {
+    pub id: Id<Pirate>,
+    pub catchphrase: Option<String>,
+    pub parrot_id: Option<Id<LiveParrot>>,
+    pub non_validated_parrot_id: Option<i64>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(Pirate);
+
+/// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_and_belongs_to_many :parrots`.
+/// A treasure with no looter is not read through this model (an optional `#[morph_to]` is not
+/// built), only inserted by the fixtures.
+#[model(table = "treasures")]
+pub struct Treasure {
+    pub id: Id<Treasure>,
+    pub name: Option<String>,
+    #[morph_to(Pirate, LiveParrot = "Parrot")]
+    pub looter: TreasureLooter,
+}
+crate::ser_model!(Treasure);
+
+/// The `treasures` table read as plain columns (a treasure with no looter has a NULL morph).
+#[model(table = "treasures")]
+pub struct TreasureRow {
+    pub id: Id<TreasureRow>,
+    pub name: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+}
+crate::ser_model!(TreasureRow);
+
+/// `Ship` (`ship.rb`: `self.record_timestamps = false`).
+#[model(table = "ships", record_timestamps = false)]
+#[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
+pub struct Ship {
+    pub id: Id<Ship>,
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<Pirate>>,
+    pub developer_id: Option<i64>,
+    pub update_only_pirate_id: Option<i64>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(Ship);
+
+/// `Matey`: a table with no primary key (`pirate_id`, `target_id`, `weight`).
+#[model(table = "mateys", key = none)]
+pub struct Matey {
+    pub pirate_id: Option<i64>,
+    pub target_id: Option<i64>,
+    pub weight: Option<i32>,
+}
+crate::ser_model!(Matey);
+
+/// `Developer` (`developer.rb`): `has_and_belongs_to_many :shared_computers, class_name:
+/// "Computer"`; `alias_attribute :created_at, :legacy_created_at` is spelled out in the tests.
+#[model(table = "developers")]
+#[has_and_belongs_to_many(shared_computers: Computer, join_table = "computers_developers", foreign_key = "developer_id", association_foreign_key = "computer_id")]
+pub struct Developer {
+    pub id: Id<Developer>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i64>,
+    #[timestamp(created)]
+    pub legacy_created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub legacy_created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_on: Option<NaiveDateTime>,
+    /// `attribute :last_name` (`developer.rb:104`): virtual, `nil` until assigned.
+    #[transient]
+    pub last_name: Option<String>,
+}
+
+impl Ser for Developer {
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["last_name"] = json!(self.last_name);
+        v
+    }
+}
+
+/// `Computer` (`computer.rb`): `belongs_to :developer, foreign_key: "developer"`, a relation
+/// named like its own column, so the column is read directly.
+#[model(table = "computers")]
+#[has_and_belongs_to_many(developers: Developer, join_table = "computers_developers", foreign_key = "computer_id", association_foreign_key = "developer_id")]
+pub struct Computer {
+    pub id: Id<Computer>,
+    pub system: Option<String>,
+    pub developer: i64,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i64,
+    pub timezone: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+crate::ser_model!(Computer);
+
+/// The `computers_developers` join table, which has timestamps and no key.
+#[model(table = "computers_developers", key = none)]
+pub struct ComputersDeveloper {
+    pub computer_id: Option<i64>,
+    pub developer_id: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+crate::ser_model!(ComputersDeveloper);
