@@ -10,10 +10,14 @@
 //! `0 f F false FALSE off OFF` only (`"no"` is true); a date or time that does not exist is `nil`.
 //!
 //! Ruby's `Date._parse` accepts many free forms; here the forms are ISO 8601, `YYYY/MM/DD`,
+//! `DD/MM/YYYY` (Ruby reads the first number of `a/b/yyyy` as the day), `YYYYMMDD`,
 //! `D Mon YYYY` and `Mon D YYYY`. Any other text is `nil` where Ruby may find a date in it.
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use rust_decimal::Decimal;
+
+#[allow(unused_imports)]
+use crate::types::Date;
 
 /// A number out of range for the column's size (Rails `ActiveModel::RangeError`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -306,8 +310,16 @@ pub fn date(text: &str) -> Option<NaiveDate> {
             return ymd(d.year(), d.month(), d.day());
         }
     }
+    if all_digits(t, 8) {
+        return ymd(
+            t[..4].parse().ok()?,
+            t[4..6].parse().ok()?,
+            t[6..].parse().ok()?,
+        );
+    }
     for format in [
         "%Y/%m/%d",
+        "%d/%m/%Y",
         "%Y.%m.%d",
         "%d %b %Y",
         "%b %d %Y",
@@ -463,3 +475,118 @@ impl<T> Casted<T> {
         self.value
     }
 }
+
+/// `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is exact, a float is first
+/// rounded to `P` significant digits (at most `Float::DIG + 1`, Rails' `convert_float_to_big_decimal`), then every value is
+/// rounded half up to the scale and, as the column's `numeric(P, S)` would, to `P` digits.
+pub struct DecimalAttr<const P: u32, const S: u32>;
+
+impl<const P: u32, const S: u32> crate::types::AttributeType for DecimalAttr<P, S> {
+    type Value = Decimal;
+    type Db = Decimal;
+    const PRECISION: Option<u32> = Some(P);
+    const SCALE: Option<u32> = Some(S);
+    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Decimal>> {
+        let exact = match input {
+            crate::types::AttributeInput::Nil | crate::types::AttributeInput::Time(_) | crate::types::AttributeInput::Date(_) | crate::types::AttributeInput::Json(_) | crate::types::AttributeInput::Bytes(_) => {
+                None
+            }
+            // `true.to_s.to_d`: Rails reads the word, which is not a number.
+            crate::types::AttributeInput::Bool(_) => Some(Decimal::ZERO),
+            crate::types::AttributeInput::Int(n) => Some(Decimal::from(n)),
+            crate::types::AttributeInput::Float(f) => {
+                let digits = P.min(16);
+                let text = if digits == 0 { f.to_string() } else { format!("{:.*e}", (digits - 1) as usize, f) };
+                text.parse::<Decimal>().or_else(|_| Decimal::from_scientific(&text)).ok()
+            }
+            crate::types::AttributeInput::Text(t) => decimal(&t),
+            crate::types::AttributeInput::Decimal(d) => Some(d),
+        };
+        Ok(exact.map(|d| d.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)))
+    }
+    fn deserialize(db: Decimal) -> Decimal {
+        crate::types::cast_decimal::<P, S>(db)
+    }
+    fn serialize(value: &Decimal) -> Decimal {
+        *value
+    }
+}
+
+/// `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF` and a zero number are false,
+/// everything else true.
+pub struct BooleanAttr;
+
+impl crate::types::AttributeType for BooleanAttr {
+    type Value = bool;
+    type Db = bool;
+    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<bool>> {
+        Ok(match input {
+            crate::types::AttributeInput::Nil => None,
+            crate::types::AttributeInput::Bool(b) => Some(b),
+            crate::types::AttributeInput::Int(n) => Some(n != 0),
+            // Rails tests `FALSE_VALUES.include?(value)` on a Set: only the integer 0 is in it, not `0.0` or `BigDecimal("0")`.
+            crate::types::AttributeInput::Float(_) | crate::types::AttributeInput::Decimal(_) => Some(true),
+            crate::types::AttributeInput::Text(t) => boolean(&t),
+            crate::types::AttributeInput::Time(_) | crate::types::AttributeInput::Date(_) | crate::types::AttributeInput::Json(_) | crate::types::AttributeInput::Bytes(_) => Some(true),
+        })
+    }
+    fn deserialize(db: bool) -> bool {
+        db
+    }
+    fn serialize(value: &bool) -> bool {
+        *value
+    }
+}
+
+/// `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` / `fallback_string_to_date` do
+/// (`date`), a time keeps its day, anything else is nil.
+pub struct DateAttr;
+
+impl crate::types::AttributeType for DateAttr {
+    type Value = Date;
+    type Db = Date;
+    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Date>> {
+        Ok(match input {
+            crate::types::AttributeInput::Date(d) => Some(d),
+            crate::types::AttributeInput::Time(t) => Some(t.date()),
+            crate::types::AttributeInput::Text(t) => date(&t),
+            _ => None,
+        })
+    }
+    fn deserialize(db: Date) -> Date {
+        db
+    }
+    fn serialize(value: &Date) -> Date {
+        *value
+    }
+}
+
+/// `attribute :x, :json` over a text column: an assigned value is the document it encodes (a string stays a string, as in
+/// Rails, which encodes and decodes it), the column holds its JSON text, and text that is not JSON reads as `null`.
+pub struct JsonAttr;
+
+impl crate::types::AttributeType for JsonAttr {
+    type Value = serde_json::Value;
+    type Db = String;
+    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<serde_json::Value>> {
+        Ok(match input {
+            crate::types::AttributeInput::Nil => None,
+            crate::types::AttributeInput::Bool(b) => Some(serde_json::Value::Bool(b)),
+            crate::types::AttributeInput::Int(n) => Some(n.into()),
+            crate::types::AttributeInput::Float(f) => serde_json::Number::from_f64(f).map(serde_json::Value::Number),
+            crate::types::AttributeInput::Text(t) => Some(serde_json::Value::String(t)),
+            crate::types::AttributeInput::Decimal(d) => Some(serde_json::Value::String(d.to_string())),
+            crate::types::AttributeInput::Time(t) => Some(serde_json::Value::String(t.to_string())),
+            crate::types::AttributeInput::Date(d) => Some(serde_json::Value::String(d.to_string())),
+            crate::types::AttributeInput::Json(j) => Some(j),
+            crate::types::AttributeInput::Bytes(b) => Some(serde_json::Value::String(String::from_utf8_lossy(&b).into_owned())),
+        })
+    }
+    fn deserialize(db: String) -> serde_json::Value {
+        serde_json::from_str(&db).unwrap_or(serde_json::Value::Null)
+    }
+    fn serialize(value: &serde_json::Value) -> String {
+        value.to_string()
+    }
+}
+
