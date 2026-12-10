@@ -3076,6 +3076,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::HOOKED {
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
+    }
+    // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
+    // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
+    // the dependents already gone (a halt then takes them back with the savepoint). A chain
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    if M::HOOKED && hooks_first {
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record, by_association)?;
         }
@@ -3095,6 +3102,11 @@ async fn delete_body<M: Keyed, E: Executor>(
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
+    }
+    if M::HOOKED && !hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record, by_association)?;
+        }
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

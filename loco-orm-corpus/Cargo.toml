@@ -182,3 +182,7 @@ path = "apps/archive/src/main.rs"
 [[bin]]
 name = "preload"
 path = "apps/preload/src/main.rs"
+
+[[bin]]
+name = "callbackscope"
+path = "apps/callbackscope/src/main.rs"

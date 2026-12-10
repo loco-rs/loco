@@ -3617,6 +3617,23 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         }
     }
 
+    /// [`first_or_initialize`](Self::first_or_initialize) whose new row is built only when no row
+    /// matched.
+    pub async fn first_or_initialize_with<E, N>(
+        self,
+        new: impl FnOnce() -> N,
+        db: &E,
+    ) -> Result<OrNew<M>>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok(OrNew::Found(found)),
+            None => Ok(OrNew::New(self.build(new()))),
+        }
+    }
+
     /// The first row matching `condition`, else a row created from `new` (the scope of
     /// the query and `condition`'s equalities fill the rest); `true` when created
     /// (Rails `find_or_create_by`).
