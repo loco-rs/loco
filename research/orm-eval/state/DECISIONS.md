@@ -2027,6 +2027,8 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1308 | AR | update_all auto-touch documented as differing from Rails; opt-out is the existing .no_touch(); default unchanged | decisions/D1308.md |
 | D1309 | AR | guide date(..) grouping, #[lock_version] and Option lock-field snippets are compiled doctests | decisions/D1309.md |
 | D1310 | AR | CONVENTIONS section 1: steps run in order on one database per side (not a fresh snapshot per step) | decisions/D1310.md |
+| D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
+| D976 | RF | corpus_diff: scheduling-dependent ids and step isolation (KPI 13) | decisions/D976.md |
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |

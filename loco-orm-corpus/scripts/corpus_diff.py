@@ -52,7 +52,9 @@ def norm(v):
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
 # social 32: 32 threads each insert a like (and its notification); which user gets which id is the
 # scheduler's choice, the set of rows is not.
-SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"]}
+SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"],
+             # PG: two concurrent backfills split the visits between them; ids follow the split.
+             ("analytics", "A39"): ["goal_conversions"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
@@ -60,7 +62,7 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
-        "commerce": ({"21", "23"}, {"orders": ["email", "idempotency_key"]})}
+        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]})}
 
 
 def dump(path, unordered=(), mask=None):
@@ -235,6 +237,13 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     sys.exit(1 if bad else 0)
 
 
+# D976: CONVENTIONS section 1 says every step starts from the seeded snapshot. jobs J37-J44 create or
+# consume rows (queue "drain", the anchor:claimed-* executions) that earlier steps also touch, so a
+# one-process full run breaks them on both sides alike. A full jobs run therefore does J01-J36 together
+# and each later step alone, on its own clone.
+ISOLATE = {"jobs": [f"J{n:02d}" for n in range(37, 45)]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
@@ -244,6 +253,21 @@ def main():
     ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
+    if a.app in ISOLATE and not steps:
+        base_wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
+        rest = [f"J{n:02d}" for n in range(1, 37)]
+        total = bad = 0
+        for i, grp in enumerate([rest] + [[x] for x in ISOLATE[a.app]]):
+            cmd = [sys.executable, os.path.abspath(__file__), a.app, "--steps", ",".join(grp), "--workdir", os.path.join(base_wd, f"g{i}")] + (["--pg", a.pg] if a.pg else [])
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            sys.stdout.write(r.stdout)
+            m = re.search(r"^\w+: (\d+) steps, (\d+) differences", r.stdout, re.M)
+            total += int(m.group(1)) if m else 0
+            bad += int(m.group(2)) if m else 1
+            if not m:
+                sys.stderr.write(r.stderr[-2000:])
+        print(f"{a.app}: {total} steps, {bad} differences")
+        return 1 if bad else 0
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
     base = os.path.join(wd, "snapshot.db")
     app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)

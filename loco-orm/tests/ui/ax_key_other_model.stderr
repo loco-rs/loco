@@ -6,8 +6,8 @@ error[E0308]: mismatched types
    |                            |
    |                            arguments to this method are incorrect
    |
-   = note: expected struct `Key<Group, _, _>`
-              found struct `Key<Member, Settings, std::option::Option<String>>`
+   = note: expected struct `loco_orm::Key<Group, _, _>`
+              found struct `loco_orm::Key<Member, Settings, std::option::Option<std::string::String>>`
 note: method defined here
   --> tests/ui/ax_key_other_model.rs:15:1
    |
