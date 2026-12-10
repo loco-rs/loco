@@ -301,10 +301,10 @@ STEPS["W16"] = lambda do
       end
     end
   end
-  # The callbacks are not compared: Rails does not know a raw savepoint, so a record written inside a rolled-back
-  # one still reaches `commit_records`, where records of the same class and id are folded into one
-  # (`prepare_instances_to_run_callbacks_on`); SQLite hands Rho's id to Sigma, PostgreSQL does not.
-  { names: Project.where(name: %w[Pi Rho Sigma]).order(:name).pluck(:name) }
+  # Rails does not know a raw savepoint: a record written inside a rolled-back one still reaches `commit_records`,
+  # where records of the same class and id are folded into one (`prepare_instances_to_run_callbacks_on`); SQLite hands
+  # Rho's id to Sigma, PostgreSQL does not, so the log differs per dialect and Loco must do the same.
+  { log: log, names: Project.where(name: %w[Pi Rho Sigma]).order(:name).pluck(:name) }
 end
 
 STEPS["W17"] = lambda do

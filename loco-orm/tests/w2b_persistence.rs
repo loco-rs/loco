@@ -340,16 +340,15 @@ async fn named_savepoints(db: &Db) -> Result<()> {
             "RELEASE SAVEPOINT first"
         ]
     );
-    // The commit callback of "two" was dropped and its rollback callback ran; "one" and
-    // "three" committed in order.
-    assert_eq!(
-        events(),
-        [
-            "rollback two Create",
-            "commit one Create",
-            "commit three Create"
-        ]
-    );
+    // Rails' raw `rollback_to_savepoint` is invisible to the transaction manager (D1836): "two" still
+    // commits and does not roll back. SQLite gives its id to "three", and records of one class and id
+    // are folded into one commit; PostgreSQL does not reuse it.
+    let expected: &[&str] = if db.dialect() == loco_orm::Dialect::Sqlite {
+        &["commit one Create", "commit three Create"]
+    } else {
+        &["commit one Create", "commit two Create", "commit three Create"]
+    };
+    assert_eq!(events(), expected);
 
     // A named savepoint nests in another, and the bad names are refused before any SQL.
     db.transaction(async |tx| {

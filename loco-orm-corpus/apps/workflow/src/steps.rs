@@ -484,14 +484,14 @@ async fn w16(db: &Db) -> Value {
     })
     .await
     .unwrap();
-    take_log();
+    let log = take_log();
     let names: Vec<String> = Project::filter(Project::name.in_list(["Pi", "Rho", "Sigma"]))
         .order_by(Project::name)
         .select(Project::name)
         .all(db)
         .await
         .unwrap();
-    json!({"names": names})
+    json!({"log": log, "names": names})
 }
 
 /// workflow.17 a nested change with a parent change bumps the lock once; the stale copy is refused.
