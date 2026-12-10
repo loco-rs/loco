@@ -96,6 +96,8 @@ pub struct Chain<M: Model> {
     /// Where `autosave(relation)` was written: the number of callbacks registered before it.
     marks_create: Vec<(usize, &'static str)>,
     marks_update: Vec<(usize, &'static str)>,
+    /// Where `dependents()` was written: the number of `before_destroy` callbacks registered before it.
+    dependents_at: Option<usize>,
 }
 
 /// What a write's after callbacks hand control to at an `autosave(relation)` marker: the
@@ -151,6 +153,7 @@ impl<M: Model> Default for Chain<M> {
             commit_in_order: false,
             marks_create: Vec::new(),
             marks_update: Vec::new(),
+            dependents_at: None,
         }
     }
 }
@@ -184,6 +187,17 @@ impl<M: Model> Chain<M> {
     pub fn autosave<R: crate::load::Relation<Source = M>>(&mut self, _relation: R) -> &mut Self {
         self.marks_create.push((self.after_create.len(), R::NAME));
         self.marks_update.push((self.after_update.len(), R::NAME));
+        self
+    }
+
+    /// Where the `dependent` cascades of the relations run among the `before_destroy` callbacks (D1836).
+    ///
+    /// Rails registers `has_many :tasks, dependent: :destroy` as a `before_destroy` callback at the
+    /// position the association is declared: a `before_destroy` registered before this call runs
+    /// before the dependents are destroyed, one registered after it runs after them. Without the
+    /// marker the cascade runs after every `before_destroy` callback.
+    pub fn dependents(&mut self) -> &mut Self {
+        self.dependents_at = Some(self.before_destroy.len());
         self
     }
 
@@ -786,10 +800,38 @@ impl<M: Model> Chain<M> {
         Ok(())
     }
 
+    /// Where the `dependent` cascades run among the `before_destroy` callbacks, if the chain says.
+    pub(crate) fn dependents_mark(&self) -> Option<usize> {
+        self.dependents_at
+    }
+
+    /// The `before_destroy` callbacks before the position `at`.
+    pub(crate) fn before_destroy_until(
+        &self,
+        row: &M,
+        by_association: bool,
+        at: usize,
+    ) -> Result<()> {
+        for callback in &self.before_destroy[..at.min(self.before_destroy.len())] {
+            callback(row, by_association)?;
+        }
+        Ok(())
+    }
+
     /// `before_destroy` and `around_destroy` before the statement.
     pub(crate) fn begin_destroy(&self, row: &M, by_association: bool) -> Result<Staged<M>> {
+        self.begin_destroy_from(row, by_association, 0)
+    }
+
+    /// [`begin_destroy`](Self::begin_destroy) from the `before_destroy` callback at `from` on.
+    pub(crate) fn begin_destroy_from(
+        &self,
+        row: &M,
+        by_association: bool,
+        from: usize,
+    ) -> Result<Staged<M>> {
         let mut pending = Staged::none();
-        for callback in &self.before_destroy {
+        for callback in self.before_destroy.iter().skip(from) {
             callback(row, by_association)?;
         }
         for callback in &self.around_destroy {

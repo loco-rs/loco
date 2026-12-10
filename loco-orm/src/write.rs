@@ -1544,6 +1544,29 @@ async fn settle<M: Model, E: Executor>(
     settle_with::<M, E, callbacks::NoKids>(record, op, db, pending, &mut callbacks::NoKids).await
 }
 
+/// The settling of a delete: the commit and rollback callbacks were queued when it started
+/// (`delete_body`), so only the `after_destroy` chain and the write hooks are left.
+async fn settle_deleted<M: Model, E: Executor>(
+    record: &M,
+    db: &E,
+    pending: callbacks::Staged<M>,
+) -> Result<()> {
+    if !M::HOOKED {
+        return Ok(());
+    }
+    // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+    if !db.__in_transaction()
+        && let Some(pool) = db.__pool()
+    {
+        record.__after_commit_in(Op::Delete, pool).await?;
+    }
+    if let Some(chain) = M::__chain() {
+        chain.finish_destroy(record, pending)?;
+    }
+    record.__after_write(Op::Delete, db).await?;
+    record.__after_write_in(Op::Delete, &AsPrimary::over(db)).await
+}
+
 /// [`settle`], with `kids` saved where the chain says (D209).
 async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     record: &M,
@@ -3073,25 +3096,47 @@ async fn delete_body<M: Keyed, E: Executor>(
     db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
+    // Rails adds the record to the transaction when its destroy starts, before its dependents
+    // are destroyed: its commit and rollback callbacks come before theirs (D1836).
     if M::HOOKED {
-        record.__before_delete()?;
-        record.__before_delete_in(&AsPrimary::over(db)).await?;
-        if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record, by_association)?;
-        }
+        defer_settled::<M, E>(record, Op::Delete, db)?;
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
     // checked first, and its `DELETE` no longer names it, because its dependents' counts
     // down move it.
     let checked = M::DEPENDENTS && M::LOCK_VERSION.is_some();
-    if checked {
+    let mut cascaded = false;
+    if M::HOOKED {
+        record.__before_delete()?;
+        record.__before_delete_in(&AsPrimary::over(db)).await?;
+        if let Some(chain) = M::__chain() {
+            match chain.dependents_mark() {
+                // `dependents()`: the cascade stands where the association was declared.
+                Some(at) if M::DEPENDENTS => {
+                    chain.before_destroy_until(record, by_association, at)?;
+                    if checked {
+                        let mut ast = SelectAst::new(M::TABLE, Vec::new());
+                        ast.and_filter(record_filter(record));
+                        if !crate::query::exists_rows::<E>(ast, false, db).await? {
+                            return Err(stale(record));
+                        }
+                    }
+                    Box::pin(record.__dependents(db)).await?;
+                    cascaded = true;
+                    pending = chain.begin_destroy_from(record, by_association, at)?;
+                }
+                _ => pending = chain.begin_destroy(record, by_association)?,
+            }
+        }
+    }
+    if checked && !cascaded {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
         if !crate::query::exists_rows::<E>(ast, false, db).await? {
             return Err(stale(record));
         }
     }
-    if M::DEPENDENTS {
+    if M::DEPENDENTS && !cascaded {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
@@ -3140,7 +3185,7 @@ async fn delete_body<M: Keyed, E: Executor>(
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle::<M, E>(record, Op::Delete, db, pending).await
+            settle_deleted::<M, E>(record, db, pending).await
         }
     }
 }

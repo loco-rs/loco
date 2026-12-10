@@ -85,6 +85,10 @@ path = "apps/franchise/src/main.rs"
 name = "catalog"
 path = "apps/catalog/src/main.rs"
 
+[[bin]]
+name = "workflow"
+path = "apps/workflow/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"

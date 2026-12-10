@@ -14378,3 +14378,27 @@ Book::query().with(Book::reviews).all(db).await?;
 ```
 
 `tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
+
+## 505. Callback order that follows declaration order (XE, D1836)
+
+In Rails `has_many :tasks, dependent: :destroy` and `accepts_nested_attributes_for :tasks` register callbacks
+(a `before_destroy` and an `after_create` / `after_update` autosave) at the line the association is declared, so a
+callback written above or below it runs before or after the nested saves and the cascade. A Loco chain says where with two
+markers; the default (no marker) is the old order, the entries after the chain's `after_*` callbacks and the cascade after
+every `before_destroy`.
+
+```rust,ignore
+impl Callbacks for Project {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .autosave(Project::tasks)   // nested entries are saved here, before the callbacks below
+            .dependents()               // `dependent` cascades run here, before the before_destroy below
+            .after_create(|p| { /* sees the saved tasks */ Ok(()) })
+            .before_destroy(|p| { /* sees the tasks gone */ Ok(()) });
+    }
+}
+```
+
+A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
+(the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
+`tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
