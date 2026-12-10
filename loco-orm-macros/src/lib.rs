@@ -1841,6 +1841,9 @@ struct FieldInfo {
     /// `#[column(char = N)]` (D788): a fixed-width text column. Writes and finders right-pad the
     /// value with spaces to `N`; a record read trims the padding.
     char_len: Option<u32>,
+    /// `#[column(decimal(p, s))]` (D1854): a record read casts the value as Rails' decimal type does: rounded to
+    /// the scale, then to `p` significant digits (at most 16 for a float, `Float::DIG + 1`).
+    decimal_pq: Option<(u32, u32)>,
     /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
     /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
@@ -2582,6 +2585,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut transient = false;
     let mut decimal_cast = None;
     let mut char_len: Option<u32> = None;
+    let mut decimal_pq: Option<(u32, u32)> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -2753,7 +2757,26 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         }
                         char_len = Some(width);
                     }
-                    ("char" | "decimal", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
+                    ("decimal", Meta::List(list)) => {
+                        let nums = list.parse_args_with(
+                            Punctuated::<syn::LitInt, Token![,]>::parse_terminated,
+                        )?;
+                        let nums: Vec<u32> = nums
+                            .iter()
+                            .map(syn::LitInt::base10_parse)
+                            .collect::<Result<_>>()?;
+                        match nums.as_slice() {
+                            [p, s] => decimal_pq = Some((*p, *s)),
+                            [p] => decimal_pq = Some((*p, 0)),
+                            _ => {
+                                return Err(Error::new(
+                                    list.span(),
+                                    "`decimal(precision, scale)` takes the column's precision and scale",
+                                ))
+                            }
+                        }
+                    }
+                    ("char", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
                     _ => {
                         return Err(Error::new(meta.span(), "unknown `#[column]` option"));
                     }
@@ -2995,6 +3018,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         transient,
         decimal_cast,
         char_len,
+        decimal_pq,
         alias_of: None,
     })
 }
@@ -3908,7 +3932,14 @@ impl<'a> Generator<'a> {
                             encryption: <#ty as #p::SqlType>::ENCRYPTION,
                         }
                     });
-                    let trimmed = field.char_len.is_some();
+                    let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
+                        Some(quote!(#krate::types::trim_char))
+                    } else {
+                        field.decimal_pq.map(|(precision, scale)| {
+                            quote!(#krate::types::cast_decimal::<#precision, #scale>)
+                        })
+                    };
+                    let trimmed = post.is_some();
                     named.push(match (nullable, trimmed) {
                         (true, false) => {
                             quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
@@ -3918,10 +3949,10 @@ impl<'a> Generator<'a> {
                         }
                         (true, true) => quote! {
                             #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)?
-                                .map(#krate::types::trim_char)
+                                .map(#post)
                         },
                         (false, true) => quote! {
-                            #ident: #krate::types::trim_char(
+                            #ident: #post(
                                 #p::named_required::<#ty>(__get, #model_name, #column)?,
                             )
                         },
@@ -3930,7 +3961,7 @@ impl<'a> Generator<'a> {
                         decodes.push(if trimmed {
                             quote! {
                                 #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
-                                    .map(#krate::types::trim_char)
+                                    .map(#post)
                             }
                         } else {
                             quote! {
@@ -3948,7 +3979,7 @@ impl<'a> Generator<'a> {
                     } else {
                         decodes.push(if trimmed {
                             quote! {
-                                #ident: #krate::types::trim_char(
+                                #ident: #post(
                                     #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?,
                                 )
                             }
