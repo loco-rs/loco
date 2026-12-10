@@ -2314,3 +2314,12 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
 | D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
 | D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D785 | IN | columns_for_distinct helper | decisions/D785.md |
+| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |

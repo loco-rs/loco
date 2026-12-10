@@ -133,7 +133,12 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Text(v) => {
+            Bind::Null(_) => write!(out, "NULL"),
+            Bind::Array(_, inner) => write!(out, "{}", array_literal(inner)?),
+            Bind::Decimal(v) => write!(out, "{v}"),
+            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {
@@ -196,6 +201,11 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Enum(ty, label) if sqlite => {
+            let _ = ty;
+            text_literal(label)
+        }
+        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
@@ -429,6 +439,23 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
+    }
+    if dialect == Dialect::Postgres {
+        // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
+        if let (Some(limit), Some(name)) = (
+            column.limit,
+            match column.ty {
+                ColType::Text => Some("text"),
+                ColType::Binary => Some("binary"),
+                _ => None,
+            },
+        ) {
+            if limit > 0x3fff_ffff {
+                return Err(Error::Configuration(format!(
+                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+                )));
+            }
+        }
     }
     type_sql(&column.ty, column.precision, dialect)
 }

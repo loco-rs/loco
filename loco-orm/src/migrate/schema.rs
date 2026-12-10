@@ -449,8 +449,9 @@ impl ColumnBuilder {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
+            ColType::Text | ColType::Binary => self.def.limit = Some(length),
             _ => self.errors.push(format!(
-                "column {}: limit() applies to string and char columns",
+                "column {}: limit() applies to string, char, text and binary columns",
                 self.def.name
             )),
         }
