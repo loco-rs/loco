@@ -7959,24 +7959,6 @@ Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_
 
 ```rust,ignore
 
-```rust,no_run
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
-# #[model(table = "bookings")]
-# pub struct Booking {
-#     pub id: Id<Booking>,
-#     pub stay: Option<PgRange<Date>>,       // daterange
-#     pub price: Option<Money>,              // money
-#     pub from_ip: Option<Inet>,             // inet (Cidr, MacAddr likewise)
-#     pub spot: Option<Point>,               // point (Line, LSeg, Box2D, Path, Polygon, Circle)
-#     pub expires: Option<Infinitable<Date>>, // date that may be 'infinity'
-#     pub tags: Option<Hstore>,              // hstore (needs `CREATE EXTENSION hstore`)
-# }
-# async fn run(db: &Db) -> Result<()> {
-
 Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(&db).await?;
 Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
 Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
