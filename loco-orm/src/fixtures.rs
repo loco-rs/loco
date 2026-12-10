@@ -1536,11 +1536,23 @@ impl TableSet {
             let Some(value) = row.values.get(*key) else {
                 continue;
             };
-            let Yaml::Sequence(labels) = value else {
-                return Err(Error::Configuration(format!(
-                    "fixtures {} `{}`: `{key}` must be a list of labels",
-                    self.table, row.label
-                )));
+            // Rails (`table_row.rb:194`): a list, or a string split on commas.
+            let split: Vec<Yaml>;
+            let labels = match value {
+                Yaml::Sequence(labels) => labels,
+                Yaml::String(text) => {
+                    split = text
+                        .split(',')
+                        .map(|part| Yaml::String(part.trim().to_string()))
+                        .collect();
+                    &split
+                }
+                _ => {
+                    return Err(Error::Configuration(format!(
+                        "fixtures {} `{}`: `{key}` must be a list of labels",
+                        self.table, row.label
+                    )));
+                }
             };
             for label in labels {
                 let label = scalar_text(label).ok_or_else(|| {
