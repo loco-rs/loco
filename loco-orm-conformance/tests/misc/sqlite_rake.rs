@@ -250,3 +250,34 @@ async fn adapters__sqlite3__sqlite_rake__test_structure_load() {
     structure::load(&url, &file).await.unwrap();
     check("L257", &dir.join("db_create.sqlite3").exists());
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_structure_dump_execution_fails() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // Rails stubs `Kernel.system` to fail; here the database cannot be opened (read-only, no file).
+    let url = "sqlite:db_create.sqlite3?mode=ro";
+    let file = std::path::Path::new("awesome-file.sql");
+    let options = StructureDump {
+        extra_flags: vec!["--noop".into()],
+        ..StructureDump::default()
+    };
+    let out = structure::dump(url, file, &options).await;
+    let command = structure::dump_command(url, file, &options).unwrap();
+    check_err("L220", &out);
+    check(
+        "L225",
+        &out.as_ref().err().map(|e| match e {
+            loco_orm::Error::Configuration(m) => m.clone(),
+            other => other.to_string(),
+        }),
+    );
+    check(
+        "L214",
+        &out.as_ref()
+            .err()
+            .is_some_and(|e| e.to_string().contains(&command)),
+    );
+}

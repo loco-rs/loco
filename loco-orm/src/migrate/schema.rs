@@ -859,6 +859,16 @@ impl IndexBuilder {
         }
         if !self.named {
             def.name = default_index_name(&def.table, &def);
+        } else if let (Some(index_schema), Some(table_schema)) = (
+            crate::render::ddl::split_table_name(&def.name).0,
+            crate::render::ddl::split_table_name(&def.table).0,
+        ) && index_schema != table_schema
+        {
+            // Rails' PostgreSQL `remove_index` raises `ArgumentError` for an index named in
+            // another schema than its table.
+            errors.push(format!(
+                "Index schema '{index_schema}' does not match table schema '{table_schema}'"
+            ));
         }
         def
     }
@@ -979,7 +989,9 @@ impl ForeignKeyBuilder {
         let mut def = self.def.clone();
         def.any_column = self.inferred;
         if self.inferred {
-            let stem = singular(&def.ref_table);
+            // PostgreSQL's `foreign_key_column_for` names the column after the table part
+            // alone (`Utils.extract_schema_qualified_name(..).identifier`).
+            let stem = singular(&crate::render::ddl::split_table_name(&def.ref_table).1);
             def.columns = def
                 .ref_columns
                 .iter()
@@ -4894,7 +4906,9 @@ fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
 
 /// A table name: `schema.t` is two identifiers, each against the limit.
 fn check_table_name(name: &str, limit: usize, errors: &mut Vec<String>) {
-    for part in name.split('.') {
+    // A part quoted by the caller (`"my.schema".posts`) is one identifier, dots and all.
+    let (schema, table) = crate::render::ddl::split_table_name(name);
+    for part in schema.iter().chain(std::iter::once(&table)) {
         check_ident(part, limit, errors);
     }
 }
