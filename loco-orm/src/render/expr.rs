@@ -709,7 +709,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             Ok(())
         }
         // Rails wraps an interpolated string condition in parentheses.
-        Node::Fragment { text, binds } => fragment(text, binds, out),
+        Node::Fragment { text, binds, .. } => fragment(text, binds, out),
         // SQLite has no XOR operator: the bits of either side less the bits of both.
         Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
             let (lp, rp) = (prec::<D>(left), prec::<D>(right));
