@@ -40,7 +40,7 @@ area = "attributes"
 ruby = "test_assign_empty_date_time"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -50,7 +50,7 @@ area = "attributes"
 ruby = "test_assign_bad_date_time_with_timezone"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -60,7 +60,7 @@ area = "attributes"
 ruby = "test_assign_empty_date"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -70,7 +70,7 @@ area = "attributes"
 ruby = "test_assign_empty_time"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -91,7 +91,7 @@ area = "attributes"
 ruby = "test_date_time_with_string_value_with_subsecond_precision"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -101,5 +101,5 @@ area = "attributes"
 ruby = "test_date_time_with_string_value_with_non_iso_format"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"

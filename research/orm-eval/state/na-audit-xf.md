@@ -56,3 +56,9 @@ R10 (moved to XH, one batch done by XF): see D2514.
 - na(R17) `associations__extension__test_proxy_association_after_scoped` spec-gap:11:association-extensions, spec:type-guaranteed:proxy-identity
 
 D2517 flipped the four boolean quoting rows. The rest need a library feature or a harness change (default_timezone local needs TZ in the Cx; schema define/version; transaction callback `on:`; relation `extending`, `regroup`, `create_with` value, `unscope` merging).
+
+## 12.5 eager_load rows: finding (not yet built)
+Porting `relations__test_to_sql_on_eager_join` on an explicit `eager_load` (draft: `na-audit/relations_eager.rs.draft`, full-column `EPost` / `EComment` with `has_one :last_comment`) shows two real divergences from Rails:
+1. `Query::to_sql` of an `eager_load` query prints only the root table's columns and no JOIN columns; Rails' `to_sql` is the statement `all` sends (root and joined columns, `LEFT OUTER JOIN`).
+2. The statement `all` sends writes plain `"posts"."id"`; Rails writes `"posts"."id" AS t0_r0`, `"comments"."id" AS t1_r0` (table index, column index).
+The fix is in `render/select.rs` (alias the columns of an `EagerLoad` statement by table group) and in `Query::to_sql` (bound `L: LoadSet<M>`, add the eager columns). Blast radius: 19 test files pin eager SQL (`LEFT OUTER JOIN`) and the corpus query-log comparisons; asked the coordinator before building.

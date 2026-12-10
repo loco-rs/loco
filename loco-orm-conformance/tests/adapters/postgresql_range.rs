@@ -74,7 +74,9 @@ fn rj<T: Ser>(r: &Option<PgRange<T>>, open: Open) -> Value {
         Included(v) => v.ser(),
         Unbounded if both => inf(Open::Float, true).clone_as(open),
         Unbounded => inf(open, true),
-        Excluded(_) => panic!("The Ruby Range object does not support excluding the beginning of a Range"),
+        Excluded(_) => {
+            panic!("The Ruby Range object does not support excluding the beginning of a Range")
+        }
     };
     let (end, exclude_end) = match upper {
         Included(v) => (v.ser(), false),
@@ -100,7 +102,12 @@ impl CloneAs for Value {
 
 /// `assert_equal value, range.attribute` after the round trip: Ruby compares the range it assigned with the one it read, so
 /// the value is the assigned range when the read-back is the same range, and the read-back otherwise.
-fn rt<T: Ser + PartialEq>(assigned: &PgRange<T>, ruby: Value, back: &Option<PgRange<T>>, open: Open) -> Value {
+fn rt<T: Ser + PartialEq>(
+    assigned: &PgRange<T>,
+    ruby: Value,
+    back: &Option<PgRange<T>>,
+    open: Open,
+) -> Value {
     if back.as_ref() == Some(assigned) {
         ruby
     } else {
@@ -145,14 +152,47 @@ async fn setup() -> Mig {
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
     let rows = [
-        (101, "[''2012-01-02'', ''2012-01-04'']", "[0.1, 0.2]", "[''2010-01-01 14:30'', ''2011-01-01 14:30'']",
-         "[''2010-01-01 14:30:00+05'', ''2011-01-01 14:30:00-03'']", "[1, 10]", "[10, 100]", "[0.5, 0.7]"),
-        (102, "[''2012-01-02'', ''2012-01-04'')", "[0.1, 0.2)", "[''2010-01-01 14:30'', ''2011-01-01 14:30'')",
-         "[''2010-01-01 14:30:00+05'', ''2011-01-01 14:30:00-03'')", "[1, 10)", "[10, 100)", "[0.5, 0.7)"),
-        (103, "[''2012-01-02'',]", "[0.1,]", "[''2010-01-01 14:30'',]", "[''2010-01-01 14:30:00+05'',]", "[1,]", "[10,]", "[0.5,]"),
+        (
+            101,
+            "[''2012-01-02'', ''2012-01-04'']",
+            "[0.1, 0.2]",
+            "[''2010-01-01 14:30'', ''2011-01-01 14:30'']",
+            "[''2010-01-01 14:30:00+05'', ''2011-01-01 14:30:00-03'']",
+            "[1, 10]",
+            "[10, 100]",
+            "[0.5, 0.7]",
+        ),
+        (
+            102,
+            "[''2012-01-02'', ''2012-01-04'')",
+            "[0.1, 0.2)",
+            "[''2010-01-01 14:30'', ''2011-01-01 14:30'')",
+            "[''2010-01-01 14:30:00+05'', ''2011-01-01 14:30:00-03'')",
+            "[1, 10)",
+            "[10, 100)",
+            "[0.5, 0.7)",
+        ),
+        (
+            103,
+            "[''2012-01-02'',]",
+            "[0.1,]",
+            "[''2010-01-01 14:30'',]",
+            "[''2010-01-01 14:30:00+05'',]",
+            "[1,]",
+            "[10,]",
+            "[0.5,]",
+        ),
         (104, "[,]", "[,]", "[,]", "[,]", "[,]", "[,]", "[,]"),
-        (105, "[''2012-01-02'', ''2012-01-02'')", "[0.1, 0.1)", "[''2010-01-01 14:30'', ''2010-01-01 14:30'')",
-         "[''2010-01-01 14:30:00+05'', ''2010-01-01 06:30:00-03'')", "[1, 1)", "[10, 10)", "[0.5, 0.5)"),
+        (
+            105,
+            "[''2012-01-02'', ''2012-01-02'')",
+            "[0.1, 0.1)",
+            "[''2010-01-01 14:30'', ''2010-01-01 14:30'')",
+            "[''2010-01-01 14:30:00+05'', ''2010-01-01 06:30:00-03'')",
+            "[1, 1)",
+            "[10, 10)",
+            "[0.5, 0.5)",
+        ),
     ];
     for (id, d, n, ts, tz, i4, i8, f) in rows {
         // The values already hold `''`: a quote inside the SQL text, exactly as Rails writes them.
@@ -160,7 +200,10 @@ async fn setup() -> Mig {
             "INSERT INTO postgresql_ranges (id, date_range, num_range, ts_range, tstz_range, int4_range, int8_range, float_range) \
              VALUES ({id}, '{d}', '{n}', '{ts}', '{tz}', '{i4}', '{i8}', '{f}')"
         );
-        raw::execute(&sql).run(m.db()).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+        raw::execute(&sql)
+            .run(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
     m
 }
@@ -170,7 +213,13 @@ async fn row(m: &Mig, id: i64) -> PostgresqlRange {
 }
 
 async fn five(m: &Mig) -> [PostgresqlRange; 5] {
-    [row(m, 101).await, row(m, 102).await, row(m, 103).await, row(m, 104).await, row(m, 105).await]
+    [
+        row(m, 101).await,
+        row(m, 102).await,
+        row(m, 103).await,
+        row(m, 104).await,
+        row(m, 105).await,
+    ]
 }
 
 #[tokio::test]
@@ -179,8 +228,21 @@ async fn adapters__postgresql__range__test_data_type_of_range_types() {
         return;
     }
     let m = setup().await;
-    for (key, col) in [("L106", "date_range"), ("L107", "num_range"), ("L108", "ts_range"), ("L109", "tstz_range"), ("L110", "int4_range"), ("L111", "int8_range")] {
-        let c = m.db().schema().column("postgresql_ranges", col).await.unwrap().unwrap();
+    for (key, col) in [
+        ("L106", "date_range"),
+        ("L107", "num_range"),
+        ("L108", "ts_range"),
+        ("L109", "tstz_range"),
+        ("L110", "int4_range"),
+        ("L111", "int8_range"),
+    ] {
+        let c = m
+            .db()
+            .schema()
+            .column("postgresql_ranges", col)
+            .await
+            .unwrap()
+            .unwrap();
         check(key, &json!({"__sym": c.sql_type}));
     }
 }
@@ -192,7 +254,10 @@ async fn adapters__postgresql__range__test_int4range_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L115", "L116", "L117", "L118", "L119"].into_iter().enumerate() {
+    for (i, key) in ["L115", "L116", "L117", "L118", "L119"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].int4_range, Open::Float));
     }
 }
@@ -204,7 +269,10 @@ async fn adapters__postgresql__range__test_int8range_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L123", "L124", "L125", "L126", "L127"].into_iter().enumerate() {
+    for (i, key) in ["L123", "L124", "L125", "L126", "L127"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].int8_range, Open::Float));
     }
 }
@@ -216,7 +284,10 @@ async fn adapters__postgresql__range__test_daterange_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L131", "L132", "L133", "L134", "L135"].into_iter().enumerate() {
+    for (i, key) in ["L131", "L132", "L133", "L134", "L135"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].date_range, Open::Float));
     }
 }
@@ -228,7 +299,10 @@ async fn adapters__postgresql__range__test_numrange_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L139", "L140", "L141", "L142", "L143"].into_iter().enumerate() {
+    for (i, key) in ["L139", "L140", "L141", "L142", "L143"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].num_range, Open::Decimal));
     }
 }
@@ -240,7 +314,10 @@ async fn adapters__postgresql__range__test_tsrange_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L148", "L149", "L150", "L151", "L152"].into_iter().enumerate() {
+    for (i, key) in ["L148", "L149", "L150", "L151", "L152"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].ts_range, Open::Nil));
     }
 }
@@ -252,7 +329,10 @@ async fn adapters__postgresql__range__test_tstzrange_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L156", "L157", "L158", "L159", "L160"].into_iter().enumerate() {
+    for (i, key) in ["L156", "L157", "L158", "L159", "L160"]
+        .into_iter()
+        .enumerate()
+    {
         check(key, &rj(&r[i].tstz_range, Open::Nil));
     }
 }
@@ -264,8 +344,17 @@ async fn adapters__postgresql__range__test_custom_range_values() {
     }
     let m = setup().await;
     let r = five(&m).await;
-    for (i, key) in ["L164", "L165", "L166", "L167", "L168"].into_iter().enumerate() {
-        check(key, &rj(&r[i].float_range.as_ref().map(|r| map_custom(r)), Open::Float));
+    for (i, key) in ["L164", "L165", "L166", "L167", "L168"]
+        .into_iter()
+        .enumerate()
+    {
+        check(
+            key,
+            &rj(
+                &r[i].float_range.as_ref().map(|r| map_custom(r)),
+                Open::Float,
+            ),
+        );
     }
 }
 
@@ -279,7 +368,10 @@ fn map_custom(r: &PgRange<CustomRange<FloatRange>>) -> PgRange<f64> {
                 Excluded(v) => Excluded(v.0),
                 Unbounded => Unbounded,
             };
-            PgRange::Bounded { lower: m(lower), upper: m(upper) }
+            PgRange::Bounded {
+                lower: m(lower),
+                upper: m(upper),
+            }
         }
     }
 }
@@ -294,7 +386,11 @@ fn rv(begin: Value, end: Value, exclude_end: bool) -> Value {
 /// `round_trip(@new_range, attr, value)`: a new row with `value`, saved, read again.
 macro_rules! new_row {
     ($m:expr, $col:ident, $value:expr) => {{
-        let made = PostgresqlRange::new().$col($value).create($m.db()).await.unwrap();
+        let made = PostgresqlRange::new()
+            .$col($value)
+            .create($m.db())
+            .await
+            .unwrap();
         PostgresqlRange::find(made.id, $m.db()).await.unwrap()
     }};
 }
@@ -302,7 +398,13 @@ macro_rules! new_row {
 /// `round_trip(@first_range, attr, value)`: row 101 changed to `value`, saved, read again.
 macro_rules! first_row {
     ($m:expr, $col:ident, $value:expr) => {{
-        row(&$m, 101).await.change().$col($value).update($m.db()).await.unwrap();
+        row(&$m, 101)
+            .await
+            .change()
+            .$col($value)
+            .update($m.db())
+            .await
+            .unwrap();
         row(&$m, 101).await
     }};
 }
@@ -323,13 +425,18 @@ async fn adapters__postgresql__range__test_create_tstzrange() {
 
 fn v_lo<T: Ser>(r: &PgRange<T>) -> Value {
     match r {
-        PgRange::Bounded { lower: Included(v), .. } => v.ser(),
+        PgRange::Bounded {
+            lower: Included(v), ..
+        } => v.ser(),
         _ => Value::Null,
     }
 }
 fn v_hi<T: Ser>(r: &PgRange<T>) -> Value {
     match r {
-        PgRange::Bounded { upper: Included(v) | Excluded(v), .. } => v.ser(),
+        PgRange::Bounded {
+            upper: Included(v) | Excluded(v),
+            ..
+        } => v.ser(),
         _ => Value::Null,
     }
 }
@@ -340,7 +447,10 @@ async fn adapters__postgresql__range__test_create_tstzrange_preserve_usec() {
         return;
     }
     let m = setup().await;
-    let v = half(utc(2010, 1, 1, 13, 30, 0, 670_277), utc(2011, 2, 2, 19, 30, 0, 745_125));
+    let v = half(
+        utc(2010, 1, 1, 13, 30, 0, 670_277),
+        utc(2011, 2, 2, 19, 30, 0, 745_125),
+    );
     let back = new_row!(m, tstz_range, v.clone());
     let ruby = rv(v_lo(&v), v_hi(&v), true);
     check("L405", &rt(&v, ruby.clone(), &back.tstz_range, Open::Nil));
@@ -355,7 +465,15 @@ async fn adapters__postgresql__range__test_update_tstzrange() {
     let m = setup().await;
     let v = half(utc(2010, 1, 1, 19, 30, 0, 0), utc(2011, 2, 2, 14, 30, 0, 0));
     let back = first_row!(m, tstz_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.tstz_range, Open::Nil));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.tstz_range,
+            Open::Nil,
+        ),
+    );
     let same = utc(2010, 1, 1, 13, 30, 0, 0);
     let back = first_row!(m, tstz_range, half(same, same));
     check("L746", &rj(&back.tstz_range, Open::Nil));
@@ -367,9 +485,20 @@ async fn adapters__postgresql__range__test_update_tstzrange_preserve_usec() {
         return;
     }
     let m = setup().await;
-    let v = half(utc(2010, 1, 1, 19, 30, 0, 245_124), utc(2011, 2, 2, 14, 30, 0, 451_274));
+    let v = half(
+        utc(2010, 1, 1, 19, 30, 0, 245_124),
+        utc(2011, 2, 2, 14, 30, 0, 451_274),
+    );
     let back = first_row!(m, tstz_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.tstz_range, Open::Nil));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.tstz_range,
+            Open::Nil,
+        ),
+    );
     let same = utc(2010, 1, 1, 13, 30, 0, 245_124);
     let back = first_row!(m, tstz_range, half(same, same));
     check("L746", &rj(&back.tstz_range, Open::Nil));
@@ -382,9 +511,20 @@ async fn adapters__postgresql__range__test_escaped_tstzrange() {
     }
     let m = setup().await;
     // `Time.parse("-1000-01-01 14:30:00 CDT")...Time.parse("2020-02-02 14:30:00 CET")`
-    let v = half(utc(-1000, 1, 1, 19, 30, 0, 0), utc(2020, 2, 2, 14, 30, 0, 0));
+    let v = half(
+        utc(-1000, 1, 1, 19, 30, 0, 0),
+        utc(2020, 2, 2, 14, 30, 0, 0),
+    );
     let back = first_row!(m, tstz_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.tstz_range, Open::Nil));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.tstz_range,
+            Open::Nil,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -396,10 +536,26 @@ async fn adapters__postgresql__range__test_unbounded_tstzrange() {
     let t = utc(2010, 1, 1, 19, 30, 0, 0);
     let endless = PgRange::new(Included(t), Unbounded);
     let back = first_row!(m, tstz_range, endless.clone());
-    check("L741", &rt(&endless, rv(t.ser(), Value::Null, true), &back.tstz_range, Open::Nil));
+    check(
+        "L741",
+        &rt(
+            &endless,
+            rv(t.ser(), Value::Null, true),
+            &back.tstz_range,
+            Open::Nil,
+        ),
+    );
     let beginless = PgRange::new(Unbounded, Included(t));
     let back = first_row!(m, tstz_range, beginless.clone());
-    check("L741", &rt(&beginless, rv(Value::Null, t.ser(), false), &back.tstz_range, Open::Nil));
+    check(
+        "L741",
+        &rt(
+            &beginless,
+            rv(Value::Null, t.ser(), false),
+            &back.tstz_range,
+            Open::Nil,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -408,9 +564,15 @@ async fn adapters__postgresql__range__test_create_tsrange() {
         return;
     }
     let m = setup().await;
-    let v = half(naive(2010, 1, 1, 14, 30, 0, 0), naive(2011, 2, 2, 14, 30, 0, 0));
+    let v = half(
+        naive(2010, 1, 1, 14, 30, 0, 0),
+        naive(2011, 2, 2, 14, 30, 0, 0),
+    );
     let back = new_row!(m, ts_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil));
+    check(
+        "L741",
+        &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil),
+    );
 }
 
 #[tokio::test]
@@ -419,9 +581,15 @@ async fn adapters__postgresql__range__test_update_tsrange() {
         return;
     }
     let m = setup().await;
-    let v = half(naive(2010, 1, 1, 14, 30, 0, 0), naive(2011, 2, 2, 14, 30, 0, 0));
+    let v = half(
+        naive(2010, 1, 1, 14, 30, 0, 0),
+        naive(2011, 2, 2, 14, 30, 0, 0),
+    );
     let back = first_row!(m, ts_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil));
+    check(
+        "L741",
+        &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil),
+    );
     let same = naive(2010, 1, 1, 14, 30, 0, 0);
     let back = first_row!(m, ts_range, half(same, same));
     check("L746", &rj(&back.ts_range, Open::Nil));
@@ -433,9 +601,15 @@ async fn adapters__postgresql__range__test_escaped_tsrange() {
         return;
     }
     let m = setup().await;
-    let v = half(naive(-1000, 1, 1, 14, 30, 0, 0), naive(2020, 2, 2, 14, 30, 0, 0));
+    let v = half(
+        naive(-1000, 1, 1, 14, 30, 0, 0),
+        naive(2020, 2, 2, 14, 30, 0, 0),
+    );
     let back = first_row!(m, ts_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil));
+    check(
+        "L741",
+        &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil),
+    );
 }
 
 #[tokio::test]
@@ -447,10 +621,22 @@ async fn adapters__postgresql__range__test_unbounded_tsrange() {
     let t = naive(2010, 1, 1, 14, 30, 0, 0);
     // `time..nil`, `time...nil`, `nil..time`, `nil...time`: PostgreSQL keeps one range for each pair.
     for (assigned, ruby) in [
-        (PgRange::new(Included(t), Unbounded), rv(t.ser(), Value::Null, false)),
-        (PgRange::new(Included(t), Unbounded), rv(t.ser(), Value::Null, true)),
-        (PgRange::new(Unbounded, Included(t)), rv(Value::Null, t.ser(), false)),
-        (PgRange::new(Unbounded, Excluded(t)), rv(Value::Null, t.ser(), true)),
+        (
+            PgRange::new(Included(t), Unbounded),
+            rv(t.ser(), Value::Null, false),
+        ),
+        (
+            PgRange::new(Included(t), Unbounded),
+            rv(t.ser(), Value::Null, true),
+        ),
+        (
+            PgRange::new(Unbounded, Included(t)),
+            rv(Value::Null, t.ser(), false),
+        ),
+        (
+            PgRange::new(Unbounded, Excluded(t)),
+            rv(Value::Null, t.ser(), true),
+        ),
     ] {
         let back = first_row!(m, ts_range, assigned.clone());
         check("L741", &rt(&assigned, ruby, &back.ts_range, Open::Nil));
@@ -463,9 +649,15 @@ async fn adapters__postgresql__range__test_create_tsrange_preserve_usec() {
         return;
     }
     let m = setup().await;
-    let v = half(naive(2010, 1, 1, 14, 30, 0, 125_435), naive(2011, 2, 2, 14, 30, 0, 225_435));
+    let v = half(
+        naive(2010, 1, 1, 14, 30, 0, 125_435),
+        naive(2011, 2, 2, 14, 30, 0, 225_435),
+    );
     let back = new_row!(m, ts_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil));
+    check(
+        "L741",
+        &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil),
+    );
 }
 
 #[tokio::test]
@@ -474,9 +666,15 @@ async fn adapters__postgresql__range__test_update_tsrange_preserve_usec() {
         return;
     }
     let m = setup().await;
-    let v = half(naive(2010, 1, 1, 14, 30, 0, 142_432), naive(2011, 2, 2, 14, 30, 0, 224_242));
+    let v = half(
+        naive(2010, 1, 1, 14, 30, 0, 142_432),
+        naive(2011, 2, 2, 14, 30, 0, 224_242),
+    );
     let back = first_row!(m, ts_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil));
+    check(
+        "L741",
+        &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.ts_range, Open::Nil),
+    );
     let same = naive(2010, 1, 1, 14, 30, 0, 142_432);
     let back = first_row!(m, ts_range, half(same, same));
     check("L746", &rj(&back.ts_range, Open::Nil));
@@ -490,7 +688,15 @@ async fn adapters__postgresql__range__test_create_numrange() {
     let m = setup().await;
     let v = half(dec("0.5"), dec("1"));
     let back = new_row!(m, num_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.num_range, Open::Decimal));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.num_range,
+            Open::Decimal,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -501,7 +707,15 @@ async fn adapters__postgresql__range__test_update_numrange() {
     let m = setup().await;
     let v = half(dec("0.5"), dec("1"));
     let back = first_row!(m, num_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.num_range, Open::Decimal));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.num_range,
+            Open::Decimal,
+        ),
+    );
     let back = first_row!(m, num_range, half(dec("0.5"), dec("0.5")));
     check("L746", &rj(&back.num_range, Open::Decimal));
 }
@@ -514,7 +728,15 @@ async fn adapters__postgresql__range__test_create_daterange() {
     let m = setup().await;
     let v = half(date(2012, 1, 1), date(2013, 1, 1));
     let back = new_row!(m, date_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.date_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.date_range,
+            Open::Float,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -525,7 +747,15 @@ async fn adapters__postgresql__range__test_update_daterange() {
     let m = setup().await;
     let v = half(date(2012, 2, 3), date(2012, 2, 10));
     let back = first_row!(m, date_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.date_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.date_range,
+            Open::Float,
+        ),
+    );
     let back = first_row!(m, date_range, half(date(2012, 2, 3), date(2012, 2, 3)));
     check("L746", &rj(&back.date_range, Open::Float));
 }
@@ -538,7 +768,15 @@ async fn adapters__postgresql__range__test_create_int4range() {
     let m = setup().await;
     let v = half(3, 50);
     let back = new_row!(m, int4_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.int4_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.int4_range,
+            Open::Float,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -549,7 +787,15 @@ async fn adapters__postgresql__range__test_update_int4range() {
     let m = setup().await;
     let v = half(6, 10);
     let back = first_row!(m, int4_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.int4_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.int4_range,
+            Open::Float,
+        ),
+    );
     let back = first_row!(m, int4_range, half(3, 3));
     check("L746", &rj(&back.int4_range, Open::Float));
 }
@@ -562,7 +808,15 @@ async fn adapters__postgresql__range__test_create_int8range() {
     let m = setup().await;
     let v = half(30_i64, 50);
     let back = new_row!(m, int8_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.int8_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.int8_range,
+            Open::Float,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -573,7 +827,15 @@ async fn adapters__postgresql__range__test_update_int8range() {
     let m = setup().await;
     let v = half(60_000_i64, 10_000_000);
     let back = first_row!(m, int8_range, v.clone());
-    check("L741", &rt(&v, rv(v_lo(&v), v_hi(&v), true), &back.int8_range, Open::Float));
+    check(
+        "L741",
+        &rt(
+            &v,
+            rv(v_lo(&v), v_hi(&v), true),
+            &back.int8_range,
+            Open::Float,
+        ),
+    );
     let back = first_row!(m, int8_range, half(39_999_i64, 39_999));
     check("L746", &rj(&back.int8_range, Open::Float));
 }
@@ -607,7 +869,10 @@ fn map_string(r: &PgRange<CustomRange<StringRange>>) -> PgRange<String> {
                 Excluded(v) => Excluded(v.0.clone()),
                 Unbounded => Unbounded,
             };
-            PgRange::Bounded { lower: m(lower), upper: m(upper) }
+            PgRange::Bounded {
+                lower: m(lower),
+                upper: m(upper),
+            }
         }
     }
 }
@@ -620,8 +885,16 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range() {
     let m = setup().await;
     // `1..100` is stored as `[1, 101)`
     let range = PgRange::new(Included(1), Included(100));
-    let _record = PostgresqlRange::new().int4_range(range.clone()).create(m.db()).await.unwrap();
-    let found = PostgresqlRange::filter(PostgresqlRange::int4_range.eq(range)).take(m.db()).await.unwrap().unwrap();
+    let _record = PostgresqlRange::new()
+        .int4_range(range.clone())
+        .create(m.db())
+        .await
+        .unwrap();
+    let found = PostgresqlRange::filter(PostgresqlRange::int4_range.eq(range))
+        .take(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L508", &record_json(&found));
 }
 
@@ -632,8 +905,16 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range_in_arra
     }
     let m = setup().await;
     let range = PgRange::new(Included(1), Included(100));
-    let _record = PostgresqlRange::new().int4_range(range.clone()).create(m.db()).await.unwrap();
-    let found = PostgresqlRange::filter(PostgresqlRange::int4_range.in_list([range])).take(m.db()).await.unwrap().unwrap();
+    let _record = PostgresqlRange::new()
+        .int4_range(range.clone())
+        .create(m.db())
+        .await
+        .unwrap();
+    let found = PostgresqlRange::filter(PostgresqlRange::int4_range.in_list([range]))
+        .take(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L514", &record_json(&found));
 }
 
@@ -650,7 +931,11 @@ async fn adapters__postgresql__range__test_update_all_with_ranges() {
         .update_all(m.db())
         .await
         .unwrap();
-    let first = PostgresqlRange::query().first(m.db()).await.unwrap().unwrap();
+    let first = PostgresqlRange::query()
+        .first(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L522", &rj(&first.int8_range, Open::Float));
 }
 
@@ -670,15 +955,20 @@ async fn adapters__postgresql__range__test_endless_range_values() {
     let back = row(&m, made.id.into_inner()).await;
     check("L635", &rj(&back.int4_range, Open::Float));
     check("L636", &rj(&back.int8_range, Open::Float));
-    check("L637", &rj(&back.float_range.as_ref().map(map_custom), Open::Float));
+    check(
+        "L637",
+        &rj(&back.float_range.as_ref().map(map_custom), Open::Float),
+    );
 }
 
 /// `INSERT INTO postgresql_ranges (id, string_range) VALUES (<id>, <sql>)`, then `find(id).string_range`.
 async fn string_range(m: &Mig, id: i64, value_sql: &str) -> Option<PgRange<String>> {
-    raw::execute(&format!("INSERT INTO postgresql_ranges (id, string_range) VALUES ({id}, {value_sql})"))
-        .run(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("{value_sql}: {e}"));
+    raw::execute(&format!(
+        "INSERT INTO postgresql_ranges (id, string_range) VALUES ({id}, {value_sql})"
+    ))
+    .run(m.db())
+    .await
+    .unwrap_or_else(|e| panic!("{value_sql}: {e}"));
     row(m, id).await.string_range.as_ref().map(map_string)
 }
 
@@ -703,7 +993,8 @@ async fn adapters__postgresql__range__test_ranges_correctly_parse_quoted_bounds_
 }
 
 #[tokio::test]
-async fn adapters__postgresql__range__test_ranges_parse_quoted_bounds_with_commas_quotes_and_backslashes() {
+async fn adapters__postgresql__range__test_ranges_parse_quoted_bounds_with_commas_quotes_and_backslashes(
+) {
     if rails_skipped() {
         return;
     }
@@ -740,7 +1031,12 @@ async fn adapters__postgresql__range__test_ranges_parse_bounds_containing_newlin
         return;
     }
     let m = setup().await;
-    let r = string_range(&m, 112, "stringrange('a' || chr(10) || 'b', 'c' || chr(10) || 'd', '[)')").await;
+    let r = string_range(
+        &m,
+        112,
+        "stringrange('a' || chr(10) || 'b', 'c' || chr(10) || 'd', '[)')",
+    )
+    .await;
     check("L600", &rj(&r, Open::Nil));
 }
 

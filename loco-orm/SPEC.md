@@ -2412,6 +2412,8 @@ renders without running, and its pair equals what the hook sees for the same que
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
 
+**Bulk-write statement names (XK, D3021).** `StatementEvent::name()` also answers `Book Insert` (`InsertMany::single()`, Rails `insert`), `Book Bulk Insert` (`insert_many`, `insert_all`), `Book Upsert` (`Model::upsert`) and `Book Bulk Upsert` (`upsert_many`): `StatementKind::{Insert, BulkInsert, Upsert, BulkUpsert}`, the model's `NAME` as the prefix, as Rails' `payload[:name]` in `Book Bulk Insert (0.1ms) INSERT ...`. `run_asts`/`fetch_asts` take the label.
+
 **Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
 (`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
@@ -3737,4 +3739,14 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2125 (XB): encryption ports group 5 (encryptable_record_api, 19 rows -> port).
 
 - D2126 (XB): encryption ports group 6 (extended deterministic queries, 14 rows -> port); crypto.rs serializer test follows Rails (Encoding); contexts port without assert!.
+
+- D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
+
+- D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
+
+- D2129 (XB): encryption ports group 9 (encryptor failing provider and custom compressor, configurable x2, scheme compressor/compress: 6 rows -> port); `Encryptor::compressor_id()` / `compress()` (Rails `encryptor.compressor` / `compress?`).
+
+- D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).
+
+- D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
