@@ -109,6 +109,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | AH | c81b37f04 | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
+| BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
 | CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
@@ -131,7 +132,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
-| BK | KPI8 run; deferred db-error-classes 9 / truncate 5 / optimizer-hints 5 / multi-database 5 | D1457+ |
+| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then adapter_test 31, adapter_prevent_writes 13, connection_pool 15 | D1458-D1469 |
 | IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
