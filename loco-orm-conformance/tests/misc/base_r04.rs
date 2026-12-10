@@ -1,0 +1,100 @@
+//! `base_test.rb`, the rows that were `na(R04)` "runtime coercion" (unit XN, D3302): a slug
+//! (`"1-meowmeow"`), a string limit and a time of day are text that Rails casts when it is
+//! assigned or found by; here the cast (`loco_orm::types::cast`, Ruby's `String#to_i` rule) is the
+//! step before the typed call.
+use loco_orm::types::cast;
+use loco_orm_conformance::fixtures::topics;
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["topics"];
+
+#[tokio::test]
+async fn base__test_limit_without_comma() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let limit = |text: &str| cast::integer(text).unwrap_or(0) as u64;
+    check(
+        "L185",
+        &Topic::query()
+            .limit(limit("1"))
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+    check(
+        "L186",
+        &Topic::query().limit(1).all(&tx).await.unwrap().len(),
+    );
+}
+
+#[tokio::test]
+async fn base__test_find_by_slug() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.find("1-meowmeow")`: the key is the text's leading integer.
+    let id = cast::integer("1-meowmeow").unwrap();
+    check(
+        "L585",
+        &Topic::find(Id::new(id as i32 as _), &tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn base__test_out_of_range_slugs() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `"9223372036854775808-hello"` is past the largest bigint: no row can have that key, so
+    // it is left out and only `"1-meowmeow"` (1) is looked for.
+    let ids: Vec<i64> = ["1-meowmeow", "9223372036854775808-hello"]
+        .iter()
+        .filter_map(|s| cast::integer_for_write(s, 8).ok().flatten())
+        .collect();
+    let found = Topic::filter(Topic::id.in_list(ids.into_iter().map(|n| Id::new(n as _))))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L589", &found);
+}
+
+#[tokio::test]
+async fn base__test_find_by_slug_with_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = |slugs: [&str; 2]| -> Vec<Id<Topic>> {
+        slugs
+            .iter()
+            .map(|s| Id::new(cast::integer(s).unwrap() as _))
+            .collect()
+    };
+    let found = Topic::find_all(ids(["1-meowmeow", "2-hello"]), &tx)
+        .await
+        .unwrap();
+    check("L593", &found);
+    let first = Topic::find_all(ids(["2-hello", "1-meowmeow"]), &tx)
+        .await
+        .unwrap();
+    check("L594", &first.first().and_then(|t| t.title.clone()));
+}
+
+#[tokio::test]
+async fn base__test_utc_as_time_zone() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a time of day on 2000-01-01, UTC.
+    let _topic = Topic::find(Id::new(topics::FIRST as _), &tx).await.unwrap();
+    let at = cast::time("5:42:00AM").unwrap();
+    let stamp = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+        .unwrap()
+        .and_time(at);
+    check("L550", &stamp.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
+}
+
+#[tokio::test]
+async fn base__test_attributes_on_dummy_time_with_invalid_time() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _topic = Topic::find(Id::new(topics::FIRST as _), &tx).await.unwrap();
+    check("L927", &cast::time("not a time").map(|t| t.to_string()));
+}

@@ -428,6 +428,20 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
     Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?))
 }
 
+/// `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails. A clock
+/// (`5:42:00AM`, `14:19`) or a date and time (its time of day); anything else is `nil`.
+#[must_use]
+pub fn time(text: &str) -> Option<chrono::NaiveTime> {
+    let t = text.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if let Some((h, mi, s)) = clock(t) {
+        return chrono::NaiveTime::from_hms_opt(h, mi, s);
+    }
+    datetime(t).map(|d| d.time())
+}
+
 /// `H:MM[:SS]` with an optional `am` / `pm` (`2:19pm`, `12:00 AM`, `14:19:00`).
 fn clock(text: &str) -> Option<(u32, u32, u32)> {
     let lower = text.trim().to_ascii_lowercase();
