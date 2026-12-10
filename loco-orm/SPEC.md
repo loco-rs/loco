@@ -3707,3 +3707,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2115 (XB): `#[column(stored(k, ..))]` + `Model::stored_attributes()` (Rails `stored_attributes`) and the `Stored` trait (`stored("key")`, `stored_keys()`) for key-name reads of a store; guide §561.
 
 - D2116 (XB): `after_rollback` that raises stops the rollback callbacks of the records after it (Rails `rollback_records`); SQLite isolation errors carry Rails' messages; transactionsx3 corpus app; guide §562.
+
+- D2117 (XB): `Grouped::offset`; calcx3 corpus app (calculations through associations, joins, eager_load, grouped order/limit/offset, empty sets, left-join NULL counts); guide §563.

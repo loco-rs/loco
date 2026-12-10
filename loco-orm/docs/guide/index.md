@@ -411,3 +411,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 560 | [Turning strict loading off, and `strict_loading_mode` (XB, D2114)](associations-loading.md#560-turning-strict-loading-off-and-strict_loading_mode-xb-d2114) | associations-loading |
 | 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |
 | 562 | [Nested transactions and failing callbacks (XB, D2116)](writes.md#562-nested-transactions-and-failing-callbacks-xb-d2116) | writes |
+| 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |

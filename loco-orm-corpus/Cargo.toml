@@ -732,3 +732,7 @@ path = "apps/eagerx/src/main.rs"
 [[bin]]
 name = "transactionsx3"
 path = "apps/transactionsx3/src/main.rs"
+
+[[bin]]
+name = "calcx3"
+path = "apps/calcx3/src/main.rs"
