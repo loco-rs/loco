@@ -251,11 +251,11 @@ impl Ser for Language {
 
 /// The `books` table with the enums `other_books.yml` and `books.yml` name.
 #[model(table = "books")]
-pub struct FixtureBook {
-    pub id: Id<FixtureBook>,
+pub struct Book {
+    pub id: Id<Book>,
     pub name: Option<String>,
     pub format: Option<String>,
     pub status: Option<crate::int_enums::BookStatus>,
     pub language: Option<Language>,
 }
-crate::ser_model!(FixtureBook);
+crate::ser_model!(Book);

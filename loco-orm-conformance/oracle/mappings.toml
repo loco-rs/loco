@@ -104,3 +104,6 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity" = "EncryptionError::EncryptedContentIntegrity"
 "ActiveRecord::Encryption::Errors::Encoding" = "EncryptionError::Encoding"
 "ActiveRecord::Encryption::Errors::Configuration" = "Error::Configuration"
+
+# D3400: fixtures_test.rb test_generates_the_correct_value: a label reference to a custom primary key.
+"ActiveRecord::FixtureSet::TableRow::PrimaryKeyError" = "Error::Configuration"

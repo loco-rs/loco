@@ -325,7 +325,7 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
 
 use loco_orm::fixtures::all_table_names;
 use loco_orm_conformance::ar::assoc::xo::{
-    Author, Doubloon, Essay, FixtureBook, Language, RandomlyNamed,
+    Author, Doubloon, Essay, Book, Language, RandomlyNamed,
 };
 use loco_orm_conformance::models::{FkPointingToNonExistentObject, Post};
 use serde_json::json;
@@ -339,6 +339,9 @@ async fn fixtures__test_does_not_raise_if_no_fk_violations() {
         .unwrap()
         .load(&tx)
         .await;
+    if let Err(e) = &loaded {
+        eprintln!("fk load error: {e:?}");
+    }
     check_holds("L934", loaded.is_ok());
 }
 
@@ -370,10 +373,10 @@ async fn fixtures__test_table_name_is_defined_in_the_model() {
 
 fn other_books() -> Fixtures {
     Fixtures::new()
-        .table_file::<FixtureBook>(file("other_books.yml"))
+        .table_file::<Book>(file("other_books.yml"))
         .unwrap()
         .enum_names(
-            FixtureBook::status,
+            Book::status,
             &[
                 (
                     "proposed",
@@ -390,7 +393,7 @@ fn other_books() -> Fixtures {
             ],
         )
         .enum_names(
-            FixtureBook::language,
+            Book::language,
             &[
                 ("english", Language::English),
                 ("spanish", Language::Spanish),
@@ -408,16 +411,16 @@ async fn fixtures__test_ignores_books_fixtures() {
     for label in ["published", "published_paperback", "published_ebook"] {
         check_err(
             "L1555",
-            &fx.get::<FixtureBook, _>(label, &tx).await.map(|_| ()),
+            &fx.get::<Book, _>(label, &tx).await.map(|_| ()),
         );
     }
-    check("L1559", &FixtureBook::query().count(&tx).await.unwrap());
-    let awdr: FixtureBook = fx.get("awdr", &tx).await.unwrap();
+    check("L1559", &Book::query().count(&tx).await.unwrap());
+    let awdr: Book = fx.get("awdr", &tx).await.unwrap();
     check("L1560", &awdr.name);
     check("L1561", &awdr.status);
     check("L1562", &awdr.format);
     check("L1563", &awdr.language);
-    let rfr: FixtureBook = fx.get("rfr", &tx).await.unwrap();
+    let rfr: Book = fx.get("rfr", &tx).await.unwrap();
     check("L1565", &rfr.name);
     check("L1566", &rfr.format);
     check("L1567", &rfr.status);
@@ -466,7 +469,10 @@ async fn fixtures__test_generates_the_correct_value() {
         .refer(Author::owned_essay);
     let loaded = fx.load(&tx).await.map(|_| ());
     check_err("L1658", &loaded);
-    let message = loaded.unwrap_err().to_string();
+    let message = match loaded {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
     check("L1662", &message);
 }
 
@@ -475,7 +481,10 @@ async fn fixtures__test_raises_an_error_when_all_fixtures_loaded() {
     let _cx = Cx::new(&[]).await;
     let all = all_table_names("NilFixturePathTest::TestCase", &[], None);
     check_err("L1629", &all);
-    let message = all.unwrap_err().to_string();
+    let message = match all {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
     check("L1636", &message);
 }
 
