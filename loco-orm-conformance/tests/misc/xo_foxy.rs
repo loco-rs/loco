@@ -329,9 +329,7 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
 // ---- fixtures_test.rb lines 926 to 1670 ---------------------------------------------------
 
 use loco_orm::fixtures::all_table_names;
-use loco_orm_conformance::ar::assoc::xo::{
-    Author, Doubloon, Essay, Book, Language, RandomlyNamed,
-};
+use loco_orm_conformance::ar::assoc::xo::{Author, Book, Doubloon, Essay, Language, RandomlyNamed};
 use loco_orm_conformance::models::{FkObjectToPointTo, FkPointingToNonExistentObject, Post};
 use serde_json::json;
 
@@ -413,11 +411,12 @@ async fn fixtures__test_ignores_books_fixtures() {
     let tx = cx.tx().await;
     let fx = other_books();
     fx.load(&tx).await.unwrap();
-    for label in ["published", "published_paperback", "published_ebook"] {
-        check_err(
-            "L1555",
-            &fx.get::<Book, _>(label, &tx).await.map(|_| ()),
-        );
+    for (key, label) in [
+        ("L1555", "published"),
+        ("L1556", "published_paperback"),
+        ("L1557", "published_ebook"),
+    ] {
+        check_err(key, &fx.get::<Book, _>(label, &tx).await.map(|_| ()));
     }
     check("L1559", &Book::query().count(&tx).await.unwrap());
     let awdr: Book = fx.get("awdr", &tx).await.unwrap();
@@ -508,7 +507,9 @@ async fn fixtures__test_ignores_file_fixtures() {
 
 // ---- CompositePkFixturesTest (lines 1778 to 1835) ---------------------------------------
 
-use loco_orm_conformance::ar::assoc::xo::cpk::{Author as CpkAuthor, Book as CpkBook, Order as CpkOrder, OrderAgreement, Review};
+use loco_orm_conformance::ar::assoc::xo::cpk::{
+    Author as CpkAuthor, Book as CpkBook, Order as CpkOrder, OrderAgreement, Review,
+};
 
 /// `fixtures :cpk_orders, :cpk_books, :cpk_authors, :cpk_reviews, :cpk_order_agreements`.
 fn cpk() -> Fixtures {
@@ -541,7 +542,10 @@ macro_rules! cpk_setup {
 #[tokio::test]
 async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures() {
     cpk_setup!(tx, fx);
-    let book: CpkBook = fx.get_composite("cpk_great_author_first_book", &tx).await.unwrap();
+    let book: CpkBook = fx
+        .get_composite("cpk_great_author_first_book", &tx)
+        .await
+        .unwrap();
     check("L1794", &vec![book.author_id, book.id]);
     check("L1795", &book.author_id);
     check("L1796", &book.id);
@@ -550,9 +554,15 @@ async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fix
 #[tokio::test]
 async fn fixtures__test_generates_composite_primary_key_ids() {
     cpk_setup!(tx, fx);
-    let order: CpkOrder = fx.get_composite("cpk_groceries_order_1", &tx).await.unwrap();
+    let order: CpkOrder = fx
+        .get_composite("cpk_groceries_order_1", &tx)
+        .await
+        .unwrap();
     check("L1800", &vec![order.shop_id, order.id]);
-    let book: CpkBook = fx.get_composite("cpk_great_author_first_book", &tx).await.unwrap();
+    let book: CpkBook = fx
+        .get_composite("cpk_great_author_first_book", &tx)
+        .await
+        .unwrap();
     check("L1803", &book.author_id);
     check("L1803", &book.id);
 }
@@ -560,7 +570,10 @@ async fn fixtures__test_generates_composite_primary_key_ids() {
 #[tokio::test]
 async fn fixtures__test_generates_composite_primary_key_with_unique_components() {
     cpk_setup!(tx, fx);
-    let order: CpkOrder = fx.get_composite("cpk_groceries_order_1", &tx).await.unwrap();
+    let order: CpkOrder = fx
+        .get_composite("cpk_groceries_order_1", &tx)
+        .await
+        .unwrap();
     let mut parts = vec![order.shop_id, order.id];
     parts.sort_unstable();
     parts.dedup();
@@ -571,19 +584,26 @@ async fn fixtures__test_generates_composite_primary_key_with_unique_components()
 async fn fixtures__test_resolves_associations_using_composite_primary_keys() {
     cpk_setup!(tx, fx);
     let review: Review = fx.get("first_book_review", &tx).await.unwrap();
-    check("L1815", &vec![review.author_id.unwrap(), review.number.unwrap()]);
+    check(
+        "L1815",
+        &vec![review.author_id.unwrap(), review.number.unwrap()],
+    );
     let book = review.related(Review::book).first(&tx).await.unwrap();
     check("L1816", &book);
 }
 
 #[tokio::test]
-async fn fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values() {
+async fn fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values(
+) {
     cpk_setup!(tx, fx);
     let review: Review = fx
         .get("second_book_review_for_book_with_partial_pk_defined", &tx)
         .await
         .unwrap();
-    check("L1823", &vec![review.author_id.unwrap(), review.number.unwrap()]);
+    check(
+        "L1823",
+        &vec![review.author_id.unwrap(), review.number.unwrap()],
+    );
     let book = review.related(Review::book).first(&tx).await.unwrap();
     check("L1824", &book);
 }
@@ -593,6 +613,10 @@ async fn fixtures__test_association_with_custom_primary_key() {
     cpk_setup!(tx, fx);
     let agreement: OrderAgreement = fx.get("order_agreement_three", &tx).await.unwrap();
     check("L1833", &agreement.order_id.unwrap());
-    let order = agreement.related(OrderAgreement::order).first(&tx).await.unwrap();
+    let order = agreement
+        .related(OrderAgreement::order)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1834", &order);
 }

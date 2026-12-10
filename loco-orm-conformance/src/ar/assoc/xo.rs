@@ -327,5 +327,4 @@ pub mod cpk {
         pub signature: Option<String>,
     }
     crate::ser_model!(OrderAgreement);
-
 }

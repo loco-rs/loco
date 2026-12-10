@@ -634,7 +634,7 @@ area = "fixtures"
 ruby = "test_does_not_raise_if_no_fk_violations"
 class = "FixturesWithForeignKeyViolationsTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixture_methods_can_be_overridden"
@@ -679,7 +679,7 @@ area = "fixtures"
 ruby = "test_model_class_in_fixture_file_is_respected"
 class = "FixtureWithSetModelClassPrevailsOverNamingConventionTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_table_method"
@@ -1102,7 +1102,7 @@ area = "fixtures"
 ruby = "test_namespaced_models"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resolves_enums"
@@ -1111,7 +1111,7 @@ area = "fixtures"
 ruby = "test_resolves_enums"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_foo"
@@ -1147,7 +1147,7 @@ area = "fixtures"
 ruby = "test_table_name_is_defined_in_the_model"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_ignores_books_fixtures"
@@ -1156,7 +1156,7 @@ area = "fixtures"
 ruby = "test_ignores_books_fixtures"
 class = "IgnoreFixturesTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_ignores_parrots_fixtures"
@@ -1165,7 +1165,7 @@ area = "fixtures"
 ruby = "test_ignores_parrots_fixtures"
 class = "IgnoreFixturesTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_inserts_fixtures_excluded_by_a_default_scope"
@@ -1192,7 +1192,7 @@ area = "fixtures"
 ruby = "test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes"
 class = "FixturesWithAbstractBelongsTo"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixture_class_names_returns_nil_for_unregistered_identifier"
@@ -1210,7 +1210,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_properly_loaded"
 class = "SameNameDifferentDatabaseFixturesTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_raises_an_error_when_all_fixtures_loaded"
@@ -1219,7 +1219,7 @@ area = "fixtures"
 ruby = "test_raises_an_error_when_all_fixtures_loaded"
 class = "NilFixturePathTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_ignores_file_fixtures"
@@ -1228,7 +1228,7 @@ area = "fixtures"
 ruby = "test_ignores_file_fixtures"
 class = "FileFixtureConflictTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_generates_the_correct_value"
@@ -1237,7 +1237,7 @@ area = "fixtures"
 ruby = "test_generates_the_correct_value"
 class = "PrimaryKeyErrorTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_uses_writing_connection_for_fixtures"
@@ -1291,7 +1291,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures"
@@ -1300,7 +1300,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_for_partially_filled_fixtures"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_ids"
@@ -1309,7 +1309,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_ids"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_with_unique_components"
@@ -1318,7 +1318,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_with_unique_components"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resolves_associations_using_composite_primary_keys"
@@ -1327,7 +1327,7 @@ area = "fixtures"
 ruby = "test_resolves_associations_using_composite_primary_keys"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values"
@@ -1336,7 +1336,7 @@ area = "fixtures"
 ruby = "test_resolves_associations_using_composite_primary_keys_with_partially_filled_values"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_association_with_custom_primary_key"
@@ -1345,7 +1345,7 @@ area = "fixtures"
 ruby = "test_association_with_custom_primary_key"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_composite_identify_resolves_to_same_values"
