@@ -1,13 +1,12 @@
 //! Unit H3 (D166): the deferred rows of `has_many_associations_test`, `has_many_through_associations_test`
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
 use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
-use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Comment as IjComment, Post as IjPost};
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
@@ -164,7 +163,7 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     order.related(CrOrder::books).all(&tx).await.unwrap();
     check(
         "L95",
-        &vec![i64::from(*book.author_id.get()), i64::from(book.id)],
+        &vec![(*book.author_id.get()), i64::from(book.id)],
     );
 }
 

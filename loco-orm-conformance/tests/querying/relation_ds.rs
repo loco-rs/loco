@@ -111,7 +111,7 @@ async fn null_relation__test_none_chainable_to_existing_scope_extension_method()
 
 #[tokio::test]
 async fn dup__test_dup_with_default_scope() {
-    let cx = Cx::new(NULL_FIXTURES).await;
+    let _cx = Cx::new(NULL_FIXTURES).await;
     // `Topic.default_scopes = [where(approved: true)]; Topic.new(approved: false).dup.approved?`:
     // a row's own value wins over the default scope's, and the row keeps it (a `dup` is the same values).
     // `Built` is not `Clone` (it is the values a row will start with, not a record), so there is

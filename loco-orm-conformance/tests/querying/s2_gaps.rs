@@ -138,7 +138,7 @@ fn as_object<V: loco_orm_conformance::ser::Ser>(pairs: Vec<(String, V)>) -> serd
 
 #[tokio::test]
 async fn result__test_includes_column() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let result = rows_3();
     check("L16", &result.includes_column("col_1"));
     check("L17", &result.includes_column("foo"));
@@ -146,19 +146,19 @@ async fn result__test_includes_column() {
 
 #[tokio::test]
 async fn result__test_length() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     check("L21", &rows_3().len());
 }
 
 #[tokio::test]
 async fn result__test_to_a_returns_row_hashes() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     check("L25", &rows_3().to_a());
 }
 
 #[tokio::test]
 async fn result__test_first_returns_first_row_as_a_hash() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let result = rows_3();
     check("L33", &result.first());
     check("L35", &result.first_n(1));
@@ -168,7 +168,7 @@ async fn result__test_first_returns_first_row_as_a_hash() {
 
 #[tokio::test]
 async fn result__test_last_returns_last_row_as_a_hash() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let result = rows_3();
     check("L50", &result.last());
     check("L52", &result.last_n(1));
@@ -178,7 +178,7 @@ async fn result__test_last_returns_last_row_as_a_hash() {
 
 #[tokio::test]
 async fn result__test_each_with_block_returns_row_hashes() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     for row in rows_3().iter() {
         check("L68", &row.keys());
     }
@@ -186,7 +186,7 @@ async fn result__test_each_with_block_returns_row_hashes() {
 
 #[tokio::test]
 async fn result__test_each_without_block_returns_an_enumerator() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     for (index, row) in rows_3().iter().enumerate() {
         check("L74", &row.keys());
         let class = i64::try_from(index).map_or("?", |_| "Integer");
@@ -196,13 +196,13 @@ async fn result__test_each_without_block_returns_an_enumerator() {
 
 #[tokio::test]
 async fn result__test_each_without_block_returns_a_sized_enumerator() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     check("L80", &rows_3().iter().len());
 }
 
 #[tokio::test]
 async fn result__test_each_when_two_columns_have_the_same_name() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let text = |s: &str| Cast::Text(s.into());
     let result = ResultSet::new(
         vec!["foo".to_owned(), "foo".to_owned()],
@@ -218,7 +218,7 @@ async fn result__test_each_when_two_columns_have_the_same_name() {
 
 #[tokio::test]
 async fn result__test_dup_preserve_all_attributes() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let a = rows_3();
     let b = a.clone();
     check("L137", &as_object(a.column_types()));

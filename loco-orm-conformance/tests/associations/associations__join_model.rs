@@ -16,7 +16,7 @@
 //! a counter cache over a polymorphic belongs_to (`counter-cache-morph`), raw `joins`/`select`
 //! strings (`raw-sql-fragment`, `partial-select`), `size` over a counter cache
 //! (`collection-proxy`).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
 use loco_orm_conformance::ar::cr::CrPost;
@@ -1509,4 +1509,17 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many() {
         author.comments().iter().map(|c| c.id).collect::<Vec<_>>()
     );
     let _ = ids;
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_array_methods_called_by_method_missing() {
+    // `categories.any? { .. }` / `.sort` reach Array through `method_missing`; the typed relation
+    // loads explicitly (`all`) and the rows are an ordinary `Vec` (D1009, was `na(R02)`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(DAVID, &tx).await.unwrap();
+    let mut categories = david.related(Author::categories).all(&tx).await.unwrap();
+    check("L307", &categories.iter().any(|c| c.name == "General"));
+    categories.sort_by_key(|c| c.id);
+    check("L308", &categories);
 }

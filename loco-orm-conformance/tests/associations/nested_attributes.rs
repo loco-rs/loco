@@ -16,7 +16,6 @@ use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
-use crate::common::gap;
 
 const FIXTURES: &[&str] = &["companies", "accounts"];
 
@@ -449,7 +448,7 @@ async fn nested_attributes__test_should_not_replace_an_existing_record_if_there_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, ship_) = pirate_with_ship(&tx).await;
+    let (pirate, _ship_) = pirate_with_ship(&tx).await;
     Graph::of(&pirate)
         .nested(
             Pirate::ship,

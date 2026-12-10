@@ -18,7 +18,6 @@ use std::sync::{Arc, Mutex};
 use loco_orm::Value;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::{Author, Topic};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value as Json};
 

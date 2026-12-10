@@ -219,7 +219,7 @@ async fn validations__association_validation__test_validates_associated_without_
 async fn validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record(
 ) {
     let cx = Cx::new(&["humans", "interests"]).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     let graph = loco_orm::Graph::create(loco_orm_conformance::ar::dt::DtHuman::new().name("John"))
         .has_many(
             loco_orm_conformance::ar::dt::DtHuman::interests,

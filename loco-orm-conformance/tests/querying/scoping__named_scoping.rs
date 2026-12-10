@@ -1,6 +1,5 @@
 //! `scoping/named_scoping_test.rb` (D118).
 
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 use loco_orm_conformance::ar::assoc::q2;
@@ -193,7 +192,7 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::r3::RTopic as Topic;
     use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost};
     use loco_orm_conformance::models::Developer;
-    use loco_orm_conformance::oracle::Dialect as OracleDialect;
+    
     use loco_orm_conformance::prelude::*;
     use loco_orm_conformance::ser::Ser;
 
@@ -926,7 +925,7 @@ mod r3 {
         let tx = cx.tx().await;
         let post = RPost::query().find(1, &tx).await.unwrap();
         // `scope :newest, -> { order("id desc").first }` on the comments of a post.
-        let old_last = post
+        let _old_last = post
             .related(RPost::comments)
             .order_by(RComment::id.desc())
             .first(&tx)

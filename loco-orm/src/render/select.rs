@@ -180,6 +180,10 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             });
             out.ident(ast.table);
         }
+        None if ast.from_raw.is_some() => {
+            out.push(" FROM ");
+            out.push(ast.from_raw.unwrap_or_default());
+        }
         None if ast.tableless => {}
         None => {
             out.push(" FROM ");

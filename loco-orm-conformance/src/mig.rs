@@ -60,6 +60,7 @@ pub struct Mig {
     file: Option<std::path::PathBuf>,
     // Dropped last: ends the oracle and hands back the test lock. A second database of the
     // same test (`Mig::secondary`) has none: the first one holds it.
+    #[allow(dead_code)]
     cx: Option<Cx>,
     dialect: Dialect,
 }

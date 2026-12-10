@@ -599,6 +599,8 @@ impl Catalog {
             DdlOp::DropEnum { name } => {
                 self.enums.remove(name);
             }
+            // Composite types are not tracked: no table rebuild depends on them.
+            DdlOp::CreateType { .. } | DdlOp::DropType { .. } => {}
             DdlOp::AddEnumValue { name, value } => {
                 if let Some(values) = self.enums.get_mut(name) {
                     values.push(value.clone());
@@ -621,7 +623,8 @@ impl Catalog {
             | DdlOp::EnableExtension { .. }
             | DdlOp::DisableExtension { .. }
             | DdlOp::CreateSchema { .. }
-            | DdlOp::DropSchema { .. } => {}
+            | DdlOp::DropSchema { .. }
+            | DdlOp::RenameSchema { .. } => {}
             DdlOp::RenameEnum { from, to } => {
                 if let Some(values) = self.enums.remove(from) {
                     self.enums.insert(to.clone(), values);

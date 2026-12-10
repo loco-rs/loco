@@ -6,7 +6,7 @@
 //! `.filter(..)`. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::ah::{SrAuthor, SrEssay};
 use loco_orm_conformance::ar::assoc::e3;
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
@@ -31,7 +31,7 @@ use loco_orm_conformance::ar::cr::{
     CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
 };
 use loco_orm_conformance::ar::eg::{
-    ClientRow, EgClient, EgFirm, EgMember, EgRating, EgSuperMembership, EgTagging, EgTempAuthor,
+    ClientRow, EgClient, EgFirm, EgMember, EgRating, EgTempAuthor,
     TaggingsTags,
 };
 use loco_orm_conformance::ar::hm::HmAuthor;
@@ -731,7 +731,7 @@ async fn associations__eager__test_eager_loaded_has_one_association_with_referen
         .all(&tx)
         .await
         .unwrap();
-    check("L205", &(authors.len() > 0));
+    check("L205", &(!authors.is_empty()));
 }
 
 #[tokio::test]
@@ -2435,7 +2435,7 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
         .create(&tx)
         .await
         .unwrap();
-    let (client, sql) = capture(async {
+    let (_client, sql) = capture(async {
         F3Client::query()
             .with(F3Client::accounts)
             .find(*c.id.get(), &tx)
@@ -2519,10 +2519,7 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
     check("L1351/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { assert_equal groucho, sponsor.thing }`
     let (read, sql) = capture(async {
-        match sponsor.thing() {
-            Some(AhThingRecord::AhMember(member)) => Some(record(member)),
-            None => None,
-        }
+        sponsor.thing().map(|AhThingRecord::AhMember(member)| record(member))
     })
     .await;
     check("L1354/0:assert_equal", &read);
@@ -2786,7 +2783,7 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
     )
     .await;
     check("L1492", &sql.statements.len());
-    let author = author.unwrap().unwrap();
+    let _author = author.unwrap().unwrap();
 }
 
 #[tokio::test]
@@ -2804,7 +2801,7 @@ async fn associations__eager__test_preloading_a_polymorphic_association_with_ref
         .first(&tx)
         .await
         .unwrap();
-    check("L1615", &post.as_ref().map(|p| &**p));
+    check("L1615", &post.as_deref());
 }
 
 #[tokio::test]

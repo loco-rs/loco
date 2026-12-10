@@ -2,7 +2,7 @@
 //! `where("a = ?", x)`), spelled with the typed builder (unit PY, D662, L337).
 
 use loco_orm::sql::count_of;
-use loco_orm_conformance::models::{Author, Post, Topic};
+use loco_orm_conformance::models::{Author, Post};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::prelude::*;
 

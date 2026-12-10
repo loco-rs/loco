@@ -75,7 +75,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
     // `assert_no_queries { each se.paint.non_poly / se.shape not nil }`
     let (seen, sql) = capture(async {
         res.iter()
-            .map(|se| {
+            .all(|se| {
                 let paint = se.paint();
                 let non_poly = match paint.as_ref().expect("paint") {
                     MpPaintRecord::MpPaintColor(_) => {
@@ -87,7 +87,6 @@ async fn associations__eager_load_nested_include__test_include_query() {
                 };
                 non_poly && se.shape().is_some()
             })
-            .all(|ok| ok)
     })
     .await;
     if !seen {

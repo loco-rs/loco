@@ -7,7 +7,6 @@
 //! queries" is `na`. Whole-record values carry sequence ids and are not compared: the ports
 //! check the scalar lines.
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect;
@@ -382,7 +381,7 @@ async fn autosave_association__test_invalid_build() {
 async fn autosave_association__test_adding_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let (firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
+    let (_firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
     let graph = Graph::create(Firm::new().type_("Firm").name("A New Firm, Inc"))
         .has_many(Firm::clients_of_firm, client!("Natural Company"))
         .has_many(Firm::clients_of_firm, client!("Apple"));
@@ -1342,4 +1341,20 @@ async fn autosave_association__test_should_be_valid_on_habtm_when_any_record_in_
         .save(&tx)
         .await;
     check("L1598", &saved.is_ok());
+}
+
+/// `client.build_firm(name: "Apple"); client.save!; assert_no_queries { client.firm }`: the saved
+/// graph keeps the parent it built (`Saved::parent`, D205), so reading it sends nothing.
+#[tokio::test]
+async fn autosave_association__test_build_and_then_save_parent_should_not_reload_target() {
+    let cx = Cx::new(BELONGS_TO).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(client!("Joe (the Plumber)"))
+        .belongs_to(Client::firm, Firm::new().type_("Firm").name("Apple"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    let (firm, sql) = capture(async { saved.parent(Client::firm).cloned() }).await;
+    drop(firm);
+    check("L541", &sql.statements.len());
 }

@@ -136,7 +136,7 @@ const OPS: [BinOp; 22] = [
     BinOp::JsonContains,
 ];
 
-const FUNCS: [Func; 18] = [
+const FUNCS: [Func; 19] = [
     Func::Count,
     Func::CountDistinct,
     Func::Sum,
@@ -150,6 +150,7 @@ const FUNCS: [Func; 18] = [
     Func::Upper,
     Func::Length,
     Func::Abs,
+    Func::Round,
     Func::RowNumber,
     Func::Rank,
     Func::DenseRank,
@@ -327,10 +328,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0x9274_dfe7_62e3_c695;
-const DIGEST_UPDATE: u64 = 0x309f_6192_bcd7_3ddc;
-const DIGEST_INSERT: u64 = 0x8d23_7e0c_4b5c_926d;
-const DIGEST_INSERT_SELECT: u64 = 0x16c1_1c0d_13cd_f7d3;
+const DIGEST_DELETE: u64 = 0xed0572b4e57642ac;
+const DIGEST_UPDATE: u64 = 0x3ace5af644787e1e;
+const DIGEST_INSERT: u64 = 0x819fd76a369219c4;
+const DIGEST_INSERT_SELECT: u64 = 0x038e71a6031367f8;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -833,6 +834,32 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
+fn date_trunc_is_pinned_per_dialect() {
+    // D944: a timestamp cut to the start of its unit.
+    let at = Node::Column {
+        table: "hits",
+        column: "at",
+    };
+    let hour = Node::Func(
+        Func::DateTrunc(crate::ast::TruncUnit::Hour),
+        vec![at.clone()],
+    );
+    assert_eq!(
+        where_of(Dialect::Sqlite, hour.clone()).as_deref(),
+        Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, hour).as_deref(),
+        Some(r#"date_trunc('hour', "hits"."at")"#)
+    );
+    let month = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Month), vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, month).as_deref(),
+        Some(r#"strftime('%Y-%m-01 00:00:00', "hits"."at")"#)
+    );
+}
+
+#[test]
 fn cast_to_decimal_is_pinned_per_dialect() {
     // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
     let cents = Node::Column {
@@ -1021,4 +1048,72 @@ fn days_between_renders_per_dialect() {
         "{}",
         sql(Dialect::Postgres)
     );
+}
+
+#[test]
+fn seconds_between_is_pinned_per_dialect() {
+    // D947: whole seconds between two timestamps.
+    let a = Node::Column {
+        table: "v",
+        column: "ended_at",
+    };
+    let b = Node::Column {
+        table: "v",
+        column: "started_at",
+    };
+    let node = Node::Func(Func::SecondsBetween, vec![a, b]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, node.clone()).as_deref(),
+        Some(
+            r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#
+        )
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, node).as_deref(),
+        Some(r#"CAST(FLOOR(EXTRACT(EPOCH FROM ("v"."ended_at" - "v"."started_at"))) AS BIGINT)"#)
+    );
+}
+
+#[test]
+fn add_days_is_pinned_per_dialect() {
+    // D948: a date moved by whole days.
+    let d = Node::Column {
+        table: "v",
+        column: "day",
+    };
+    let plus = Node::Func(Func::AddDays(1), vec![d.clone()]);
+    let minus = Node::Func(Func::AddDays(-3), vec![d]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, plus.clone()).as_deref(),
+        Some(r#"date("v"."day", '+1 day')"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Sqlite, minus.clone()).as_deref(),
+        Some(r#"date("v"."day", '-3 day')"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, plus).as_deref(),
+        Some(r#"CAST("v"."day" + INTERVAL '1 day' AS DATE)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, minus).as_deref(),
+        Some(r#"CAST("v"."day" + INTERVAL '-3 day' AS DATE)"#)
+    );
+}
+
+#[test]
+fn greatest_and_least_are_plain_calls_per_dialect() {
+    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
+    let args = vec![col("a"), col("b")];
+    for (func, sqlite, pg) in [
+        (Func::Least, "MIN", "LEAST"),
+        (Func::Greatest, "MAX", "GREATEST"),
+    ] {
+        let node = Node::Func(func, args.clone());
+        for (d, name) in [(Dialect::Sqlite, sqlite), (Dialect::Postgres, pg)] {
+            let got = where_of(d, node.clone()).unwrap();
+            assert!(got.starts_with(&format!("{name}(")), "{got}");
+            assert!(!got.contains("DISTINCT"), "{got}");
+        }
+    }
 }

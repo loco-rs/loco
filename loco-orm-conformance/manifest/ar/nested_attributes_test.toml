@@ -1264,9 +1264,9 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R01)"
-decision = "D724"
-tags = ["was:na(R18)", "was:na(R01)", "spec:D724"]
+status = "port"
+decision = "D859"
+tags = ["was:na(R18)", "was:na(R01)"]
 
 [[test]]
 id = "nested_attributes__test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved"
@@ -1341,9 +1341,9 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R01)"
-decision = "D724"
-tags = ["was:na(R18)", "was:na(R01)", "spec:D724"]
+status = "port"
+decision = "D859"
+tags = ["was:na(R18)", "was:na(R01)"]
 
 [[test]]
 id = "nested_attributes__test_circular_references_do_not_perform_unnecessary_queries"

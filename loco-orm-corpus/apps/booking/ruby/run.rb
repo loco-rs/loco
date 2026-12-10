@@ -9,9 +9,8 @@ NOW = 1_772_809_200
 GRID = 900
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, timeout: 5000, pool: 40)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, pool: 40, timeout_ms: 5000)
 
 # Every timestamp a step writes equals NOW exactly.
 module FrozenNow
@@ -30,7 +29,7 @@ module AlwaysFraction
     value.respond_to?(:usec) && out !~ /\.\d+\z/ ? "#{out}.000000" : out
   end
 end
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction)
+ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction) if DIALECT == :sqlite
 
 class Location < ActiveRecord::Base; end
 class Resource < ActiveRecord::Base; end
@@ -695,6 +694,160 @@ end
 
 STEPS["B39"] = lambda do
   Customer.where(name: "Zoë").order(:email).pluck(:email)
+end
+
+# ---- concurrency: threads on pooled connections, released together by a barrier
+class Gate
+  def initialize(n)
+    @n = n
+    @c = 0
+    @m = Mutex.new
+    @cv = ConditionVariable.new
+  end
+
+  def wait
+    @m.synchronize do
+      @c += 1
+      if @c >= @n
+        @cv.broadcast
+      else
+        @cv.wait(@m) while @c < @n
+      end
+    end
+  end
+end
+
+def busy?(e)
+  (defined?(SQLite3::BusyException) && e.is_a?(SQLite3::BusyException)) || e.is_a?(ActiveRecord::LockWaitTimeout) || (e.cause && busy?(e.cause))
+end
+
+def racer(gate, r, z, s, cid, date, tsec, ext)
+  Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      gate.wait
+      ext = "#{ext}-#{cid}"
+      tries = 0
+      begin
+        ActiveRecord::Base.transaction { book!(r, z, s, cid, date, tsec, ext) }
+        "booked"
+      rescue Fail => e
+        e.message.sub(/\Avalidation:/, "")
+      rescue StandardError => e
+        raise unless busy?(e)
+
+        tries += 1
+        retry if tries <= 3
+        "busy"
+      end
+    end
+  end
+end
+
+def race(res, svc, ext, jobs)
+  r, z = resource_named(res)
+  s = service_named(r.location_id, svc)
+  gate = Gate.new(jobs.size)
+  threads = jobs.map { |email, date, tsec| racer(gate, r, z, s, cust(email).id, date, tsec, ext) }
+  threads.map(&:value).sort
+end
+
+def live_at(res, lo, hi)
+  r, = resource_named(res)
+  Booking.where(resource_id: r.id, status: LIVE).where("starts_at >= ? AND starts_at < ?", utc_time(lo), utc_time(hi)).order(:starts_at).to_a
+end
+
+def purge(rows)
+  ActiveRecord::Base.transaction do
+    rows.each do |b|
+      BookingSlot.where(booking_id: b.id).delete_all
+      b.destroy!
+    end
+  end
+end
+
+STEPS["B40"] = lambda do
+  _, z = resource_named("NY Chair 1")
+  jobs = (1..8).map { |i| [format("race%02d@example.com", i), d(2026, 3, 12), 9 * 3600] }
+  outcomes = race("NY Chair 1", "Quick 15", "step-b40", jobs)
+  t = t2(z, d(2026, 3, 12), 9 * 3600)
+  rows = live_at("NY Chair 1", t, t + 1)
+  out = { outcomes: outcomes, bookings: rows.map { |b| shape(b, z).except(:external_calendar_id) } }
+  purge(rows)
+  out
+end
+
+STEPS["B41"] = lambda do
+  r, z = resource_named("NY Chair 1")
+  long = service_named(r.location_id, "Long 90")
+  short = service_named(r.location_id, "Haircut 45")
+  gate = Gate.new(2)
+  a = racer(gate, r, z, long, cust("race01@example.com").id, d(2026, 3, 12), 13 * 3600, "step-b41")
+  b = racer(gate, r, z, short, cust("race02@example.com").id, d(2026, 3, 12), 14 * 3600, "step-b41")
+  outcomes = [a.value, b.value].sort
+  lo = t2(z, d(2026, 3, 12), 13 * 3600)
+  rows = live_at("NY Chair 1", lo, lo + 2 * 3600)
+  out = { outcomes: outcomes, live: rows.size }
+  purge(rows)
+  out
+end
+
+STEPS["B42"] = lambda do
+  r, z = resource_named("NY Chair 1")
+  jobs = []
+  t = 9 * 3600
+  (1..32).each do |i|
+    t = 13 * 3600 if t == 12 * 3600
+    jobs << [format("race%02d@example.com", i), d(2026, 3, 13), t]
+    t += 900
+  end
+  outcomes = race("NY Chair 1", "Quick 15", "step-b42", jobs)
+  lo = t2(z, d(2026, 3, 13), 0)
+  slots = BookingSlot.where(resource_id: r.id).where("slot_start >= ? AND slot_start < ?", utc_time(lo), utc_time(lo + 86_400))
+                     .order(:slot_start).map { |x| t10(z, x.slot_start.to_i) }
+  out = { outcomes: outcomes, slots: slots }
+  purge(live_at("NY Chair 1", lo, lo + 86_400))
+  out
+end
+
+STEPS["B43"] = lambda do
+  r, z = resource_named("NY Chair 1")
+  s = service_named(r.location_id, "Quick 15")
+  ca = cust("race01@example.com").id
+  cb = cust("race02@example.com").id
+  inserted = Gate.new(2)
+  done = Gate.new(2)
+  a = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      ActiveRecord::Base.transaction do
+        book!(r, z, s, ca, d(2026, 3, 12), 10 * 3600, "step-b43-a")
+        inserted.wait
+        done.wait
+      end
+      true
+    rescue StandardError
+      false
+    end
+  end
+  b = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do |conn|
+      DIALECT == :sqlite ? conn.execute("PRAGMA busy_timeout = 200") : conn.execute("SET lock_timeout = '200ms'")
+      inserted.wait
+      begin
+        ActiveRecord::Base.transaction { book!(r, z, s, cb, d(2026, 3, 12), 10 * 3600, "step-b43-b") }
+        "booked"
+      rescue Fail => e
+        { error: e.message }
+      rescue StandardError => e
+        raise unless busy?(e)
+
+        { error: "lock_timeout" }
+      ensure
+        DIALECT == :sqlite ? conn.execute("PRAGMA busy_timeout = 5000") : conn.execute("SET lock_timeout = 0")
+        done.wait
+      end
+    end
+  end
+  { b: b.value, a_committed: a.value }
 end
 
 STEPS.each do |id, f|

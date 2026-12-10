@@ -55,6 +55,7 @@ insert_columns_tuple!(C1, C2, C3, C4, C5, C6, C7, C8);
 pub struct InsertSelect<M> {
     columns: Vec<&'static str>,
     select: SelectAst,
+    ignore: bool,
     _marker: PhantomData<fn() -> M>,
 }
 
@@ -69,8 +70,16 @@ impl<M: Model> InsertSelect<M> {
         Self {
             columns: names,
             select: query.into_ast(),
+            ignore: false,
             _marker: PhantomData,
         }
+    }
+
+    /// Skip the rows that hit a unique constraint: `ON CONFLICT DO NOTHING`. `run` returns
+    /// the rows that went in.
+    pub const fn on_conflict_ignore(mut self) -> Self {
+        self.ignore = true;
+        self
     }
 
     /// The statement for `dialect`, with the managed timestamps that are not among the
@@ -96,7 +105,11 @@ impl<M: Model> InsertSelect<M> {
                 select.columns.push(Node::Bind(now.clone()));
             }
         }
-        crate::render::insert_select(M::TABLE, &columns, &select, dialect).map(Some)
+        if self.ignore {
+            crate::render::insert_select_ignore(M::TABLE, &columns, &select, dialect).map(Some)
+        } else {
+            crate::render::insert_select(M::TABLE, &columns, &select, dialect).map(Some)
+        }
     }
 
     /// The SQL `run` sends, for logs and tests. Binds stay placeholders; a statement

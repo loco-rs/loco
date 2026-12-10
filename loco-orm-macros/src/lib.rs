@@ -12,7 +12,7 @@
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
-use quote::{format_ident, quote, ToTokens};
+use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
@@ -1774,6 +1774,7 @@ struct Rule {
 impl FieldInfo {
     const fn required(&self) -> bool {
         !self.nullable
+            && !self.generated
             && !self.has_default
             && !self.managed
             && !self.key
@@ -1833,6 +1834,7 @@ fn parse_validate(
     ident: &Ident,
     krate: &Tokens,
     text: bool,
+    ty: &Type,
 ) -> Result<Vec<Rule>> {
     let p = krate.clone();
     let col = quote!(Self::#ident);
@@ -2071,6 +2073,16 @@ fn parse_validate(
                 let [min, max] = bounds;
                 let add = add_with(&col, &add, message);
                 match digits {
+                    Some(d) if text => {
+                        let ty_text = ty.to_token_stream().to_string().replace(' ', "");
+                        return Err(Error::new(
+                            d.span(),
+                            format!(
+                                "column `{ident}` is `{ty_text}`; `range(.., digits = n)` rounds a \
+                                 Decimal to significant digits, so it needs a Decimal column"
+                            ),
+                        ));
+                    }
                     Some(d) => {
                         quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add }
                     }
@@ -2689,7 +2701,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         } else if attr.path().is_ident("lock_version") {
             lock_version = true;
         } else if attr.path().is_ident("validate") {
-            rules.extend(parse_validate(&attr, &ident, krate, is_string(&field.ty))?);
+            rules.extend(parse_validate(
+                &attr,
+                &ident,
+                krate,
+                is_string(&field.ty),
+                &field.ty,
+            )?);
         } else if attr.path().is_ident("soft_delete") {
             soft_delete = true;
         } else {
@@ -3208,13 +3226,15 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generator = Generator::new(
         &item,
         &args,
-        &fields,
-        &transients,
-        &relations,
-        &delegated,
-        key,
-        composite,
-        args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        Parts {
+            fields: &fields,
+            transients: &transients,
+            relations: &relations,
+            delegated: &delegated,
+            key,
+            composite,
+            sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        },
     );
     let generated = generator.generate()?;
     Ok(quote! {
@@ -3302,19 +3322,28 @@ struct Generator<'a> {
     extras: Extras,
 }
 
+/// What `Generator::new` takes from the parsed struct besides the item and its arguments.
+struct Parts<'a> {
+    fields: &'a [FieldInfo],
+    transients: &'a [FieldInfo],
+    relations: &'a [RelationDecl],
+    delegated: &'a [DelegatedDecl],
+    key: Option<&'a FieldInfo>,
+    composite: Vec<&'a FieldInfo>,
+    sti: Option<(&'a Ident, &'a [Expr])>,
+}
+
 impl<'a> Generator<'a> {
-    #[allow(clippy::too_many_arguments)]
-    fn new(
-        item: &'a ItemStruct,
-        args: &ModelArgs,
-        fields: &'a [FieldInfo],
-        transients: &'a [FieldInfo],
-        relations: &'a [RelationDecl],
-        delegated: &'a [DelegatedDecl],
-        key: Option<&'a FieldInfo>,
-        composite: Vec<&'a FieldInfo>,
-        sti: Option<(&'a Ident, &'a [Expr])>,
-    ) -> Self {
+    fn new(item: &'a ItemStruct, args: &ModelArgs, parts: Parts<'a>) -> Self {
+        let Parts {
+            fields,
+            transients,
+            relations,
+            delegated,
+            key,
+            composite,
+            sti,
+        } = parts;
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
@@ -4703,10 +4732,13 @@ impl<'a> Generator<'a> {
             let mut sync_blocks = blocks_of(false);
             // Model-level validators (D221): after the field rules, in the order written.
             for (path, contexts) in &self.validators {
+                let call_validator = quote_spanned! { path.span() =>
+                    #p::ModelValidator::<Self>::run(&#path, &__v);
+                };
                 let call = quote! {
                     {
                         let __v = #p::Validator::new(__d);
-                        #path(&__v);
+                        #call_validator
                         __v.finish(__e);
                     }
                 };
@@ -5806,9 +5838,31 @@ impl<'a> Generator<'a> {
                         quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
                     });
                     let first = &columns[0];
-                    let parts = fks
-                        .iter()
-                        .map(|fk| quote!(#p::KeyField::key_option(&__source.#fk)?));
+                    // One typed read per foreign-key field: the target's key component is the
+                    // type asked for, so a field that cannot hold it is named, with both types.
+                    let parts = fks.iter().enumerate().map(|(i, fk)| {
+                        let message = format!(
+                            "`belongs_to({relation_name}: ..)`: foreign key column `{fk}` is `{{Self}}`, \
+                             but component {i} of the key of the target is `{{__T}}`"
+                        );
+                        let label = format!("`{fk}` cannot hold `{{__T}}`");
+                        let span = fk.span();
+                        let read = quote_spanned! { span =>
+                            __Component::<<<#target as #p::Keyed>::Key as #p::KeyComponent<#i>>::Part>::part(&__source.#fk)?
+                        };
+                        quote! {{
+                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                            trait __Component<__T> {
+                                fn part(&self) -> ::core::option::Option<__T>;
+                            }
+                            impl<__T, __F: #p::KeyField<__T>> __Component<__T> for __F {
+                                fn part(&self) -> ::core::option::Option<__T> {
+                                    #p::KeyField::<__T>::key_option(self)
+                                }
+                            }
+                            #read
+                        }}
+                    });
                     (
                         card,
                         quote!(<#target as #p::Keyed>::Key),
@@ -6829,13 +6883,32 @@ impl<'a> Generator<'a> {
                 let ty = &target.ty;
                 if let Some(column) = &target.primary_key {
                     let column_name = column.unraw().to_string();
+                    // The reference holds the column's text, so the column is a `String`; the
+                    // target's field type is invisible here, so a local trait says so by name.
+                    let message = format!(
+                        "`morph_to(.., primary_key = {column_name})`: column `{column_name}` is `{{Self}}`, \
+                         but a reference holds the column's text, so it must be a `String`"
+                    );
+                    let label = format!("`{column_name}` is not a `String` column");
+                    let column_span = column.span();
+                    let read = quote_spanned! { column_span =>
+                        <_ as __TextColumn>::text(&__row.#column)
+                    };
                     return quote! {
                         let #map = #p::load_by_column::<#ty, E>(
                             <#ty as #p::Model>::TABLE,
                             #column_name,
                             |__row: &#ty| -> ::std::string::String {
-                                let __value: &::std::string::String = &__row.#column;
-                                ::std::string::String::clone(__value)
+                                #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                                trait __TextColumn {
+                                    fn text(&self) -> ::std::string::String;
+                                }
+                                impl __TextColumn for ::std::string::String {
+                                    fn text(&self) -> ::std::string::String {
+                                        ::std::string::String::clone(self)
+                                    }
+                                }
+                                #read
                             },
                             #list,
                             __db,
@@ -9405,7 +9478,7 @@ impl<'a> Generator<'a> {
             accessors.push(accessor);
         }
         for field in self.fields {
-            if matches!(field.kind, FieldKind::Morph(_)) {
+            if let FieldKind::Morph(_) = &field.kind {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
                 accessors.push(quote! {

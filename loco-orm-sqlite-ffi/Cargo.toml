@@ -1,0 +1,15 @@
+[package]
+name = "loco-orm-sqlite-ffi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The one unsafe call loco-orm needs: sqlite3_db_config for strict (non double-quoted) strings"
+publish = false
+
+[dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite"] }
+libsqlite3-sys = "0.40.0"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }

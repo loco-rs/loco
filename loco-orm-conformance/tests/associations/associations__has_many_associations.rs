@@ -7,7 +7,7 @@
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
@@ -1242,7 +1242,6 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
 // is the typed `!collection().is_loaded()`. `<<` is `push` of a stored child; `Client.new(..) <<`
 // is a create followed by `push`. `find_each` / `find_in_batches` are `Query` batching in key
 // order. Counts of statements are `capture(..)` without the fixture lookups.
-use loco_orm_conformance::ar::assoc::c1::*;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_each() {
@@ -2297,7 +2296,7 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
     // own statement and returns the record (a `Vec` for the id list).
     let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
     check("L817", &loaded.is_loaded());
-    let client = firm
+    let _client = firm
         .related(CFirm::clients_of_firm)
         .find(3, &tx)
         .await
@@ -2397,4 +2396,45 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
         ),
     );
     let _ = company;
+}
+
+/// `clients_sorted_desc` (`order("id DESC")`) then `where("type = 'Client'").first` and
+/// `find_by_type("Client")`: both respect the association order, so both are the newest client.
+#[tokio::test]
+async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let sorted = || firm.related(Company::clients).order_by(Client::id.desc());
+    let by_where = sorted()
+        .filter(Client::type_.eq("Client"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L679", &AsRails(&by_where));
+    let by_type = sorted()
+        .filter(Client::type_.eq("Client"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L680", &AsRails(&by_type));
+}
+
+/// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
+/// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_association_with_private_kernel_method(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let open = || {
+        firm.related(Firm::accounts)
+            .filter(Account::firm_name.eq("37signals"))
+    };
+    check("L2725", &relation("Account", &open().all(&tx).await));
+    check("L2726", &relation("Account", &open().all(&tx).await));
 }

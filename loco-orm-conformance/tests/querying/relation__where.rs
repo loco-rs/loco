@@ -577,7 +577,7 @@ mod rows {
 
 /// `Cpk::Book.create!(id: [a, b])`.
 async fn book(
-    tx: &(impl Executor + loco_orm::Primary),
+    tx: &impl loco_orm::Primary,
     key: (i32, i32),
     title: Option<&str>,
 ) -> CpkBook {

@@ -2,7 +2,6 @@
 //! families that wait on a framework limit (GAPS-PP.md, slugs in each stub).
 #![allow(non_snake_case)]
 
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::sr::{SrDeveloper, SrShipDefault, SrShipDefaultFirst};
 use loco_orm_conformance::ar::assoc::sx::SxMember;
 use loco_orm_conformance::prelude::*;
@@ -487,7 +486,7 @@ async fn associations__eager__test_scoping_with_a_circular_preload() {
         .first(&tx)
         .await
         .unwrap();
-    check("L1398", &found.as_ref().map(std::ops::Deref::deref));
+    check("L1398", &found.as_deref());
 }
 
 #[tokio::test]

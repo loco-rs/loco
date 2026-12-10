@@ -23,7 +23,7 @@ pub use batches::{
 };
 pub use load_async::Loading;
 
-pub use alias::TableAlias;
+pub use alias::{correlate_alias, TableAlias};
 pub use compose::{
     aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
     Convert, ConvertNil, Correlated, InQuery, Locked, Part,
@@ -440,6 +440,7 @@ impl Unscope for Clause {
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
             Self::With => ast.ctes.clear(),
+            Self::OptimizerHints => ast.optimizer_hints.clear(),
         }
     }
 }
@@ -1353,6 +1354,71 @@ impl<M: Model, S, L> Query<M, S, L> {
             }
         }
         Ok(out)
+    }
+
+    /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
+    /// `limit_per_parent` of an eager load, D1022): the query's rows are numbered
+    /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
+    /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
+    /// The result is ordered by `partition`, then by `order`. Call it after the filters and
+    /// joins; an `order_by` or `limit` set earlier applies inside the derived table.
+    ///
+    /// ```rust,ignore
+    /// // The three newest likes of each of three posts, newest first.
+    /// Like::filter(Like::post_id.in_list(post_ids))
+    ///     .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
+    ///     .all(db)
+    ///     .await?;
+    /// ```
+    #[must_use]
+    pub fn limit_per<P, O, I, J>(self, partition: P, order: O, n: u64) -> Self
+    where
+        P: Projection<S, I>,
+        O: IntoOrder<S, J>,
+    {
+        use crate::ast::{Func, WindowAst};
+        const NUMBER: &str = "__rn";
+        let mut window = WindowAst {
+            partition: Vec::new(),
+            order: Vec::new(),
+            frame: None,
+            named: None,
+        };
+        partition.nodes(&mut window.partition);
+        order.into_orders(&mut window.order);
+        let mut outer_order: Vec<OrderAst> = window
+            .partition
+            .iter()
+            .cloned()
+            .map(|expr| OrderAst {
+                expr,
+                desc: false,
+                nulls: None,
+            })
+            .collect();
+        outer_order.extend(window.order.iter().cloned());
+        let mut inner = self.ast;
+        inner.columns.push(Node::Aliased(
+            Box::new(Node::Over {
+                func: Box::new(Node::Func(Func::RowNumber, Vec::new())),
+                window: Box::new(window),
+            }),
+            NUMBER,
+        ));
+        let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+        ast.model = Some(M::NAME);
+        ast.from = Some(Box::new(inner));
+        ast.and_filter(Node::AliasRef(NUMBER).binary(
+            BinOp::Le,
+            Node::Bind(Bind::I64(i64::try_from(n).unwrap_or(i64::MAX))),
+        ));
+        ast.order = outer_order;
+        Self {
+            ast,
+            loads: self.loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     /// Read the rows of this query from another query of the same model instead of its table
@@ -2976,6 +3042,23 @@ impl<M: Writable, S> Query<M, S, ()> {
     pub fn without_create_with(mut self) -> Self {
         self.create_with.clear();
         self
+    }
+
+    /// The column values the query's conditions pin down (Rails `where_values_hash`): each
+    /// top-level `AND`ed `column = value` or `column IS NULL` on the model's own table. `IN`,
+    /// ranges, `OR` and the `none()` marker pin nothing. Unlike [`scope_for_create`](Self::scope_for_create)
+    /// it ignores `create_with`.
+    #[must_use]
+    pub fn where_values_hash(&self) -> ScopeForCreate<M> {
+        ScopeForCreate {
+            values: self
+                .ast
+                .filter
+                .clone()
+                .map(crate::write::equalities::<M>)
+                .unwrap_or_default(),
+            _model: PhantomData,
+        }
     }
 
     /// The values a new row of this query starts with (Rails `scope_for_create`).

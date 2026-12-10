@@ -1022,7 +1022,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         .create(&tx)
         .await
         .unwrap();
-    let comment = post
+    let _comment = post
         .assoc(RefPost::comment_with_default_scope_references_associations)
         .create(
             RefComment::new()
@@ -1050,7 +1050,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         .create(&tx)
         .await
         .unwrap();
-    let comment = post
+    let _comment = post
         .assoc(RefPost::comment_with_default_scope_references_associations)
         .create(
             RefComment::new()
@@ -1398,7 +1398,7 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::r3::RLion;
     use loco_orm_conformance::ar::assoc::Developer as JDeveloper;
     use loco_orm_conformance::models::Developer;
-    use loco_orm_conformance::oracle::Dialect as OracleDialect;
+    
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &["developers"];

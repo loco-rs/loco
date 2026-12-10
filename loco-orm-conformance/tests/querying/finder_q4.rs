@@ -2,7 +2,6 @@
 
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic};
 use loco_orm_conformance::models::{Comment, Company, Customer, Developer, Entrant, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const TOPICS: &[&str] = &["topics"];

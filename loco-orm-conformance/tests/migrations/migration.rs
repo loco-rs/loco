@@ -1082,7 +1082,7 @@ async fn migration__test_updating_an_existing_entry_into_internal_metadata() {
         }
     };
     set("foo").await;
-    let (value, updated_at) = read().await;
+    let (value, _updated_at) = read().await;
     check("L776", &value);
     // The same value does not touch the timestamp.
     set("foo").await;

@@ -736,7 +736,8 @@ was built, so a second `save_ref` writes it, as Rails keeps the objects across a
 `save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
-is the record as stored. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
+reading it sends no query. `InsertMany::returning_with(projection, db)` inserts the rows and returns
 expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
 
 ### Patching a record
@@ -1151,6 +1152,9 @@ order they were added, on the task that ran the statement, and stay for the life
 the pool: keep them cheap and send slow work to a channel. A dropped `Transaction`
 reports the `ROLLBACK` the driver sends for it.
 
+To fail a transaction on purpose, return an error from the closure: `Error::aborted::<Order>(Op::Create)`
+(§7) is the typed one, and `Error::not_found("Order")` builds a `NotFound`.
+
 ## 12. Errors
 
 Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
@@ -1158,7 +1162,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 
 | Variant | Meaning |
 |---|---|
-| `Error::NotFound { model }` | `find`, `one`, `required` found no row |
+| `Error::NotFound { model, lookup }` (match it as `Error::NotFound { .. }`, or `error.is_not_found()`) | `find`, `one`, `required` found no row |
 | `Error::Validation(ValidationErrors)` | a rule failed before any statement was sent (§6) |
 | `Error::UniqueViolation(Violation)` and `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | the database refused the write |
 | `Error::UnfilteredWrite { operation }` | `update_all` / `delete_all` without a filter or `.all_rows()` |

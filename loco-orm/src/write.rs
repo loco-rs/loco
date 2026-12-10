@@ -3272,6 +3272,15 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
+    // A CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), so the filter can read it.
+    let mut query = query;
+    let ctes = std::mem::take(&mut query.ctes);
+    if !ctes.is_empty() && M::SOFT_DELETE.is_some() && !force {
+        return Err(Error::Unsupported {
+            feature: "delete_all with a CTE on a soft-delete model",
+            dialect: db.dialect(),
+        });
+    }
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
@@ -3289,11 +3298,12 @@ async fn delete_matching_mode<M: Model, E: Executor>(
                 db.dialect(),
             )?
         }
-        None => crate::render::delete(
+        None => crate::render::delete_with(
             &DeleteAst {
                 table: M::TABLE,
                 filter,
             },
+            &ctes,
             db.dialect(),
         )?,
     };

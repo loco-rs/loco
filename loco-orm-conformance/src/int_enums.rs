@@ -85,6 +85,7 @@ impl Ser for CompanyStatus {
 /// attribute by name, so a record's attributes are serialised through this table
 /// (`ser::record`); only the columns the typed models read as `#[db_enum(int)]` also have an
 /// enum above.
+#[allow(clippy::type_complexity)]
 const NAMES: &[(&str, &str, &[(i64, &str)])] = &[
     (
         "books",

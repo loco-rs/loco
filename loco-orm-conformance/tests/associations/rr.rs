@@ -3,9 +3,6 @@
 //! `has_and_belongs_to_many_associations_test.rb`, `eager_test.rb`).
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this module.
-use crate::common::gap;
-use loco_orm_conformance::ar::assoc::h1::Project;
-use loco_orm_conformance::ar::eg::EgFirm;
 use loco_orm_conformance::ar::ht::{HtPost, HtTag};
 use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::ar::rr::{RrAuthor, RrClient, RrFirm, RrPost, RrProject};

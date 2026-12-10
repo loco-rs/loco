@@ -39,10 +39,9 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     if let Err(Error::Validation(errors)) = result {
         for (column, message) in errors.iter() {
-            map.entry(column.to_owned())
+            if let Some(list) = map.entry(column.to_owned())
                 .or_insert_with(|| serde_json::json!([]))
-                .as_array_mut()
-                .map(|list| list.push(serde_json::json!(message)));
+                .as_array_mut() { list.push(serde_json::json!(message)) }
         }
     }
     serde_json::json!({ "__errors": map })

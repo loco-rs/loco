@@ -260,8 +260,8 @@ pub struct Visit {
 pub struct Event {
     pub id: Id<Event>,
     pub property_id: i64,
-    pub visit_id: i64,
-    pub visitor_id: i64,
+    pub visit_id: Id<Visit>,
+    pub visitor_id: Id<Visitor>,
     pub name: String,
     pub occurred_at: Timestamp,
     pub occurred_on: Date,

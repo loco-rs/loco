@@ -50,8 +50,8 @@ async fn relations__test_dynamic_find_by_attributes() {
         Author::query()
             .find_by(
                 Cond::all_of([
-                    Author::id.eq(david.id).into(),
-                    Author::name.eq(david.name.clone()).into(),
+                    Author::id.eq(david.id),
+                    Author::name.eq(david.name.clone()),
                 ]),
                 &tx,
             )
@@ -76,8 +76,8 @@ async fn relations__test_dynamic_find_by_attributes_bang() {
     let missing = Author::query()
         .find_by(
             Cond::all_of([
-                Author::id.eq(Id::new(20)).into(),
-                Author::name.eq("invalid").into(),
+                Author::id.eq(Id::new(20)),
+                Author::name.eq("invalid"),
             ]),
             &tx,
         )

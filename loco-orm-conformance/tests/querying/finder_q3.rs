@@ -33,7 +33,7 @@ async fn finder__test_exists_with_aggregate_having_three_mappings() {
     let tx = cx.tx().await;
     let existing = address_of(&tx, DAVID).await;
     let found = Customer::query()
-        .filter((&existing).matches())
+        .filter(existing.matches())
         .exists(&tx)
         .await;
     check("L438", &found);
@@ -55,21 +55,21 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
     check(
         "L443",
         &Customer::query()
-            .filter((&country).matches())
+            .filter(country.matches())
             .exists(&tx)
             .await,
     );
     check(
         "L444",
         &Customer::query()
-            .filter((&city).matches())
+            .filter(city.matches())
             .exists(&tx)
             .await,
     );
     check(
         "L445",
         &Customer::query()
-            .filter((&street).matches())
+            .filter(street.matches())
             .exists(&tx)
             .await,
     );
@@ -84,13 +84,13 @@ async fn finder__test_find_on_hash_conditions_with_explicit_table_name_and_aggre
     let name = david.name.clone().unwrap();
     let found = Customer::query()
         .filter(Customer::name.eq(name.clone()))
-        .filter((&address).matches())
+        .filter(address.matches())
         .find(DAVID, &tx)
         .await;
     check("L1419", &found);
     let missing = Customer::query()
         .filter(Customer::name.eq(format!("{name}1")))
-        .filter((&address).matches())
+        .filter(address.matches())
         .find(DAVID, &tx)
         .await;
     check_err("L1420", &missing);
@@ -103,7 +103,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping() {
     let balance = Money::compose(&customer(&tx, DAVID).await);
     check("L1513", &balance);
     let found = Customer::query()
-        .filter((&balance.unwrap()).matches())
+        .filter(balance.unwrap().matches())
         .first(&tx)
         .await;
     check("L1515", &found);
@@ -162,7 +162,7 @@ async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_n
     let gps = GpsLocation::compose(&customer(&tx, DAVID).await);
     check("L1540", &gps);
     let found = Customer::query()
-        .filter((&gps.unwrap()).matches())
+        .filter(gps.unwrap().matches())
         .first(&tx)
         .await;
     check("L1542", &found);
@@ -204,7 +204,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     check("L1561", &address);
     let customers = || {
         Customer::query()
-            .filter((&address).matches())
+            .filter(address.matches())
             .order_by(Customer::id)
     };
     check(
@@ -229,7 +229,7 @@ async fn finder__test_hash_condition_find_with_one_condition_being_aggregate_and
     let address = Address::compose(&david).unwrap();
     check("L1569", &address);
     let found = Customer::query()
-        .filter((&address).matches())
+        .filter(address.matches())
         .filter(Customer::name.eq(david.name.clone().unwrap()))
         .first(&tx)
         .await;

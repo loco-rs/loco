@@ -651,7 +651,7 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_s
 async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
+    let _rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
     // `select(:firm_id, "AVG(credit_limit) AS avg_credit_limit").where(firm: rails_core).group(:firm_id).take!`
     let row = Account::filter(Account::firm_id.eq(fixtures::companies::RAILS_CORE))
         .group_by(Account::firm_id)

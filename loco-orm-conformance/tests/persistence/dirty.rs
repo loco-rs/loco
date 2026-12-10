@@ -221,8 +221,7 @@ async fn dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_
     check(
         "L855",
         &person
-            .saved_change_to(Person::first_name)
-            .map(|(was, now)| (was, now)),
+            .saved_change_to(Person::first_name),
     );
     check("L856", &person.saved_change_to(Person::gender));
     let person = person

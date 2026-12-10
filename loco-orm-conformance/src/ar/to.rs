@@ -6,10 +6,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use loco_orm::{Db, Isolation};
-use serde_json::{json, Value};
+use loco_orm::Db;
 
-use crate::ser::Ser;
 
 // D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 /// The statements a pool sends from now on, transaction control included (Rails'

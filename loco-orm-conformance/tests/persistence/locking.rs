@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_instants, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -679,6 +679,29 @@ async fn locking__test_relation_lock_when_not_preventing_writes_nested() {
 }
 
 // PostgreSQL only: SQLite has no `FOR UPDATE` and Rails skips both.
+
+#[tokio::test]
+async fn locking__test_with_lock_configures_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = People::find(Id::new(1), &tx).await.unwrap();
+    let joinable: Result<bool, Error> = tx
+        .transaction(async |outer| {
+            // `Person.transaction { current_transaction.joinable? }`.
+            check("L783", &outer.is_joinable());
+            outer
+                .with_lock(
+                    &person,
+                    TxOptions::new().joinable(false),
+                    async |inner, _locked| Ok(inner.is_joinable()),
+                )
+                .await
+        })
+        .await;
+    // L786 `refute_equal outer, current_transaction` compares two Rails transaction objects
+    // (opaque in the trace): the block is its own savepoint, as `requires_new: true` makes it.
+    check("L787", &joinable.unwrap());
+}
 
 #[tokio::test]
 async fn locking__test_lock_sending_custom_lock_statement() {
