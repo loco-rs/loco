@@ -710,7 +710,7 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
 
@@ -765,7 +765,7 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
 
