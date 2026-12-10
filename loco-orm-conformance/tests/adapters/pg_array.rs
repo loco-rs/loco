@@ -574,5 +574,5 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
         .unwrap_or_default();
     check("L296", &stores);
     // `assert_not_predicate x, :changed?`
-    check("L297", &x.change().is_changed());
+    check("L297", &!x.change().is_changed());
 }
