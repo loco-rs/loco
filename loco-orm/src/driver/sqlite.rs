@@ -202,6 +202,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             },
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Enum(_, label) => query.bind(label),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Pg(kind, _) => {
                 return Err(Error::Unsupported {
@@ -424,6 +425,14 @@ const NO_ARRAYS: Error = Error::Unsupported {
     feature: "array columns",
     dialect: Dialect::Sqlite,
 };
+
+pub(super) const fn get_array_nullable(
+    _row: &SqliteRow,
+    _index: usize,
+    _element: crate::types::Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    Err(NO_ARRAYS)
+}
 
 macro_rules! no_arrays {
     ($($name:ident -> $t:ty;)+) => {

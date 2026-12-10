@@ -149,7 +149,17 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
         out.push(" */ ");
     }
-    if ast.distinct {
+    if !ast.distinct_on.is_empty() {
+        if D::DIALECT != Dialect::Postgres {
+            return Err(Error::Unsupported {
+                feature: "DISTINCT ON",
+                dialect: D::DIALECT,
+            });
+        }
+        out.push("DISTINCT ON (");
+        list_w(out, &ast.distinct_on, |o, n| expr::<D, S>(n, o))?;
+        out.push(") ");
+    } else if ast.distinct {
         out.push("DISTINCT ");
     }
     if bare {
@@ -157,6 +167,32 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
+        // PostgreSQL requires `SELECT DISTINCT` order expressions in the select list; Rails'
+        // `columns_for_distinct` adds each one as `alias_N` (D1416).
+        if D::DIALECT == Dialect::Postgres
+            && ast.distinct
+            && !ast.columns.iter().any(|c| matches!(c, Node::Star))
+        {
+            let mut n = 0usize;
+            for order in &ast.order {
+                // A reference to a select-list alias or key is already in the list.
+                if matches!(order.expr, Node::AliasRef(_) | Node::Key(_)) {
+                    continue;
+                }
+                let plain = |c: &Node| match c {
+                    Node::Keyed(i, _) | Node::Aliased(i, _) => &**i == &order.expr,
+                    other => other == &order.expr,
+                };
+                if ast.columns.iter().any(plain) {
+                    continue;
+                }
+                out.push(", ");
+                expr::<D, S>(&order.expr, out)?;
+                out.push(" AS ");
+                out.ident(&format!("alias_{n}"));
+                n += 1;
+            }
+        }
     }
     match &ast.from {
         Some(inner) => {
@@ -244,9 +280,26 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(" */");
         }
     }
-    if !ast.order.is_empty() {
+    let on = &ast.distinct_on;
+    let led = ast.order.len() >= on.len() && ast.order.iter().zip(on).all(|(o, n)| &o.expr == n);
+    let order: std::borrow::Cow<'_, [crate::ast::OrderAst]> = if on.is_empty() || led {
+        std::borrow::Cow::Borrowed(&ast.order[..])
+    } else {
+        // `DISTINCT ON` must lead the ORDER BY: put its expressions first.
+        let mut all: Vec<crate::ast::OrderAst> = on
+            .iter()
+            .map(|n| crate::ast::OrderAst {
+                expr: n.clone(),
+                desc: false,
+                nulls: None,
+            })
+            .collect();
+        all.extend(ast.order.iter().cloned());
+        std::borrow::Cow::Owned(all)
+    };
+    if !order.is_empty() {
         out.push(" ORDER BY ");
-        list_w(out, &ast.order, |o, order| {
+        list_w(out, &order, |o, order| {
             expr::<D, S>(&order.expr, o)?;
             o.push(if order.desc { " DESC" } else { " ASC" });
             match order.nulls {

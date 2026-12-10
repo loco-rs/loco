@@ -9634,59 +9634,155 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
 
-## 424. Hstore values cast, serialize and take a coder (EA, D708)
+## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
 
-`Hstore::from_iter` stringifies keys and values (`[("bool", true)]`, `[("number", 5)]` read back `"true"`,
-`"5"`), as Rails casts a hash on assignment. `Hstore` is `Serialize`/`Deserialize`, so a record snapshot
-round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
-typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
-`CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
-`Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
+`database_exists?` tests have no recorded oracle trace, so they stay `deferred(database-tasks)`; their behaviour is
+tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
 
-## 425. Range columns read and write as Rails' do (EA, D709)
-
-`Option<PgRange<T>>` over `int4range`/`int8range`/`numrange`/`daterange`/`tsrange`/`tstzrange` (`i32`, `i64`,
-`Decimal`, `NaiveDate`, `NaiveDateTime`, `DateTime<Utc>`) round-trips closed, half-open, endless, beginless and
-empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
-`1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
-`Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
-`tests/ea_pg_range.rs` runs this.
-
-## 426. `#[cte]`: a common table as a type (EA, D710)
-
-A window-ranked or recursive select is easier to read when its result has a name. `#[cte]` declares
-that name: the struct's fields are the select's columns, in order, and the struct is a read-only model
-you can filter, join and order like any other.
+- **`CreateDatabase`** is the typed form of `create_database(name, encoding:, collation:, ctype:, locale_provider:,
+  locale:, owner:, template:, tablespace:, connection_limit:)`. The encoding defaults to `utf8`; `.sql(name)` is the
+  statement Rails would run, `Db::create_database_with(url, &options)` runs it (SQLite ignores the options).
+  `Db::create_database(url, Option<&str>)` still takes a raw clause.
+- **`DatabaseTasks::create_reported` / `drop_reported`** are the tasks as Rails prints them. They return a
+  `TaskMessage`: `Created database 'x'` and `Dropped database 'x'` (stdout), `Database 'x' already exists`
+  (`is_error()`, stderr; the existing database is left alone). An unreachable server or an unwritable path is
+  `Couldn't create 'x' database. Please check your configuration.`
+- **`DbConfig::root(dir)`** is Rails' `root` argument: a relative SQLite file is under it, an absolute one is used as
+  written (`DbConfig::sqlite_path()`). `create`, `drop`, `purge` and the reported forms all use it; `drop` removes the
+  `-shm` and `-wal` files with the file.
+- **Purge clears active connections.** `structure::purge` and `DatabaseTasks::purge` end the other sessions on a
+  PostgreSQL database (`DROP DATABASE .. WITH (FORCE)`) before they drop it, so a pool the app still holds cannot block
+  the purge. `Db::drop_database` stays strict.
 
 ```rust,ignore
-#[cte]
-pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
-
-let top: Vec<Ranked> = Ranked::from(Post::query().select((
-        Post::id,
-        Post::author,
-        row_number().over(Window::new().partition_by(Post::author).order_by(Post::views.desc())),
-    )))
-    .filter(Ranked::rank.eq(1))
-    .all(&db)
-    .await?;
+let url = "postgres://localhost/app_test";
+Db::create_database_with(url, &CreateDatabase::new().template("template0").collation("C").ctype("C")).await?;
+let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
+println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
 ```
 
-`Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
-common table is called `ranked`; `#[cte(name = "top_posts")]` renames it. A select whose columns do not
-match the fields' types, in order, does not compile.
+## 305. Schema-qualified models with quoted parts (ST, D1410)
 
-## 427. A counter cache over a composite foreign key (EA, D711)
+`#[model(table = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
+query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
+(a dot or a capital inside the quotes is part of the name). The migration side (D694) already did this. Qualified
+`has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
+`deferred(pg-schema-qualified)` rows have no trace (D960), so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
+covers the model side and EA's `m2_features` / D694 tests cover the migration side.
 
-`counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
-writes: `create` adds one to the owner both columns name, changing either column moves the count from
-the old owner to the new, and `delete` subtracts one.
+## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes (ST, D1411)
+
+`loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
+the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
+after `create`/`update_all`, `#[model(table = "editorial.bylines")]` qualified models, `Error::label()` for the
+`unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
+transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
+`is_retryable() == false`).
 
 ```rust,ignore
-#[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
-pub struct CcLine { /* id, shop_id, order_id, .. */ }
+let r = db.transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(150)), async |tx| {
+    tx.execute_raw("SELECT pg_sleep(3)").await
+}).await;
+assert_eq!(r.unwrap_err().label(), "statement_timeout");
 ```
 
-## 428. Range text and time zones (EA, D712-D714)
+A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
+zoneless column. No library change was needed.
 
-`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
+## 307. Concurrency stress on PostgreSQL (ST, D1412)
+
+`tests/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
+`tokio::spawn`). Checked, all green: `eager_load` is one `SELECT` for 30 parents; `EXPLAIN` through `Query::explain`
+shows `Seq Scan` on an unindexed foreign key and an index scan after `CREATE INDEX` (`t.references` adds the index,
+`t.foreign_key` alone does not, as in Rails); opposite-order transfers deadlock and `TxOptions::retry(Retry::times(n))`
+re-runs them with the total conserved; `with_lock` and `update_counters` lose no increment; `create_or_find_by` under a
+24-way unique race creates once; racing `#[lock_version]` writers are one winner and the rest `stale`;
+`SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
+no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
+pool queues twelve transactions. No library bug was found.
+
+## 308. Roles and shards (ST, D1413)
+
+Rails' `connects_to` + `connected_to(role:, shard:)` as values. A `Registry` maps a `Base` (the family of models
+that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns the writing pool and, with
+`replica_url`, the reading pool, so there is no extra pool layer. A `Scope` is an immutable stack of swaps; each
+call returns a new scope, so nesting is just building on an outer value and nothing needs restoring.
+
+```rust,ignore
+const PRIMARY: Base = Base("primary");
+const SECONDARY: Base = Base("secondary");
+let registry = Registry::new()
+    .connect(PRIMARY, ShardKey::DEFAULT, primary_db)
+    .connect(PRIMARY, ShardKey("one"), primary_one_db)
+    .connect(SECONDARY, ShardKey::DEFAULT, secondary_db);
+
+let scope = Scope::new().role(Role::Writing);                     // everything
+let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
+let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
+User::query().all(&users).await?;                 // fine
+User::new().name("x").create(&users).await;       // Err(Error::ReadOnly): reading implies preventing_writes
+let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
+```
+
+`on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
+Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
+`connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
+
+## 309. Structure dump: schema selection and per-driver flags (ST, D1414)
+
+`structure::dump` / `load_with` take typed options instead of Rails' `ENV` and hashes. Rails' `schema_search_path`
+and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
+keyed by `Dialect`, where only the entry for the database in use is passed on and another driver's is ignored.
+
+```rust,ignore
+let options = StructureDump {
+    search_path: vec!["public".into(), "audit".into()], // pg_dump -n public -n audit
+    driver_flags: vec![
+        (Dialect::Postgres, vec!["--no-comments".into()]),
+        (Dialect::Sqlite, vec![]),                         // ignored on PostgreSQL
+    ],
+    ..StructureDump::default()
+};
+structure::dump(&url, &path, &options).await?;
+// `schemas: vec![..]` wins over `search_path`; `all_schemas: true` ignores both.
+```
+
+`tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
+PostgreSQL-only option.
+
+## §510 DISTINCT with ORDER BY on another column
+
+PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
+list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
+
+```rust
+let titles: Vec<String> = Post::query().distinct().select(Post::title)
+    .order_by(Post::updater_id.desc()).all(&db).await?;
+```
+
+Note that the extra column takes part in the distinct, as it does in Rails.
+
+## §511 Truncating tables
+
+```rust
+DatabaseTasks::truncate_model::<Post>(&db).await?;               // one model's table
+DatabaseTasks::truncate_tables(&db, &["posts", "comments"]).await?; // several at once
+```
+
+PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
+`AUTOINCREMENT` counters. A table with a text primary key just empties.
+
+## 512. Editing an array column (ST, D1420)
+
+Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
+the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
+
+```rust
+let mut tags = x.tags.clone();
+tags.push("three".to_string());
+let change = x.change().tags(tags);
+assert!(change.is_changed());
+let x = change.update(&db).await?;
+```

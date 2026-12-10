@@ -1889,6 +1889,88 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
     }
 }
 
+/// The number of rows a has_many relation reaches from each parent, loaded next to the parents
+/// by [`Query::with_count`] (SPEC §5.3): one statement per chunk of parents, whatever the
+/// number of parents, and a parent with no related row counts `0`.
+///
+/// The statement reads the parents' key and a correlated `(SELECT COUNT(*) ..)` over the
+/// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
+/// counted by the same rules as [`RelationOps::related_count`].
+#[doc(hidden)]
+pub struct WithCount<R: Relation>(PhantomData<fn() -> R>);
+
+impl<R: Relation> WithCount<R> {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<R: Relation> Default for WithCount<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<R: Relation> Clone for WithCount<R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Relation> Copy for WithCount<R> {}
+
+impl<R: Relation> Load<R::Source> for WithCount<R> {
+    type Value = i64;
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send {
+        async move {
+            let hops = R::hops();
+            let first = hops.first().ok_or_else(no_decoder)?;
+            let decode = first.key.ok_or_else(no_decoder)?;
+            let keys: Vec<Option<String>> = parents
+                .iter()
+                .map(|parent| R::source_key(parent).map(|key| format!("{:?}", key.to_bind())))
+                .collect();
+            let mut unique: Vec<Bind> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in parents.iter().filter_map(R::source_key) {
+                let bind = key.to_bind();
+                if seen.insert(format!("{bind:?}")) {
+                    unique.push(bind);
+                }
+            }
+            let width = first.source_cols().len();
+            let mut counts: crate::error::fx::FxHashMap<String, i64> = Default::default();
+            for chunk in unique.chunks(chunk_of(width)) {
+                let from = first.source_node(first.from_table);
+                let mut columns = flat_columns(from.clone());
+                let mut count = subquery::<R>(None);
+                count.columns = vec![Node::CountStar];
+                columns.push(Node::Scalar(Box::new(count)));
+                let mut ast = SelectAst::new(first.from_table, columns);
+                ast.and_filter(in_keys(from, chunk.iter().cloned()));
+                let statement = crate::render::select(&ast, db.dialect())?;
+                for row in &db.__fetch(statement).await? {
+                    let Some(key) = decode(row, 0)? else {
+                        continue;
+                    };
+                    let n = row.get_i64(width)?.unwrap_or(0);
+                    counts.insert(format!("{key:?}"), n);
+                }
+            }
+            Ok(keys
+                .into_iter()
+                .map(|key| key.and_then(|key| counts.get(&key).copied()).unwrap_or(0))
+                .collect())
+        }
+    }
+}
+
 /// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
 /// came from when `R` declares an `inverse_of` that reaches one row.
 #[doc(hidden)]
@@ -2682,6 +2764,8 @@ pub struct Include<R: Relation, N = ()> {
     /// A loaded middle record of a `through` chain per owner (`Include::via_loaded`, D449d): the
     /// stage it stands for and each owner's (key, next stage's key).
     middle: Option<(usize, Vec<(Bind, Bind)>)>,
+    /// At most this many target rows per parent (`limit_per_parent`, D1325).
+    per_parent: Option<u64>,
     /// The relation's links, built on first use: a default scope is a function, and one preload
     /// applies it once, however many steps look at the links (D246).
     hops: std::sync::OnceLock<Vec<Hop>>,
@@ -2700,6 +2784,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
             middle: self.middle.clone(),
+            per_parent: self.per_parent,
             hops: self.hops.clone(),
             _relation: PhantomData,
         }
@@ -2720,6 +2805,7 @@ impl<R: Relation> Include<R, ()> {
             auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
             middle: None,
+            per_parent: None,
             hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
@@ -2770,6 +2856,7 @@ impl<R: Relation, N> Include<R, N> {
             auto_alias: self.auto_alias,
             pool: self.pool,
             middle: self.middle,
+            per_parent: self.per_parent,
             hops: self.hops,
             _relation: PhantomData,
         }
@@ -2779,7 +2866,10 @@ impl<R: Relation, N> Include<R, N> {
     pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
         (
             self.deleted,
-            self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty(),
+            self.filter.is_some()
+                || !self.order.is_empty()
+                || !self.pool.is_empty()
+                || self.per_parent.is_some(),
         )
     }
 
@@ -2801,6 +2891,7 @@ impl<R: Relation, N> Include<R, N> {
             auto_alias: self.auto_alias,
             pool: self.pool,
             middle: self.middle,
+            per_parent: self.per_parent,
             hops: self.hops,
             _relation: PhantomData,
         }
@@ -2818,6 +2909,7 @@ impl<R: Relation, N> Include<R, N> {
             auto_alias: self.auto_alias,
             pool: self.pool,
             middle: self.middle,
+            per_parent: self.per_parent,
             hops: self.hops,
             _relation: PhantomData,
         }
@@ -2861,6 +2953,15 @@ impl<R: Relation, N> Include<R, N> {
             Some(existing) => existing.and(node),
             None => node,
         });
+        self
+    }
+
+    /// At most `n` target rows for each parent, the first `n` in the include's `order_by`
+    /// (Rails `limit_per_parent`): one statement numbers the rows
+    /// `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY ..)` and keeps the numbers `<= n`.
+    #[must_use]
+    pub const fn limit_per_parent(mut self, n: u64) -> Self {
+        self.per_parent = Some(n);
         self
     }
 
@@ -2968,12 +3069,20 @@ where
             let filter = self.filter.clone();
             let order = self.order.clone();
             let deleted = self.deleted;
+            let per_parent = self.per_parent;
             let hops = self.hops();
             plan.add(
                 self.shape(),
                 to_read.iter().map(SqlType::to_bind).collect(),
                 Box::new(move |chunk| {
-                    select_of::<R>(hops.clone(), filter.as_ref(), &order, deleted, chunk)
+                    select_of::<R>(
+                        hops.clone(),
+                        filter.as_ref(),
+                        &order,
+                        deleted,
+                        per_parent,
+                        chunk,
+                    )
                 }),
             );
         }
@@ -3232,6 +3341,7 @@ fn select_of<R: Relation>(
     filter: Option<&Node>,
     order: &[OrderAst],
     deleted: Option<Deleted>,
+    per_parent: Option<u64>,
     chunk: &[Bind],
 ) -> SelectAst {
     let mut columns = model_columns::<R::Target>();
@@ -3243,6 +3353,7 @@ fn select_of<R: Relation>(
         columns.extend(flat_columns(first.clone()));
     }
     ast.columns = columns;
+    let partition = flat_columns(first.clone());
     ast.and_filter(match chunk {
         [key] => eq_key(first, key.clone()),
         _ => in_keys(first, chunk.iter().cloned()),
@@ -3253,6 +3364,67 @@ fn select_of<R: Relation>(
     apply_scope_shape(&mut ast, &base);
     crate::query::lead_with_default_scope(&mut ast, &base);
     ast.order.extend(order.iter().cloned());
+    match per_parent {
+        Some(n) => windowed_per_parent::<R>(ast, partition, n),
+        None => ast,
+    }
+}
+
+/// `ast`, the statement of a preload, numbered per owner and cut to `n` rows each: the rows
+/// are `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <ast's order>)` in a derived table
+/// named for the target, the numbers `<= n` are kept outside. The owner key columns that are not
+/// the target's own are carried out under `__o<i>` so the row keeps its layout (target columns,
+/// then the key).
+fn windowed_per_parent<R: Relation>(
+    mut inner: SelectAst,
+    partition: Vec<Node>,
+    n: u64,
+) -> SelectAst {
+    use crate::ast::{Func, WindowAst};
+    const NUMBER: &str = "__rn";
+    const OWNERS: [&str; 4] = ["__o0", "__o1", "__o2", "__o3"];
+    let own = <R::Target as Model>::COLUMNS.len();
+    let mut outer_columns = model_columns::<R::Target>();
+    let mut keys: Vec<Node> = Vec::new();
+    for (i, column) in inner.columns.split_off(own).into_iter().enumerate() {
+        let alias = OWNERS.get(i).copied().unwrap_or("__o3");
+        inner.columns.push(Node::Aliased(Box::new(column), alias));
+        outer_columns.push(Node::AliasRef(alias));
+        keys.push(Node::AliasRef(alias));
+    }
+    let order = std::mem::take(&mut inner.order);
+    inner.columns.push(Node::Aliased(
+        Box::new(Node::Over {
+            func: Box::new(Node::Func(Func::RowNumber, Vec::new())),
+            window: Box::new(WindowAst {
+                partition,
+                order: order.clone(),
+                frame: None,
+                named: None,
+            }),
+        }),
+        NUMBER,
+    ));
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, outer_columns);
+    ast.model = inner.model;
+    ast.from = Some(Box::new(inner));
+    ast.and_filter(Node::AliasRef(NUMBER).binary(
+        BinOp::Le,
+        Node::Bind(Bind::I64(i64::try_from(n).unwrap_or(i64::MAX))),
+    ));
+    ast.order = keys
+        .into_iter()
+        .map(|expr| OrderAst {
+            expr,
+            desc: false,
+            nulls: None,
+        })
+        .collect();
+    ast.order.push(OrderAst {
+        expr: Node::AliasRef(NUMBER),
+        desc: false,
+        nulls: None,
+    });
     ast
 }
 
@@ -3281,6 +3453,7 @@ where
             self.filter.as_ref(),
             &self.order,
             self.deleted,
+            self.per_parent,
             chunk,
         )
     }
@@ -3296,6 +3469,7 @@ where
             && !self.joined
             && self.filter.is_none()
             && self.order.is_empty()
+            && self.per_parent.is_none()
             && hops.iter().all(hop_walkable)
             // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
             // statement, not hop by hop (`nested_through_associations_test`, D542).
@@ -3375,6 +3549,13 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
         async move {
+            let mut per_parent = per_parent;
+            if let Some(n) = self.per_parent {
+                let n = usize::try_from(n).unwrap_or(usize::MAX);
+                per_parent
+                    .iter_mut()
+                    .for_each(|targets| targets.truncate(n));
+            }
             let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
             let values = self.nested.load(&flat, db).await?;
             let mut at = 0;
@@ -3514,8 +3695,14 @@ where
             let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
                 Default::default();
             for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
-                let ast =
-                    select_of::<R>(rest.clone(), self.filter.as_ref(), &self.order, None, chunk);
+                let ast = select_of::<R>(
+                    rest.clone(),
+                    self.filter.as_ref(),
+                    &self.order,
+                    None,
+                    None,
+                    chunk,
+                );
                 if ast.is_empty_set() {
                     continue;
                 }
@@ -4271,6 +4458,12 @@ pub trait RelationOps: Relation {
         C: IntoCond<Self::Target, I>,
     {
         Include::<Self, ()>::new().filter(condition)
+    }
+
+    /// At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n`
+    /// in the include's `order_by`, in one statement.
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
+        Include::<Self, ()>::new().limit_per_parent(n)
     }
 
     /// Order the loaded rows of each parent.

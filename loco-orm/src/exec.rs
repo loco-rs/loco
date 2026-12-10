@@ -20,6 +20,7 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod explain;
 mod guard;
+mod routing;
 pub use explain::{
     exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
     ExplainRegistry, IGNORED_NAMES,
@@ -42,6 +43,7 @@ pub use instrument::{
     TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
+pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
@@ -877,7 +879,7 @@ pub trait Primary: Executor {}
 /// is `Send`. Through a generic `E: Transact` it is not known to be `Send`; generic
 /// code that must be `Send` takes `&(impl InTransaction + Primary)` and lets its caller open
 /// the block.
-pub trait Transact: Primary {
+pub trait Transact: Primary + Suits<MultiStatement> {
     /// What the block receives.
     type Tx<'a>: InTransaction + Primary;
 
@@ -953,7 +955,8 @@ impl WriteKind for MultiStatement {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run this write",
     label = "writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)",
-    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`"
+    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`",
+    note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)"
 )]
 #[doc(hidden)]
 pub trait Suits<W> {}
@@ -1132,6 +1135,155 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
     Ok((admin, percent_decode(name)))
 }
 
+/// The options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
+/// ctype:, locale_provider:, locale:, owner:, template:, tablespace:, connection_limit:)`).
+/// The encoding defaults to `utf8`.
+///
+/// ```
+/// use loco_orm::CreateDatabase;
+/// let sql = CreateDatabase::new().collation("ja_JP.UTF8").ctype("ja_JP.UTF8").sql("aimonetti");
+/// assert_eq!(
+///     sql,
+///     r#"CREATE DATABASE "aimonetti" ENCODING = 'utf8' LC_COLLATE = 'ja_JP.UTF8' LC_CTYPE = 'ja_JP.UTF8'"#
+/// );
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateDatabase {
+    encoding: String,
+    owner: Option<String>,
+    template: Option<String>,
+    locale_provider: Option<String>,
+    locale: Option<String>,
+    collation: Option<String>,
+    ctype: Option<String>,
+    tablespace: Option<String>,
+    connection_limit: Option<i32>,
+}
+
+impl Default for CreateDatabase {
+    fn default() -> Self {
+        Self {
+            encoding: "utf8".to_owned(),
+            owner: None,
+            template: None,
+            locale_provider: None,
+            locale: None,
+            collation: None,
+            ctype: None,
+            tablespace: None,
+            connection_limit: None,
+        }
+    }
+}
+
+impl CreateDatabase {
+    /// UTF-8, everything else the server's default.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `ENCODING` (default `utf8`).
+    #[must_use]
+    pub fn encoding(mut self, encoding: &str) -> Self {
+        encoding.clone_into(&mut self.encoding);
+        self
+    }
+
+    /// `OWNER`.
+    #[must_use]
+    pub fn owner(mut self, owner: &str) -> Self {
+        self.owner = Some(owner.to_owned());
+        self
+    }
+
+    /// `TEMPLATE` (a collation other than the template's needs `template0`).
+    #[must_use]
+    pub fn template(mut self, template: &str) -> Self {
+        self.template = Some(template.to_owned());
+        self
+    }
+
+    /// `LOCALE_PROVIDER` (`libc`, `icu` or `builtin`).
+    #[must_use]
+    pub fn locale_provider(mut self, provider: &str) -> Self {
+        self.locale_provider = Some(provider.to_owned());
+        self
+    }
+
+    /// `LOCALE`.
+    #[must_use]
+    pub fn locale(mut self, locale: &str) -> Self {
+        self.locale = Some(locale.to_owned());
+        self
+    }
+
+    /// `LC_COLLATE`.
+    #[must_use]
+    pub fn collation(mut self, collation: &str) -> Self {
+        self.collation = Some(collation.to_owned());
+        self
+    }
+
+    /// `LC_CTYPE`.
+    #[must_use]
+    pub fn ctype(mut self, ctype: &str) -> Self {
+        self.ctype = Some(ctype.to_owned());
+        self
+    }
+
+    /// `TABLESPACE`.
+    #[must_use]
+    pub fn tablespace(mut self, tablespace: &str) -> Self {
+        self.tablespace = Some(tablespace.to_owned());
+        self
+    }
+
+    /// `CONNECTION LIMIT`.
+    #[must_use]
+    pub fn connection_limit(mut self, limit: i32) -> Self {
+        self.connection_limit = Some(limit);
+        self
+    }
+
+    /// The options after `CREATE DATABASE "name"`: Rails' text, `ENCODING = 'utf8'` first.
+    fn clause(&self) -> String {
+        use crate::render::ddl::quote;
+        let literal = |v: &str| format!("'{}'", v.replace('\'', "''"));
+        let mut out = vec![format!("ENCODING = {}", literal(&self.encoding))];
+        let mut put = |key: &str, value: Option<String>| {
+            if let Some(value) = value {
+                out.push(format!("{key} = {value}"));
+            }
+        };
+        put("OWNER", self.owner.as_deref().map(quote));
+        put("TEMPLATE", self.template.as_deref().map(quote));
+        put(
+            "LOCALE_PROVIDER",
+            self.locale_provider.as_deref().map(literal),
+        );
+        put("LOCALE", self.locale.as_deref().map(literal));
+        put("LC_COLLATE", self.collation.as_deref().map(literal));
+        put("LC_CTYPE", self.ctype.as_deref().map(literal));
+        put("TABLESPACE", self.tablespace.as_deref().map(quote));
+        let mut sql = out.join(" ");
+        if let Some(limit) = self.connection_limit {
+            sql.push_str(&format!(" CONNECTION LIMIT = {limit}"));
+        }
+        sql
+    }
+
+    /// The statement Rails' PostgreSQL `create_database` executes for `name`.
+    #[must_use]
+    pub fn sql(&self, name: &str) -> String {
+        format!(
+            "CREATE DATABASE {} {}",
+            crate::render::ddl::quote(name),
+            self.clause()
+        )
+    }
+}
+
 impl Db {
     /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
     /// not there answers `false` (it is not created); an in-memory database answers `true`;
@@ -1158,6 +1310,21 @@ impl Db {
     ///
     /// When the URL is unusable or the server refuses.
     pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool> {
+        Self::create_database_clause(url, options.unwrap_or("ENCODING='UTF8'")).await
+    }
+
+    /// `create_database` with typed options (Rails' `create_database(name, encoding:,
+    /// collation:, ctype:, locale_provider:, locale:, ..)`): `true` when created, `false`
+    /// when it already existed. SQLite ignores the options.
+    ///
+    /// # Errors
+    ///
+    /// When the URL is unusable or the server refuses.
+    pub async fn create_database_with(url: &str, options: &CreateDatabase) -> Result<bool> {
+        Self::create_database_clause(url, &options.clause()).await
+    }
+
+    async fn create_database_clause(url: &str, clause: &str) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
                 let Some(path) = sqlite_file(url) else {
@@ -1181,9 +1348,8 @@ impl Db {
                 let admin = Self::connect(&admin).await?;
                 let outcome = admin
                     .__execute(plain(format!(
-                        "CREATE DATABASE {} WITH {}",
+                        "CREATE DATABASE {} WITH {clause}",
                         crate::render::ddl::quote(&name),
-                        options.unwrap_or("ENCODING='UTF8'")
                     )))
                     .await
                     .map(|_| true);
@@ -1206,6 +1372,21 @@ impl Db {
     ///
     /// When the URL is unusable or the server refuses.
     pub async fn drop_database(url: &str) -> Result<bool> {
+        Self::drop_database_inner(url, false).await
+    }
+
+    /// `drop_database` that first ends the other sessions on a PostgreSQL database
+    /// (`DROP DATABASE .. WITH (FORCE)`), the way Rails' `purge` clears its active
+    /// connections before it drops. `true` when dropped, `false` when there was none.
+    ///
+    /// # Errors
+    ///
+    /// When the URL is unusable or the server refuses.
+    pub async fn drop_database_forced(url: &str) -> Result<bool> {
+        Self::drop_database_inner(url, true).await
+    }
+
+    async fn drop_database_inner(url: &str, force: bool) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
                 let Some(path) = sqlite_file(url) else {
@@ -1226,8 +1407,9 @@ impl Db {
                 let admin = Self::connect(&admin).await?;
                 let outcome = admin
                     .__execute(plain(format!(
-                        "DROP DATABASE {}",
-                        crate::render::ddl::quote(&name)
+                        "DROP DATABASE {}{}",
+                        crate::render::ddl::quote(&name),
+                        if force { " WITH (FORCE)" } else { "" }
                     )))
                     .await
                     .map(|_| true);

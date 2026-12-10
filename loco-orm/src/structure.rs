@@ -38,8 +38,16 @@ pub struct StructureDump {
     pub ignore_tables: Vec<IgnoreTable>,
     /// PostgreSQL schemas to dump (`pg_dump -n`); empty dumps the default (`public`).
     pub schemas: Vec<String>,
+    /// The connection's schema search path; dumped like `schemas` when `schemas` is empty
+    /// (Rails' `schema_search_path` with `dump_schemas: :schema_search_path`).
+    pub search_path: Vec<String>,
+    /// Dump every schema, whatever `schemas` / `search_path` say (`dump_schemas: :all`).
+    pub all_schemas: bool,
     /// Extra `pg_dump` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
+    /// Extra flags keyed by driver (Rails' `structure_dump_flags: {postgresql: [..]}`): only
+    /// the entry for this database's dialect is used, the others are ignored.
+    pub driver_flags: Vec<(Dialect, Vec<String>)>,
     /// Environment variables for `pg_dump` (`PGSSLMODE`, `PGSSLCERT`, ..); ignored on SQLite.
     pub env: Vec<(String, String)>,
 }
@@ -49,8 +57,21 @@ pub struct StructureDump {
 pub struct StructureLoad {
     /// Extra `psql` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
+    /// Extra flags keyed by driver (`structure_load_flags: {postgresql: [..]}`): only this
+    /// database's dialect's entry is used.
+    pub driver_flags: Vec<(Dialect, Vec<String>)>,
     /// Environment variables for `psql` (`PGSSLMODE`, ..); ignored on SQLite.
     pub env: Vec<(String, String)>,
+}
+
+fn flags_for(
+    by_driver: &[(Dialect, Vec<String>)],
+    dialect: Dialect,
+) -> impl Iterator<Item = &String> {
+    by_driver
+        .iter()
+        .filter(move |(d, _)| *d == dialect)
+        .flat_map(|(_, flags)| flags)
 }
 
 fn failure(message: impl Into<String>) -> Error {
@@ -122,11 +143,13 @@ impl Db {
 }
 
 /// `db:purge`: drop the database and create it again, empty. `true` when it existed.
+/// Other sessions on a PostgreSQL database are ended first (Rails clears its active
+/// connections before it drops), so a pool the app still holds does not block the purge.
 ///
 /// # Errors
 /// When the URL is unusable or the server refuses.
 pub async fn purge(url: &str) -> Result<bool> {
-    let existed = Db::drop_database(url).await?;
+    let existed = Db::drop_database_forced(url).await?;
     Db::create_database(url, None).await?;
     Ok(existed)
 }
@@ -168,10 +191,20 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
                     IgnoreTable::Prefix(prefix) => command.args(["-T", &format!("{prefix}*")]),
                 };
             }
-            for schema in &options.schemas {
+            let schemas = if options.all_schemas {
+                &[][..]
+            } else if options.schemas.is_empty() {
+                &options.search_path[..]
+            } else {
+                &options.schemas[..]
+            };
+            for schema in schemas {
                 command.args(["-n", schema]);
             }
-            command.args(&options.extra_flags).arg(url);
+            command
+                .args(&options.extra_flags)
+                .args(flags_for(&options.driver_flags, Dialect::Postgres))
+                .arg(url);
             command.envs(options.env.iter().map(|(k, v)| (k, v)));
             let out = command
                 .output()
@@ -220,6 +253,7 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
                 .args(["-v", "ON_ERROR_STOP=1", "-q", "-X", "-f"])
                 .arg(path)
                 .args(&options.extra_flags)
+                .args(flags_for(&options.driver_flags, Dialect::Postgres))
                 .arg(url)
                 .envs(options.env.iter().map(|(k, v)| (k, v)))
                 .output()

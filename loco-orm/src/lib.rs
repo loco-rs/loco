@@ -106,6 +106,7 @@ pub use encryption::{
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
+pub use exec::CreateDatabase;
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
@@ -117,6 +118,7 @@ pub use exec::{
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
     sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
     RawKey, RowCompare, Sort, Text, Window,
@@ -169,7 +171,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
+        Db, Executor, InTransaction, Isolation, Primary, Transact, Transaction, TransactionHandle,
+        TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
@@ -260,7 +263,7 @@ pub mod __private {
         LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
         NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
         Relation, RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet,
-        ViaKeyed, ViaNone, With,
+        ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -279,9 +282,9 @@ pub mod __private {
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, Bind,
-        CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, LogicalType, NotNull, Nullability, Nullable,
-        SqlType,
+        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, ArrayItem,
+        Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, LogicalType, NotNull,
+        Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{

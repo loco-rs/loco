@@ -10,8 +10,8 @@ use crate::ast::{
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
-    ArrayItem, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability,
-    Nullable, SqlType, Time, Timestamp, Uuid,
+    ArrayItem, BinaryElement, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull,
+    Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
@@ -1521,6 +1521,20 @@ array_values! {
     [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect();
     [] &[&str] => String, |v| v.iter().copied().map(String::from).collect();
     [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect();
+}
+
+// A two-dimensional array column takes a `Vec<Vec<T>>` (D781).
+impl<X, T: BinaryElement> Value<X, Vec<Vec<T>>> for Vec<Vec<T>> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+// A column of `Vec<Option<T>>` (NULL elements, D780) takes the same.
+impl<X, T: ArrayItem> Value<X, Vec<Option<T>>> for Vec<Option<T>> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
 }
 
 /// An array type and its element: `Vec<T>` holds `T`.

@@ -384,26 +384,25 @@ fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
     out.ident(column);
 }
 
-/// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
+/// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`. Pre-quoted
+/// parts stay whole (`s."a.b"` is `"s"."a.b"`), as in Rails' schema-qualified names.
 pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
-    if name.starts_with('"') || name.contains(".\"") {
-        // Pre-quoted parts (`s."t.u"`) stay whole, as `ddl::quote_table` keeps them.
-        let (schema, table) = super::ddl::split_table_name(name);
-        if let Some(schema) = schema {
-            out.ident(&schema);
-            out.push_char('.');
+    // Only a part that BEGINS with a quote is pre-quoted (`"a.b"`, `s."a.b"`); a quote in the
+    // middle of a name (`we"ird`) is an ordinary character that `ident` doubles.
+    let pre_quoted = name.starts_with('"') || name.contains(".\"");
+    let (schema, table) = if pre_quoted {
+        super::ddl::split_table_name(name)
+    } else {
+        match name.split_once('.') {
+            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
+            None => (None, name.to_owned()),
         }
-        out.ident(&table);
-        return;
+    };
+    if let Some(schema) = schema {
+        out.ident(&schema);
+        out.push_char('.');
     }
-    match name.split_once('.') {
-        Some((schema, table)) => {
-            out.ident(schema);
-            out.push_char('.');
-            out.ident(table);
-        }
-        None => out.ident(name),
-    }
+    out.ident(&table);
 }
 
 /// `a, b, c` with a writer error type of [`W`] (`SinkExt::list` carries `Error`).

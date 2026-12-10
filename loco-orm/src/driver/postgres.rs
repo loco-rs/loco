@@ -125,60 +125,7 @@ type Query =
 
 fn prepare(statement: Statement) -> Result<Query> {
     let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
-    // A text value written by INSERT/UPDATE is sent untyped (OID 0), so the server takes the
-    // target column's type: a native enum column (`CREATE TYPE .. AS ENUM`) accepts the label
-    // where a `text` parameter would fail with 42804 (D1955).
-    let sql = statement.sql.shared();
-    let head = sql.trim_start();
-    let writes = head
-        .get(..6)
-        .is_some_and(|h| h.eq_ignore_ascii_case("insert") || h.eq_ignore_ascii_case("update"));
-    // Only a value written directly (`VALUES ($1, ..)` or `col = $1`) is left to the server's type:
-    // under a cast (`CAST($1 AS tsvector)`) it has its type already, and as a function argument
-    // an untyped parameter makes the overload ambiguous.
-    let direct = |n: usize| {
-        let at = format!("${n}");
-        sql.match_indices(&at).all(|(i, _)| {
-            let after = sql[i + at.len()..].trim_start();
-            if after.starts_with(|c: char| c.is_ascii_digit() || c == ':') {
-                return false;
-            }
-            let before = sql[..i].trim_end();
-            if before.ends_with('=') && !before.ends_with(">=") && !before.ends_with("<=") {
-                return after.is_empty()
-                    || after.starts_with(',')
-                    || after.starts_with(')')
-                    || ["WHERE", "RETURNING", "ON "]
-                        .iter()
-                        .any(|k| after.starts_with(k));
-            }
-            if !(before.ends_with('(') || before.ends_with(',')) {
-                return false;
-            }
-            // The tuple holding it must be a `VALUES` row, not a call's arguments.
-            let mut depth = 0i32;
-            for (j, c) in sql[..i].char_indices().rev() {
-                match c {
-                    ')' => depth += 1,
-                    '(' if depth > 0 => depth -= 1,
-                    '(' => {
-                        let head = sql[..j].trim_end();
-                        return head.len() >= 6
-                            && head
-                                .get(head.len() - 6..)
-                                .is_some_and(|t| t.eq_ignore_ascii_case("values"))
-                            || head.ends_with(',');
-                    }
-                    _ => {}
-                }
-            }
-            false
-        })
-    };
-    let mut position = 0usize;
     for bind in statement.binds {
-        position += 1;
-        let writes = writes && direct(position);
         query = match bind {
             Bind::Null(kind) => match kind {
                 LogicalType::Bool => query.bind(None::<bool>),
@@ -188,7 +135,6 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Real => query.bind(None::<f32>),
                 LogicalType::Double => query.bind(None::<f64>),
                 LogicalType::Decimal => query.bind(None::<Decimal>),
-                LogicalType::Text if writes => query.bind(None::<Untyped>),
                 LogicalType::Text => query.bind(None::<String>),
                 LogicalType::Bytes => query.bind(None::<Vec<u8>>),
                 LogicalType::Timestamp => query.bind(None::<Timestamp>),
@@ -197,7 +143,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
-                LogicalType::Pg(_) => query.bind(None::<String>),
+                LogicalType::Pg(_) | LogicalType::Enum(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -210,6 +156,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
                     Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
+                    Element::Enum(..) => query.bind(None::<Vec<String>>),
                 },
             },
             Bind::Bool(v) => query.bind(v),
@@ -221,7 +168,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
-            Bind::Text(v) if writes || v.ends_with(' ') => query.bind(Untyped(v)),
+            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(v),
@@ -235,7 +182,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
-            Bind::Pg(..) => {
+            Bind::Pg(..) | Bind::Enum(..) => {
                 return Err(Error::Configuration(
                     "a PostgreSQL value reached the driver without its cast".to_owned(),
                 ))
@@ -244,10 +191,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
                     ($variant:ident, $t:ty) => {{
-                        let mut out: Vec<$t> = Vec::with_capacity(items.len());
+                        let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
                         for item in items {
                             match item {
-                                Bind::$variant(v) => out.push(v),
+                                Bind::$variant(v) => out.push(Some(v)),
+                                Bind::Null(_) => out.push(None),
                                 other => {
                                     return Err(Error::Configuration(format!(
                                         "array element {other:?} is not of the array's element type"
@@ -270,6 +218,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => typed!(Timestamp, Timestamp),
                     Element::Decimal => typed!(Decimal, Decimal),
                     Element::Json => typed!(Json, serde_json::Value),
+                    Element::Enum(..) => {
+                        return Err(Error::Configuration(
+                            "an enum array reached the driver without its cast".to_owned(),
+                        ))
+                    }
                 }
             }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
@@ -469,6 +422,52 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
     Error::decode(index, error.to_string())
 }
 
+/// A whole array whose elements may be NULL, each as a [`Bind`] of the element type.
+pub(super) fn get_array_nullable(
+    row: &PgRow,
+    index: usize,
+    element: Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    macro_rules! read {
+        ($t:ty, $wrap:expr) => {
+            row.try_get::<Option<Vec<Option<$t>>>, _>(index)
+                .map_err(|e| fail(index, e))?
+                .map(|items| items.into_iter().map(|v| v.map($wrap)).collect())
+        };
+    }
+    Ok(match element {
+        Element::Bool => read!(bool, Bind::Bool),
+        Element::SmallInt => read!(i16, Bind::I16),
+        Element::Integer => read!(i32, Bind::I32),
+        Element::BigInt => read!(i64, Bind::I64),
+        Element::Double => read!(f64, Bind::F64),
+        Element::Text => read!(String, Bind::Text),
+        Element::Uuid => read!(Uuid, Bind::Uuid),
+        Element::NaiveDateTime => read!(NaiveDateTime, Bind::NaiveDateTime),
+        Element::Timestamp => read!(Timestamp, Bind::Timestamp),
+        Element::Decimal => read!(Decimal, Bind::Decimal),
+        Element::Json => read!(serde_json::Value, Bind::Json),
+        Element::Enum(ty, _) => {
+            let Some(bytes) = get_raw(row, index)? else {
+                return Ok(None);
+            };
+            let bad = || fail(index, "malformed enum array");
+            let (_, items) = crate::types::parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(match item {
+                    None => None,
+                    Some(label) => Some(Bind::Enum(
+                        ty,
+                        String::from_utf8(label.to_vec()).map_err(|_| bad())?,
+                    )),
+                });
+            }
+            Some(out)
+        }
+    })
+}
+
 macro_rules! exact {
     ($($name:ident -> $t:ty;)+) => {
         $(
@@ -479,28 +478,12 @@ macro_rules! exact {
     };
 }
 
-/// A text value. A native enum column is read here too: its wire form is the label, so
-/// `#[db_enum]` (text) reads a PostgreSQL enum column without a cast.
-pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
-    use sqlx::ValueRef as _;
-    let is_enum = row
-        .try_get_raw(index)
-        .map(|v| matches!(v.type_info().kind(), sqlx::postgres::PgTypeKind::Enum(_)))
-        .unwrap_or(false);
-    if is_enum {
-        return row
-            .try_get_unchecked::<Option<String>, _>(index)
-            .map_err(|e| fail(index, e));
-    }
-    row.try_get::<Option<String>, _>(index)
-        .map_err(|e| fail(index, e))
-}
-
 exact! {
     get_bool -> bool;
     get_i16 -> i16;
     get_f32 -> f32;
     get_f64 -> f64;
+    get_string -> String;
     get_bytes -> Vec<u8>;
     get_timestamp -> Timestamp;
     get_naive_datetime -> NaiveDateTime;

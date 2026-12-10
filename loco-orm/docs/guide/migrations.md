@@ -47,7 +47,7 @@ A migration lives in `src/migrations/`, one file per migration, named
 `m<YYYYMMDD>_<HHMMSS>_<name>.rs`; the number is the version. `cargo loco generate
 migration <name>` writes the file and adds it to the list. The list is one macro:
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
@@ -736,7 +736,7 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 `db.schema()` is a `SchemaReader`. It answers by typed column or by table name:
 `schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
 `check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
-(an index on exactly that one column) for a model; `index_name_exists("by_slug")`,
+(an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")` (table, then index name),
 `data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
 What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
 for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is

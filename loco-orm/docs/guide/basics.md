@@ -64,9 +64,7 @@ table compiled into the macro; when it guesses wrong, say so:
   set by the ORM on create and on update. A table that names them otherwise says so
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
-  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
-  `deleted_at` marker (querying.md §115).
-  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
   `deleted_at` marker.
 - **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
   a `#[derive(..)]` of your own for any of those is E0119 "conflicting implementations".
@@ -88,8 +86,6 @@ The bookstore used throughout the guide:
 
 ```rust
 # fn main() {}
-> Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,ignore
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -274,7 +270,8 @@ pub struct LegacyCustomer {
   spaces, upper case and reserved words work.
 - `#[key]` marks a primary key that is not called `id`; `#[model(key = (a, b))]`
   declares a composite key; `#[model(key = none)]` a table without one.
-- A field cannot be called `order`, `filter`, `find` or another model verb (the
+- A field cannot be called `order`, `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
+  or another model verb (a `settings` table's `key` column is the usual surprise; the
   column constant `LegacyCustomer::order` would collide with the method); rename the
   field and keep the column, as above. The macro's error says exactly this.
 - `#[timestamp(none)]` stops the ORM from managing a column that merely happens to
@@ -675,8 +672,6 @@ Field rules are attributes; they run before any statement of `create`, `update`,
 
 ```rust
 # fn main() {}
-> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -709,8 +704,6 @@ pub struct Article {
 A failed validation is `Error::Validation`:
 
 ```rust
-> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -1002,7 +995,7 @@ impl Change for Migration {
 }
 ```
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
@@ -1986,3 +1979,127 @@ chain already in hand, so it skips the stages up to it.
   breaks one.
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
+
+## 460. Things that look wrong and are not: examples that compile
+
+Each block below is compiled by `cargo test --doc --features guide`. They are the details a
+first program most often trips on; each states what the compiler would otherwise say.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
+`Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
+let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
+let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
+let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
+# let _ = (title, state);
+# Ok(()) }
+```
+
+**`Error::NotFound` is a struct variant.** Match it with `{ .. }`, or ask `is_not_found()`;
+build one with `Error::not_found("Model")`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+let missing = Book::find(id, db).await;
+assert!(matches!(missing, Err(Error::NotFound { .. })) || missing.is_ok());
+if let Err(e) = Book::find(id, db).await { let _ = e.is_not_found(); }
+let make: Error = Error::not_found("Book");
+# let _ = make;
+# Ok(()) }
+```
+
+**Validation errors: `kinds_on` is an iterator, `on` a list of messages.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::error::ErrorKind;
+# fn check(err: Error) {
+if let Error::Validation(errors) = err {
+    let blank = errors.kinds_on(Book::title).any(|k| *k == ErrorKind::Blank); // not `.contains`
+    let same = errors.has_kind(Book::title, &ErrorKind::Blank);
+    let messages: Vec<String> = errors.on(Book::title).iter().map(|m| m.to_string()).collect();
+    # let _ = (blank, same, messages);
+}
+# }
+```
+
+**`delete` and `change` take the record by value.** Copy what you still need first.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Book, books: Vec<Book>) -> Result<()> {
+let (id, created) = (book.id, book.created_at);   // `Id` and `Timestamp` are `Copy`
+book.delete(db).await?;
+let again = Book::find_by(Book::id.eq(id), db).await?;
+let renamed = books[0].clone().change().title("New").update(db).await?;  // a Vec element: clone it
+# let _ = (again, renamed, created);
+# Ok(()) }
+```
+
+**`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
+`#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+let stored: &str = OrderStatus::Shipped.as_db();
+assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
+assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
+```
+
+**`group_by` → `having` → `select`, in that order.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn run(db: &Db) -> Result<()> {
+let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
+    .group_by(Book::author_id)
+    .having(sum(Book::price).gt(Decimal::new(50, 0)))
+    .select((Book::author_id, sum(Book::price)))
+    .all(db).await?;
+# let _ = busy;
+# Ok(()) }
+```
+
+**A helper that must work inside a transaction takes an executor bound, not `&Db`.** `&Db`
+accepts only the pool; `&impl Primary` accepts the pool, a `Transaction` and a `Savepoint`, but
+only for one-statement writes. A write that sends several statements (a model with
+`dependent = delete` children, or callbacks that write) needs `&impl Transact`, which the pool,
+a `Transaction` and a `Savepoint` all satisfy.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+async fn seed(db: &impl Primary, title: &str) -> Result<Author> {
+    Author::new().first_name(title).last_name("x").create(db).await
+}
+# async fn run(db: &Db) -> Result<()> {
+seed(db, "a").await?;
+db.transaction(async |tx| { seed(tx, "b").await?; Ok(()) }).await?;
+# Ok(()) }
+```
+
+**`Draft::get` answers `Option`** (`None` when the write does not set the column), so a
+`before_create` that normalises a value reads it as `Option`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn normalise(new: &mut Draft<'_, Author>) -> Result<()> {
+    if let Some(name) = new.get(Author::first_name) {
+        new.set(Author::first_name, name.trim().to_string());
+    }
+    Ok(())
+}
+```
+
+**Time.** A `Timestamp` is `chrono::DateTime<Utc>`; `chrono::Utc::now()` makes one, and
+`ConnectOptions::new(url).clock(FixedClock(at))` pins the clock (it never advances). A stored
+timestamp is rounded to the database's precision, so compare a value you read back with
+another read, not with the `at` you built.
+
+**Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: §115 of the
+querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_delete`).

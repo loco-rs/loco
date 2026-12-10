@@ -246,6 +246,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
             LogicalType::Time => ty == "time without time zone",
             LogicalType::Uuid => ty == "uuid",
             LogicalType::Json => matches!(ty.as_str(), "json" | "jsonb"),
+            LogicalType::Enum(_) => ty == "user-defined",
             LogicalType::Array(_) => ty == "array",
             LogicalType::Pg(kind) => kind.reflects(&ty),
         };
@@ -257,7 +258,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
         }
         LogicalType::Real | LogicalType::Double => has(&["real", "floa", "doub"]),
         LogicalType::Decimal => has(&["dec", "num", "real", "doub"]),
-        LogicalType::Text => has(&["char", "text", "clob"]),
+        LogicalType::Text | LogicalType::Enum(_) => has(&["char", "text", "clob"]),
         LogicalType::Bytes => ty.is_empty() || has(&["blob"]),
         LogicalType::Timestamp | LogicalType::NaiveDateTime => has(&["date", "time", "text"]),
         LogicalType::Date => has(&["date", "text"]),

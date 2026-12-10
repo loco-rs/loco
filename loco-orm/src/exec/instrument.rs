@@ -701,6 +701,14 @@ impl StatementEvent<'_> {
         self.label.map(|l| l.kind)
     }
 
+    /// Whether a connection error may be retried for this statement (Rails `payload[:allow_retry]`):
+    /// true for reads (`select_all` passes `allow_retry: true`, so do the `SCHEMA` lookups), false for
+    /// writes and transaction control.
+    #[must_use]
+    pub fn allow_retry(&self) -> bool {
+        self.operation() == Operation::Select
+    }
+
     /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.
     #[must_use]
     pub const fn cached(&self) -> bool {
