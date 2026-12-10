@@ -60,12 +60,7 @@ struct PlanEntry {
 impl Plan {
     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
     /// makes the statement for a chunk of keys.
-    pub(crate) fn add(
-        &mut self,
-        shape: SelectAst,
-        keys: Vec<Bind>,
-        build: BuildFn,
-    ) {
+    pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
         let at = match self
             .entries
             .iter()
@@ -419,7 +414,16 @@ pub struct HopScope {
     /// before the owner's key, as Rails merges the association's scope over the target's own
     /// (`target_scope.merge!(association_scope)`, D246).
     pub lead: Option<Node>,
+    /// `GROUP BY` of a scope that groups (`-> { group(:title) }`, via `Grouped::records`): read
+    /// through `related` and a preload only; a join refuses it (see [`GROUPED_SCOPE`]).
+    pub group_by: Vec<Node>,
+    /// `HAVING` of that grouped scope.
+    pub having: Option<Node>,
 }
+
+/// Why a join, `exists` or `with` refuses a relation scope that groups.
+pub(crate) const GROUPED_SCOPE: &str =
+    "a relation scope that groups (`group_by` / `having`) is read through `related` and preload only";
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
 #[doc(hidden)]
@@ -488,8 +492,9 @@ impl HopScope {
             && self.limit.is_none()
             && self.offset.is_none()
             && self.joins.is_empty()
+            && self.group_by.is_empty()
+            && self.having.is_none()
     }
-
 
     /// What the relation scope's `unscope` took off (Rails `unscope_values`) leaves the default
     /// scope under it: every condition for `Clause::Where` (the owner key is the link's `ON`,
@@ -537,6 +542,11 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        self.group_by.extend(other.group_by);
+        self.having = match (self.having.take(), other.having) {
+            (Some(a), Some(b)) => Some(a.and(b)),
+            (a, b) => a.or(b),
+        };
         self.unorders |= other.unorders;
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
@@ -700,6 +710,8 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         soft: None,
         unscopable: Vec::new(),
         lead: None,
+        group_by: ast.group_by,
+        having: ast.having,
     }
 }
 
@@ -722,6 +734,13 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         // scope) only; a link before it contributes where, order, joins and includes.
         if at + 1 == hops.len() {
             ast.distinct |= hop.scope.distinct;
+        }
+        ast.group_by.extend(hop.scope.group_by.iter().cloned());
+        if let Some(having) = &hop.scope.having {
+            ast.having = Some(match ast.having.take() {
+                Some(h) => h.and(having.clone()),
+                None => having.clone(),
+            });
         }
         for note in &hop.scope.annotations {
             ast.annotate(note);
@@ -786,7 +805,10 @@ impl Hop {
 
     /// `(from column, value)` for each component of `key`.
     pub(crate) fn source_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
-        self.source_cols().into_iter().zip(split_bind(key)).collect()
+        self.source_cols()
+            .into_iter()
+            .zip(split_bind(key))
+            .collect()
     }
 
     /// `to_table.to_col = key` (`AND` over the components of a composite key).
@@ -1073,9 +1095,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
     // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
     // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    // A plain `join` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
+    // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
+    // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
         && (alias_target || target_alias.is_some())
-        && names.last().is_some_and(|last| *last != ast.table)
+        && (alias_target || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
             names[at] = target_alias.unwrap_or_else(|| fresh_alias(hops[at].to_table, &used));
@@ -1104,6 +1129,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
     for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
+        if !hop.scope.group_by.is_empty() || hop.scope.having.is_some() {
+            ast.pending = Some(GROUPED_SCOPE);
+        }
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
@@ -1156,9 +1184,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
 /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
 fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
     if !hop.scope.joins.is_empty()
-        && let (Some(on), _) = scope_join_on(hop, from, name) {
-            return Some(on);
-        }
+        && let (Some(on), _) = scope_join_on(hop, from, name)
+    {
+        return Some(on);
+    }
     on_named(hop, from, name)
 }
 
@@ -1428,14 +1457,16 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
         // A polymorphic link tests the type column of the table it holds: the reached table
         // here, the table it starts from in the statement of the link before.
         if let Some(extra) = hop.extra
-            && extra.0 == hop.to_table {
-                and(extra_node(extra));
-            }
+            && extra.0 == hop.to_table
+        {
+            and(extra_node(extra));
+        }
         if let Some(next) = hops.get(at + 1)
             && let Some(extra) = next.extra
-                && extra.0 != next.to_table {
-                    and(extra_node(extra));
-                }
+            && extra.0 != next.to_table
+        {
+            and(extra_node(extra));
+        }
         if let Some(scope) = &hop.scope.filter {
             and(scope.clone());
         }
@@ -2985,7 +3016,7 @@ where
         if let Some(alias) = self.read_alias() {
             columns = <R::Target as Model>::COLUMNS
                 .iter()
-                .map(|c| Node::column(alias, c.name))
+                .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect();
         }
         columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(
@@ -3619,11 +3650,7 @@ where
     }
 
     /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
-    fn hop_targets(
-        &self,
-        parents: &[R::Source],
-        fetched: &Fetched,
-    ) -> Result<OwnedTargets<R>> {
+    fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, _) = self.split_pool(parents);
         let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
             .into_iter()
@@ -3639,11 +3666,7 @@ where
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
     /// the last link it holds a row for).
-    fn hop_rows(
-        &self,
-        parents: &[R::Source],
-        fetched: &Fetched,
-    ) -> Result<OwnedTargets<R>> {
+    fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
@@ -3746,11 +3769,7 @@ where
 
     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
     /// own keys, one per owner for a single-row relation.
-    fn planned_rows(
-        &self,
-        parents: &[R::Source],
-        fetched: &Fetched,
-    ) -> Result<OwnedTargets<R>> {
+    fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, unique) = self.split_pool(parents);
         let width = owner_slot::<R>(&self.hops());
         let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
@@ -3771,10 +3790,7 @@ where
         Ok(rows)
     }
 
-    fn split_pool(
-        &self,
-        parents: &[R::Source],
-    ) -> Pooled<R> {
+    fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
         let mut unique: Vec<R::Key> = Vec::new();
         let mut seen = crate::error::fx::FxHashSet::default();
         for key in parents.iter().filter_map(R::source_key) {
@@ -4052,8 +4068,7 @@ where
                 }
                 _ => self.nested.load(&targets, db).await?,
             };
-            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> =
-                Default::default();
+            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {
                     groups.entry(key).or_default().push((target, value));
@@ -5603,8 +5618,10 @@ mod chunk_tests {
 }
 
 /// The `(row, nested values)` pairs under one owner key.
-type Grouped<R, N> =
-    Vec<(<R as Relation>::Target, <N as LoadSet<<R as Relation>::Target>>::Values)>;
+type Grouped<R, N> = Vec<(
+    <R as Relation>::Target,
+    <N as LoadSet<<R as Relation>::Target>>::Values,
+)>;
 
 /// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
 type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);

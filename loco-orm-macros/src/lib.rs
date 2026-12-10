@@ -5123,12 +5123,31 @@ impl<'a> Generator<'a> {
             .map(|f| f.column.as_str())
             .collect();
         let filters = self.filter.as_ref().map(|list| {
+            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults, D1253).
+            let pushes = list.iter().map(|item| match item {
+                Expr::Range(range)
+                    if range.start.is_none()
+                        && range.end.is_some()
+                        && matches!(range.limits, syn::RangeLimits::HalfOpen(_)) =>
+                {
+                    let end = range.end.as_ref();
+                    quote!(__list.extend(#end);)
+                }
+                other => quote!(__list.push(#other);),
+            });
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
                     static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
                         ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(
-                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
+                        __FILTERS
+                            .get_or_init(|| {
+                                let mut __list: ::std::vec::Vec<#p::AttrFilter> =
+                                    ::std::vec::Vec::new();
+                                #(#pushes)*
+                                __list
+                            })
+                            .as_slice(),
                     )
                 }
             }
@@ -5237,14 +5256,14 @@ impl<'a> Generator<'a> {
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
         } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -5257,7 +5276,7 @@ impl<'a> Generator<'a> {
                 impl #p::Joined for #model {
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
-                        column: &'static str,
+                        columns: &[&'static str],
                         how: ::core::option::Option<#p::Dependent>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -5266,8 +5285,7 @@ impl<'a> Generator<'a> {
 
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
-                        column: &'static str,
-                        value: #p::Bind,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
                         #retarget
@@ -5335,6 +5353,7 @@ impl<'a> Generator<'a> {
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
 
+                #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
                     #default_loads_val
                 }
@@ -9641,6 +9660,13 @@ impl<'a> Generator<'a> {
                 /// The record without its loaded relations.
                 pub fn into_model(self) -> #model {
                     self.model
+                }
+
+                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
+                /// the accessor returns it).
+                pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
+                    (self.model, self.values)
                 }
 
                 #(#accessors)*

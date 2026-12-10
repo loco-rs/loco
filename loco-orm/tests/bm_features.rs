@@ -147,6 +147,7 @@ fn parameterize_and_truncate() {
 }
 
 #[test]
+#[allow(clippy::assertions_on_constants)]
 fn model_settings_are_consts() {
     assert_eq!(<Note as Model>::CACHE_KEY_NAME, "notes");
     assert_eq!(

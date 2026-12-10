@@ -79,6 +79,19 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `LAG(expr, offset [, default])`.
+    LagBy,
+    /// `LEAD(expr, offset [, default])`.
+    LeadBy,
+    /// `expr` rounded to `digits` places by a [`RoundMode`] other than half away from zero
+    /// (D1551); one argument.
+    RoundMode(RoundMode, i32),
+    /// `FIRST_VALUE(expr)` over a window.
+    FirstValue,
+    /// `LAST_VALUE(expr)` over a window.
+    LastValue,
+    /// `NTILE(n)`: the bucket 1..=n a row falls in, over a window.
+    Ntile,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
     /// `later - earlier` in whole days (two arguments).
@@ -92,6 +105,29 @@ pub enum Func {
     AddDays(i32),
     /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
     Pg(&'static str),
+    /// A PostgreSQL full-text function whose first argument is the text search configuration
+    /// (`to_tsvector('english', doc)`): sent as `name(CAST(config AS regconfig), ..)`.
+    TsConfig(&'static str),
+    /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
+    TsSetWeight(char),
+    /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
+    /// array of ranges, because sqlx cannot describe a multirange type (D1611).
+    MultirangeRead,
+}
+
+/// How [`Func::RoundMode`] settles the digits it drops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoundMode {
+    /// Ties go toward zero (2.5 -> 2, -2.5 -> -2).
+    HalfDown,
+    /// Ties go to the even neighbour, the banker's rounding (2.5 -> 2, 3.5 -> 4).
+    HalfEven,
+    /// Cut the dropped digits (toward zero).
+    TowardZero,
+    /// Toward negative infinity.
+    Floor,
+    /// Toward positive infinity.
+    Ceiling,
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
@@ -496,9 +532,11 @@ impl Node {
     #[must_use]
     pub fn subject(&self) -> Option<Self> {
         if let Self::Binary(left, BinOp::Eq, right) = self
-            && right.columns_of().is_empty() && !left.columns_of().is_empty() {
-                return Some((**left).clone());
-            }
+            && right.columns_of().is_empty()
+            && !left.columns_of().is_empty()
+        {
+            return Some((**left).clone());
+        }
         let mut seen = self.columns_of();
         seen.dedup();
         match seen.as_slice() {
@@ -831,6 +869,8 @@ pub enum Clause {
     Distinct,
     /// `FOR UPDATE` and its relatives.
     Lock,
+    /// `GROUP BY` (Rails `unscope(:group)`).
+    Group,
     /// `HAVING` (of a grouped query).
     Having,
     /// The `annotate` comments.

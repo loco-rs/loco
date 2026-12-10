@@ -362,7 +362,7 @@ async fn one_statement_per_kind(db: &Db) -> Result<()> {
     );
     let kinds = if db.dialect() == Dialect::Postgres {
         // tables, columns, indexes, foreign keys, checks, unique constraints, exclusions,
-        // primary keys (one read, however many tables have a composite key: D1068)
+        // primary keys
         8
     } else {
         // tables, columns, indexes, foreign keys, checks, primary keys

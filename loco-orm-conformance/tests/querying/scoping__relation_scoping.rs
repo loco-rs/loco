@@ -40,9 +40,10 @@ impl Ser for Dev<'_> {
     fn ser(&self) -> serde_json::Value {
         let mut v = loco_orm_conformance::ser::record(self.0);
         if let Some(attrs) = v["attributes"].as_object_mut()
-            && let Some(name) = attrs.remove("first_name") {
-                attrs.insert("last_name".into(), name);
-            }
+            && let Some(name) = attrs.remove("first_name")
+        {
+            attrs.insert("last_name".into(), name);
+        }
         v
     }
 }
@@ -557,9 +558,7 @@ mod sti {
 mod ds {
     use loco_orm_conformance::ar::assoc::d1::BySalary;
     use loco_orm_conformance::ar::assoc::f1::Comment;
-    use loco_orm_conformance::ar::ds::{
-        DsAuthor, DsPerson, FirstPost, SpecialPostDs,
-    };
+    use loco_orm_conformance::ar::ds::{DsAuthor, DsPerson, FirstPost, SpecialPostDs};
     use loco_orm_conformance::prelude::*;
 
     /// `fixtures :authors, :author_addresses, :developers, :projects, :comments, :posts, :people,

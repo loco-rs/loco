@@ -747,18 +747,19 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
         .await
         .unwrap();
     if pending == 0
-        && let Some(c) = class {
-            enqueue(
-                db,
-                "default",
-                &c,
-                json!({"batch_id": bid}),
-                now(),
-                "ready",
-                None,
-            )
-            .await;
-        }
+        && let Some(c) = class
+    {
+        enqueue(
+            db,
+            "default",
+            &c,
+            json!({"batch_id": bid}),
+            now(),
+            "ready",
+            None,
+        )
+        .await;
+    }
 }
 
 /// Finish the running execution of `job` with `outcome` (and error), return it.
@@ -1121,11 +1122,47 @@ async fn j36(db: &Db) -> Value {
 
 /// J37 savepoint_completion_batch.
 async fn j37(db: &Db) -> Value {
-    let keys = [
-        "anchor:claimed-dead-1",
-        "anchor:claimed-live",
-        "anchor:claimed-dead-2",
-    ];
+    // Own anchors: earlier steps (J25, J26) complete the seeded `anchor:claimed-*` jobs, so the
+    // step claims three fresh jobs itself and does not depend on the run order.
+    let keys = ["j37:dead-1", "j37:live", "j37:dead-2"];
+    let batch = Batch::new()
+        .label("j37-batch".to_string())
+        .total_jobs(3)
+        .pending_jobs(3)
+        .failed_jobs(0)
+        .on_finish_class(None::<String>)
+        .finished_at(None::<NaiveDateTime>)
+        .create(db)
+        .await
+        .unwrap();
+    let qid_default = qid(db, "default").await;
+    for key in keys {
+        let j = Job::new()
+            .queue_id(qid_default)
+            .job_class("Seed::ClaimedJob".to_string())
+            .args(json!({}))
+            .priority(0)
+            .status("claimed".to_string())
+            .run_at(now())
+            .attempts(1)
+            .max_attempts(25)
+            .locked_by(Some("w-j37".to_string()))
+            .locked_at(Some(now()))
+            .idempotency_key(Some(key.to_string()))
+            .batch_id(Some(*batch.id.get()))
+            .create(db)
+            .await
+            .unwrap();
+        JobExecution::new()
+            .job_id(j.id)
+            .attempt(1)
+            .worker_name("w-j37".to_string())
+            .started_at(now())
+            .outcome("running".to_string())
+            .create(db)
+            .await
+            .unwrap();
+    }
     let outcomes = db
         .transaction(async |tx| {
             let mut out = Vec::new();
@@ -1133,7 +1170,7 @@ async fn j37(db: &Db) -> Value {
                 let r = tx
                     .transaction(async |sp| {
                         let j = complete(sp, key).await;
-                        if key == "anchor:claimed-live" {
+                        if key == "j37:live" {
                             JobExecution::new()
                                 .job_id(j.id)
                                 .attempt(j.attempts)
@@ -1167,8 +1204,10 @@ async fn j37(db: &Db) -> Value {
 // Every task uses one fixed worker name so the table dump does not depend on scheduling.
 
 async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
+    // One queue per call: a full run executes J38 and J39 on the same database.
+    let qname = format!("drain-{tasks}");
     let q = Queue::new()
-        .name("drain".to_string())
+        .name(qname.clone())
         .paused(false)
         .max_concurrency(None::<i32>)
         .create(db)
@@ -1193,7 +1232,7 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
         loop {
             let n = db
                 .transaction(async |tx| {
-                    let got = claim(tx, "w-drain", &["drain"], per_tx).await;
+                    let got = claim(tx, "w-drain", &[qname.as_str()], per_tx).await;
                     for (j, _) in &got {
                         end_execution(tx, j, "ok", None, Some(0)).await;
                         j.clone()
@@ -1343,16 +1382,19 @@ async fn j42(db: &Db) -> Value {
             if seen {
                 return Ok::<_, loco_orm::Error>("existing");
             }
-            enqueue(
-                tx,
-                "default",
-                "Race::Job",
-                json!({}),
-                now(),
-                "ready",
-                Some("race:1"),
-            )
-            .await;
+            // `?`, not the unwrapping `enqueue` helper: the losing racers see a unique violation.
+            Job::new()
+                .queue_id(qid(tx, "default").await)
+                .job_class("Race::Job".to_string())
+                .args(json!({}))
+                .priority(0)
+                .status("ready".to_string())
+                .run_at(now())
+                .attempts(0)
+                .max_attempts(25)
+                .idempotency_key(Some("race:1".to_string()))
+                .create(tx)
+                .await?;
             Ok("created")
         })
         .await

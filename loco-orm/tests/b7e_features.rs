@@ -189,6 +189,7 @@ async fn add_tag(db: &impl Writes<Tag>, name: &str, qty: i64) -> Result<Tag> {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 enum AppError {
     #[expect(
         dead_code,

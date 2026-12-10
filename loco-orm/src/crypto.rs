@@ -23,8 +23,6 @@ pub enum ErrorKind {
     Encryption,
     /// `Errors::Configuration` and `ArgumentError` for a bad key length or option.
     Configuration,
-    /// `Errors::ForbiddenClass`: a value of a type that may not be serialized.
-    ForbiddenClass,
     /// `Errors::EncryptedContentIntegrity`: a header overridden or a bad header type.
     EncryptedContentIntegrity,
 }
@@ -37,13 +35,13 @@ pub struct EncryptionError {
 }
 
 impl EncryptionError {
-    pub(crate) fn of(kind: ErrorKind, message: &str) -> Self {
+    pub fn of(kind: ErrorKind, message: &str) -> Self {
         Self {
             kind,
             message: message.to_owned(),
         }
     }
-    pub(crate) fn new(message: &str) -> Self {
+    pub fn new(message: &str) -> Self {
         Self::of(ErrorKind::Configuration, message)
     }
     /// Which Rails error class this is.
@@ -234,12 +232,15 @@ impl JsonSerializer {
             headers.insert(k.clone(), Self::header(v));
         }
         let mut out = serde_json::Map::new();
-        if let Some(p) = &message.payload {
-            out.insert("p".into(), B64.encode(p).into());
-        }
-        if !headers.is_empty() {
-            out.insert("h".into(), headers.into());
-        }
+        // Rails `message_to_json`: `p` and `h` are always present (`p` is null without a payload).
+        out.insert(
+            "p".into(),
+            message
+                .payload
+                .as_ref()
+                .map_or(serde_json::Value::Null, |p| B64.encode(p).into()),
+        );
+        out.insert("h".into(), headers.into());
         out.into()
     }
 
@@ -264,8 +265,9 @@ impl JsonSerializer {
     fn parse(v: &serde_json::Value, depth: usize) -> Res<Message> {
         let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
         let obj = v.as_object().ok_or_else(|| bad("not a message object"))?;
-        if obj.is_empty() || obj.keys().any(|k| k != "p" && k != "h") {
-            return Err(bad("not a message object"));
+        // Rails `validate_message_data_format`: a hash must have the `p` key; other keys are ignored.
+        if !obj.contains_key("p") {
+            return Err(bad("Invalid data format: hash without payload"));
         }
         let payload = match obj.get("p") {
             None | Some(serde_json::Value::Null) => None,
@@ -550,6 +552,30 @@ impl<C: Compressor> ContentEncryptor<C> {
     }
 }
 
+/// What a key provider's key is used with: build a message from clear bytes, open one, and tell
+/// whether a stored text is one. [`ContentEncryptor`] is the implementation, with the
+/// compressor `C`.
+pub trait ContentCodec {
+    /// The message for `clear`.
+    fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message>;
+    /// The clear bytes of `message`.
+    fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>>;
+    /// Whether `text` is an encrypted message.
+    fn is_message(&self, text: &str) -> bool;
+}
+
+impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
+    fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
+        ContentEncryptor::encrypt_message(self, clear, key, deterministic)
+    }
+    fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>> {
+        ContentEncryptor::decrypt_message(self, message, keys)
+    }
+    fn is_message(&self, text: &str) -> bool {
+        TextEncryptor::is_encrypted(self, text)
+    }
+}
+
 impl<C: Compressor> TextEncryptor for ContentEncryptor<C> {
     fn encrypt(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<String> {
         Ok(JsonSerializer::dump(&self.encrypt_message(
@@ -593,7 +619,7 @@ impl<C: Compressor> TextEncryptor for EncryptingOnly<C> {
         Ok(text.as_bytes().to_vec())
     }
     fn is_encrypted(&self, text: &str) -> bool {
-        self.0.is_encrypted(text)
+        TextEncryptor::is_encrypted(&self.0, text)
     }
 }
 

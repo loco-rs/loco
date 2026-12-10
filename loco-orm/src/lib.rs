@@ -12,7 +12,8 @@
     clippy::return_self_not_must_use,
     clippy::manual_async_fn,
     clippy::option_if_let_else,
-    clippy::too_long_first_doc_paragraph
+    clippy::too_long_first_doc_paragraph,
+    clippy::type_complexity
 )]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
@@ -32,6 +33,7 @@ pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod encryption_case;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -40,9 +42,11 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
@@ -84,6 +88,7 @@ pub use integration::{
 };
 pub use model::{secure_token, SecureToken};
 pub use password::{password, Passwords, SecurePassword};
+pub mod locale;
 pub mod messages;
 pub mod types;
 pub mod upsert;
@@ -94,7 +99,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme, TextCodec,
+};
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -102,9 +110,9 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
-    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
-    TransactionState,
+    Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock,
+    Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
+    TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -134,9 +142,10 @@ pub use query::{
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
     BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
-    Select, TableAlias, Unscope,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, RowStream, ScopeForCreate,
+    Scoped, Select, TableAlias, Unscope,
 };
+pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
@@ -166,11 +175,13 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -191,7 +202,11 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
+        XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -202,7 +217,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,

@@ -32,6 +32,8 @@ pub struct PoolSettings {
     pub threads: Option<u32>,
     /// Least threads (`min_threads`). Default 0.
     pub min_threads: u32,
+    /// Open `min_connections` while connecting (`preconnect: true`). Default false.
+    pub preconnect: bool,
 }
 
 fn bad(message: String) -> Error {
@@ -66,11 +68,12 @@ impl PoolSettings {
         let pool = get("pool");
         let max = get("max_connections");
         if let (Some(Some(p)), Some(Some(m))) = (pool, max)
-            && count("pool", p)? != count("max_connections", m)? {
-                return Err(bad(format!(
+            && count("pool", p)? != count("max_connections", m)?
+        {
+            return Err(bad(format!(
                     "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
                 )));
-            }
+        }
         if pool.is_some() && get("min_connections").is_some() {
             return Err(bad(
                 "Ambiguous configuration: 'pool' and 'min_connections' are both set; use 'max_connections' and 'min_connections' instead.".into(),
@@ -131,7 +134,9 @@ impl PoolSettings {
             None => 0,
             Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
         };
+        let preconnect = matches!(get("preconnect").flatten(), Some("true" | "1"));
         Ok(Self {
+            preconnect,
             threads,
             min_threads,
             max_connections,
@@ -166,7 +171,8 @@ impl PoolSettings {
             .min_connections(self.min_connections)
             .acquire_timeout(self.checkout_timeout)
             .idle_timeout(self.idle_timeout)
-            .max_lifetime(self.max_age);
+            .max_lifetime(self.max_age)
+            .preconnect(self.preconnect);
         if let Some(max) = self.max_connections {
             options = options.max_connections(max);
         }

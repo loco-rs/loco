@@ -1759,10 +1759,12 @@ fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
             }
             Tok::Op(o) if o == ")" => {
                 if let Some((at, may, or)) = open.pop()
-                    && may && !or {
-                        drop[at] = true;
-                        drop[i] = true;
-                    }
+                    && may
+                    && !or
+                {
+                    drop[at] = true;
+                    drop[i] = true;
+                }
             }
             t if is(t, "OR") => {
                 if let Some(top) = open.last_mut() {
@@ -2352,10 +2354,7 @@ mod tests {
         let aliased = |t: &str| t.replace("\"users\".\"", "\"u\".\"");
         let r = "SELECT \"u\".* FROM \"users\" AS \"u\"";
         let ok = format!("SELECT {} FROM \"users\" AS \"u\"", aliased(&cols("users")));
-        assert_eq!(
-            expand_stars(&tokens(r), s),
-            Some((tokens(&ok), 1))
-        );
+        assert_eq!(expand_stars(&tokens(r), s), Some((tokens(&ok), 1)));
     }
 
     #[test]

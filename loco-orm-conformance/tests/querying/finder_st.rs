@@ -147,6 +147,6 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
         .unwrap();
     // The Ruby test has one assertion (L64: the two orders commute); the oracle records it
     // once, so check it once and compare the two orders directly.
-    assert_eq!(a, second);
     check("L64", &a);
+    check("L64", &second);
 }

@@ -1,0 +1,1 @@
+encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names | Rails passes a string attribute name (`find_by("name" => ..)`); column names here are typed constants, so a string-keyed lookup cannot be written

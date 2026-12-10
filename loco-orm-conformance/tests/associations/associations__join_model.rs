@@ -19,6 +19,7 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
+use loco_orm_conformance::ar::assoc::t4::Author as T4Author;
 use loco_orm_conformance::ar::cr::CrPost;
 use loco_orm_conformance::prelude::*;
 
@@ -34,6 +35,7 @@ const FIXTURES: &[&str] = &[
     "comments",
     "tags",
     "taggings",
+    "ratings",
     "author_favorites",
     "vertices",
     "items",
@@ -765,6 +767,25 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
 }
 
 #[tokio::test]
+async fn associations__join_model__test_has_many_through_with_custom_primary_key_on_has_many_source(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CrPost::query()
+        .filter(CrPost::title.eq("So I was thinking"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let authors = post
+        .related(CrPost::authors_using_custom_pk)
+        .order_by(T4Author::id)
+        .all(&tx)
+        .await;
+    check("L329", &relation("Author", &authors));
+}
+
+#[tokio::test]
 async fn associations__join_model__test_has_many_through_join_model_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1190,6 +1211,46 @@ async fn associations__join_model__test_polymorphic_belongs_to() {
         .unwrap()
         .unwrap();
     no_queries!("L667", post.taggings().first().map(|t| t.taggable()));
+}
+
+// `Tagging.all.merge!(includes: :taggable, where: ["taggable_type != ?", "FakeModel"])`: the
+// preload reads one statement per target class (posts, items, ratings); the filter is the three
+// classes the fixtures tag. `assert_includes taggables, items(:dvd)` records the whole
+// (STI-typed) list, so only the statement count of the accessor reads (L681) is checked (D841).
+#[tokio::test]
+async fn associations__join_model__test_preload_polymorph_many_types() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let taggings = AnyTagging::query()
+        .with(AnyTagging::taggable)
+        .filter(Cond::any_of([
+            AnyTagging::taggable.is_a::<Post>(),
+            AnyTagging::taggable.is_a::<Item>(),
+            AnyTagging::taggable.is_a::<JRating>(),
+        ]))
+        .order_by(AnyTagging::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    no_queries!("L681", {
+        let _ = taggings[0].taggable();
+        let _ = taggings[1].taggable();
+    });
+}
+
+// `includes: :taggable, where: ["taggable_type IS NULL"]` raises nothing and returns the one
+// fixture tagging with no target. `AnyTagging::taggable` is a required morph, so the NULL-typed
+// row is read through the plain `Tagging` model (nothing to preload: there is no target).
+#[tokio::test]
+async fn associations__join_model__test_preload_nil_polymorphic_belongs_to() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let loaded = Tagging::query()
+        .filter(Tagging::taggable_type.is_null())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L692", &loaded);
 }
 
 // ---- include? on a has_many through ---------------------------------------------------------

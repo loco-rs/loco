@@ -256,9 +256,10 @@ impl Db {
             }
             for fk in &mut table.foreign_keys {
                 if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
-                    && unnamed(name) {
-                        fk.name = None;
-                    }
+                    && unnamed(name)
+                {
+                    fk.name = None;
+                }
                 fk.from_table = options.strip(&fk.from_table).to_owned();
                 fk.to_table = options.strip(&fk.to_table).to_owned();
             }
@@ -369,7 +370,17 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "daterange" => DumpType::Pg("daterange"),
         "tsrange" => DumpType::Pg("tsrange"),
         "tstzrange" => DumpType::Pg("tstzrange"),
+        "int4multirange" => DumpType::Pg("int4multirange"),
+        "int8multirange" => DumpType::Pg("int8multirange"),
+        "nummultirange" => DumpType::Pg("nummultirange"),
+        "datemultirange" => DumpType::Pg("datemultirange"),
+        "tsmultirange" => DumpType::Pg("tsmultirange"),
+        "tstzmultirange" => DumpType::Pg("tstzmultirange"),
         "hstore" => DumpType::Pg("hstore"),
+        "xml" => DumpType::Pg("xml"),
+        "tsvector" => DumpType::Pg("tsvector"),
+        "oid" => DumpType::Pg("oid"),
+        "citext" => DumpType::Pg("citext"),
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
@@ -673,6 +684,17 @@ impl DumpColumn {
             };
         }
         call.push_str(&tail);
+        if let Some(collation) = &self.collation {
+            // `BINARY` (SQLite) and `"C"` (PostgreSQL) are the one byte-order collation.
+            let named = if collation.eq_ignore_ascii_case("binary") || collation == "C" {
+                "Collation::Binary".to_owned()
+            } else if collation.eq_ignore_ascii_case("nocase") {
+                "Collation::NoCase".to_owned()
+            } else {
+                format!("Collation::Named({}.into())", rust_str(collation))
+            };
+            call.push_str(&format!(".collation({named})"));
+        }
         if self.primary_key {
             call.push_str(".primary_key()");
         } else if self.null {
@@ -694,14 +716,6 @@ impl DumpColumn {
                 "generated"
             };
             let _ = write!(call, ".{method}({})", rust_str(g));
-        }
-        if let Some(name) = &self.collation {
-            let collation = match name.as_str() {
-                "C" | "BINARY" => "Collation::Binary".to_owned(),
-                "NOCASE" => "Collation::NoCase".to_owned(),
-                other => format!("Collation::Named({}.into())", rust_str(other)),
-            };
-            let _ = write!(call, ".collation({collation})");
         }
         if let Some(c) = &self.comment {
             let _ = write!(call, ".comment({})", rust_str(c));

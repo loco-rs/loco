@@ -249,9 +249,10 @@ pub fn copy_migrations(
         for migration in scan(&[dir])? {
             if let Some(dup) = present.iter().find(|m| m.name == migration.name) {
                 if dup.scope.as_deref() != Some(*scope)
-                    && let Some(f) = options.on_skip.as_mut() {
-                        f(scope, &migration);
-                    }
+                    && let Some(f) = options.on_skip.as_mut()
+                {
+                    f(scope, &migration);
+                }
                 continue;
             }
             let next = last.map_or(0, |v| v + 1);

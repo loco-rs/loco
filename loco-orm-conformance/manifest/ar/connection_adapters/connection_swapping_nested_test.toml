@@ -74,4 +74,5 @@ area = "adapters"
 ruby = "test_prevent_writes_handles_class_reloading"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "na(R09)"
+tags = ["d1803:was:deferred(prevent-writes)"]
