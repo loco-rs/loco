@@ -200,10 +200,8 @@ impl<M: Model> Chain<M> {
                             return Ok(());
                         }
                         let before = saved.before.map(remap::<M, B>);
-                        let converted = SavedChanges::<B>::new(
-                            before.as_deref(),
-                            remap::<M, B>(&saved.after),
-                        );
+                        let converted =
+                            SavedChanges::<B>::new(before.as_deref(), remap::<M, B>(&saved.after));
                         (base.$field[i])(&row.becomes::<B>()?, &converted)
                     });
                 }

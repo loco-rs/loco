@@ -1695,6 +1695,10 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
+in `DO UPDATE`. `.no_touch()` on a one-row changeset (`update`) leaves every
+`updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
+false)`); `update_all` is a bare `UPDATE` (Rails `relation.rb:602`, D1911) and `.touch()` on its
+changeset opts in to the `updated` stamp; there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
 false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
@@ -3656,6 +3660,18 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 
 Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_create_changes` / `after_update_changes` / `after_save_changes` give `SavedChanges` (`changed`, `change`, `before`, `columns`, `any`, `created`); `Chain::name(Point, name)`, `Chain::inherit::<Base>()` (an STI subtype takes the base's callbacks, in order, before its own) and `Chain::skip_callback(Point, name)`.
 - D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.
+- `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
+- Foreign keys are `fk_rails_<hash>` and keep their name through renames; named checks keep the given name (D1934, guide §535).
+- D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
+- D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
+- `references` columns are bigint (PG) / integer (SQLite); `change_column` keeps nullability and default unless given, `not_null()` (D2203, D2204, guide §537).
+- D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
 - D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §537.
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
+- `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
+- D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §539.
+- D2102 (XB): a `#[transient]` attribute set on a changeset is validated by `validate()` and an update's checks, and its errors are filed under its own name.
+- D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §531.
+- `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
+- Message catalogs (D2800, guide §543): `Messages::{format, model_format, attribute_format, customize_full_message, global_attribute_message, model_name_forms, human_model_name_count, human_attribute}`; `%{value}` and `%{model}` in every message, a rule's own `message` interpolated, `lookup_ancestors` for message scopes, `%{errors}` in `record_invalid`; `inclusion = ["a", "b"]` on a `String`.

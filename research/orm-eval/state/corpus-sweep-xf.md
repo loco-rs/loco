@@ -216,3 +216,39 @@ Covers the writing database against its lagging replica, a write in the reading 
 up to the SQL), `prevent_writes` / `while_preventing_writes`, reading then writing, prevention switched off inside prevention,
 shards with their replicas, the role and prevention each block sees (`reading` implies preventing writes on both sides), and the
 replica catching up.
+
+## Rerun on the merged tip (base af2be74af + XF), SQLite and PG
+
+All 33 of my apps rerun: 31 clean. Harness fixes after base changes (not library bugs):
+- `update_all` no longer stamps `updated_at` (D1835): saas (5 sites) and social (2) pass `.updated_at(now())` where the Ruby twin
+  writes it explicitly.
+- `insert_all` refuses rows with different keys (Rails' ArgumentError): stockroom and telemetry give every row the same keys.
+- SQLite `like` is the database's own (D1908): rentals sets `PRAGMA case_sensitive_like = ON` on its SQLite connections, as the
+  Ruby twin does around its `like` steps.
+- `time` columns: Loco now writes SQLite `time` as Rails does (`2000-01-01 hh:mm:ss`), so shapes' Ruby twin inserts typed values.
+Open: nullrel NR03 / NR06 (statement text; ruling asked) and shapes, table `nums` row 14 on SQLite only: Rails rounds a decimal
+assignment to the column scale (0.0000005 to 0.000001) and Loco stores 5e-07 (the model field declares no `decimal(18, 6)`; SPEC
+rounds half-even when it does). Step output H07 matches; only the stored value differs.
+
+## readonlyx (D2502)
+
+7 steps (RO01, RO01b, RO02..RO06), 0 diffs on SQLite and PostgreSQL. Following the coordinator's ruling the type is the state:
+a `Query::readonly()` row is `Readonly<T>` with no `change`, `delete`, `touch` or `update_column(s)`, so where Rails raises
+`ReadOnlyRecord` the Loco step prints the same label `read_only_record` as a compile-time refusal and reads the row back
+(a write that got through would show). `readonly(false)` / `writable()` and `joins` rows are plain; `joins.readonly` are
+readonly; `attr_readonly` is `#[column(readonly)]` (no changeset setter; an update leaves it, `update_column` refuses it in Rails).
+
+Found by the app and fixed:
+- **`readonly!` had no Loco form.** New `Record::readonly(self) -> Readonly<Self>`.
+- **`Readonly::into_writable` claimed to be Rails' `dup`.** Rails' `dup` of a readonly record is still readonly (the instance
+  variable is copied); `Readonly<T>: Clone` is the `dup`, `into_writable` is the explicit `readonly(false)` escape. Docs fixed.
+Rails quirk kept as is (RO01b): `increment!` on a readonly record is a class-level `update_counters` and writes; Loco's keyed
+`counters` API likewise (a `Readonly<T>` has no `increment` of its own).
+
+## Queue 137 (lms JSON key order, rentals LIKE)
+
+Checked on the merged tip. rentals.02 was the `like` change of D1908 (SQLite's own LIKE): the app sets `PRAGMA case_sensitive_like`
+on its SQLite connections like its Ruby twin does around its `like` steps; 0 diffs both dialects. lms `quiz_attempts` was a
+harness order: the Loco step wrote its JSON literal with `meta` first and its nested keys sorted, the Ruby twin `q1..q3` then
+`meta` with `secs` before `flags`; the text of a `json` column keeps the written order on both sides, so the Loco literal now
+matches the Ruby one. 14 steps, 0 diffs on SQLite and PG. No library change.

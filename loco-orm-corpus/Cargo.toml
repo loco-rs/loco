@@ -77,6 +77,10 @@ path = "apps/legacy/src/main.rs"
 name = "billing"
 path = "apps/billing/src/main.rs"
 
+[[bin]]
+name = "readonlyx"
+path = "apps/readonlyx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -170,10 +174,6 @@ name = "sqllog"
 path = "apps/sqllog/src/main.rs"
 
 [[bin]]
-name = "readonlyx"
-path = "apps/readonlyx/src/main.rs"
-
-[[bin]]
 name = "stiassoc"
 path = "apps/stiassoc/src/main.rs"
 
@@ -200,6 +200,10 @@ path = "apps/uniqueness/src/main.rs"
 [[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
+
+[[bin]]
+name = "inheritance2"
+path = "apps/inheritance2/src/main.rs"
 
 [[bin]]
 name = "upsertx"
@@ -498,6 +502,10 @@ name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
 
 [[bin]]
+name = "normalizesx"
+path = "apps/normalizesx/src/main.rs"
+
+[[bin]]
 name = "validationsx2"
 path = "apps/validationsx2/src/main.rs"
 
@@ -510,9 +518,25 @@ name = "arrayjson"
 path = "apps/arrayjson/src/main.rs"
 
 [[bin]]
+name = "dbdefaults"
+path = "apps/dbdefaults/src/main.rs"
+
+[[bin]]
+name = "delegatedtype"
+path = "apps/delegatedtype/src/main.rs"
+
+[[bin]]
 name = "enumx2"
 path = "apps/enumx2/src/main.rs"
 
 [[bin]]
 name = "i18nerr"
 path = "apps/i18nerr/src/main.rs"
+
+[[bin]]
+name = "stinames"
+path = "apps/stinames/src/main.rs"
+
+[[bin]]
+name = "i18nerr2"
+path = "apps/i18nerr2/src/main.rs"

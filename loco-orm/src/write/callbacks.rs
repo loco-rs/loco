@@ -208,7 +208,11 @@ pub struct Chain<M: Model> {
     names: Vec<(&'static str, usize, &'static str)>,
     /// Callbacks a subtype took from its base (`Chain::inherit`): `(point, name, switch)`;
     /// `skip_callback` turns the switch off.
-    inherited: Vec<(&'static str, Option<&'static str>, std::sync::Arc<std::sync::atomic::AtomicBool>)>,
+    inherited: Vec<(
+        &'static str,
+        Option<&'static str>,
+        std::sync::Arc<std::sync::atomic::AtomicBool>,
+    )>,
     /// `before_destroy` callbacks run before the `dependent` cascade (see
     /// [`Chain::destroy_hooks_before_dependents`]).
     hooks_before_dependents: bool,

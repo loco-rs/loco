@@ -195,21 +195,23 @@ impl Op {
     }
 }
 
-fn join_names(columns: &[String]) -> String {
-    columns.join("_")
-}
-
 /// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
 pub(super) fn default_index_name(table: &str, def: &IndexDef) -> String {
     index_name(table, &def.columns, def.expression.as_deref())
 }
 
-fn check_name(table: &str, name: &str) -> String {
-    short_name(&format!("ck_{table}_{name}"))
+/// A named check keeps the name it is given (Rails `add_check_constraint ..., name: "age_nonneg"`).
+fn check_name(_table: &str, name: &str) -> String {
+    short_name(name)
 }
 
+/// Rails' foreign key name: `fk_rails_` and the first ten hex digits of the SHA-256 of `"<table>_<column>_fk"`
+/// (`abstract/schema_statements.rb` `foreign_key_name`); the columns of a composite key are joined with `_`.
 pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
-    short_name(&format!("fk_{table}_{}", join_names(columns)))
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{table}_{}_fk", columns.join("_")).as_bytes());
+    let hex: String = digest.iter().take(5).map(|b| format!("{b:02x}")).collect();
+    format!("fk_rails_{hex}")
 }
 
 /// Rails' `singularize` of a table name, for `create_join_table` column names (`people` is `person`): the
@@ -319,6 +321,7 @@ pub struct ColumnBuilder {
     typed: bool,
     /// `null()` or `not_null()` was called (a `change_column` leaves nullability alone otherwise).
     null_given: bool,
+    default_given: bool,
     errors: Vec<String>,
 }
 
@@ -459,6 +462,7 @@ impl ColumnBuilder {
             index: false,
             typed: true,
             null_given: false,
+            default_given: false,
             errors: Vec::new(),
         }
     }
@@ -540,12 +544,14 @@ impl ColumnBuilder {
     /// A default value.
     pub fn default(&mut self, value: impl Into<DefaultValue>) -> &mut Self {
         self.def.default = value.into().0;
+        self.default_given = true;
         self
     }
 
     /// A default computed by SQL.
     pub fn default_sql(&mut self, expr: impl Into<String>) -> &mut Self {
         self.def.default = Some(DefaultDef::Sql(expr.into()));
+        self.default_given = true;
         self
     }
 
@@ -1280,7 +1286,7 @@ pub struct ReferenceBuilder {
 impl ReferenceBuilder {
     fn new(table: &str, name: &str, ref_table: &str) -> Self {
         Self {
-            column: ColumnBuilder::new(name, ColType::BigInt),
+            column: ColumnBuilder::new(name, ColType::JoinKey),
             fk: ForeignKeyBuilder::new(
                 table,
                 vec![name.to_owned()],
@@ -1455,7 +1461,7 @@ impl MorphBuilder {
             table: table.to_owned(),
             name: name.to_owned(),
             kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
-            id: ColumnBuilder::new(&format!("{name}_id"), ColType::BigInt),
+            id: ColumnBuilder::new(&format!("{name}_id"), ColType::JoinKey),
             index: true,
         }
     }
@@ -3212,6 +3218,7 @@ impl ChangeColumnBuilder {
     fn op(&self, errors: &mut Vec<String>) -> Op {
         let (mut to, _) = self.to.finish(&self.table, errors);
         to.keep_null = !self.to.null_given;
+        to.keep_default = !self.to.default_given;
         let target = format!("{}.{}", self.table, to.name);
         let from = self
             .from
@@ -3220,6 +3227,7 @@ impl ChangeColumnBuilder {
         let to_spec = ColumnSpec::of(&to);
         let from_spec = from.as_ref().map(ColumnSpec::of);
         let inverse = from.map(|from| {
+            // The old definition is whole: putting it back restores its nullability and default.
             (
                 RecordedOp::ChangeColumn {
                     table: self.table.clone(),

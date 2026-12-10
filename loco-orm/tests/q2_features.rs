@@ -145,8 +145,8 @@ fn between_snapshots() {
     snap(
         "between beside or",
         |d| Item::filter(Item::price.between(50, 70) | Item::name.eq("Tea")).to_sql(d),
-        r#"{ITEM} WHERE ("q2_items"."price" BETWEEN ? AND ?) OR "q2_items"."name" = ?"#,
-        r#"{ITEM} WHERE ("q2_items"."price" BETWEEN $1 AND $2) OR "q2_items"."name" = $3"#,
+        r#"{ITEM} WHERE (("q2_items"."price" BETWEEN ? AND ?) OR "q2_items"."name" = ?)"#,
+        r#"{ITEM} WHERE (("q2_items"."price" BETWEEN $1 AND $2) OR "q2_items"."name" = $3)"#,
     );
     snap(
         "having never",

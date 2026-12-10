@@ -1137,7 +1137,11 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+            // A `#[transient]` attribute has no column and no stored value: only what the write
+            // sets (D2102).
+            return self.bind_of(name).cloned();
+        };
         let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
         match &self.slot {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1650,7 +1654,8 @@ pub trait Column: Copy + Send + Sync + 'static {
 
 impl<C: Column> crate::error::ErrorKey for C {
     fn error_key(self) -> &'static str {
-        C::NAME
+        // A `#[transient]` attribute is filed under its own name (`nickname`, not `~nickname`).
+        C::NAME.strip_prefix('~').unwrap_or(C::NAME)
     }
 }
 
@@ -1853,6 +1858,16 @@ pub trait Record: Keyed {
                 Err(other) => Err(other),
             }
         }
+    }
+
+    /// Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
+    /// `change`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
+    /// (Rails raises `ReadOnlyRecord`); a `clone` stays readonly (Rails `dup` keeps the flag); [`into_writable`](crate::Readonly::into_writable) is the explicit way out.
+    fn readonly(self) -> crate::query::Readonly<Self>
+    where
+        Self: Sized,
+    {
+        crate::query::Readonly::new(self)
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and

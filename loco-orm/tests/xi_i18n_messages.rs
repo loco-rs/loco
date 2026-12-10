@@ -46,7 +46,12 @@ pub struct Memo {
 }
 
 fn bad() -> loco_orm::error::ValidationErrors {
-    Post::new().title("").qty(0).status("x").validate().unwrap_err()
+    Post::new()
+        .title("")
+        .qty(0)
+        .status("x")
+        .validate()
+        .unwrap_err()
 }
 
 fn full(m: &Messages, e: &loco_orm::error::ValidationErrors) -> Vec<String> {
@@ -60,18 +65,37 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `%{value}`, `%{model}` and `%{attribute}` of a record-wide message.
     let m = Messages::new()
-        .message(&ErrorKind::TooShort { count: 0 }, "%{attribute} of %{model} needs %{count}+ (got %{value})")
+        .message(
+            &ErrorKind::TooShort { count: 0 },
+            "%{attribute} of %{model} needs %{count}+ (got %{value})",
+        )
         .message(&ErrorKind::Inclusion, "%{value} is not a %{attribute}")
         .model_name::<Post>("Article");
-    let e = Post::new().title("ab").qty(1).status("x").validate().unwrap_err();
+    let e = Post::new()
+        .title("ab")
+        .qty(1)
+        .status("x")
+        .validate()
+        .unwrap_err();
     assert_eq!(
-        m.translate::<Post>(&e).details().map(|(_, _, t)| t.to_owned()).collect::<Vec<_>>(),
+        m.translate::<Post>(&e)
+            .details()
+            .map(|(_, _, t)| t.to_owned())
+            .collect::<Vec<_>>(),
         ["Title of Article needs 3+ (got ab)", "x is not a Status"]
     );
 
     // A rule's own `message` is interpolated too (Rails passes it through I18n with the same options).
     let e = Memo::new().title("a").validate().unwrap_err();
-    assert_eq!(Messages::new().translate::<Memo>(&e).details().next().unwrap().2, "Title is under 3");
+    assert_eq!(
+        Messages::new()
+            .translate::<Memo>(&e)
+            .details()
+            .next()
+            .unwrap()
+            .2,
+        "Title is under 3"
+    );
 
     // `errors.format` always; the model's and the attribute's only with `customize_full_message`.
     let global = Messages::new().format("%{message} (%{attribute})");
@@ -82,9 +106,18 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(full(&global, &bad())[0], "can't be blank (Title)");
     assert_eq!(full(&formats, &bad())[0], "can't be blank (Title)");
     let on = formats.customize_full_message();
-    assert_eq!(full(&on, &bad())[..2], ["!! can't be blank", "!! is too short (minimum is 3 characters)"]);
+    assert_eq!(
+        full(&on, &bad())[..2],
+        [
+            "!! can't be blank",
+            "!! is too short (minimum is 3 characters)"
+        ]
+    );
     assert_eq!(full(&on, &bad())[2], "Qty: must be greater than 0");
-    assert_eq!(full(&Messages::new(), &bad())[3], "Status is not included in the list");
+    assert_eq!(
+        full(&Messages::new(), &bad())[3],
+        "Status is not included in the list"
+    );
 
     // `model_name.human(count:)` with `one` / `other`; `lookup_ancestors` for names and messages.
     let m = Messages::new()
@@ -97,28 +130,55 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(m.human_model_name::<Featured>(), "Article");
     let e = Featured::new().title("").validate().unwrap_err();
-    assert_eq!(m.translate::<Featured>(&e).details().next().unwrap().2, "(post) empty");
+    assert_eq!(
+        m.translate::<Featured>(&e).details().next().unwrap().2,
+        "(post) empty"
+    );
 
     // Scope order: attribute, model, `activerecord.errors.messages`, `errors.attributes`, `errors.messages`.
     let k = ErrorKind::Blank;
-    let title = |m: &Messages| m.translate::<Post>(&Post::new().title("").qty(1).status("live").validate().unwrap_err())
+    let title = |m: &Messages| {
+        m.translate::<Post>(
+            &Post::new()
+                .title("")
+                .qty(1)
+                .status("live")
+                .validate()
+                .unwrap_err(),
+        )
         .details()
         .next()
         .unwrap()
         .2
-        .to_owned();
-    let all = Messages::new().default_message(&k, "E").global_attribute_message(Post::title, &k, "G");
+        .to_owned()
+    };
+    let all = Messages::new()
+        .default_message(&k, "E")
+        .global_attribute_message(Post::title, &k, "G");
     assert_eq!(title(&all), "G");
     assert_eq!(title(&all.clone().message(&k, "A")), "A");
     assert_eq!(title(&Messages::new().default_message(&k, "E")), "E");
 
     // `%{errors}` of `record_invalid`, written under the catalog's formats.
-    let m = Messages::new().record_invalid("Not saved: %{errors}").attribute_name(Post::title, "Headline");
-    let t = m.translate::<Post>(&Post::new().title("").qty(1).status("live").validate().unwrap_err());
-    assert_eq!(m.record_invalid_message_of::<Post>(&t), "Not saved: Headline can't be blank, Headline is too short (minimum is 3 characters)");
+    let m = Messages::new()
+        .record_invalid("Not saved: %{errors}")
+        .attribute_name(Post::title, "Headline");
+    let t = m.translate::<Post>(
+        &Post::new()
+            .title("")
+            .qty(1)
+            .status("live")
+            .validate()
+            .unwrap_err(),
+    );
+    assert_eq!(
+        m.record_invalid_message_of::<Post>(&t),
+        "Not saved: Headline can't be blank, Headline is too short (minimum is 3 characters)"
+    );
 
     // A write that fails still hands the errors to the catalog.
-    let Err(Error::Validation(e)) = Post::new().title("").qty(0).status("x").create(db).await else {
+    let Err(Error::Validation(e)) = Post::new().title("").qty(0).status("x").create(db).await
+    else {
         panic!("invalid");
     };
     assert_eq!(e.len(), 4);

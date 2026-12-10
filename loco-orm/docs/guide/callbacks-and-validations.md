@@ -506,8 +506,8 @@ it to a context.
 # Ok(()) }
 ```
 
-`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
-the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset does too since
+D1850: Rails validates the whole record on every save). `errors.associated(Owner::items, results)` files one `is invalid` under the
 relation when any of the associated records' own `validate()` / `valid()` failed (Rails
 `validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
 generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
@@ -749,7 +749,7 @@ arounds that began run innermost first (D1848, D1917).
 `in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
 `f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).
 
-## 537. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
+## 542. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
 
 **Saved changes.** `after_create_changes`, `after_update_changes` and `after_save_changes` take a second argument, the
 `SavedChanges` of the write (Rails `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save`,
@@ -780,3 +780,41 @@ first (Rails `before_destroy ..., prepend: true`).
 
 `loco-orm/tests/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
 `callbackscope` (21 steps) diffs it against ActiveRecord.
+
+## 543. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)
+
+The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per locale (`Locales` holds them and the fallback
+chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and
+`activerecord.attributes` / `activerecord.models` keys.
+
+```rust,ignore
+let m = Messages::new()
+    .format("%{message} (%{attribute})")                           // errors.format
+    .model_format::<Post>("%{attribute}: %{message}")              // activerecord.errors.models.post.format
+    .attribute_format(Post::title, "!! %{message}")                // ...post.attributes.title.format
+    .customize_full_message()                                      // ActiveModel::Error.i18n_customize_full_message = true
+    .global_attribute_message(Post::title, &ErrorKind::Blank, "G") // errors.attributes.title.blank
+    .model_name_forms::<Post>("Article", "Articles")               // activerecord.models.post: {one:, other:}
+    .message(&ErrorKind::TooShort { count: 0 }, "%{attribute} of %{model} needs %{count}+ (got %{value})");
+let errors = m.translate::<Post>(&post.validate().unwrap_err());
+let lines = m.full_messages::<Post>(&errors);                      // errors.full_messages under the formats
+m.human_model_name_count::<Post>(2);                               // Post.model_name.human(count: 2)
+m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attribute_name("author_name", default: ..)
+```
+
+- **Order of scopes** (Rails' `generate_message` keys): for the model and then each model it inherits from (`inherits::<Child, Parent>()`,
+  `lookup_ancestors`) the attribute's entry, then the model's; then `activerecord.errors.messages` (`message`), then
+  `errors.attributes.<attr>` (`global_attribute_message`), then `errors.messages` (`default_message`), then the built-in text.
+- **`%{value}`** is the refused value as text (`""` for NULL). Every `#[validate]` rule records it; `translate_with_values` takes the
+  caller's. **`%{model}`** is `model_name.human` (the `one` form). A rule's own `message = ".."` is interpolated too.
+- **Formats.** `errors.format` always applies; the model and attribute formats only after `customize_full_message()`, as Rails
+  leaves `i18n_customize_full_message` off by default. `full_messages` of an error on `base` is the message alone.
+- `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
+- `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
+  catalog's names and formats).
+- `#[validate(inclusion = ["draft", "live"])]` takes a list of string literals on a `String` column (Rails `in: %w[draft live]`).
+
+A typed-API difference, intentional: Rails finds `lookup_ancestors` from the class tree, here a single-table-inheritance subtype lists
+its base once in the catalog (`inherits`).
+
+`loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.

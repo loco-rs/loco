@@ -117,6 +117,8 @@ pub struct ColumnDef {
     /// `change_column` without `null:`: the column keeps the nullability it has (Rails changes
     /// it only when the option is given).
     pub keep_null: bool,
+    /// `change_column` only: no default was given (Rails `default:`), so the column keeps its own.
+    pub keep_default: bool,
 }
 
 impl ColumnDef {
@@ -137,6 +139,7 @@ impl ColumnDef {
             precision: Precision::Default,
             limit: None,
             keep_null: false,
+            keep_default: false,
         }
     }
 }

@@ -56,7 +56,7 @@ pub struct Messages {
     /// `activerecord.errors.models.<owner>/<relation>.format`: how `full_messages_in` writes the
     /// errors of a relation's records (Rails `i18n_customize_full_message`).
     formats: Vec<(&'static str, &'static str, String)>,
-    /// `errors.messages.record_invalid`.
+    /// `activerecord.errors.messages.record_invalid` (Rails reads it before the global `errors.messages.record_invalid`).
     record_invalid: Option<String>,
     /// `errors.format`: how `full_messages` joins the attribute and the message.
     format: Option<String>,
@@ -123,7 +123,8 @@ impl Messages {
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
-        self.any_attributes.push((C::NAME, kind.code(), text.into()));
+        self.any_attributes
+            .push((C::NAME, kind.code(), text.into()));
         self
     }
 
@@ -231,9 +232,11 @@ impl Messages {
                     let plain = c.model_names.iter().rev().find(|(m, _)| *m == model);
                     let forms = c.model_forms.iter().rev().find(|(m, _, _)| *m == model);
                     match (plain, forms) {
-                        (_, Some((_, one, other))) => {
-                            Some(if count == 1 { one.clone() } else { other.clone() })
-                        }
+                        (_, Some((_, one, other))) => Some(if count == 1 {
+                            one.clone()
+                        } else {
+                            other.clone()
+                        }),
                         (Some((_, n)), None) => Some(n.clone()),
                         _ => None,
                     }
@@ -304,7 +307,7 @@ impl Messages {
         self
     }
 
-    /// `errors.messages.record_invalid`.
+    /// `activerecord.errors.messages.record_invalid` (Rails reads it before the global `errors.messages.record_invalid`).
     #[must_use]
     pub fn record_invalid(mut self, text: impl Into<String>) -> Self {
         self.record_invalid = Some(text.into());
@@ -420,7 +423,8 @@ impl Messages {
             .or_else(|| self.pick(<C::Model as Model>::NAME, C::NAME, kind.code()))
             .unwrap_or(&built_in);
         let model = self.model_label(<C::Model as Model>::NAME);
-        interpolate(text, Some(&attribute), kind.count().as_deref(), value).replace("%{model}", &model)
+        interpolate(text, Some(&attribute), kind.count().as_deref(), value)
+            .replace("%{model}", &model)
     }
 
     /// The errors of a write of `M` with their built-in messages replaced by the overrides.
@@ -456,6 +460,23 @@ impl Messages {
                 })
             })
             .unwrap_or_else(|| humanize(model))
+    }
+
+    /// [`translate`](Self::translate) when the caller knows the refused values: `value_of(column)`
+    /// is what `%{value}` reads as, ahead of the value the rule recorded.
+    #[must_use]
+    pub fn translate_with_values<M: Model>(
+        &self,
+        errors: &ValidationErrors,
+        value_of: impl Fn(&str) -> Option<String>,
+    ) -> ValidationErrors {
+        let mut out = ValidationErrors::new();
+        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
+            let value = value_of(name).or_else(|| errors.shown_at(at).map(str::to_owned));
+            let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
+            out.push_entry(name.to_owned(), kind.clone(), text);
+        }
+        out
     }
 
     /// Rails `errors.full_messages` under these overrides: `errors.format`, and, once
@@ -640,6 +661,17 @@ impl Messages {
             .collect()
     }
 
+    /// [`record_invalid_message`](Self::record_invalid_message) with the catalog's attribute names
+    /// and `%{errors}` filled in with the full messages (`errors.messages.record_invalid`).
+    #[must_use]
+    pub fn record_invalid_message_of<M: Model>(&self, errors: &ValidationErrors) -> String {
+        let full = self.full_messages::<M>(errors).join(", ");
+        match self.chain().find_map(|m| m.record_invalid.clone()) {
+            Some(text) => text.replace("%{errors}", &full),
+            None => format!("Validation failed: {full}"),
+        }
+    }
+
     /// Rails `RecordInvalid#message`: `Validation failed: ` and the full messages, or the
     /// `record_invalid` override (`errors.messages.record_invalid`).
     #[must_use]
@@ -650,16 +682,5 @@ impl Messages {
                 || errors.record_invalid_message(),
                 |text| text.replace("%{errors}", &errors.full_messages().join(", ")),
             )
-    }
-
-    /// [`record_invalid_message`](Self::record_invalid_message) with the full messages written
-    /// under this catalogue's formats and attribute names (`%{errors}`).
-    #[must_use]
-    pub fn record_invalid_message_of<M: Model>(&self, errors: &ValidationErrors) -> String {
-        let joined = self.full_messages::<M>(errors).join(", ");
-        self.chain().find_map(|m| m.record_invalid.clone()).map_or_else(
-            || format!("Validation failed: {joined}"),
-            |text| text.replace("%{errors}", &joined),
-        )
     }
 }

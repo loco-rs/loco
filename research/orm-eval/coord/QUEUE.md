@@ -20,10 +20,12 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 ## Always first after "base pushed" (each unit)
 - merge `claude/zen-cerf-rrf4oa`, rerun own tests, report.
 
+## ASSIGNMENTS 18:50 (coordinator): units no longer self-claim. Work only on items marked [ASSIGNED <you>], in order; when out of items, message the coordinator. Number decisions from your own block.
+
 ## Unclaimed (top = next)
-1. PG triage, associations rows not run on PG since v104 (after verify 122 records PG results: rows with code r/s in associations).
-2. PG triage, querying + arel rows (same).
-3. PG triage, adapters + persistence + misc rows (same).
+1. [ASSIGNED XD after verify 127 records PG] PG triage, associations rows not run on PG since v104 (after verify 122 records PG results: rows with code r/s in associations).
+2. [ASSIGNED XD after 1] PG triage, querying + arel rows (same).
+3. [ASSIGNED XD after 2] PG triage, adapters + persistence + misc rows (same).
 4. [CLAIMED XC 14:31, D1843] Corpus app "marketplace": decimal/money precision, rounding, sums, currency columns; SQLite vs PG numeric behaviour as Rails.
 5. [CLAIMED XF 14:36, D1844] Corpus app "timekeeper": time zones, timestamp precision (6 vs 0), date/time/datetime columns, travel, touch, updated_at on no-op saves.
 6. [CLAIMED XC 14:37, D1845] Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
@@ -69,9 +71,9 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 45. [CLAIMED XB 15:36, D1883] Corpus app "calcs": count/sum/average/minimum/maximum result types (Integer, BigDecimal, Float, Date) per adapter, count(distinct), count(:all) with group/select, calculate on joined + grouped relations, having with aggregates, pluck of expressions, async_* equivalents if Loco has them.
 46. [CLAIMED XH 15:37, D1884] Corpus app "collections": has_many collection API: build/create/create!/new on association, size vs length vs count (loaded/unloaded), empty?/any?/many?, first/last on loaded vs unloaded, delete vs destroy on through, replace, reload/reset, association extensions (extend:, block methods).
 47. [CLAIMED XF 15:37, D1885] Corpus app "lifecycle": destroy/destroy!/delete/destroy_by/delete_by/destroyed?/frozen?/persisted?/new_record?/previously_new_record? across create, save failure, destroy, rollback; increment!/decrement!/toggle!; update_attribute vs update_column(s).
-48. D1861 (1): PG default primary key bigserial (identity opt-in), reflection/dump of both; snapshots and goldens in the same commit; drop the migrations-app EXPECTED_DIFF. After base merge.
-49. D1861 (2): t.timestamps and soft_delete follow datetime_type (default timestamp(6)); decode both timestamp kinds into DateTime<Utc>; drop the EXPECTED_DIFF. After base merge.
-50. D1861 (3): stop emitting SQLite loco_len_*/loco_range_* CHECKs (Rails emits none); re-point tests; drop the EXPECTED_DIFF and the errors-app constraint-name workaround. After base merge.
+48. [DONE XE (on its branch, lands with its merge)] D1861 (1): PG default primary key bigserial (identity opt-in), reflection/dump of both; snapshots and goldens in the same commit; drop the migrations-app EXPECTED_DIFF. After base merge.
+49. [DONE XE (on its branch)] D1861 (2): t.timestamps and soft_delete follow datetime_type (default timestamp(6)); decode both timestamp kinds into DateTime<Utc>; drop the EXPECTED_DIFF. After base merge.
+50. [DONE XE (on its branch)] D1861 (3): stop emitting SQLite loco_len_*/loco_range_* CHECKs (Rails emits none); re-point tests; drop the EXPECTED_DIFF and the errors-app constraint-name workaround. After base merge.
 51. [CLAIMED XA 15:38, D1886] Corpus app "async": load_async on relations, async_count/async_sum/async_pluck/async_pick/async_ids, async query executor behaviour (results equal, errors surfaced at read), in a transaction (runs inline as Rails).
 52. [CLAIMED XD 15:40, D1887] Corpus app "pool": connection pool (size, checkout_timeout error class and message, with_connection, lease/release across threads/tasks, pool stat), reaping, disconnect!/reconnect!, verify! after server restart where testable.
 53. [CLAIMED XG 15:41, D1888] Corpus app "dbcascade": FK on_delete cascade/nullify/restrict and on_update in the database vs dependent: options; deferrable FKs (PG) and deferred constraint errors at COMMIT; disable_referential_integrity.
@@ -146,19 +148,42 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 122. [DONE XG, D2606] Loco red test (XF report): render::ddl::golden ddl_text_matches_the_golden_transcript fails on the base. Find the commit that changed the DDL text; re-record the golden only if the new DDL is the Rails-correct one (coordinate with XE items 48/50).
 123. [DONE XB, D2101] Loco regression (XB report): kpi12_ctx savepoint_d5 (nest! depth 5) overflows the 2 MB test-thread stack in debug since the 4450310a2 merges; passes with RUST_MIN_STACK=16M. Shrink the futures (Box::pin the large write/exec paths or the nested transaction body) so depth 5 runs on the default stack; do not raise RUST_MIN_STACK.
 124. [DONE XG + coord] Cleanup (coordinator check af2be74af): zero warnings in `cargo check --workspace --all-targets`: corpus gen.rs NOW_SECS unused (dbcascade, errors, polymorphic, querycache, sanitize, selfref, shards, typecast), dupclone schema.rs:87 field never read, encrypt steps.rs unused imports, ledger posting.rs:88 needless mut, pgtypes steps.rs IntervalOps unused, validations steps.rs:116 `note` unused, loco-orm tests/b7e_features.rs:17 unused attribute.
-125. Rails wins (D1943, XE finding): SQLite CREATE TABLE column text in Rails' shape (`"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL`, no explicit `NULL`); re-bless the SQLite DDL snapshots in one commit and drop migrations' SQLite-only normalisation in corpus_diff.py.
-126. [CLAIMED XD, D2304] Loco red test (XE report): w2a_persistence::locking fails on the base (updated_at missing from the lock_version UPDATE when the clock has not moved), passes at ecd4bd391. Bisect and fix (Rails: optimistic-lock update still writes updated_at per its rules).
-127. [CLAIMED XB, D2102] Loco red test (XB report): rr_features sqlite_then_postgres fails at line 445 (`nickname("").validate()` on a changeset, transient attribute length rule). Bisect and fix.
-128. Corpus app "inheritance2": abstract_class, custom inheritance_column, sti_name / find_sti_class overrides, becomes / becomes!, type_condition on joins, store_full_sti_class.
-129. Corpus app "dbdefaults": columns with DB-side defaults (functions, sequences), create returning them (Rails 7.1 RETURNING), attribute :x, default: (static and proc), reload after save, default on a nil assignment.
-130. Corpus app "batchesx": find_each / find_in_batches / in_batches with order: :desc, start/finish, batch_size, cursor: (composite), each_record, update_all/delete_all per batch, load: true.
-131. [CLAIMED XA, D2001] Corpus app "normalizesx": normalizes with apply_to_nil, normalize_value_for, where/find_by/exists? normalising the argument, normalizes on an encrypted attribute.
-132. [CLAIMED XC, D2201] Corpus app "delegatedtype": delegated_type with types:, the generated predicates/scopes/accessors, building through it, dependent, touch.
-133. [CLAIMED XF, D2502] Corpus app "readonlyx": readonly!, readonly scope, readonly? after joins/select, ReadOnlyRecord on save/destroy/touch, attr_readonly with update_column(s).
-134. URGENT Loco regression (XI sweep): `save` on update stops stamping updated_at somewhere in 4450310a2..af2be74af (billing, cms, commerce, saas, social, telemetry, tokens, stockroom diffs). Bisect with `corpus_diff.py billing`, fix forward, rerun the whole corpus on SQLite. [CLAIMED XG, D2607]
-135. Loco regression (XD, XI reports): so_features overflows the 2 MB test-thread stack (sqlite and postgres) on the base; passes with RUST_MIN_STACK=16M. Shrink the futures as D2101 did; do not raise the stack.
-136. Loco red test (XC report): va_features::sqlite fails on the base. Bisect and fix.
-137. Loco diffs (XI sweep): lms quiz_attempts JSON key order and rentals.02 `like` returning [1,2,5,10] vs AR [2,10] on SQLite. Check after queue 79/D1943 land; fix whichever remains.
+125. [ASSIGNED XE] Rails wins (D1943, XE finding): SQLite CREATE TABLE column text in Rails' shape (`"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL`, no explicit `NULL`); re-bless the SQLite DDL snapshots in one commit and drop migrations' SQLite-only normalisation in corpus_diff.py.
+126. [DONE XD, D2303 (test premise stale; Rails omits an unchanged updated_at)] Loco red test (XE report): w2a_persistence::locking fails on the base (updated_at missing from the lock_version UPDATE when the clock has not moved), passes at ecd4bd391. Bisect and fix (Rails: optimistic-lock update still writes updated_at per its rules).
+127. [DONE XB, D2102] Loco red test (XB report): rr_features sqlite_then_postgres fails at line 445 (`nickname("").validate()` on a changeset, transient attribute length rule). Bisect and fix.
+128. [DONE XA D2002 (kept) / XD D2306 (dropped)] Corpus app "inheritance2": abstract_class, custom inheritance_column, sti_name / find_sti_class overrides, becomes / becomes!, type_condition on joins, store_full_sti_class.
+129. [DONE XB, D2103] Corpus app "dbdefaults": columns with DB-side defaults (functions, sequences), create returning them (Rails 7.1 RETURNING), attribute :x, default: (static and proc), reload after save, default on a nil assignment.
+130. [CLAIMED XA, D2002] Corpus app "batchesx": find_each / find_in_batches / in_batches with order: :desc, start/finish, batch_size, cursor: (composite), each_record, update_all/delete_all per batch, load: true.
+131. [DONE XA, D2001] Corpus app "normalizesx": normalizes with apply_to_nil, normalize_value_for, where/find_by/exists? normalising the argument, normalizes on an encrypted attribute.
+132. [DONE XC, D2202] Corpus app "delegatedtype": delegated_type with types:, the generated predicates/scopes/accessors, building through it, dependent, touch.
+133. [CLOSED: readonlyx app already exists (XH D1898)] Corpus app "readonlyx": readonly!, readonly scope, readonly? after joins/select, ReadOnlyRecord on save/destroy/touch, attr_readonly with update_column(s).
+134. [DONE XG, D2607: not a save regression; update_all is bare per queue 80, corpus Loco sides now write updated_at where the Ruby twin does] URGENT Loco regression (XI sweep): `save` on update stops stamping updated_at somewhere in 4450310a2..af2be74af (billing, cms, commerce, saas, social, telemetry, tokens, stockroom diffs). Bisect with `corpus_diff.py billing`, fix forward, rerun the whole corpus on SQLite. [CLAIMED XG, D2607]
+135. [DONE XD D2305 + XA D2004 (duplicate)] Loco regression (XD, XI reports): so_features overflows the 2 MB test-thread stack (sqlite and postgres) on the base; passes with RUST_MIN_STACK=16M. Shrink the futures as D2101 did; do not raise the stack.
+136. [DONE XB/XA/XC (stale test; triple duplicate)] Loco red test (XC report): va_features::sqlite fails on the base. Bisect and fix.
+137. [CLAIMED XF, D2503] Loco diffs (XI sweep): lms quiz_attempts JSON key order and rentals.02 `like` returning [1,2,5,10] vs AR [2,10] on SQLite. Check after queue 79/D1943 land; fix whichever remains.
+138. [ASSIGNED XF] Rails wins (XF shapes finding): assigning a decimal to a `decimal(p,s)` column rounds to the column scale half-up as AR does (0.0000005 -> 0.000001); declare the scale on the shapes model and make Loco's rounding half-up, not half-even.
+139. [ASSIGNED XC] Loco red tests (XC report): be_pg_schema_rows (2), render::select seeded snapshots (3 lib snapshots), kpi12_sshape::s_ddl_populated (XE has a fix on its branch). Bisect, fix or re-bless where the new SQL is the Rails one.
+140. [ASSIGNED XD] Loco regression (XF report): cr_features overflows the 2 MB test stack on SQLite (composite find_many/load futures). Same remedy as D2101; fold into 135's work.
+141. [ASSIGNED XA] Corpus app "insertallx2": insert_all!/upsert_all! errors (RecordNotUnique), returning: on SQLite and PG, unique_by a partial index, record_timestamps: false, insert_all with an empty array.
+142. [ASSIGNED XG] Corpus app "eagerx": includes vs preload vs eager_load choice with references, where/order on the included table, limit/offset with eager_load (distinct-ids subquery), eager_load with STI and polymorphic (error).
+143. [ASSIGNED XJ] Corpus app "habtmx2": custom join_table, association_foreign_key, delete/destroy/clear on habtm, `<<` duplicates, collection_singular_ids=, habtm with a scope.
+144. [ASSIGNED XD] Corpus app "pluckx": pluck several columns, pick, ids, pluck of an SQL fragment, pluck across a join, typecast of pluck results per adapter, pluck after select / distinct.
+145. [ASSIGNED XJ] Corpus app "countersx2": counter_cache: custom column, reset_counters with touch, update_counters with touch:, counter cache on a polymorphic belongs_to, counter on has_many through.
+146. [ASSIGNED XC] Corpus app "autosavex": autosave: true on has_many/has_one/belongs_to, marked_for_destruction, index_errors: true error keys, validation of autosaved children, autosave on a new parent.
+147. [ASSIGNED XC] Corpus app "nestedx2": accepts_nested_attributes_for limit:, reject_if: :all_blank and a proc, allow_destroy, update_only on has_one, nested ids of another parent (RecordNotFound).
+148. [ASSIGNED XG] Corpus app "querymethodsx2": in_order_of, excluding, invert_where, rewhere, unscope(where: :col), reorder, regroup, extending, only/except on a relation.
+149. [ASSIGNED XI] Corpus app "enumprefix": enum prefix/suffix (true and named), scopes: false, validate: true (Rails 7.1), default:, instance_methods: false, enum on a string column.
+150. [ASSIGNED XB] Corpus app "txcallbacksx2": after_commit on: [:create, :update], after_save_commit vs after_create_commit ordering, after_rollback, requires_new with callbacks, ActiveRecord::Rollback inside nested blocks, transaction return values.
+151. [ASSIGNED XI] Corpus app "dirtyx2": changes_to_save, attribute_in_database, will_save_change_to_attribute?, restore_attributes, clear_attribute_changes, in-place mutation of JSON/array/string, saved_change_to_attribute? after reload.
+152. [ASSIGNED XA] Corpus app "findersx2": find_by! errors and messages, find([ids]) ordering and missing ids error text, find_or_initialize_by with a block, create_or_find_by on a unique index, first!/last!, second..fifth/forty_two, take!.
+153. [ASSIGNED XB] Corpus app "scopingx": default_scope all_queries: true, unscoped on associations, scoping { create }, default_scope with where on create, unscope inside a scope.
+154. [ASSIGNED XB] Corpus app "securepass2": has_secure_password with a custom attribute, password_challenge, authenticate_by, validations: false, reset_token (Rails 8).
+155. [ASSIGNED XE] Corpus app "datetimex": time columns with time zones, date columns, datetime precision 0/3/6 on both adapters, PG infinite dates, time-zone-aware time vs datetime.
+156. [ASSIGNED XJ] Corpus app "uuidx2": uuid primary keys with a DB default (gen_random_uuid), uuid foreign keys, implicit_order_column, first/last with uuid keys, uuid on SQLite as text.
+157. [ASSIGNED XF] Corpus app "cachekeyx": cache_key, cache_version, cache_key_with_version, collection cache_key with limit/joins/select, cache_timestamp_format.
+158. [ASSIGNED XH] Corpus app "jsonx2": as_json only/except/methods/include nested with options, serializable_hash, include_root_in_json, attribute_names order.
+159. [ASSIGNED XJ] Corpus app "cpkx2": query_constraints, has_many with a composite foreign key, find with arrays of arrays, update/delete/reload by composite key, where(cpk => [..]).
+160. [ASSIGNED XG] Corpus follow-up (XG D2607): the remaining apps of XI's sweep whose Ruby twin writes updated_at in update_all (jobs, largedata, pgtypes, timestampsx, tokens, others): make the Loco side write it too; then rerun the whole corpus on SQLite and PG and report every non-zero app.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).

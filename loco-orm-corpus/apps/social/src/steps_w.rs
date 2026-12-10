@@ -824,6 +824,7 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         .change()
         .body(Some(body.to_string()))
         .edited_at(Some(e.now()))
+        .updated_at(e.now())
         .update_all(e)
         .await?;
     let (tags, names) = crate::r#gen::parse(body);
@@ -907,7 +908,7 @@ pub async fn s43(db: &Db) -> Value {
 /// 44 suspend_user.
 pub async fn s44(db: &Db) -> Value {
     in_tx!(db, tx => {
-        User::filter(User::id.eq(uid(4))).change().suspended_at(Some(tx.now())).update_all(&tx).await?;
+        User::filter(User::id.eq(uid(4))).change().suspended_at(Some(tx.now())).updated_at(tx.now()).update_all(&tx).await?;
         let n = TimelineEntry::filter(TimelineEntry::author_id.eq(uid(4)) & TimelineEntry::user_id.ne(uid(4)))
             .delete_all(&tx)
             .await?;
