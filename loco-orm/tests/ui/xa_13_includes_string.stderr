@@ -1,0 +1,14 @@
+error[E0277]: the trait bound `&str: Relation` is not satisfied
+ --> tests/ui/xa_13_includes_string.rs:6:27
+  |
+6 |     let _ = Post::query().with("comments");
+  |                           ^^^^ the trait `Relation` is not implemented for `&str`
+  |
+  = help: the following other types implement trait `Relation`:
+            comment::author
+            comment::post
+            post::comments
+            post::user
+            user::posts
+  = note: required for `&str` to implement `loco_orm::load::Preload<Post>`
+  = note: required for `&str` to implement `loco_orm::query::PreloadArg<Post, (), loco_orm::query::PreloadOne>`

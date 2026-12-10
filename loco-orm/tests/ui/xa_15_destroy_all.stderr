@@ -1,0 +1,10 @@
+error[E0599]: no associated function or constant named `destroy_all` found for struct `Post` in the current scope
+ --> tests/ui/xa_15_destroy_all.rs:6:19
+  |
+6 |     let _ = Post::destroy_all(db).await;
+  |                   ^^^^^^^^^^^ associated function or constant not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- associated function or constant `destroy_all` not found for this struct

@@ -2295,7 +2295,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )

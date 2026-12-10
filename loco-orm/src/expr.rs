@@ -750,6 +750,7 @@ impl<X, T, S, U, N> Present<X, T> for Expr<S, U, N> {}
 impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
+impl<X, T, A: crate::types::AttributeType> Present<X, T> for crate::types::Attr<A> {}
 
 /// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
 /// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The

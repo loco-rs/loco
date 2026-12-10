@@ -1,0 +1,19 @@
+error[E0599]: no method named `update` found for struct `Post` in the current scope
+ --> tests/ui/xa_10_update_without_change.rs:7:18
+  |
+7 |     let _ = post.update(db).await;
+  |                  ^^^^^^ method not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- method `update` not found for this struct
+  |
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following traits define an item `update`, perhaps you need to implement one of them:
+          candidate #1: `digest::Update`
+          candidate #2: `digest::digest::Digest`
+          candidate #3: `digest::digest::DynDigest`
+          candidate #4: `digest::mac::Mac`
+          candidate #5: `hkdf::hmac_impl::HmacImpl`
+          candidate #6: `universal_hash::UniversalHash`

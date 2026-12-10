@@ -1,0 +1,5 @@
+error[E0599]: no method named `pluck` found for struct `Query<M, S, L>` in the current scope
+ --> tests/ui/xa_16_pluck_string.rs:6:27
+  |
+6 |     let _ = Post::query().pluck("title");
+  |                           ^^^^^ method not found in `Query<Post>`

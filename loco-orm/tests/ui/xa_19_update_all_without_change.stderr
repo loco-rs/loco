@@ -1,0 +1,16 @@
+error[E0599]: no method named `update_all` found for struct `Query<M, S, L>` in the current scope
+ --> tests/ui/xa_19_update_all_without_change.rs:6:45
+  |
+6 |     let _ = Post::filter(Post::votes.gt(1)).update_all(db).await;
+  |                                             ^^^^^^^^^^
+  |
+help: there is a method `update_each` with a similar name, but with different arguments
+ --> src/query.rs
+  |
+  | /     pub async fn update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
+  | |     where
+  | |         M: crate::model::Record,
+  | |         E: Executor + Suits<M::Write>,
+  | |         F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+  | |         M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+  | |_______________________________________________________________________________________________^

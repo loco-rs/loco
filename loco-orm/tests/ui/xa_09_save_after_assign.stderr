@@ -1,0 +1,16 @@
+error[E0599]: no method named `save` found for struct `Post` in the current scope
+ --> tests/ui/xa_09_save_after_assign.rs:8:18
+  |
+8 |     let _ = post.save(db).await;
+  |                  ^^^^
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- method `save` not found for this struct
+  |
+help: there is a method `unsaved` with a similar name
+  |
+8 -     let _ = post.save(db).await;
+8 +     let _ = post.unsaved(db).await;
+  |
