@@ -608,9 +608,9 @@ rename_constraint [pg] ALTER TABLE "s"."t" RENAME CONSTRAINT "a" TO "b"
 change_column full [lite] ERR change_column without a rebuild is not supported on Sqlite
 change_column full [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "c" TYPE integer COLLATE "C" USING c::int ; ALTER TABLE "s"."t" ALTER COLUMN "c" DROP NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "c" SET DEFAULT 5 ; COMMENT ON COLUMN "s"."t"."c" IS 'changed'
 change_column plain [lite] ERR change_column without a rebuild is not supported on Sqlite
-change_column plain [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "c" TYPE text USING "c"::text ; ALTER TABLE "s"."t" ALTER COLUMN "c" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT
+change_column plain [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "c" TYPE text ; ALTER TABLE "s"."t" ALTER COLUMN "c" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT
 change_column precision [lite] ERR change_column without a rebuild is not supported on Sqlite
-change_column precision [pg] ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "ts" TYPE timestamp(3) with time zone USING "ts"::timestamp(3) with time zone ; ALTER TABLE "s"."t" ALTER COLUMN "ts" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT
+change_column precision [pg] ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "ts" TYPE timestamp(3) with time zone ; ALTER TABLE "s"."t" ALTER COLUMN "ts" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT
 change_null true [lite] ERR change_null without a rebuild is not supported on Sqlite
 change_null true [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP NOT NULL
 change_null false [lite] ERR change_null without a rebuild is not supported on Sqlite
