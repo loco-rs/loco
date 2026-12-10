@@ -4385,8 +4385,8 @@ An item with a NULL component reaches no order. `primary_key = (a, b)` names the
 reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, foreign_key = (note_shop, note_code),
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
-primary-key column when the target is nil). A writer on a `through` relation over a composite link is
-`Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
+primary-key column when the target is nil). A writer on a `through` relation over a composite link
+writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration (D187).
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
@@ -5523,33 +5523,56 @@ A composite key is the tuple of its columns' types, and the key's order is the o
 the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
 columns start with `id`):
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "carts", key = (shop_id, id))]
 pub struct Cart { pub id: i64, pub shop_id: i64, pub title: Option<String> }
 
+# async fn run(db: &Db) -> Result<()> {
 Cart::query().first(db).await?;      // ORDER BY shop_id ASC, id ASC LIMIT ?
 Cart::find((2, 1), db).await?;       // WHERE shop_id = ? AND id = ? LIMIT ?
+# Ok(()) }
 ```
 
 A `has_many … through` whose hops are composite writes the join row from both links. A column both links name
 (a sharded join table's `blog_id`) is set once:
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "posts", key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
 #[has_many(tags: Tag, through = post_tags, source = tag)]
 pub struct Post { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
 
+#[model(table = "post_tags", key = (blog_id, id))]
+#[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+#[belongs_to(tag: Tag, foreign_key = (blog_id, tag_id))]
+pub struct PostTag {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub post_id: Option<i64>,
+    pub tag_id: Option<i64>,
+}
+
+#[model(table = "tags", key = (blog_id, id))]
+pub struct Tag { pub blog_id: i32, #[column(default)] pub id: i64, pub name: String }
+
+# async fn run(db: &Db, post: Post, tag: Tag, rust: Tag) -> Result<()> {
 post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
 post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
-post.assoc(Post::tags).replace(&[rust], db).await?;
+post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
 post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
 post.assoc(Post::tags).clear(db).await?;
+# Ok(()) }
 ```
 
-A `through` with `dependent = nullify` over a composite link, and `set` (re-pointing the one join row of a
-singular through), are `Error::Unsupported`: they would name one column of a link that has several. Misuse a
-type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
+Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
@@ -8051,3 +8074,50 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
+
+§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+were `Error::Unsupported` for a link of several; both now use every component:
+
+- `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
+  A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
+  owner's. `delete`, `replace` and `clear` take this path.
+- `set` on a `has_one … through` updates the one join row by all the columns of the link to the target, again leaving
+  a column both links name at the owner's value (the owner's value wins, as it does on insert); with no join row it
+  inserts one. `clear` destroys it.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "memos", key = (blog_id, id))]
+#[has_many(memo_tags: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_many(tags: Tag, through = memo_tags, source = tag, dependent = nullify)]
+#[has_one(first_link: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_one(main_tag: Tag, through = first_link, source = tag)]
+pub struct Memo { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "memo_tags")]
+#[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
+pub struct MemoTag {
+    pub id: Id<MemoTag>,
+    pub blog_id: i32,
+    pub memo_id: i64,
+    pub tag_shop: Option<i32>,
+    pub tag_code: Option<i64>,
+}
+
+#[model(table = "memo_tag_names", key = (shop_id, code))]
+pub struct Tag { pub shop_id: i32, pub code: i64, pub name: String }
+
+# async fn run(db: &Db, memo: Memo, a: Tag, b: Tag) -> Result<()> {
+memo.assoc(Memo::tags).push(&a, db).await?;
+memo.assoc(Memo::tags).delete(&a, db).await?;   // UPDATE memo_tags SET tag_shop = ?, tag_code = ? (both NULL)
+memo.assoc(Memo::main_tag).set(&a, db).await?;  // INSERT: blog_id, memo_id, tag_shop, tag_code
+memo.assoc(Memo::main_tag).set(&b, db).await?;  // UPDATE of that row: tag_shop, tag_code
+memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
+# Ok(()) }
+```
+
+`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.

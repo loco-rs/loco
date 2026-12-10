@@ -5234,14 +5234,14 @@ impl<'a> Generator<'a> {
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
         } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -5254,7 +5254,7 @@ impl<'a> Generator<'a> {
                 impl #p::Joined for #model {
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
-                        column: &'static str,
+                        columns: &[&'static str],
                         how: ::core::option::Option<#p::Dependent>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -5263,8 +5263,7 @@ impl<'a> Generator<'a> {
 
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
-                        column: &'static str,
-                        value: #p::Bind,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
                         #retarget
