@@ -23,7 +23,9 @@ steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04, "V05" => v05, "
 
 /// `[attribute, type]`: the kind's code, or the message of a text error (Rails' type is the text).
 fn details(e: &ValidationErrors) -> Vec<Value> {
-    e.details().map(|(a, k, m)| json!([a, if *k == ErrorKind::Custom { m } else { k.code() }])).collect()
+    e.details()
+        .map(|(a, k, m)| json!([a, if *k == ErrorKind::Custom { m } else { k.code() }]))
+        .collect()
 }
 fn show(r: Result<(), ValidationErrors>) -> Value {
     match r {
@@ -60,7 +62,12 @@ async fn v04(db: &Db) -> Value {
     let none = show(Member::new().validate());
     let ctx = show(Member::new().context(MemberContext::Ctx).validate());
     let other = show(Member::new().context(MemberContext::Other).validate());
-    let named = show(Member::new().name(s("abc")).context(MemberContext::Ctx).validate());
+    let named = show(
+        Member::new()
+            .name(s("abc"))
+            .context(MemberContext::Ctx)
+            .validate(),
+    );
     let update = show(Member::find(Id::new(1), db).await.unwrap().valid());
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
@@ -90,9 +97,16 @@ async fn v06(db: &Db) -> Value {
     let name_ok = try_it(Strict::new().name(s("x")).validate());
     let bio_long = try_it(Strict::new().name(s("x")).bio(s("toolong")).validate());
     let bio_ok = try_it(Strict::new().name(s("x")).bio(s("ok")).validate());
-    let both = try_it(Strict::new().name(None::<String>).bio(s("toolong")).validate());
+    let both = try_it(
+        Strict::new()
+            .name(None::<String>)
+            .bio(s("toolong"))
+            .validate(),
+    );
     let write = |r: Result<Strict>| match r {
-        Err(LocoError::StrictValidation { message, .. }) => json!(["StrictValidationFailed", message]),
+        Err(LocoError::StrictValidation { message, .. }) => {
+            json!(["StrictValidationFailed", message])
+        }
         other => json!(format!("{:?}", other.map(|_| ()))),
     };
     let save = write(Strict::new().name(None::<String>).create(db).await);
@@ -102,7 +116,9 @@ async fn v06(db: &Db) -> Value {
 
 async fn v07(db: &Db) -> Value {
     let team = |name: &str, member: &str| {
-        let mut e = Graph::create(Team::new().name(name)).has_many(Team::members, Member::new().name(member)).validate();
+        let mut e = Graph::create(Team::new().name(name))
+            .has_many(Team::members, Member::new().name(member))
+            .validate();
         if let Err(ref mut errs) = e {
             let bad = Member::new().name(member).validate();
             errs.associated(Team::members, [bad]);
@@ -113,17 +129,32 @@ async fn v07(db: &Db) -> Value {
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
     let loaded = show(Team::find(Id::new(1), db).await.unwrap().valid());
-    let child = Member::new().name(s("ab")).validate().err().map(|e| e.full_messages()).unwrap_or_default();
+    let child = Member::new()
+        .name(s("ab"))
+        .validate()
+        .err()
+        .map(|e| e.full_messages())
+        .unwrap_or_default();
     json!({"bad_child": bad_child, "ok": ok, "both": both, "loaded": loaded, "child_errors": child})
 }
 
 async fn v08(_: &Db) -> Value {
-    let mut e = Member::new().name(s("ab")).role(s("x")).age(-1).validate().unwrap_err();
+    let mut e = Member::new()
+        .name(s("ab"))
+        .role(s("x"))
+        .age(-1)
+        .validate()
+        .unwrap_err();
     let before = e.full_messages();
     let deleted = e.delete(Member::role);
     let after = e.full_messages();
     // `valid?` again: the errors are recomputed, not added to.
-    let mut e = Member::new().name(s("abc")).role(s("x")).age(-1).validate().unwrap_err();
+    let mut e = Member::new()
+        .name(s("abc"))
+        .role(s("x"))
+        .age(-1)
+        .validate()
+        .unwrap_err();
     let again = show(Err(e.clone()));
     let other = Member::new().nick(s("ab")).validate().unwrap_err();
     e.merge(&other);
@@ -133,13 +164,46 @@ async fn v08(_: &Db) -> Value {
 }
 
 async fn v09(db: &Db) -> Value {
-    let first_try = Member::find(Id::new(1), db).await.unwrap().change().name(s("x")).validate();
+    let first_try = Member::find(Id::new(1), db)
+        .await
+        .unwrap()
+        .change()
+        .name(s("x"))
+        .validate();
     let first = show(first_try);
-    let saved = Member::find(Id::new(1), db).await.unwrap().change().name(s("x")).update(db).await.is_ok();
-    let second = show(Member::find(Id::new(1), db).await.unwrap().change().name(s("xyz")).validate());
+    let saved = Member::find(Id::new(1), db)
+        .await
+        .unwrap()
+        .change()
+        .name(s("x"))
+        .update(db)
+        .await
+        .is_ok();
+    let second = show(
+        Member::find(Id::new(1), db)
+            .await
+            .unwrap()
+            .change()
+            .name(s("xyz"))
+            .validate(),
+    );
     let stored = Member::find(Id::new(1), db).await.unwrap().name;
-    let update_false = Member::find(Id::new(2), db).await.unwrap().change().age(-5).update(db).await.is_ok();
-    let update_ok = Member::find(Id::new(2), db).await.unwrap().change().age(6).update(db).await.is_ok();
+    let update_false = Member::find(Id::new(2), db)
+        .await
+        .unwrap()
+        .change()
+        .age(-5)
+        .update(db)
+        .await
+        .is_ok();
+    let update_ok = Member::find(Id::new(2), db)
+        .await
+        .unwrap()
+        .change()
+        .age(6)
+        .update(db)
+        .await
+        .is_ok();
     let _ = Map::<String, Value>::new();
     json!({"first": first, "saved": saved, "second": second, "stored": stored, "update_false": update_false, "update_ok": update_ok})
 }
@@ -148,7 +212,9 @@ async fn v10(db: &Db) -> Value {
     let email = |v: Option<&str>| Unique::new().email(v.map(str::to_owned));
     let r = |q: loco_orm::Result<()>| match q {
         Ok(()) => json!({"ok": true, "details": [], "full": []}),
-        Err(LocoError::Validation(e)) => json!({"ok": false, "details": details(&e), "full": e.full_messages()}),
+        Err(LocoError::Validation(e)) => {
+            json!({"ok": false, "details": details(&e), "full": e.full_messages()})
+        }
         Err(other) => json!({"ok": false, "error": other.label()}),
     };
     json!({"dup": r(email(Some("a@x.io")).validate_with(db).await), "nil": r(email(None).validate_with(db).await),

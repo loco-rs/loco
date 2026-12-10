@@ -3718,3 +3718,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).
 - D2209 (XC): corpus `nestedattrsx2` (has_one replace, allow_destroy on has_one, `_destroy` with `reject_if`, several `index_errors`, `limit` counting attributes, nested saves in a failing transaction): 0 diffs, no defect.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
+- `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §569).

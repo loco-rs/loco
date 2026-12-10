@@ -41,7 +41,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // strict: the failure is raised, as the full message of the first strict failure.
     let errors = Member::new().validate().unwrap_err();
-    assert_eq!(errors.strict_failure().as_deref(), Some("Code can't be blank"));
+    assert_eq!(
+        errors.strict_failure().as_deref(),
+        Some("Code can't be blank")
+    );
     let Err(Error::StrictValidation { message, .. }) = Member::new().create(db).await else {
         panic!("a blank strict field raises");
     };

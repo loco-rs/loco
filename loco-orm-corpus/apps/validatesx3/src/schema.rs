@@ -1,7 +1,7 @@
 //! Validatesx3 (D2805): validators across nil and blank, a validator class, custom contexts, strict failures, `validates_associated`.
+use loco_orm::error::ErrorKind;
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
-use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
 use loco_orm::validate::Validator;
 
@@ -27,7 +27,13 @@ impl Change for CreateMembers {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260402000110, "create_members", CreateMembers)).up().await.expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260402000110, "create_members", CreateMembers),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 #[model]
