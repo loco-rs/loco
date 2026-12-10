@@ -2257,6 +2257,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1868 | XA | corpus app `tokens`: 18 steps (secure password/token, signed ids, generated tokens); fixes: token expires at its expiry instant, validate_password | decisions/D1868.md |
 | D1878 | XA | corpus app `fixtures`: 15 steps vs FixtureSet; fixes: referential integrity off during load, DEFAULTS is an anchor not a merge, ignore: scalar | decisions/D1878.md |
 | D1886 | XA | corpus app `asyncq`: 13 steps vs load_async/async_*; adds sum/min/max/average/ids/pluck/pick `*_async`; Promise maps to `Loading`; in-transaction aggregates return Rails' AsynchronousQueryInsideTransaction error | decisions/D1886.md |
+| D1892 | XA | corpus app `ordering`: 18 steps vs in_order_of/NULLS/joins/reverse_order/implicit order; fixes: `Error::IrreversibleOrder` (Rails message), `select(..).reverse_order()` reverses the key | decisions/D1892.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |

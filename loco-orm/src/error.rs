@@ -629,6 +629,12 @@ pub enum Error {
     },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
+    /// `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary
+    /// key (Rails `ActiveRecord::IrreversibleOrderError`).
+    IrreversibleOrder {
+        /// The model.
+        model: &'static str,
+    },
     /// An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an open,
     /// joinable transaction on a pool that runs statements concurrently (Rails
     /// `ActiveRecord::AsynchronousQueryInsideTransactionError`). `load_async` is not an error there:
@@ -908,6 +914,7 @@ impl Error {
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::StrictLoading { .. } => "strict_loading",
             Self::AsynchronousQueryInsideTransaction => "asynchronous_query_inside_transaction",
+            Self::IrreversibleOrder { .. } => "irreversible_order",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
@@ -1018,6 +1025,10 @@ impl fmt::Display for Error {
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
+            Self::IrreversibleOrder { model } => write!(
+                f,
+                "Relation has no order values, and {model} has no order columns to use as a default. Set at least one of `implicit_order_column`, or `primary_key` on the model when no `order `is specified on the relation."
+            ),
             Self::AsynchronousQueryInsideTransaction => {
                 f.write_str("Asynchronous queries are not allowed inside transactions")
             }

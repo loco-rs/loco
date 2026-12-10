@@ -42,7 +42,12 @@ fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
     if ast.order.is_empty() {
         fallback(ast);
         if ast.order.is_empty() {
-            ast.pending = Some("reverse_order on a query with no order and no primary key");
+            if let Some((_, terms)) = ast.reverse_fallback.clone() {
+                ast.order = terms;
+            }
+        }
+        if ast.order.is_empty() {
+            ast.irreversible = Some(ast.reverse_fallback.as_ref().map_or("the model", |(m, _)| *m));
             return;
         }
     }
@@ -88,9 +93,10 @@ impl<T> SameModel<T> for T {}
 
 impl<M: Model, S, L> Query<M, S, L> {
     /// Reverse every ordering term, NULL placement included. A query with no order
-    /// is read in descending primary-key order; with neither, rendering returns
-    /// `Error::Unsupported`.
+    /// is read in descending implicit-order, then primary-key order; with neither, rendering returns
+    /// `Error::IrreversibleOrder` (Rails `IrreversibleOrderError`).
     pub fn reverse_order(mut self) -> Self {
+        self.ast.reverse_fallback = Some((M::NAME, Vec::new()));
         reverse_terms(&mut self.ast, default_order::<M>);
         self
     }
@@ -836,10 +842,10 @@ mod tests {
     fn reverse_without_order_or_key_is_pending() {
         let mut ast = SelectAst::new("t", vec![Node::column("t", "a")]);
         reverse_terms(&mut ast, |_| {});
-        assert!(ast.pending.is_some());
+        assert!(ast.irreversible.is_some());
         assert!(matches!(
             sql_of(&ast, Dialect::Sqlite),
-            Err(Error::Unsupported { .. })
+            Err(Error::IrreversibleOrder { .. })
         ));
     }
 

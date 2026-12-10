@@ -29,7 +29,7 @@ fn nums(ids: Vec<Id<Book>>) -> Vec<i64> {
     ids.into_iter().map(Id::into_inner).collect()
 }
 
-async fn ids(q: Query<Book>, db: &Db) -> Vec<i64> {
+async fn ids<S>(q: Query<Book, S>, db: &Db) -> Vec<i64> {
     nums(q.ids(db).await.unwrap())
 }
 
@@ -131,7 +131,7 @@ async fn o13(db: &Db) -> Value {
 /// O14 `reverse_order` with nothing to fall back on is `IrreversibleOrderError`.
 async fn o14(db: &Db) -> Value {
     let err = Loose::query().reverse_order().all(db).await.err();
-    json!(err.map(|e| (e.kind(), e.to_string())))
+    json!(err.map(|e| (e.label(), e.to_string())))
 }
 
 /// O15 `first` / `last` / `take` with no order use the implicit order column, then the key.

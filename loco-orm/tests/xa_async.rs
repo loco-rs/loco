@@ -110,3 +110,21 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
     }
     let _ = std::fs::remove_file(&path);
 }
+
+#[model(table = "xa_async_loose", key = none)]
+pub struct Loose {
+    pub name: String,
+}
+
+/// Rails `reverse_order` with no order, no `implicit_order_column` and no key raises
+/// `IrreversibleOrderError` (`query_methods.rb:2047`); with a key (or an implicit order) it reverses that.
+#[tokio::test]
+async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
+    let db = common::sqlite().await;
+    raw::execute("CREATE TABLE xa_async_loose (name varchar(10) NOT NULL)").run(&db).await.unwrap();
+    let err = Loose::query().reverse_order().all(&db).await.unwrap_err();
+    assert!(matches!(err, Error::IrreversibleOrder { model: "Loose" }));
+    assert!(err.to_string().starts_with("Relation has no order values, and Loose has no order columns"));
+    // With an order it reverses, key or not.
+    assert!(Loose::query().order_by(Loose::name).reverse_order().all(&db).await.unwrap().is_empty());
+}

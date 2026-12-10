@@ -79,12 +79,12 @@ STEPS["O12"] = lambda do
     lower_desc: ids(Book.order(lower(b[:title]).desc).reverse_order)
   }
 end
-STEPS["O13"] = -> { { model: ids(Book.reverse_order), select: Book.select(:title).reverse_order.map(&:title) } }
+STEPS["O13"] = -> { { model: ids(Book.all.reverse_order), select: Book.select(:title).reverse_order.map(&:title) } }
 STEPS["O14"] = lambda do
-  Loose.reverse_order.to_a
+  Loose.all.reverse_order.to_a
   nil
 rescue ActiveRecord::IrreversibleOrderError => e
-  ["irreversible", e.message]
+  ["irreversible_order", e.message]
 end
 STEPS["O15"] = lambda do
   {
