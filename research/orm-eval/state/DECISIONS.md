@@ -2164,6 +2164,7 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D956 | SA | Maturity round: clinic schedule app (C01-C16, 0 diffs SQLite+PG); SQLite `extract` renders strftime (was invalid EXTRACT); cw_extract now runs both dialects | decisions/D956.md |
 | D957 | SA | KPI 15 fault injection on clinic: kill mid-transaction, failed commit, pool timeout; invariants hold on SQLite+PG; no defect found (`clinic faults`) | decisions/D957.md |
 | D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
+| D959 | SA | KPI 8 mutation testing of render/ (mod, dialect, compound, dml: 184 mutants; 25 survivors killed by 13 lib tests, 0 survive; partial coverage) | decisions/D959.md |
 | D918 | CM | KPI 12 context battery: tests/kpi12_ctx.rs runs the find/write battery under 14 contexts on SQLite and PG, tagged; 1-way 55→75/303, 2-way 174→458/7650 | decisions/D918.md |
 | D919 | CM | KPI 12: conc.2/8/32, tx.failed, cancel, stmt_cache.evict, tz.non_utc under the typed battery on SQLite and PG; 2-way 458→546/7650, 1-way 75→79/303 | decisions/D919.md |
 | D921 | CM | b7s_features: all_tables reads every primary key in one statement; SQLite generated-expression expectation updated | decisions/D921.md |
