@@ -360,7 +360,9 @@ async fn migration__columns__test_change_column_with_nil_default() {
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "contributor", |c| {
             // `default: nil` drops the default (no `default:` keeps it).
-            c.boolean().null().default(loco_orm::migrate::DefaultValue::none());
+            c.boolean()
+                .null()
+                .default(loco_orm::migrate::DefaultValue::none());
         });
     })
     .await;

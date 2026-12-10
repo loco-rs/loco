@@ -453,7 +453,9 @@ async fn adapters__postgresql__schema__test_where_with_qualified_schema_name() {
         return;
     }
     let m = setup().await;
-    thing1(m.db()).await.unwrap_or_else(|e| panic!("create: {e}"));
+    thing1(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
     let names: Vec<String> = Thing1::query()
         .filter(Thing1::name.eq("thing1"))
         .all(m.db())
@@ -472,7 +474,9 @@ async fn adapters__postgresql__schema__test_pluck_with_qualified_schema_name() {
         return;
     }
     let m = setup().await;
-    thing1(m.db()).await.unwrap_or_else(|e| panic!("create: {e}"));
+    thing1(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
     let names: Vec<Option<String>> = Thing1::query()
         .select(Thing1::name)
         .all(m.db())
@@ -681,7 +685,8 @@ async fn adapters__postgresql__schema__test_remove_index_when_schema_specified()
     let r = m
         .apply(|s| {
             on_path(s);
-            s.remove_index("things", "name").name("test_schema.things_Index");
+            s.remove_index("things", "name")
+                .name("test_schema.things_Index");
             off_path(s);
         })
         .await;
@@ -689,7 +694,8 @@ async fn adapters__postgresql__schema__test_remove_index_when_schema_specified()
     upper_index(&m).await;
     let r = m
         .apply(|s| {
-            s.remove_index("test_schema.things", "name").name("things_Index");
+            s.remove_index("test_schema.things", "name")
+                .name("things_Index");
         })
         .await;
     check_holds("L448", r.is_ok());
@@ -710,7 +716,9 @@ async fn adapters__postgresql__schema__test_remove_index_when_schema_specified()
         .await;
     check_err("L454", &r);
     // The partitioned table.
-    m.execute("DROP INDEX IF EXISTS test_schema.\"things_Index\"").await.ok();
+    m.execute("DROP INDEX IF EXISTS test_schema.\"things_Index\"")
+        .await
+        .ok();
     partitioned(&m).await;
     make_measurements_index(&m).await;
     let cols = ["logdate", "city_id"];
@@ -756,9 +764,15 @@ async fn adapters__postgresql__schema__test_rename_index() {
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.rename_index("test_schema.things", "a_index_things_on_name", "a_index_things_on_name_new"))
-        .await
-        .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    m.apply(|s| {
+        s.rename_index(
+            "test_schema.things",
+            "a_index_things_on_name",
+            "a_index_things_on_name_new",
+        )
+    })
+    .await
+    .unwrap_or_else(|e| panic!("rename_index: {e}"));
     let schema = m.db().schema();
     check(
         "L558",
@@ -854,7 +868,13 @@ async fn adapters__postgresql__schema__test_create_join_table() {
     .await
     .unwrap_or_else(|e| panic!("create_join_table: {e}"));
     let schema = m.db().schema();
-    check("L861", &schema.table_exists("test_schema.comments_posts").await.unwrap_or(false));
+    check(
+        "L861",
+        &schema
+            .table_exists("test_schema.comments_posts")
+            .await
+            .unwrap_or(false),
+    );
     let mut columns: Vec<String> = schema
         .columns("test_schema.comments_posts")
         .await
@@ -977,7 +997,9 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         "CREATE TABLE music.songs (id serial primary key)",
         "CREATE TABLE music.albums_songs (album_id integer, song_id integer)",
     ] {
-        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
     let db = m.db();
     let song = Song::new()
@@ -996,9 +1018,9 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         .await
         .unwrap_or_else(|e| panic!("includes: {e}"));
     // `assert_equal song, ..`: the same record, shown as Rails shows it.
-    let record = found.map(|s| {
-        serde_json::json!({ "__record": "SchemaTest::Song", "attributes": { "id": s.id } })
-    });
+    let record = found.map(
+        |s| serde_json::json!({ "__record": "SchemaTest::Song", "attributes": { "id": s.id } }),
+    );
     check("L192", &record.unwrap_or(serde_json::Value::Null));
     let ids: Vec<i32> = Song::query()
         .join(Song::albums)
