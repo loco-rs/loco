@@ -10177,13 +10177,6 @@ impl<'a> Generator<'a> {
                     pub fn keep_version(self) -> Self {
                         Self(self.0.keep_version())
                     }
-
-                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
-                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
-                    #[must_use]
-                    pub fn touch(self) -> Self {
-                        Self(self.0.touch())
-                    }
                 }
             }
         });
@@ -10237,6 +10230,15 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn no_touch(self) -> Self {
                         Self(self.0.__no_touch())
+                    }
+                }
+
+                impl #changes<#p::ManyRows> {
+                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
+                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+                    #[must_use]
+                    pub fn touch(self) -> Self {
+                        Self(self.0.touch())
                     }
                 }
             }
