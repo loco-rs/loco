@@ -576,6 +576,11 @@ impl<'a> Messages<'a> {
         self.items[self.next..].contains(&message)
     }
 
+    /// The remaining messages, by reference; the list stays usable afterwards.
+    pub fn iter(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.items[self.next..].iter().copied()
+    }
+
     /// The remaining messages, owned by the caller.
     #[must_use]
     pub fn to_vec(&self) -> Vec<&'a str> {

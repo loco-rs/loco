@@ -612,6 +612,9 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
+`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
+`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
