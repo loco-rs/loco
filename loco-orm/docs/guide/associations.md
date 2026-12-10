@@ -543,14 +543,13 @@ One table mapped to several models, chosen by the discriminator column, is built
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
 
-```rust
-One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
-`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
-declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
-`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
-condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
+One table mapped to several models, chosen by the discriminator column, is built
+(querying.md §53, `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
+`#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
+query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
+base row is.
 
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -583,6 +582,62 @@ pub enum AnyVehicle { #[base] Vehicle(Vehicle), Car(Car), Motorcycle(Motorcycle)
 
 pub async fn cars(db: &Db) -> Result<i64> {
     Car::query().count(db).await                     // WHERE kind IN ('Car')
+}
+```
+
+One table mapped to several models, chosen by the discriminator column, is built
+(querying.md §53, `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
+`#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
+query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
+base row is.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[db_enum]
+pub enum Kind { #[stored("Car")] Car, #[stored("Motorcycle")] Motorcycle }
+
+#[model(table = "vehicles", sti(column = kind))]
+pub struct Vehicle {
+    pub id: Id<Vehicle>,
+    pub kind: Option<Kind>,
+    pub color: String,
+}
+
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Car]))]
+pub struct Car {
+    pub id: Id<Car>,
+    pub kind: Kind,
+    pub color: String,
+}
+
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Motorcycle]))]
+pub struct Motorcycle {
+    pub id: Id<Motorcycle>,
+    pub kind: Kind,
+    pub color: String,
+}
+
+#[sti_enum(base = Vehicle, kind = Kind, column = kind)]
+pub enum AnyVehicle { #[base] Vehicle(Vehicle), Car(Car), Motorcycle(Motorcycle) }
+
+pub async fn cars(db: &Db) -> Result<i64> {
+    Car::query().count(db).await                     // WHERE kind IN ('Car')
+}
+```
+
+One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
+declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
+`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
+condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
+
+```rust,no_run
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[db_enum]
 pub enum Kind {
     #[stored("Painting")]
     Painting,
@@ -629,9 +684,6 @@ let same_attrs: Sculpture = first.becomes()?; // Rails `becomes`: attributes kep
 let rewritten: Sculpture = first.becomes_as()?; // Rails `becomes!`: kind set to Sculpture
 # let _ = (paintings, all, one, same_attrs, rewritten); Ok(()) }
 ```
-
-`Sculpture::find(id, db)` of a painting's id is `RecordNotFound`. A subtype declares its own associations and
-`#[lock_version]`; a family variant is matched exhaustively.
 
 ## 6. Delegated types
 
