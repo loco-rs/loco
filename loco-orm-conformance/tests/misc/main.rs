@@ -26,6 +26,7 @@ mod pg_database_tasks;
 mod pg_prevent_writes;
 mod prevent_writes;
 mod quoting;
+mod quoting_ansi;
 mod r10;
 mod resolver;
 mod small;

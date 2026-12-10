@@ -10,6 +10,7 @@ error[E0277]: the trait bound `std::string::String: loco_orm::validate::Numeric`
             i16
             i32
             i64
+            loco_orm::Decimal
 note: required by a bound in `numericality`
  --> src/validate.rs
   |
