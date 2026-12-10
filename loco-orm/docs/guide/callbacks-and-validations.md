@@ -855,9 +855,10 @@ its base once in the catalog (`inherits`).
 `around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
 `Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
 after it and the statement out, still runs its own after half and the outer ones (with no row), and ends the write as a halt
-does (`Aborted`; `NotDestroyed` for a destroy). Rails also runs `after_save` / `after_destroy` and calls a skipped
-`around_create` / `around_update` a success; here none of that happens (a create has no row to give them, and `after_destroy`
-for a row that stayed is what a halt is for).
+does not halt: nothing is written, the after halves and `after_save` / `after_destroy` still run on the stored row, an
+`around_save` makes the update `false` (`Aborted`) while an `around_update` leaves it a success, and a destroy is
+`NotDestroyed` with the row kept. A create has no record before its INSERT (the key is assigned by it), so a skipped create
+runs the after halves only and ends as a halt (`Aborted`).
 
 ```rust
 # use loco_orm::{prelude::*, Callbacks, Chain, Finish, Yield};

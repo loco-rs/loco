@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/connection_adapters/connection_swapping_nested_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_roles_can_be_swapped_granularly"

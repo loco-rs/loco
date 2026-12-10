@@ -1664,6 +1664,12 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Null: crate::types::Nullability;
     /// Column name in the database.
     const NAME: &'static str;
+    /// What reading the column through a projection (`select(col)`, a `group_by` tuple) does to the stored value: a
+    /// `#[column(decimal(p, s))]` column casts to its scale, as Rails' column type does for a plucked value.
+    #[doc(hidden)]
+    fn post(value: Self::Type) -> Self::Type {
+        value
+    }
 }
 
 impl<C: Column> crate::error::ErrorKey for C {
@@ -2076,6 +2082,13 @@ pub trait Record: Keyed {
     /// is read through its accessors as before.
     fn strict_loading(self) -> Self::Loaded<(crate::load::StrictMark, ())> {
         Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
+    }
+
+    /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114): it comes
+    /// back as the loaded form carrying [`crate::load::LooseMark`], whose `related(..)` reads like a plain
+    /// record's, even for a model that is strict by default.
+    fn strict_loading_off(self) -> Self::Loaded<(crate::load::LooseMark, ())> {
+        Self::__loaded::<(crate::load::LooseMark, ())>(self, ((), ()))
     }
 
     /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907): see [`NPlusOneRecord`].

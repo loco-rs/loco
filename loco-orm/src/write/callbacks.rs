@@ -153,25 +153,33 @@ pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sy
 #[doc(hidden)]
 pub type Finish<M> = Box<dyn FnOnce(Option<&M>) -> Result<()> + Send>;
 
-/// Keep an around's after half where `keep` puts it. A callback that does not yield keeps it too (it runs, with no
-/// row, when the write unwinds) and ends the write as a halt does.
-fn enter<M: Model>(began: Result<Yield<M>>, op: Op, keep: impl FnOnce(Finish<M>)) -> Result<()> {
+/// Keep an around's after half where `keep` puts it; `true` when the callback did not yield.
+fn enter<M: Model>(began: Result<Yield<M>>, keep: impl FnOnce(Finish<M>)) -> Result<bool> {
     match began? {
         Yield::Run(finish) => {
             keep(finish);
-            Ok(())
+            Ok(false)
         }
         Yield::Skip(finish) => {
             keep(finish);
-            Err(Error::aborted::<M>(op))
+            Ok(true)
         }
     }
 }
 
+/// How far a `Yield::Skip` reached: an `around_save` leaves out the whole write, an `around_create|update` only
+/// what is inside it (the `after_create|update` callbacks still run).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Skipped {
+    Save,
+    Write,
+}
+
 /// What an around callback's before half decides (`around_*_or_skip`): `Run` yields to the rest of the chain, and
 /// its after half runs when that is done; `Skip` does not yield, as Rails' `around_save { |_, blk| blk.call unless x }`
-/// does: the rest of the chain and the statement are left out, the after half still runs (with `None`, there being
-/// no row written), and the write ends as a halt does (`Aborted`, `NotDestroyed`).
+/// does: the rest of the chain and the statement are left out and nothing is written, but it is not a halt: the after
+/// halves and the `after_*` callbacks still run on the stored row. A create has no record yet, so it runs the after
+/// halves (with `None`) and ends as a halt.
 pub enum Yield<M> {
     /// Go on; the after half runs once the write is done.
     Run(Finish<M>),
@@ -974,15 +982,22 @@ pub(crate) struct Staged<M: Model> {
     built: Pending<M>,
     /// The stored row's values before an update (`None` for a create): what `SavedChanges` compares.
     before: Option<Vec<crate::types::Bind>>,
+    /// An around that did not yield: the rest of the chain and the statement were left out.
+    skipped: Option<Skipped>,
 }
 
 impl<M: Model> Staged<M> {
+    pub(crate) const fn skipped(&self) -> Option<Skipped> {
+        self.skipped
+    }
+
     pub(crate) const fn none() -> Self {
         Self {
             save: Vec::new(),
             write: Vec::new(),
             built: Pending { kids: Vec::new() },
             before: None,
+            skipped: None,
         }
     }
 }
@@ -1178,6 +1193,11 @@ impl<M: Model> Chain<M> {
         }
     }
 
+    /// The after halves of a skipped create (no record to hand them), innermost first.
+    pub(crate) fn unwind_skipped(&self, mut pending: Staged<M>) {
+        self.unwind(&mut pending);
+    }
+
     /// The after halves of the arounds that began, innermost first, called with no row.
     fn unwind(&self, pending: &mut Staged<M>) {
         for finish in std::mem::take(&mut pending.write)
@@ -1203,9 +1223,14 @@ impl<M: Model> Chain<M> {
             match *step {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
-                Step::Around(i) => enter::<M>(self.around_save[i](draft), op, |finish| {
-                    pending.save[i] = Some(finish);
-                })?,
+                Step::Around(i) => {
+                    if enter::<M>(self.around_save[i](draft), |finish| {
+                        pending.save[i] = Some(finish);
+                    })? {
+                        pending.skipped = Some(Skipped::Save);
+                        return Ok(());
+                    }
+                }
                 Step::After(_) | Step::Dependents => {}
             }
         }
@@ -1214,9 +1239,14 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
-                    Step::Around(i) => enter::<M>(self.around_create[i](draft), op, |finish| {
-                        pending.write.push(Some(finish));
-                    })?,
+                    Step::Around(i) => {
+                        if enter::<M>(self.around_create[i](draft), |finish| {
+                            pending.write.push(Some(finish));
+                        })? {
+                            pending.skipped = Some(Skipped::Write);
+                            return Ok(());
+                        }
+                    }
                     Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1224,9 +1254,14 @@ impl<M: Model> Chain<M> {
             for step in &self.update_order {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
-                    Step::Around(i) => enter::<M>(self.around_update[i](draft), op, |finish| {
-                        pending.write.push(Some(finish));
-                    })?,
+                    Step::Around(i) => {
+                        if enter::<M>(self.around_update[i](draft), |finish| {
+                            pending.write.push(Some(finish));
+                        })? {
+                            pending.skipped = Some(Skipped::Write);
+                            return Ok(());
+                        }
+                    }
                     Step::Kids(_) | Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1250,6 +1285,7 @@ impl<M: Model> Chain<M> {
             write,
             mut built,
             before,
+            ..
         } = pending;
         let saved = SavedChanges::new(before.as_deref(), row.__binds());
         let fresh = op == Op::Create;
@@ -1275,6 +1311,46 @@ impl<M: Model> Chain<M> {
         // A relation without a marker: new children are saved after the row (Rails' default).
         built.save(None, row, fresh, db).await?;
         // The `around_save` after halves and the `after_save` callbacks, back to front of the save list.
+        let mut save = save;
+        for step in self.save_order.iter().rev() {
+            match *step {
+                Step::Around(i) => {
+                    if let Some(finish) = save.get_mut(i).and_then(Option::take) {
+                        finish(Some(row))?;
+                    }
+                }
+                Step::After(i) => self.after_save[i](row, &saved)?,
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// The after half of a write an around did not yield to (`Yield::Skip`): Rails still runs the after halves, the
+    /// `after_create|update` callbacks (when only the inner write was left out) and `after_save`, on the record as it
+    /// is in memory. Nothing was written, so nothing changed, and the built children are not saved.
+    pub(crate) fn finish_skipped(&self, row: &M, op: Op, pending: Staged<M>) -> Result<()> {
+        let Staged {
+            save,
+            write,
+            before,
+            skipped,
+            ..
+        } = pending;
+        let saved = SavedChanges::new(before.as_deref(), row.__binds());
+        for finish in write.into_iter().rev().flatten() {
+            finish(Some(row))?;
+        }
+        if skipped == Some(Skipped::Write) {
+            let after = if op == Op::Create {
+                &self.after_create
+            } else {
+                &self.after_update
+            };
+            for callback in after {
+                callback(row, &saved)?;
+            }
+        }
         let mut save = save;
         for step in self.save_order.iter().rev() {
             match *step {
@@ -1362,14 +1438,22 @@ impl<M: Model> Chain<M> {
         for step in steps {
             let began = match *step {
                 Step::Before(i) => self.before_destroy[i](row, by_association),
-                Step::Around(i) => enter::<M>(self.around_destroy[i](row), Op::Delete, |finish| {
+                Step::Around(i) => enter::<M>(self.around_destroy[i](row), |finish| {
                     pending.write[i] = Some(finish);
+                })
+                .map(|skipped| {
+                    if skipped {
+                        pending.skipped = Some(Skipped::Write);
+                    }
                 }),
                 Step::Kids(_) | Step::After(_) | Step::Dependents => Ok(()),
             };
             if let Err(error) = began {
                 self.unwind_destroy(pending);
                 return Err(error);
+            }
+            if pending.skipped.is_some() {
+                break;
             }
         }
         Ok(())

@@ -3451,3 +3451,7 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 ## 555. Promises chained with `then` (XB, D2110)
 
 `query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`with`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 563. Grouped `offset` and calculations over joins and eager loads (XB, D2117)
+
+`Query::group_by(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.

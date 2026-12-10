@@ -21,6 +21,8 @@ pub const ALL: &[(&str, Step)] = &[
     ("SX04", |db| Box::pin(sx04(db))),
     ("SX05", |db| Box::pin(sx05(db))),
     ("SX06", |db| Box::pin(sx06(db))),
+    ("SX07", |db| Box::pin(sx07(db))),
+    ("SX08", |db| Box::pin(sx08(db))),
 ];
 
 pub fn install(_db: &Db) {}
@@ -177,4 +179,52 @@ async fn sx06(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"size": size, "limited": limited, "label": label, "rows": rows, "distinct_author": distinct, "distinct_label": distinct_label})
+}
+
+/// SX07: a partial select reads only what it selected; the rest is `MissingAttributeError`.
+async fn sx07(db: &Db) -> Value {
+    let row = Book::query()
+        .order_by(Book::id)
+        .select_partial((Book::title, Book::price))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let title_only = Book::query()
+        .order_by(Book::id)
+        .select_partial(Book::title)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    json!({
+        "names": row.attribute_names(),
+        "has_pages": row.has(Book::pages),
+        "has_price": row.has(Book::price),
+        "title": row.get(Book::title).unwrap(),
+        "missing": row.get(Book::pages).map(|_| ()).map_err(|e| e.to_string()),
+        "read_missing": row.read(Book::pages),
+        "id_is_nil": title_only.read(Book::id).is_none(),
+        "title_only_names": title_only.attribute_names(),
+        "price_missing": title_only.get(Book::price).map(|_| ()).map_err(|e| e.to_string()),
+    })
+}
+
+/// SX08: `reselect` replaces the select list.
+async fn sx08(db: &Db) -> Value {
+    let ids: Vec<i64> = Book::query()
+        .order_by(Book::id)
+        .select(Book::title)
+        .reselect(Book::id.raw())
+        .all(db)
+        .await
+        .unwrap();
+    let pairs: Vec<(i64, String)> = Book::query()
+        .order_by(Book::id)
+        .select(Book::title)
+        .reselect((Book::id.raw(), Book::title))
+        .all(db)
+        .await
+        .unwrap();
+    json!({"ids": ids, "pairs": pairs})
 }

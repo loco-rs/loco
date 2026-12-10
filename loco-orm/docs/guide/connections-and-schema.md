@@ -1056,7 +1056,7 @@ db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), asyn
 
 SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
 for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
-Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("You need to enable the shared-cache mode .."), and any other level
 is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
 
 ## 200. Connection and driver settings

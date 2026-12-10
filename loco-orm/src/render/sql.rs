@@ -38,6 +38,14 @@ pub(crate) trait Sink {
     fn inline_lists(&self) -> bool {
         false
     }
+    /// Write the integer operands of arithmetic as literals (a grouped statement, D2510).
+    fn arith_inline(&self) -> bool {
+        false
+    }
+    /// Set [`Sink::arith_inline`]; answers the previous value. A sink that cannot inline keeps `false`.
+    fn set_arith_inline(&mut self, _on: bool) -> bool {
+        false
+    }
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
@@ -48,6 +56,8 @@ pub(crate) struct SqlBuf<D: SqlDialect> {
     deferred: Option<Error>,
     /// `IN` lists are written as literals ([`Sink::inline_lists`]).
     inline: bool,
+    /// Integer operands of arithmetic are written as literals ([`Sink::arith_inline`]).
+    arith: bool,
     _d: PhantomData<D>,
 }
 
@@ -65,6 +75,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             binds: Vec::with_capacity(binds),
             deferred: None,
             inline: false,
+            arith: false,
             _d: PhantomData,
         }
     }
@@ -87,6 +98,7 @@ impl<D: SqlDialect> SqlBuf<D> {
     pub fn inlining() -> Self {
         Self {
             inline: true,
+            arith: false,
             ..Self::default()
         }
     }
@@ -113,6 +125,12 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 impl<D: SqlDialect> Sink for SqlBuf<D> {
     const WRITES_SQL: bool = true;
+    fn arith_inline(&self) -> bool {
+        self.arith
+    }
+    fn set_arith_inline(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.arith, on)
+    }
     fn inline_lists(&self) -> bool {
         self.inline
     }

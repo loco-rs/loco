@@ -230,8 +230,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
         Bind::Bool(v) => match (sqlite, *v) {
-            (true, true) => "TRUE".to_owned(),
-            (true, false) => "FALSE".to_owned(),
+            (true, true) => "1".to_owned(),
+            (true, false) => "0".to_owned(),
             (false, true) => "TRUE".to_owned(),
             (false, false) => "FALSE".to_owned(),
         },
@@ -312,6 +312,15 @@ fn ddl_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     Ok(match default {
         DefaultDef::Value(bind) => ddl_literal(bind, dialect)?,
+        // A bare number is a literal, not an expression: Rails dumps a decimal default as `"0.0"`.
+        DefaultDef::Sql(sql)
+            if sql.parse::<f64>().is_ok()
+                && sql
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-')) =>
+        {
+            sql.clone()
+        }
         DefaultDef::Sql(sql) => format!("({sql})"),
     })
 }
@@ -460,7 +469,8 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
             if !column.primary_key {
                 return Err(unsupported("identity on a non-key column", dialect));
             }
-            parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned());
+            // Rails' sqlite3 adapter: `"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL`.
+            parts.push("PRIMARY KEY AUTOINCREMENT NOT NULL".to_owned());
         } else if column.serial && column.primary_key {
             // Rails' default `id`: `bigserial primary key`.
             parts.push("PRIMARY KEY".to_owned());
@@ -472,7 +482,13 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         }
         return Ok(parts.join(" "));
     }
-    parts.push(if column.null { "NULL" } else { "NOT NULL" }.to_owned());
+    // Rails' sqlite3 adapter writes `type [COLLATE ..] [DEFAULT ..] [NOT NULL]`: a nullable column says nothing.
+    let sqlite = dialect == Dialect::Sqlite;
+    if !sqlite {
+        parts.push(if column.null { "NULL" } else { "NOT NULL" }.to_owned());
+    } else if let Some(collation) = &column.collation {
+        parts.push(collation_sql(collation, dialect)?);
+    }
     if let Some(default) = &column.default {
         let mut text = default_sql(default, dialect)?;
         // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
@@ -497,14 +513,19 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         };
         parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
+    if sqlite && !column.null {
+        parts.push("NOT NULL".to_owned());
+    }
     if column.primary_key {
         parts.push("PRIMARY KEY".to_owned());
     }
     if column.unique {
         parts.push("UNIQUE".to_owned());
     }
-    if let Some(collation) = &column.collation {
-        parts.push(collation_sql(collation, dialect)?);
+    if !sqlite {
+        if let Some(collation) = &column.collation {
+            parts.push(collation_sql(collation, dialect)?);
+        }
     }
     if let Some(check) = &column.check {
         parts.push(format!("CHECK ({check})"));
@@ -602,12 +623,24 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         .ref_table
         .split_once('.')
         .map_or(fk.ref_table.as_str(), |(_, table)| table);
-    // Rails' sqlite3 adapter names an inline foreign key too: `CONSTRAINT fk_rails_.. FOREIGN KEY ..` (D1854).
-    Ok(format!(
-        "CONSTRAINT {} {}",
+    // Rails' sqlite3 adapter names an inline foreign key too and breaks it over lines:
+    // `CONSTRAINT "fk_rails_.."\nFOREIGN KEY ("c")\n  REFERENCES "t" ("id")\n ON DELETE CASCADE` (D1854, D1943).
+    let mut sql = format!(
+        "CONSTRAINT {}\nFOREIGN KEY ({})\n  REFERENCES {} ({})\n ",
         quote(&fk.name),
-        fk_core(fk, &quote(table))
-    ))
+        quote_list(&fk.columns),
+        quote(table),
+        quote_list(&fk.ref_columns)
+    );
+    let mut actions = Vec::new();
+    if let Some(action) = fk.on_delete {
+        actions.push(format!("ON DELETE {}", fk_action_sql(action)));
+    }
+    if let Some(action) = fk.on_update {
+        actions.push(format!("ON UPDATE {}", fk_action_sql(action)));
+    }
+    sql.push_str(&actions.join(" "));
+    Ok(sql)
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -619,12 +652,16 @@ fn create_table(
 ) -> Result<Vec<String>> {
     let mut items: Vec<String> = Vec::new();
     for column in &def.columns {
-        items.push(format!(
-            "{} {} {}",
-            quote(&column.name),
-            column_type_sql(column, dialect)?,
-            column_spec(column, dialect)?
-        ));
+        items.push(
+            format!(
+                "{} {} {}",
+                quote(&column.name),
+                column_type_sql(column, dialect)?,
+                column_spec(column, dialect)?
+            )
+            .trim_end()
+            .to_owned(),
+        );
     }
     if !def.primary_key.is_empty() {
         items.push(format!("PRIMARY KEY ({})", quote_list(&def.primary_key)));
@@ -649,11 +686,13 @@ fn create_table(
         items.push(inline_foreign_key(fk, dialect)?);
     }
     for check in &def.checks {
-        items.push(format!(
-            "CONSTRAINT {} CHECK ({})",
-            quote(&check.name),
-            check.sql
-        ));
+        // Rails' sqlite3 adapter writes the name as given: `CONSTRAINT age_ok CHECK (age >= 0)`.
+        let name = if dialect == Dialect::Sqlite {
+            check.name.clone()
+        } else {
+            quote(&check.name)
+        };
+        items.push(format!("CONSTRAINT {name} CHECK ({})", check.sql));
     }
     if !inline.is_empty() && items.is_empty() {
         // No parenthesised body to put the clause in.
@@ -674,12 +713,17 @@ fn create_table(
     );
     if !items.is_empty() {
         let mut first = true;
-        statement.push_str(" ( ");
+        // Rails' sqlite3 adapter writes `("id" .., "x" ..)`, the other dialects keep ` ( .. )` (Q8).
+        let (open, close) = if dialect == Dialect::Sqlite {
+            (" (", ")")
+        } else {
+            (" ( ", " )")
+        };
+        statement.push_str(open);
         for item in &items {
             push_item(&mut statement, &mut first, item);
         }
-        // Q8: the statement ends with ` )`.
-        statement.push_str(" )");
+        statement.push_str(close);
     }
     let mut out = vec![statement];
     out.extend(later);
@@ -1043,12 +1087,19 @@ fn add_column(
     Ok(alter(
         table,
         &format!(
-            "ADD COLUMN {}{} {} {}",
+            "ADD {}{}{} {} {}",
+            // Rails' sqlite3 adapter writes `ADD "x" ..`.
+            if dialect == Dialect::Sqlite {
+                ""
+            } else {
+                "COLUMN "
+            },
             if if_not_exists { "IF NOT EXISTS " } else { "" },
             quote(&column.name),
             column_type_sql(column, dialect)?,
             column_spec(column, dialect)?
-        ),
+        )
+        .trim_end(),
     ))
 }
 
@@ -1695,7 +1746,7 @@ mod tests {
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
         assert!(
             sqlite.contains(
-                r#"CONSTRAINT "posts_user_fk" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE"#
+                "CONSTRAINT \"posts_user_fk\"\nFOREIGN KEY (\"user_id\")\n  REFERENCES \"users\" (\"id\")\n ON DELETE CASCADE"
             ),
             "{sqlite}"
         );
@@ -1703,7 +1754,7 @@ mod tests {
             pg.contains(r#"CONSTRAINT "posts_user_fk" FOREIGN KEY"#),
             "{pg}"
         );
-        assert!(sqlite.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
+        assert!(sqlite.contains("CONSTRAINT posts_ck CHECK (user_id > 0)"));
         assert!(pg.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
     }
 
@@ -1727,6 +1778,12 @@ mod tests {
         }
     }
 
+    /// The text per dialect: SQLite writes Rails' `("x" ..)` (D1943), PostgreSQL ` ( .. )`.
+    fn pin_each(op: &DdlOp, sqlite: &str, pg: &str) {
+        assert_eq!(show(op, Dialect::Sqlite), sqlite, "Sqlite");
+        assert_eq!(show(op, Dialect::Postgres), pg, "Postgres");
+    }
+
     /// The same text on both dialects; pins the strings.
     fn pin(op: &DdlOp, expected: &str) {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
@@ -1746,12 +1803,13 @@ mod tests {
         quoted.default = Some(DefaultDef::Value(crate::types::Bind::Text(
             "it's".to_owned(),
         )));
-        pin(
+        pin_each(
             &DdlOp::CreateTable {
                 def: table_def("sch.t", vec![weird, full, quoted]),
                 indexes: Vec::new(),
                 cond: Presence::default(),
             },
+            r#"CREATE TABLE "sch"."t" ("we""ird" text DEFAULT (lower('X')) NOT NULL, "full" text GENERATED ALWAYS AS (a || b) STORED, "n" text DEFAULT 'it''s' NOT NULL)"#,
             r#"CREATE TABLE "sch"."t" ( "we""ird" text NOT NULL DEFAULT (lower('X')), "full" text NULL GENERATED ALWAYS AS (a || b) STORED, "n" text NOT NULL DEFAULT 'it''s' )"#,
         );
     }
@@ -1761,12 +1819,13 @@ mod tests {
     #[test]
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
-        pin(
+        pin_each(
             &DdlOp::CreateTable {
                 def: table_def("a.b.c", vec![col("x")]),
                 indexes: Vec::new(),
                 cond: Presence::default(),
             },
+            r#"CREATE TABLE "a"."b.c" ("x" text NOT NULL)"#,
             r#"CREATE TABLE "a"."b.c" ( "x" text NOT NULL )"#,
         );
         pin(
@@ -1787,12 +1846,13 @@ mod tests {
         assert!(
             show(&rename, Dialect::Postgres).starts_with(r#"ALTER TABLE "a"."b.c" RENAME TO "u""#)
         );
-        pin(
+        pin_each(
             &DdlOp::AddColumn {
                 table: t(),
                 column: col("x"),
                 cond: Presence::default(),
             },
+            r#"ALTER TABLE "a"."b.c" ADD "x" text NOT NULL"#,
             r#"ALTER TABLE "a"."b.c" ADD COLUMN "x" text NOT NULL"#,
         );
         pin(
@@ -1821,8 +1881,9 @@ mod tests {
             indexes: Vec::new(),
             copy: vec!["x".to_owned()],
         };
-        pin(
+        pin_each(
             &op,
+            r#"CREATE TABLE "s"."t__new" ("x" text NOT NULL) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
             r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }
@@ -1840,8 +1901,9 @@ mod tests {
             indexes: Vec::new(),
             cond: Presence::default(),
         };
-        assert!(show(&op, Dialect::Sqlite)
-            .contains(r#"FOREIGN KEY ("user_id") REFERENCES "r" ("id") ON DELETE CASCADE"#));
+        assert!(show(&op, Dialect::Sqlite).contains(
+            "FOREIGN KEY (\"user_id\")\n  REFERENCES \"r\" (\"id\")\n ON DELETE CASCADE"
+        ));
         assert!(show(&op, Dialect::Postgres).contains(
             r#"CONSTRAINT "fk1" FOREIGN KEY ("user_id") REFERENCES "s"."r" ("id") ON DELETE CASCADE"#
         ));

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/database_configurations/hash_config_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "database_configurations__hash_config__test_pool_config_works_without_deprecation"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_allows_pool_and_max_connections_when_same_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_raises_when_pool_and_min_connections_are_set"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_max_age_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_age_overrides_with_value"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_max_age_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_max_age_uses_default"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_when_no_max_age_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_keepalive_default_when_nil"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_keepalive_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_keepalive_overrides_with_value"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_keepalive_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_keepalive_uses_default"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_when_no_keepalive_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_keepalive_false_disables_it"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_keepalive_false_disables_it"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_keepalive_zero_disables_it"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_keepalive_zero_disables_it"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_connections_unlimited_when_nil"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_max_connections_unlimited_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_connections_unlimited_when_negative_one"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_max_connections_unlimited_when_negative_one"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_connections_zero_means_zero"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_max_connections_zero_means_zero"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_connections_overrides_with_value"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_max_connections_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_max_connections_uses_default"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_when_no_max_connections_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_threads_fallback_when_unlimited_connections"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_max_threads_fallback_when_unlimited_connections"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_threads_fallback_when_negative_connections"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_max_threads_fallback_when_negative_connections"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_min_connections_default_when_nil"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_min_connections_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_min_connections_overrides_with_value"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_min_connections_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_min_connections_uses_default"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_when_no_min_connections_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_min_threads_with_value"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_min_threads_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_min_threads_default"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_min_threads_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_threads_with_value"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_max_threads_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_threads_default_uses_max_connections_default"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_max_threads_default_uses_max_connections_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_threads_uses_max_connections_when_set"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_max_threads_uses_max_connections_when_set"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_max_queue_is_max_threads_multiplied_by_4"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_max_queue_is_max_threads_multiplied_by_4"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_checkout_timeout_default_when_nil"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_checkout_timeout_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_checkout_timeout_overrides_with_value"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_checkout_timeout_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_checkout_timeout_uses_default"
@@ -290,7 +290,7 @@ area = "adapters"
 ruby = "test_when_no_checkout_timeout_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_reaping_frequency_default_when_nil"
@@ -299,7 +299,7 @@ area = "adapters"
 ruby = "test_reaping_frequency_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_reaping_frequency_overrides_with_value"
@@ -308,7 +308,7 @@ area = "adapters"
 ruby = "test_reaping_frequency_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_reaping_frequency_uses_default"
@@ -317,7 +317,7 @@ area = "adapters"
 ruby = "test_when_no_reaping_frequency_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_reaping_frequency_is_reduced_for_low_keepalive"
@@ -326,7 +326,7 @@ area = "adapters"
 ruby = "test_reaping_frequency_is_reduced_for_low_keepalive"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_idle_timeout_default_when_nil"
@@ -335,7 +335,7 @@ area = "adapters"
 ruby = "test_idle_timeout_default_when_nil"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_idle_timeout_overrides_with_value"
@@ -344,7 +344,7 @@ area = "adapters"
 ruby = "test_idle_timeout_overrides_with_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_when_no_idle_timeout_uses_default"
@@ -353,7 +353,7 @@ area = "adapters"
 ruby = "test_when_no_idle_timeout_uses_default"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_idle_timeout_nil_when_less_than_or_equal_to_zero"
@@ -362,7 +362,7 @@ area = "adapters"
 ruby = "test_idle_timeout_nil_when_less_than_or_equal_to_zero"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_default_schema_dump_value"
