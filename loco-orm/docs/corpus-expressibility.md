@@ -429,7 +429,7 @@ Classes:
 | M05 | `thread_view` | A | `root.related(replies).with_deleted().order_by(seq)` |
 | M06 | `deep_preload_tiny` | A | `.with(conversations.with(messages.filter(..).with(sender).with(replies.with(reactions.with(user.with(devices)))).with(reactions..)))`: one query per level |
 | M07 | `mentions_inbox` | A | `Message::all().filter(mentions.any(user_id.eq(u)) & conversation.exists(workspace_id.eq(w)))` |
-| M08 | `search_case_sensitive` | A | `body.contains("Café")`; LIKE is case-sensitive on both dialects (SQLite `case_sensitive_like`, 7.1) |
+| M08 | `search_case_sensitive` | A | `body.contains("Café")`; `contains` is case-sensitive on both dialects (`instr`/`strpos`) |
 | M09 | `search_literal_wildcards` | A | `body.contains(..)` with `%`, `_`, `\` escaped |
 | M10 | `attachments_of_message` | A | `message.related(attachments).order_by(filename)`; `i64` size, `Json`, `Option<Vec<u8>>` |
 | M11 | `in_list_lookup` | A | `id.in_list(uuids)`; empty list short-circuits without a query |

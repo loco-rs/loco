@@ -371,7 +371,9 @@ let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
 The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 `ends_with` and `contains` do it always.
 
-`like` and `not_like` are case-sensitive on both dialects. `ilike` and `not_ilike`
+`like` and `not_like` are the database's own `LIKE`, as in Rails: case-sensitive on
+PostgreSQL, ASCII case-insensitive on SQLite. (`contains`, `starts_with` and `ends_with`
+are case-sensitive on both.) `ilike` and `not_ilike`
 ignore case: `ILIKE` on PostgreSQL, `lower(x) LIKE lower(pattern)` on SQLite, which
 folds ASCII letters only (`É` and `é` stay different there). To match a wildcard
 character literally inside a pattern you write yourself, name an escape character

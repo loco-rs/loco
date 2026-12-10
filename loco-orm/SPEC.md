@@ -2188,9 +2188,10 @@ advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
-`busy_timeout = <lock_timeout>`, `case_sensitive_like = ON` (so `like`, `contains`,
-`starts_with`, `ends_with` are case-sensitive on both dialects; `ilike` renders
-`lower(a) LIKE lower(b)` on SQLite). Timestamps Loco writes come from `Clock`, never from
+`busy_timeout = <lock_timeout>`. `like` is the database's own LIKE, as in Rails
+(case-sensitive on PostgreSQL, ASCII case-insensitive on SQLite; no
+`case_sensitive_like` pragma, D1908). `contains`, `starts_with`, `ends_with` render
+`instr`/`strpos` and are case-sensitive on both; `ilike` renders `lower(a) LIKE lower(b)` on SQLite. Timestamps Loco writes come from `Clock`, never from
 `now()` in SQL, so a test can fix time and a statement is replayable.
 
 ### 7.2 Transactions
@@ -3368,7 +3369,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `update_all` / `delete_all` with `limit`, `offset` or joins (D75.9) | `key IN (SELECT key … LIMIT n)` | same | — |
 | `case`, `concat`, window functions, aggregate `FILTER`, `as_` (D75.3–D75.5) | yes | yes | — |
 | bitwise `&`, `\|`, `~`, `<<`, `>>`; XOR (D75.6) | `#` | `(a \| b) - (a & b)` | emulated, same number |
-| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; bare `LIKE` is ASCII-ci on SQLite too, as in Rails) | emulated; difference documented |
 | `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
 | `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
