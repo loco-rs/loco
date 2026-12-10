@@ -101,7 +101,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | SX | bf4c1ee8b | |
 | SA | 52c54e497 | |
-| AG | 3f00a8221 (D1373 adapter_test batch 1) |
+| AG | 3f00a8221 | D1373 adapter_test batch 1 (supersedes 20f649141) |
 | AR | d6fedcfac (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10, 6bb5422a3; D2019-D2023) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
 | BE | 21f547310 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823) | D1985-D1990, D2030-D2031, D2060 fixtures audit + gaps |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
