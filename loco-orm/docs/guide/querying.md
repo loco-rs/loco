@@ -28,8 +28,8 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
-| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
-| `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
+| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§117); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` (§9, §117) |
+| `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` (§11, §119) |
 | `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
@@ -110,17 +110,21 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-> Not yet implemented — planned (deferred: batches-stream).
+Not built: `stream(db)`, one statement read row by row. The driver returns a statement's
+rows whole, and a cursor-backed stream is a driver feature. The block below is the planned
+shape and is not compiled; `find_each` bounds memory today:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# use futures_util::TryStreamExt;
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = std::pin::pin!(Book::query().order_by(Book::id).stream(db));
-while let Some(book) = rows.try_next().await? {
+let mut rows = Book::query().order_by(Book::id).stream(db).await?;
+while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
 # Ok(()) }
 ```
+
+See §330 for what the cursor holds while it is open.
 
 ## 3. Conditions
 
@@ -168,8 +172,7 @@ let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: nullable-eq).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
 // A value that may be absent: `is` renders `= ?` or `IS NULL`.
@@ -392,7 +395,7 @@ let q = Author::query().order_by(Author::id).reverse_order();
 A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
 the rows whose column is one of the values, in that order (§98).
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
@@ -423,6 +426,10 @@ objects whose other attributes raise `MissingAttributeError` when read; Loco ret
 
 A named projection struct, `#[projection(Book)]` with `select_as`, is §354.
 > Not yet implemented — planned (deferred: projection-structs).
+Not built: a named projection struct (`#[projection(Book)]` with `select_as`). The shape
+below is planned and not compiled; today select a tuple (`select((Book::id, Book::title))`)
+or a `Partial`:
+
 ```rust,ignore
 use loco_orm::prelude::*;
 use loco_orm::guide::bookstore::*;
@@ -636,13 +643,14 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 ## 9. Overriding conditions
 
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
-and `regroup` to take a relation apart after it was built. Loco has `reorder`,
-`reverse_order` and `select` (which replaces the selection).
+and `regroup` to take a relation apart after it was built. Loco has all of them.
 
-`unscope`, `only`, `rewhere` and `regroup`: Not yet implemented — planned (deferred:
-unscope). Today's workaround: a query is a value built by functions, so build the
-query without the part instead of removing it afterwards — pass a flag or an
-`Option` to the function that builds it.
+All of them exist: `unscope(Clause::Where)` and `unscope(Book::out_of_print)` (§117),
+`only([Clause::Where, Clause::Order])` keeps the named clauses and drops the rest,
+`rewhere(cond)` replaces the conditions on the columns of `cond` (§117) and
+`regroup(keys)` replaces the grouping. A query is also a value built by functions, so
+the other way is to build it without the part, passing a flag or an `Option` to the
+function that builds it.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -651,6 +659,17 @@ fn catalogue(include_out_of_print: bool) -> Query<Book> {
         .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
         .order_by(Book::title)
 }
+```
+
+```rust
+# use loco_orm::{prelude::*, Clause, guide::bookstore::*};
+# fn run() {
+let q = Book::filter(Book::out_of_print.eq(true)).order_by(Book::title);
+let all = q.clone().unscope(Clause::Where);                       // no conditions
+let ordered = q.clone().only([Clause::Order]);                    // keeps the order
+let swapped = q.rewhere(Book::out_of_print.eq(false));            // replaces that condition
+# let _ = (all, ordered, swapped);
+# }
 ```
 
 ## 10. Null relation
@@ -668,14 +687,21 @@ fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
 
 ## 11. Read-only records
 
-Not yet implemented — planned (deferred: readonly-records): a typed read-only
-record that has no `change()` or `delete()`.
-
-Today's workaround covers the same ground from the other side. A Loco model is plain
-data; changing a field of your copy changes nothing
+`Query::readonly()` (Rails `readonly`) returns `Readonly<M>` rows: they can be read and
+have no `change()`, `delete()` or association writer, so writing one is a compile error
+(§119). A Loco model is also plain data; changing a field of your copy changes nothing
 in the database, and a write is always an explicit `change()…update(db)`. To make
-writes impossible, hand the code a replica: `db.replica()` is an executor on which
-`create`, `update` and `delete` do not compile.
+writes impossible for a whole piece of code, hand it a replica: `db.replica()` is an
+executor on which `create`, `update` and `delete` do not compile.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let rows = Book::query().order_by(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
+let title = rows.first().map(|b| b.attribute(Book::title));
+# let _ = title;
+# Ok(()) }
+```
 
 ## 12. Locking records for update
 
@@ -732,7 +758,7 @@ database), so the same code runs on both; to take the write lock up front, start
 transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
@@ -832,6 +858,11 @@ let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
 owner with one dead-end path (a track with no talks) is missing even if its other paths lead to a row. It is written as
 nested `EXISTS`, so the owner appears once (Rails repeats it unless you add `distinct`). For "no related row at all"
 over a chain write `!Conference::talks.exists()`. (Corpus app `conference`, step C07; `tests/missing_through.rs`.)
+`missing()` and `exists()` are `NOT EXISTS` / `EXISTS`. Rails' `where.missing` is a `LEFT JOIN .. IS NULL`, which
+agrees with it on a direct relation but not on a nested `has_many … through`: the join multiplies rows, so
+`Conference.where.missing(:talks)` also reports a conference that has one talk-less track next to tracks with talks.
+For that answer write the join: `Conference::query().left_join(Conference::talks).filter(Talk::id.is_null()).distinct()`.
+(Corpus app `conference`, step C07.)
 
 ## 14. Eager loading
 
@@ -876,8 +907,12 @@ for book in &books {
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: eager-load-options).
-```rust,ignore
+Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
+count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
+statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
+counter cache (`counter_cache`).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query()
@@ -885,13 +920,11 @@ let books = Book::query()
     .with(Book::reviews
         .filter(Review::state.eq(ReviewState::Published))
         .order_by(Review::created_at.desc())
-        .limit_per_parent(3)
         .with(Review::customer))
-    .with_count(Book::line_items)
     .all(db).await?;
 
 for book in &books {
-    println!("{} sold {} times", book.title, book.line_items_count());
+    println!("{}", book.title);
     for review in book.reviews() {
         println!("  {} by {}", review.rating, review.customer().email);
     }
@@ -922,13 +955,14 @@ Rows you already hold can be loaded after the fact:
 ```rust,ignore
 `Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
 query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
+`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
+query names onto rows already in hand (a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
-let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
-let loaded = Book::preload(books, Book::author, db).await?;       // Vec of loaded books
-# let _ = (reviews, loaded);
+let loaded = Book::query().with(Book::author).preload(books, db).await?;   // loaded books
+# let _ = loaded;
 # Ok(()) }
 ```
 
@@ -938,7 +972,7 @@ row, the strict mark (§353) turns that call into an `Error::StrictLoading`. The
 (below) in a function's signature makes the caller load.
 against cannot be written: a relation that was not named in `with` has no accessor.
 `strict_loading` itself — refusing an explicit `related(..)` query on rows marked
-strict — is not yet implemented — planned (deferred: strict-loading). Today's
+strict — is not built: it needs a ruling on where the strict mark lives (row or query). Today's
 workaround: take the loaded type (below) in the function's signature, so the caller
 has to load.
 
@@ -1009,8 +1043,10 @@ impl Article {
 > Not yet implemented — planned (deferred: query-scope).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
+# fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::filter(Book::in_print()).scope(Book::recent).all(db).await?;
+let books = Book::filter(in_print()).scope(recent).all(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -1180,6 +1216,11 @@ A typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`, is §3
 below reads the same query into a struct and is not compiled (it shows a raw fragment as well):
 
 > Not yet implemented — planned (deferred: raw-typed).
+Not built: a typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`
+(the driver reads columns by position and a derive needs its own decode path; the guide's
+`raw::query(..).all(db)` answers `ResultRow`s). The block below is the planned shape and is not
+compiled:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 #[derive(Row)]
@@ -1329,8 +1370,7 @@ filter on it from a CTE or derived table.
 
 ## 23. Running EXPLAIN
 
-> Not yet implemented — planned (deferred: explain).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
@@ -1453,8 +1493,8 @@ AS (…)`.
 
 A CTE model of the wrong shape (`cte` given a select of other types) is a compile
 error. The `#[cte]` attribute of the specification, which would also forbid writes
-to such a model, is not yet implemented — planned (deferred: raw-typed); today do
-not call `create` or `delete_all` on a CTE model.
+to such a model, is not built (a CTE model that refuses writes needs a marker trait the derive would
+emit); today do not call `create` or `delete_all` on a CTE model.
 
 ## 25. CASE and concatenation
 
@@ -3384,7 +3424,7 @@ Topic::counter_cache_columns().contains(&"replies_count");
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
-are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+are `add(col, n)` with the sign of `n`. Counter caches over a composite-key relation are not covered: use a single-column key for a counter.
 
 ## 72. `annotate` and `create_many`
 
@@ -3488,7 +3528,7 @@ the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::N
 owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
 touches the parents of its `belongs_to(.., touch)` relations.
 
-```rust,ignore
+```rust
 #[has_one(membership: Membership, foreign_key = club_id, touch)]
 ```
 
@@ -3702,7 +3742,7 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 ```
 
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
-composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+composite key is declared with `#[model(key = (a, b))]` (§89). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
 ## 84. `relations_test` remainder (R5, D181)
@@ -3783,7 +3823,7 @@ relations named with `with(..)` are loaded for rows already in hand. The query's
 are not run (only its loads are), one statement per relation reads the targets, and the rows come
 back wrapped with them, in the order given. A filter on the include is the preload's scope.
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
 let loaded = Author::query()
@@ -3863,9 +3903,9 @@ renamed.reload(db).await?;
 renamed.delete(db).await?;
 ```
 
-`first`, `last` and `find_each` order by every key column. A relation over a composite key
-(`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
-declaration are not built: they are compile errors, not silent single-column queries.
+`first`, `last` and `find_each` order by every key column. Relations over a composite key
+(`has_many`, `has_one`, `belongs_to`, `through`) are built (§108) and so is `query_constraints`;
+`reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
@@ -4424,8 +4464,8 @@ An item with a NULL component reaches no order. `primary_key = (a, b)` names the
 reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, foreign_key = (note_shop, note_code),
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
-primary-key column when the target is nil). A writer on a `through` relation over a composite link is
-`Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
+primary-key column when the target is nil). A writer on a `through` relation over a composite link
+writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration (D187).
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
@@ -5561,33 +5601,56 @@ A composite key is the tuple of its columns' types, and the key's order is the o
 the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
 columns start with `id`):
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "carts", key = (shop_id, id))]
 pub struct Cart { pub id: i64, pub shop_id: i64, pub title: Option<String> }
 
+# async fn run(db: &Db) -> Result<()> {
 Cart::query().first(db).await?;      // ORDER BY shop_id ASC, id ASC LIMIT ?
 Cart::find((2, 1), db).await?;       // WHERE shop_id = ? AND id = ? LIMIT ?
+# Ok(()) }
 ```
 
 A `has_many … through` whose hops are composite writes the join row from both links. A column both links name
 (a sharded join table's `blog_id`) is set once:
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "posts", key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
 #[has_many(tags: Tag, through = post_tags, source = tag)]
 pub struct Post { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
 
+#[model(table = "post_tags", key = (blog_id, id))]
+#[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+#[belongs_to(tag: Tag, foreign_key = (blog_id, tag_id))]
+pub struct PostTag {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub post_id: Option<i64>,
+    pub tag_id: Option<i64>,
+}
+
+#[model(table = "tags", key = (blog_id, id))]
+pub struct Tag { pub blog_id: i32, #[column(default)] pub id: i64, pub name: String }
+
+# async fn run(db: &Db, post: Post, tag: Tag, rust: Tag) -> Result<()> {
 post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
 post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
-post.assoc(Post::tags).replace(&[rust], db).await?;
+post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
 post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
 post.assoc(Post::tags).clear(db).await?;
+# Ok(()) }
 ```
 
-A `through` with `dependent = nullify` over a composite link, and `set` (re-pointing the one join row of a
-singular through), are `Error::Unsupported`: they would name one column of a link that has several. Misuse a
-type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
+Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
@@ -7014,7 +7077,7 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 197. Preloading a scope that reads the owner (AH, D448)
 
-```rust,ignore
+```rust
 #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
@@ -7452,6 +7515,171 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
+## PostgreSQL value types (RF, D960)
+## 188. Days between two dates, `days_between` (SR, D786)
+## 189. Trees, `descendants_of` and `ancestors_of` (SR, D787)
+## 190. Blank-padded `char` columns, `char = N` (SR, D788)
+## 191. A deadlock victim retried, `TxOptions::retry` (SR, D789)
+## 192. Generated columns, `#[column(generated)]` (SR, D790)
+## 193. Collation inside a query, `sql::collate` (SR, D791)
+## 179. PostgreSQL value types (RF, D960)
+## 188. Structure dump, load and purge (ST, D1003)
+## 195. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)
+
+A file database whose parent directories are missing is still opened: they are created first
+(`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
+
+```rust,ignore
+let opts = ConnectOptions::new("sqlite://tmp/data/app.sqlite3");
+assert!(!opts.database_exists()?);          // true for sqlite::memory:, Unsupported on PostgreSQL
+let db = Db::connect_with(opts.shared_cache(true)).await?;
+assert!(db.shared_cache());
+```
+
+Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous(..)`; a file database starts
+from Rails 8's defaults and each option overrides one. A name or value that is not a plain word is an
+`Error::Configuration`. `shared_cache` and `database_exists` are `Error::Unsupported` on PostgreSQL.
+
+## 196. Filtered binds in the SQL log (ST, D1010)
+
+The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each bind under the column it
+feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
+process-wide default filter hides is shown as `[FILTERED]`:
+
+```rust,ignore
+let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
+// select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
+```
+
+Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
+
+## 197. Preloading a scope that reads the owner (AH, D448)
+
+```rust,ignore
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(&tx)
+    .await?;
+```
+
+## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true).max_connections(2)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
+    // sees rows another connection has written but not committed
+    Ok(())
+}).await?;
+```
+
+SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
+for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
+
+## 199. Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust,ignore
+use loco_orm::pg::{PgRange, RangeOps};
+
+// Rows whose range is empty, or starts at 5, or never ends.
+Span::query().filter(Span::r.is_empty());
+Span::query().filter(Span::r.lower_bound().eq(5));
+Span::query().filter(Span::r.upper_bound().is_null());
+
+// Set operators return a range expression you can compare or merge further.
+Span::query().filter(Span::r.union(PgRange::from(5..9)).eq(PgRange::from(1..9)));
+Span::query().filter(Span::r.intersection(PgRange::from(3..7)).eq(PgRange::from(3..5)));
+Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
+```
+
+`lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+(compare `lower(col)` instead), the same answer the column form gives.
+Test: `tests/sr_generated.rs` (`guide_collate`).
+
+## 200. Connection and driver settings
+
+`ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
+are the ones worth knowing.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("sqlite://db/app.sqlite3")
+        .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
+        .pragma("cache_size", "10000")        // any other pragma, run last on every connection
+        .test_before_acquire(true)            // see below
+        .statement_cache_capacity(200),
+).await?;
+// ... on shutdown:
+db.close().await;                             // waits for borrowed connections, then closes the pool
+```
+
+- **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
+  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
+  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
+  connection that died while the app was quiet is replaced before use. What remains: a
+  connection that dies within that second of idleness, or mid-use, fails its statement with
+  `Error::ConnectionLost` (`BeforeSend`, safe to retry, for a read or a server shutdown;
+  `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
+  `test_before_acquire(true)` to ping on every acquire.
+- **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
+  (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
+  process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
+  and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
+  keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
+  memory between processes on one host); and the `-wal` and `-shm` files are part of the
+  database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
+  first. Single-row writes are about 3 to 5 times faster than with
+  `synchronous = FULL`.
+- **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
+  once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
+  shape, so raise it if the app has more distinct statements than that.
+- **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
+  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
+  change it.
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
+  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+  It is used only when every value's type matches its column's (an `f64` into a `numeric` or
+  `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),
+  and it runs to its end even if the calling future is dropped, so the connection is never
+  left half way through a `COPY`.
+- **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
+  on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
+
 ## 201. PostgreSQL value types (RF, D960)
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
@@ -7510,6 +7738,8 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
+## 182. Database tasks, create and drop (ST, D1005)
+## 191. Truncate a timestamp (SA, D944)
 ## 204. Truncate a timestamp (SA, D944)
 
 ```rust,ignore
@@ -7527,6 +7757,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
+NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
 NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract (SA, D956)".)
 
 ## 205. Read a JSON key (SA, D945)
@@ -7701,6 +7932,11 @@ let rows: Vec<(Date, i64, i64)> = days
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
 
+## Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
 ```rust,ignore
@@ -7735,6 +7971,12 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust
 `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
 form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
@@ -7768,6 +8010,14 @@ or `hstore` column as its migration method with its default (`t.point("spot").de
 instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
 `Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
 
+## 186. Bit strings: text forms and the dump (SR, D794)
+
+On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitString` parses `"0101"`,
+`"0xF"` and `"xF"` (hex, four bits a digit) with `str::parse`, a character that is not a bit is a
+`ParseError`, and the schema dump keeps `t.bit(..).limit(n)` and `t.bit_varying(..).limit(n)`.
+
+## Schema-qualified enum types (RF, D962)
+
 ## 210. Infinity and BC dates (RF, D965)
 
 `float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
@@ -7779,6 +8029,11 @@ Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).u
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
 
+## Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+
+```rust
 ## 211. Money sums and defaults (RF, D966)
 
 `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
@@ -7790,6 +8045,11 @@ let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
 
 PostgreSQL only.
 
+## Serial and identity columns (RF, D967)
+
+`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+
+```rust
 ## 212. Serial and identity columns (RF, D967)
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
@@ -7835,6 +8095,16 @@ Rust. A bit string binds as `varbit`, so the column decides the type, and Postgr
 whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
 `HstoreTest`).
 
+## 183. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)
+
+`db.pool_status()` reports `size`, `idle`, `busy()` and `waiting`: the callers blocked in
+`Db::acquire` or a transaction's `BEGIN` for a free connection (Rails `pool.stat`; an autocommit
+statement queued behind a saturated pool is not counted). `db.flush_idle(keep).await` closes idle
+connections down to `keep` open ones and `db.prepopulate().await?` opens connections up to
+`min_connections`. `PoolSettings` maps `max_age`, `idle_timeout`, `checkout_timeout` and
+`min_connections`; a `keepalive` also starts a timer (`ConnectOptions::keepalive_interval`) that pings
+every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
+`pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
 ## 213. Database tasks, create and drop (ST, D1005)
 
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
@@ -7845,6 +8115,15 @@ whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, 
 The stored case is kept on read. PostgreSQL only.
 
 ## 214. Generated columns, stored and virtual (SA, D951)
+## Collections of an unsaved owner (SA, D950)
+
+Rails lets `Firm.new.clients` hold records before the firm exists. Here the draft owner is a `Graph::create(..)`: the collection lives in the graph and nothing is sent until `save`.
+
+- `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
+- `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
+- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+
+## Generated columns, stored and virtual (SA, D951)
 
 `t.integer("total").generated("qty * price")` is a stored generated column; `t.string("lower_name").virtual_as("LOWER(name)")` is a virtual one (Rails `t.virtual .., as: .., stored: false`), computed when read. Both work in `create_table` and `change_table`. SQLite has both; PostgreSQL has stored columns, and virtual ones from PostgreSQL 18.
 
@@ -7877,6 +8156,87 @@ Store::filter(Store::name.eq("a")).change()
     .update_all(&db).await?;
 ```
 
+## SQLite connection settings (RF, D970)
+## PostgreSQL foreign tables (SA, D954)
+
+A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
+
+```rust
+let schema = db.schema();
+schema.table_exists("foreign_professors").await?;          // false
+schema.data_source_exists("foreign_professors").await?;     // true
+schema.foreign_tables().await?;                             // ["foreign_professors"]
+schema.foreign_table_exists("foreign_professors").await?;   // true
+
+#[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+pub struct ForeignProfessor { pub id: i32, pub name: String }
+
+#[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
+pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+```
+
+`tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
+## SQLite shared cache and read uncommitted (RF, D970)
+
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+
+## Truncate a timestamp (SA, D944)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url)
+    .keepalive_interval(Some(Duration::from_secs(20)))).await?;
+let queued = db.pool_status().waiting;
+db.flush_idle(1).await; // keep one
+```
+
+## Read a JSON key (SA, D945)
+
+```rust,ignore
+// Event.where("properties->>'plan' = ?", "pro").count
+use loco_orm::sql::json_text;
+
+let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
+let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+```
+
+`json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
+`json_extract(doc, '$."key"')` on SQLite. The key is a literal, not a path, so `a.b` names one key (the SQLite path
+is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
+holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
+as its JSON text.
+
+## 193. Set a column from a subquery (SA, D947)
+
+```rust,ignore
+// Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
+//                                        duration_s = <seconds between>")
+use loco_orm::sql::{max, seconds_between};
+
+let last_event = || {
+    Event::query()
+        .correlate::<Visit>()
+        .filter(Event::visit_id.eq(Visit::id))
+        .scalar(max(Event::occurred_at))
+};
+Visit::filter(Visit::ended_at.is_null())
+    .change()
+    .ended_at(last_event())
+    .duration_s(seconds_between(last_event(), Visit::started_at))
+    .update_all(db)
+    .await?;
+```
+
+`Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
+`(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
+`correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
+seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
+zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+
+## 185. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+## 194. Generate a day series with a recursive CTE (SA, D948)
 ## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
 
 ```rust,ignore
@@ -8020,6 +8380,9 @@ Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3
 
 
 ## 225. Encrypted attributes: the model-level API (BE, D1034)
+The schema dump now reports a column's collation when it is not the type's default, and writes it back as `.collation(..)`: `"C"` and SQLite `BINARY` are `Collation::Binary`, `NOCASE` is `Collation::NoCase`, anything else is `Collation::Named("..")`. `DbColumn::collation` carries it (PostgreSQL from `pg_attribute.attcollation`; SQLite from the `CREATE TABLE` text, which its pragmas do not report).
+
+## Encrypted attributes: the model-level API
 
 An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
 
@@ -8085,6 +8448,10 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
 
+`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
+whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
+when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
+one session, and are `Unsupported` on SQLite.
 Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 
 ## 400. Typed full-text search (PY, D679)
@@ -8184,7 +8551,22 @@ value), insert on a miss, and answer a `unique_violation` with the winner's row.
 `check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
 one the ledger books, and round once.
 
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 ## 229. Encrypted attributes that ignore case (RF, D972)
+## Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)
+
+`distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
+`path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
+`DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
+`Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
+
+```rust,ignore
+for column in db.schema().columns("places").await? {
+    if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
+}
+```
+
+## Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
 and an `original_name` column that keeps the case. Here that is two typed fields tied by
@@ -8203,6 +8585,7 @@ Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
 gives the `in_list` candidates over previous schemes and unencrypted data.
 
 ## 230. Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+## Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
 
 `tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
@@ -8557,6 +8940,9 @@ one model it is declared for; select a tuple across a join), a `#[cte]` struct (
 does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
 
 
+Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
+Here the guard hands back the executor it wraps:
+
 ## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
@@ -8849,25 +9235,129 @@ Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
 Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
 ```
 
-`NOT IN` over a set holding NULL yields no rows, and `count_distinct` skips NULL; both are
-checked. Each tree's digest is compared between SQLite and PostgreSQL (`ORM_PG_URL`).
-Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test qgen_kpi14b -- --test-threads=1`.
+`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
+everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 
-## 301. Bulk-write differential generator (ST, D1403)
+## 481. Pool preconnect and max_age jitter (SR, D1651)
 
-`tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
-PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
-every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
-`delete_all` (predicate, `IN` subquery, joined), `insert_many` (plain and `on_conflict_ignore`),
-`upsert_many` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
-`ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
+`preconnect` opens `min_connections` while connecting, so the first requests find ready connections
+(Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
+started together do not retire all their connections at once.
+
+```rust
+let settings = PoolSettings::from_pairs(&[
+    ("min_connections", Some("3")),
+    ("preconnect", Some("true")),
+])?;
+let db = Db::connect_with(
+    settings.apply(ConnectOptions::new(url)).max_age_jitter(0.1),
+).await?;
+assert!(db.pool_status().size >= 3);
+```
+
+The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.
+
+## 482. connected_to(role) (SR, D1652)
+
+Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)` is an executor
+that reads from the replica pool (the primary when none is configured) and refuses writes.
+`Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
+
+```rust
+let reading = db.connected_to(Role::Reading);
+let n = Post::query().count(&reading).await?; // answered by the replica
+```
+
+Test: `loco-orm/tests/sr_connected_to.rs`.
+
+## 483. Per-role pool sizes (SR, D1653)
+
+The replica pool can be sized separately from the primary:
+
+```rust
+let db = Db::connect_with(
+    ConnectOptions::new(primary).max_connections(10)
+        .replica_url(replica).replica_max_connections(4),
+).await?;
+let stat = db.replica_pool_status(); // Some(PoolStatus { size, idle, .. })
+```
+
+Test: `loco-orm/tests/sr_role_pool_size.rs`.
+## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
+
+§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+were `Error::Unsupported` for a link of several; both now use every component:
+
+- `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
+  A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
+  owner's. `delete`, `replace` and `clear` take this path.
+- `set` on a `has_one … through` updates the one join row by all the columns of the link to the target, again leaving
+  a column both links name at the owner's value (the owner's value wins, as it does on insert); with no join row it
+  inserts one. `clear` destroys it.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "memos", key = (blog_id, id))]
+#[has_many(memo_tags: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_many(tags: Tag, through = memo_tags, source = tag, dependent = nullify)]
+#[has_one(first_link: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_one(main_tag: Tag, through = first_link, source = tag)]
+pub struct Memo { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "memo_tags")]
+#[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
+pub struct MemoTag {
+    pub id: Id<MemoTag>,
+    pub blog_id: i32,
+    pub memo_id: i64,
+    pub tag_shop: Option<i32>,
+    pub tag_code: Option<i64>,
+}
+
+#[model(table = "memo_tag_names", key = (shop_id, code))]
+pub struct Tag { pub shop_id: i32, pub code: i64, pub name: String }
+
+# async fn run(db: &Db, memo: Memo, a: Tag, b: Tag) -> Result<()> {
+memo.assoc(Memo::tags).push(&a, db).await?;
+memo.assoc(Memo::tags).delete(&a, db).await?;   // UPDATE memo_tags SET tag_shop = ?, tag_code = ? (both NULL)
+memo.assoc(Memo::main_tag).set(&a, db).await?;  // INSERT: blog_id, memo_id, tag_shop, tag_code
+memo.assoc(Memo::main_tag).set(&b, db).await?;  // UPDATE of that row: tag_shop, tag_code
+memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
+# Ok(()) }
+```
+
+`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+## SQLite connection settings (RF, D970)
+
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+
+
+## Reflection round trip (RF, D978)
+
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
+checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
+migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
+dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
+committed files.
+
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
+
+The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+`PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
+added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
+(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+`Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
 
 ```rust,ignore
-Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
-Item::query().join(Item::owner).filter(Owner::a.lt(3))
-    .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
-Item::upsert_many(rows).on_conflict(Item::code)
-    .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
+Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
+Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
+Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
 ```
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
@@ -9532,6 +10022,11 @@ let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
 
 `tests/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
 
+
+The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
+stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
+strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
 ## PostgreSQL enum type DDL (SA, D955)
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
@@ -9603,6 +10098,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 Rust oracle for:
 
 ```rust,ignore
+```rust
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)

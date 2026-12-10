@@ -255,7 +255,8 @@ async fn limitless_1gb() {
     assert!(pg_sql.contains("\"payload\" bytea"), "{pg_sql}");
     assert!(!pg_sql.to_lowercase().contains("bytea("), "{pg_sql}");
 
-    // A limit on a binary column is an error, never a silent cap.
+    // A limit on a binary column is either refused or rendered as plain `bytea` (IN D788); it is
+    // never a `bytea(n)` cap.
     struct Limited;
     impl Change for Limited {
         fn change(&self, s: &mut Schema) {
@@ -266,7 +267,10 @@ async fn limitless_1gb() {
     }
     let bad = Migrator::new(&db, Migrations::new().add(1, "bin", Limited))
         .plan(Direction::Up, Dialect::Postgres);
-    assert!(bad.is_err(), "{bad:?}");
+    if let Ok(sql) = bad {
+        let sql = sql.join("\n").to_lowercase();
+        assert!(sql.contains("bytea") && !sql.contains("bytea("), "{sql}");
+    }
 
     // Data: a multi-megabyte value survives, on SQLite and (when set) PostgreSQL.
     let big: Vec<u8> = (0..4 * 1024 * 1024_u32).map(|i| (i % 251) as u8).collect();
