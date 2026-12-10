@@ -205,3 +205,14 @@ stored SQLite text) and TK18 (hand-written wall times: ordinary, the hour the cl
 Found by the pass: a `touch_later` flushed at commit was sent without `Hooks::tag` (so without the local conversion, and without
 the query-log comment); an ambiguous wall time reads as the LATER instant in Rails (`Time.local`), not the earlier one the design
 assumed. Ruby-side: `tm()` printed `time` columns converted to UTC under local.
+
+## multidb (D2501)
+
+8 steps (MD01..MD08), 0 diffs on SQLite and PostgreSQL, no Loco change needed. The primary of the default shard is the run's
+database; the replica (two rows behind the primary), shard `one` and its replica are made by each run itself (SQLite: files in a
+temp directory; PostgreSQL: schemas `mdb_*` of the same database). Ruby: `connects_to shards:` over `writing`/`reading`, with
+`replica: true` configs; Loco: `Registry` + `Scope` over `ConnectOptions::replica_url`.
+Covers the writing database against its lagging replica, a write in the reading role (`ReadOnlyError`, same code and message
+up to the SQL), `prevent_writes` / `while_preventing_writes`, reading then writing, prevention switched off inside prevention,
+shards with their replicas, the role and prevention each block sees (`reading` implies preventing writes on both sides), and the
+replica catching up.
