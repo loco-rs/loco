@@ -211,6 +211,13 @@ impl Scheme for Strict {
 assert!(Encrypted::<Strict>::decrypt_text("plain text").is_err());
 ```
 
+A deterministic attribute with previous schemes is checked the way Rails' `ExtendedDeterministicUniquenessValidator`
+checks it: one query per key (the current ciphertext, each previous scheme's, then the clear text when unencrypted data
+is supported), and one `taken` for each query that finds a row. A previous scheme that serializes to the current
+ciphertext (Rails ignores `key:` for a deterministic attribute) reports the same row twice, as Rails' `errors.details`
+does; on a `DOWNCASE` scheme the previous queries lowercase the ciphertext text, as Rails does under `without_encryption`,
+and find nothing (XF, D1863; `tests/xf_encrypt_unique.rs`).
+
 ## 5. Fixtures
 
 `Fixtures::encrypted::<S>(Book::name)` encrypts that column's YAML value on load (mappings
@@ -360,3 +367,258 @@ assert!(Reverse.is_encrypted("cba"));
 needs extended queries (RF); old-scheme uniqueness (RF previous schemes); fixture
 `ignore_case`; Rails `TypeError` rows, impossible to write against typed
 columns; MessagePack on a text column (the type system routes it to `EncryptedBinary`).
+
+## 225. Encrypted attributes: the model-level API
+
+An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# pub struct Rand;
+# impl Scheme for Rand { const DETERMINISTIC: bool = false; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table = "qc_enc_people")]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub name: String,
+#     pub email: Option<Encrypted<Det>>,
+#     pub note: Option<Encrypted<Rand>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let person: Person = any();
+Person::encrypted_attributes();                 // ["email", "note"]
+Person::deterministic_encrypted_attributes();   // ["email"]
+person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypt(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+# Ok(()) }
+```
+
+`encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
+`update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
+back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a non-deterministic
+column seals the current value afresh; it does not return the ciphertext already stored.
+`EncryptedRecord` is in the prelude.
+
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
+
+## 229. Encrypted attributes that ignore case (RF, D972)
+
+Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
+and an `original_name` column that keeps the case. Here that is two typed fields tied by
+`IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
+(checked at compile time), `Original` a plain scheme.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, IgnoreCase, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "salt", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct NameFolded;
+# impl Scheme for NameFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# pub struct NameOriginal;
+# impl Scheme for NameOriginal { fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table = "qc_ic_people")]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub name: Option<Encrypted<NameFolded>>,
+#     pub original_name: Option<Encrypted<NameOriginal>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let p: Person = any();
+type Name = IgnoreCase<NameFolded, NameOriginal>;
+let (name, original) = Name::pair("Alice Smith");
+Person::new().name(Some(name)).original_name(Some(original)).create(db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(db).await?; // finds it
+Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
+# Ok(()) }
+```
+
+`read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
+gives the `in_list` candidates over previous schemes and unencrypted data.
+
+## 230. Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+
+`tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
+of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 231. Names added by other units, as the guide now states them (HP, D1154)
+
+**Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
+is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
+`Zlib` is the default. `Digest` names the hash of a key derivation, `Key::derive_from(password, salt)`
+derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
+`derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
+and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
+returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
+`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
+`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
+`EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
+`Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
+its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
+under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+`Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
+describes how a column is encrypted (deterministic, downcased).
+
+**Connections and queries.** `ConnectOptions::schema_search_path(&["a", "b"])` sets `search_path` on
+every new connection, `Db::prepared_statements_enabled()` reads whether the pool prepares statements,
+`Connection::advisory_lock(key)` and `release_advisory_lock(key)` take and release a session advisory
+lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::with_owner(Inverse::rel,
+&owner)` hands the rows the record they were read through, so the inverse needs no statement.
+`IntoBind` is what `raw::query(..).bind(..)` accepts: any `SqlType`, and `&str` as text.
+`Fixtures::with_template(hook)` expands `<%= expr %>` tags in a fixture file before it is read.
+
+**Migrations.** `t.oid(name)` (`TableBuilder::oid`, `ColumnBuilder::oid`) is a PostgreSQL `oid` column.
+Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
+`create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
+`set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
+`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
+`set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
+
+## 311. Encryption rows, protected mode and custom codecs
+
+Every Rails encryption test has a same-named test under `tests/enc_rows_*.rs`. Protected mode
+refuses writes to encrypted columns:
+
+```rust,ignore
+protecting_encrypted_data(|| async {
+    // setting an encrypted column here fails with a validation error
+    Post::query().filter(Post::id.eq(1)).update(Post::secret.set("x")).await
+}).await;
+```
+
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
+checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
+migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
+dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
+committed files.
+
+## 312. Encrypted attributes by name, listeners and dump/load
+
+```rust,ignore
+// look an encrypted column up by name; deterministic encryption is applied to the comparison
+let col = Book::column_named("name").expect("column");
+let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
+
+// be told when a model's encrypted attributes are first declared
+loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("{table}.{column}"));
+
+// a record round-trips through serde with encrypted attributes still encrypted
+let dump = serde_json::to_string(&record)?;
+let loaded: Record = serde_json::from_str(&dump)?;
+```
+
+## 313. Looking up legacy plaintext on a downcasing scheme
+
+`Encrypted::<S>::candidates(plain)` lists every stored form a lookup should match. On a `DOWNCASE` scheme the
+clean-text (not yet encrypted) candidate is downcased as well, exactly like Rails' clean-text "previous type":
+a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arrakis` is not.
+
+```rust,ignore
+let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
+```
+
+## 314. The encryption plumbing: byte codecs, scopes in sync code, key providers
+
+Most code meets encryption through `Encrypted<S>` and never touches the pieces below. They are public
+because an application with its own storage format, a KMS-backed key or a blocking caller needs them.
+
+**Stored forms.** `Encrypted::<S>::stored_forms(plain)` is the list of texts a lookup of `plain` could
+match in the table: the ciphertext of each key and, when the scheme supports unencrypted data, the clean text.
+`candidates` (§313) is the same list for a typed filter.
+
+**Text and serialized columns.** `TextCodec` is the trait a scheme names to store text some other way than
+Rails' JSON message (`Scheme::codec`, and `Scheme::previous_codecs` for the formats a table still holds).
+`EncryptedSerialized<T, S>` is the column type of a `serialize`d value: `T` is written as JSON and the JSON is
+encrypted. `declare_encrypted_attributes::<M>()` registers the encrypted columns of `M` for the dump and the
+query layer; every query on `M` calls it, so call it yourself only before a raw read.
+
+**Byte and JSON-byte columns.** `Encryptor::encrypt_bytes` / `decrypt_bytes` write a MessagePack message
+(a `bytea` or blob column); `encrypt_json_bytes` / `decrypt_json_bytes` write Rails' JSON message as bytes.
+`encrypt_via` / `decrypt_via` take the attribute's own key provider, and `decrypt_scheme` adds the attribute's
+own `support_unencrypted_data`.
+
+**Building an encryptor.** `Encryptor::with_providers(primary, deterministic, support_unencrypted, compress)`
+takes key providers instead of configured secrets, and `with_compressor::<C>(compress)` swaps the zlib
+compressor (Rails `compressor:`).
+
+**Scopes without `async`.** `with_encryption_context_sync`, `without_encryption_sync` and
+`protecting_encrypted_data_sync` are the blocking twins of the scope functions of §311. Inside a scope
+`EncryptionContext::current_mode()` answers the `Mode`: `Normal` encrypts and decrypts, `Null` passes values
+through both ways, `Protected` encrypts on write, returns stored text unread and refuses writes to encrypted
+attributes. `ensure_writable()` is the check a write makes; it returns an error in `Protected` mode.
+
+**Key providers.** A `KeyProvider` answers two questions: `encryption_key()` for a write and
+`decryption_keys(message)` for the keys a stored message may have been written with.
+`EnvelopeEncryptionKeyProvider::active_primary_key()` is the data key an envelope provider is currently
+writing with. `key_id(&key)` is the stable id a message header carries for a key.
+`ContentCodec` is what a provider's key is used with (build a message, open one, tell whether a text is
+one), and `encrypt_with(codec, provider, clear, deterministic)` / `decrypt_with(codec, provider, stored)` are
+the two functions that join a codec to a provider.
+
+```rust,ignore
+use loco_orm::encryption::Encryptor;
+use loco_orm::encryption_context::{self, ensure_writable, protecting_encrypted_data_sync, Mode};
+
+let enc = Encryptor::with_providers(primary, deterministic, false, true);
+let stored = enc.encrypt_bytes(b"pdf bytes", false, None)?;
+assert_eq!(enc.decrypt_bytes(&stored, false, None)?, b"pdf bytes");
+
+protecting_encrypted_data_sync(|| {
+    assert_eq!(encryption_context::current().current_mode(), Mode::Protected);
+    assert!(ensure_writable().is_err());
+});
+```
+
+## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
+
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+
+Three things to know when the column text must equal Rails':
+
+- `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
+- `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
+- Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
+
+Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.

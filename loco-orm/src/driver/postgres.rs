@@ -22,6 +22,8 @@ pub(super) async fn connect(
     let mut startup = vec![
         ("TimeZone".to_owned(), "UTC".to_owned()),
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
+        // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
+        ("intervalstyle".to_owned(), "iso_8601".to_owned()),
     ];
     if let Some(d) = config.lock_timeout {
         startup.push(("lock_timeout".to_owned(), d.as_millis().to_string()));
@@ -144,7 +146,8 @@ fn prepare(statement: Statement) -> Result<Query> {
         let tag: Vec<String> = untyped.iter().map(ToString::to_string).collect();
         format!("{sql} /* untyped:{} */", tag.join(",")).into()
     };
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql));
+    let cached = super::is_cached_read(&sql);
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql)).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {

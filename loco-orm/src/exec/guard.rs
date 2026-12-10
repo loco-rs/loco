@@ -23,11 +23,17 @@ macro_rules! guard {
             inner: &'a E,
             tables: Vec<&'static str>,
             all: bool,
+            /// The pool behind `inner`, carrying this guard, so a write that opens its own
+            /// transaction on it is guarded inside too.
+            pool: Option<Db>,
         }
 
         impl<'a, E: Executor> $name<'a, E> {
             pub(crate) fn over(inner: &'a E, tables: Vec<&'static str>, all: bool) -> Self {
-                Self { inner, tables, all }
+                let pool = inner
+                    .__pool()
+                    .map(|pool| pool.guarded(stringify!($field) == "no_touch", &tables, all));
+                Self { inner, tables, all, pool }
             }
 
             fn covers(&self, table: &str) -> bool {
@@ -90,10 +96,10 @@ macro_rules! guard {
                 self.inner.__hooks()
             }
             fn __pool(&self) -> Option<&Db> {
-                self.inner.__pool()
+                self.pool.as_ref()
             }
             fn __bulk_pool(&self) -> Option<&Db> {
-                self.inner.__bulk_pool()
+                self.inner.__bulk_pool().and(self.pool.as_ref())
             }
             fn __no_touch(&self, table: &str) -> bool {
                 guard!(@touch $field, self, table)
@@ -382,7 +388,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         let refused = !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             self.inner.__fetch(statement).await
         }
@@ -391,7 +397,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         let refused = !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             self.inner.__execute(statement).await
         }

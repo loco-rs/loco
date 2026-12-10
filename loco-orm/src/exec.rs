@@ -22,8 +22,8 @@ mod explain;
 mod guard;
 mod routing;
 pub use explain::{
-    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
-    ExplainRegistry, IGNORED_NAMES,
+    exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
+    ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;
 mod log;
@@ -39,8 +39,8 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
-    StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
+    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
@@ -593,7 +593,32 @@ pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clon
         .cloned()
 }
 
+/// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
+/// `async_enabled?` (the pool runs statements concurrently) and `current_transaction.joinable?`.
+pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
+    let (joinable, enabled) = match db.__tx_ref() {
+        Some(TxRef::Tx(t)) => (
+            t.is_joinable(),
+            t.core.pool.supports_concurrent_connections(),
+        ),
+        Some(TxRef::Savepoint(s)) => (
+            s.is_joinable(),
+            s.core.pool.supports_concurrent_connections(),
+        ),
+        None => return Ok(()),
+    };
+    if joinable && enabled {
+        return Err(Error::AsynchronousQueryInsideTransaction);
+    }
+    Ok(())
+}
+
 /// Something statements can be run on. Sealed.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not something statements can run on",
+    label = "not an executor",
+    note = "pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)"
+)]
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.
     fn dialect(&self) -> Dialect;
@@ -1069,6 +1094,30 @@ pub struct Db {
     /// The query-log context this handle carries (D230); transactions, connections and
     /// replicas taken from it keep it.
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The `no_touching` / `suppress` guards this handle carries: a write that opens its own
+    /// transaction on the pool keeps them (Rails' `no_touching` is class state, so it holds
+    /// inside every transaction the save opens).
+    guards: Option<Arc<Guards>>,
+}
+
+/// The tables a guard covers.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct GuardSet {
+    tables: Vec<&'static str>,
+    all: bool,
+}
+
+impl GuardSet {
+    fn covers(&self, table: &str) -> bool {
+        self.all || self.tables.contains(&table)
+    }
+}
+
+/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Guards {
+    no_touch: GuardSet,
+    suppress: GuardSet,
 }
 
 /// One caller counted as waiting for a connection while it lives.
@@ -1445,6 +1494,7 @@ impl Db {
         };
         let hooks = Arc::new(Hooks::default());
         hooks.set_prepared_capacity(options.statement_cache_capacity);
+        hooks.set_dialect(dialect);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1453,6 +1503,7 @@ impl Db {
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
+            guards: None,
             inner: Arc::new(DbInner {
                 pool,
                 replica,
@@ -1682,6 +1733,7 @@ impl Db {
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
             context: self.query_context.clone(),
+            home: self.clone(),
         })
     }
 
@@ -1721,6 +1773,7 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
             query_context: self.query_context.clone(),
+            guards: self.guards.clone(),
         })
     }
 
@@ -1748,6 +1801,26 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: self.default_isolation,
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
+            guards: self.guards.clone(),
+        }
+    }
+
+    /// A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
+    /// `tables` (or all of them): the transactions it opens keep the guard.
+    pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        let set = if touch {
+            &mut guards.no_touch
+        } else {
+            &mut guards.suppress
+        };
+        set.all |= all;
+        set.tables.extend(tables.iter().copied());
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: Some(Arc::new(guards)),
         }
     }
 
@@ -1917,12 +1990,53 @@ impl Db {
         self.__fetch(statement).await.map(|_| ())
     }
 
+    /// The pool's cached columns of `table`, if read (the schema cache; D1906).
+    pub(crate) fn cached_table_columns(
+        &self,
+        table: &str,
+    ) -> Option<Arc<Vec<instrument::CachedColumn>>> {
+        self.inner.hooks.cached_columns(table)
+    }
+
+    /// Keep `columns` as the pool's read of `table` (D1906).
+    pub(crate) fn store_table_columns(
+        &self,
+        table: &str,
+        columns: Arc<Vec<instrument::CachedColumn>>,
+    ) {
+        self.inner.hooks.store_columns(table, columns);
+    }
+
+    /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
+    /// [`Db::columns_hash`] reads it again.
+    pub fn reset_column_information(&self, table: &str) {
+        self.inner.hooks.forget_table(table);
+    }
+
     /// Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
     /// indexes a uniqueness validation looks at are read again on the next check. Call it
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
+    }
+
+    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
+    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
+    /// file and hand to [`Db::load_schema_cache`] at boot.
+    #[must_use]
+    pub fn dump_schema_cache(&self) -> String {
+        self.inner.hooks.dump_schema_cache()
+    }
+
+    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
+    /// tables in `text` are answered from it, so the first write to each sends no reflection
+    /// statement.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `text` is not a dump.
+    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
+        self.inner.hooks.load_schema_cache(text)
     }
 
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
@@ -2003,6 +2117,16 @@ impl sealed::Sealed for Db {}
 impl Executor for Db {
     fn dialect(&self) -> Dialect {
         self.inner.dialect
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.no_touch.covers(table))
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.suppress.covers(table))
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
@@ -2166,9 +2290,9 @@ impl Executor for Replica {
                 .await
         }
     }
-    fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         // Nothing that changes rows is sent through a replica.
-        async move { Err(Error::ReadOnly) }
+        async move { Err(Error::read_only(statement.sql.as_str())) }
     }
 }
 
@@ -2233,7 +2357,7 @@ impl Executor for RoleDb {
         async move {
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,
-                Role::Reading => Err(Error::ReadOnly),
+                Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
     }
@@ -2246,9 +2370,31 @@ pub struct Connection {
     dialect: Dialect,
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The pool it came from, so `verify` can replace a dead connection.
+    home: Db,
 }
 
 impl Connection {
+    /// Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
+    /// `pg_terminate_backend`), put a fresh one from the same pool in its place. The old one is
+    /// closed, not returned to the pool. The next statement runs on the new connection.
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn verify(&self) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
+            return Ok(());
+        }
+        conn.discard();
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        Ok(())
+    }
+
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
@@ -2475,6 +2621,14 @@ struct TxOpen {
 }
 
 impl TxOpen {
+    /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
+    /// transaction.
+    fn control_text(&self, sql: &str) -> String {
+        let mut statement = bare(sql.to_owned());
+        self.hooks.tag(&mut statement, self.context.as_deref());
+        statement.sql.as_str().to_owned()
+    }
+
     /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
     async fn close(self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
         self.open.store(false, Ordering::Relaxed);
@@ -2581,8 +2735,7 @@ impl TxCore {
     }
 
     /// A transaction-control statement of ours (`SAVEPOINT`, `ROLLBACK TO`, `BEGIN`), with the
-    /// query-log comment when logs are on. The driver's own `COMMIT` / `ROLLBACK` text is
-    /// sqlx's and stays bare.
+    /// query-log comment when logs are on.
     fn control(&self, sql: String) -> Statement {
         let mut statement = bare(sql);
         self.open
@@ -2849,8 +3002,40 @@ impl TxCore {
         Ok(())
     }
 
-    fn defer(&self, deferred: Deferred) {
+    fn defer(&self, mut deferred: Deferred) {
+        // Rails `begin_transaction`: a transaction begun under a non-joinable one runs its own
+        // commit callbacks (`run_commit_callbacks = !current_transaction.joinable?`). A write
+        // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
+        // `save`, so its callbacks run as the write ends (D1838).
+        if !self.joinable && lock(&self.blocks).stack.is_empty() {
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+            return;
+        }
         lock(&self.deferred).push(deferred);
+    }
+
+    /// The outermost block of a `joinable(false)` transaction ends well: its writes' commit
+    /// callbacks run now, as for any transaction begun under a non-joinable one (Rails
+    /// `run_commit_callbacks`), instead of waiting for the outermost commit.
+    fn commit_since(&self, mark: usize) {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            queue.split_off(at)
+        };
+        for mut deferred in taken {
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+        }
     }
 
     /// Take back what was queued since `mark`: the rollback work runs, the commit work
@@ -3135,11 +3320,15 @@ impl Transaction<'_> {
             }
         }
         let outcome = match sent {
-            Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
+            Ok(()) if begun => {
+                let text = open.control_text("COMMIT");
+                open.close(&text.clone(), tx.commit_with(text)).await
+            }
             Ok(()) => tx.commit().await,
             Err(e) => {
                 if begun {
-                    open.close("ROLLBACK", tx.rollback()).await.ok();
+                    let text = open.control_text("ROLLBACK");
+                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
                 }
                 Err(e)
             }
@@ -3212,7 +3401,8 @@ impl Transaction<'_> {
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {
-            open.close("ROLLBACK", tx.rollback()).await
+            let text = open.control_text("ROLLBACK");
+            open.close(&text.clone(), tx.rollback_with(text)).await
         };
         events.close(
             0,
@@ -3261,6 +3451,12 @@ pub enum TxRef<'a> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __no_touch(&self, table: &str) -> bool {
+        self.core.pool.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.core.pool.__suppressed(table)
+    }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Tx(self))
     }
@@ -3491,6 +3687,9 @@ impl Savepoint<'_> {
         if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
             self.core.flush_later(self.later_mark).await?;
         }
+        if self.depth == 1 && !self.core.joinable {
+            self.core.commit_since(self.mark);
+        }
         Ok(())
     }
 
@@ -3708,7 +3907,7 @@ pub(crate) fn strict_checked<'a, E: Executor>(
     ast: &'a crate::ast::SelectAst,
     db: &E,
 ) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
-    if let (Some((owner, association)), Some(hooks)) = (ast.strict_violation, db.__hooks()) {
+    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks()) {
         if hooks.strict_log() {
             hooks.strict_violated(owner, association);
             let mut quiet = ast.clone();

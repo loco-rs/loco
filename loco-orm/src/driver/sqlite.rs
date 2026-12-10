@@ -2,6 +2,7 @@
 
 use std::str::FromStr;
 
+use chrono::Timelike as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::Row as _;
 
@@ -13,7 +14,6 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
-const TIME_FORMAT: &str = "%H:%M:%S%.6f";
 
 /// An in-memory SQLite database lives in one connection, so the pool is capped at one.
 pub(super) fn is_in_memory(url: &str) -> bool {
@@ -30,14 +30,39 @@ pub(super) fn file_exists(url: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Rails' `SQLite3::Pragmas` setters refuse a value they cannot read: `unrecognized
+/// journal_mode false`, `unrecognized synchronous false`, and a non-integer `mmap_size`,
+/// `journal_size_limit` or `cache_size`. SQLite itself would take a boolean word (`false` is `0`)
+/// or ignore the pragma, so the check is made here; other pragmas pass through.
+fn check_pragma_value(name: &str, value: &str) -> Result<()> {
+    let lower = value.to_ascii_lowercase();
+    let bad = match name.to_ascii_lowercase().as_str() {
+        "journal_mode" => (!matches!(
+            lower.as_str(),
+            "delete" | "truncate" | "persist" | "memory" | "wal" | "off"
+        ))
+        .then(|| format!("unrecognized journal_mode {value}")),
+        "synchronous" => (!matches!(
+            lower.as_str(),
+            "off" | "normal" | "full" | "extra" | "0" | "1" | "2" | "3"
+        ))
+        .then(|| format!("unrecognized synchronous {value}")),
+        "journal_size_limit" | "mmap_size" | "cache_size" => value
+            .parse::<i64>()
+            .is_err()
+            .then(|| format!("pragma {name} takes an integer, not `{value}`")),
+        _ => None,
+    };
+    bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
         .statement_cache_capacity(config.statement_cache_capacity)
-        .row_buffer_size(config.row_buffer_size)
-        .pragma("case_sensitive_like", "ON");
+        .row_buffer_size(config.row_buffer_size);
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
@@ -85,6 +110,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
                 "invalid SQLite pragma `{name} = {value}`: use plain words"
             )));
         }
+        check_pragma_value(name, value)?;
         options = options.pragma(name.clone(), value.clone());
     }
     let strict = config.strict_strings;
@@ -179,7 +205,8 @@ fn prepare(mut statement: Statement) -> Result<Query> {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
     };
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text));
+    let cached = super::is_cached_read(&text);
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text)).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(_) => query.bind(None::<i64>),
@@ -194,7 +221,13 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Timestamp(v) => query.bind(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()),
             Bind::NaiveDateTime(v) => query.bind(v.format(TIMESTAMP_FORMAT).to_string()),
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
-            Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
+            // Rails stores a time of day as a datetime on 2000-01-01, with the fraction only when
+            // the microseconds are not zero (`quoted_time`, `quoted_date`).
+            Bind::Time(v) => query.bind(if v.nanosecond() / 1000 > 0 {
+                format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
+            } else {
+                format!("2000-01-01 {}", v.format("%H:%M:%S"))
+            }),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             Bind::Decimal(v) => match decimal_as_real(&v) {
                 Some(real) => query.bind(real),
@@ -389,7 +422,14 @@ pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
-        .map_err(|e| fail(index, format!("`{value}` is not a timestamp: {e}")))
+        // Rails writes a Date given to a datetime column as the bare date: midnight.
+        .or_else(|_| {
+            chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                .ok()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .ok_or(())
+        })
+        .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
 pub(super) fn get_timestamp(row: &SqliteRow, index: usize) -> Result<Option<Timestamp>> {
@@ -479,7 +519,11 @@ pub(super) const fn get_array_dims(
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),
+        // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
         Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
+            .or_else(|_| {
+                NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
+            })
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
     }
@@ -504,6 +548,27 @@ pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
     (back == *v).then_some(f)
 }
 
+/// The shortest scientific text of `f`, cut to 16 significant digits (no rounding).
+fn truncate_16_digits(f: f64) -> Option<String> {
+    let text = format!("{f:e}");
+    let (mantissa, exp) = text.split_once('e')?;
+    let (sign, digits) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |m| ("-", m));
+    let mut kept = 0;
+    let mut out = String::new();
+    for c in digits.chars() {
+        if c.is_ascii_digit() {
+            if kept == 16 {
+                continue;
+            }
+            kept += 1;
+        }
+        out.push(c);
+    }
+    Some(format!("{sign}{out}e{exp}"))
+}
+
 pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
     // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
     // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
@@ -513,6 +578,13 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
         drop(raw);
         if real && let Some(f) = get_f64(row, index)? {
+            // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
+            // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
+            if let Some(cut) = truncate_16_digits(f)
+                && let Ok(d) = Decimal::from_scientific(&cut)
+            {
+                return Ok(Some(d.normalize()));
+            }
             return Decimal::from_str(&format!("{f}"))
                 .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
                 .map(Some)

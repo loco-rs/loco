@@ -85,6 +85,7 @@ futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
+indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
@@ -156,8 +157,72 @@ name = "conference"
 path = "apps/conference/src/main.rs"
 
 [[bin]]
+name = "json"
+path = "apps/json/src/main.rs"
+
+[[bin]]
+name = "collections"
+path = "apps/collections/src/main.rs"
+
+[[bin]]
+name = "sqllog"
+path = "apps/sqllog/src/main.rs"
+
+[[bin]]
+name = "readonlyx"
+path = "apps/readonlyx/src/main.rs"
+
+[[bin]]
+name = "stiassoc"
+path = "apps/stiassoc/src/main.rs"
+
+[[bin]]
+name = "largedata"
+path = "apps/largedata/src/main.rs"
+
+[[bin]]
+name = "bulkwrites"
+path = "apps/bulkwrites/src/main.rs"
+
+[[bin]]
+name = "txcallbacks"
+path = "apps/txcallbacks/src/main.rs"
+
+[[bin]]
+name = "finders"
+path = "apps/finders/src/main.rs"
+
+[[bin]]
+name = "uniqueness"
+path = "apps/uniqueness/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
+
+[[bin]]
+name = "timestampsx"
+path = "apps/timestampsx/src/main.rs"
+
+[[bin]]
+name = "readsx"
+path = "apps/readsx/src/main.rs"
+
+[[bin]]
+name = "groupcalc"
+path = "apps/groupcalc/src/main.rs"
+
+[[bin]]
+name = "pool"
+path = "apps/pool/src/main.rs"
+
+[[bin]]
+name = "pgtypes"
+path = "apps/pgtypes/src/main.rs"
+
+[[bin]]
+name = "uuid"
+path = "apps/uuid/src/main.rs"
 
 [[bin]]
 name = "vault"
@@ -202,3 +267,235 @@ path = "apps/inverses/src/main.rs"
 [[bin]]
 name = "hasone"
 path = "apps/hasone/src/main.rs"
+
+[[bin]]
+name = "txn"
+path = "apps/txn/src/main.rs"
+
+[[bin]]
+name = "shards"
+path = "apps/shards/src/main.rs"
+
+[[bin]]
+name = "querycache"
+path = "apps/querycache/src/main.rs"
+
+[[bin]]
+name = "polymorphic"
+path = "apps/polymorphic/src/main.rs"
+
+[[bin]]
+name = "errors"
+path = "apps/errors/src/main.rs"
+
+[[bin]]
+name = "sanitize"
+path = "apps/sanitize/src/main.rs"
+
+[[bin]]
+name = "dbcascade"
+path = "apps/dbcascade/src/main.rs"
+
+[[bin]]
+name = "typecast"
+path = "apps/typecast/src/main.rs"
+
+[[bin]]
+name = "selfref"
+path = "apps/selfref/src/main.rs"
+
+[[bin]]
+name = "enumsx"
+path = "apps/enumsx/src/main.rs"
+
+[[bin]]
+name = "calcs"
+path = "apps/calcs/src/main.rs"
+
+[[bin]]
+name = "composedof"
+path = "apps/composedof/src/main.rs"
+
+[[bin]]
+name = "tenancy"
+path = "apps/tenancy/src/main.rs"
+
+[[bin]]
+name = "explain"
+path = "apps/explain/src/main.rs"
+
+[[bin]]
+name = "defaults"
+path = "apps/defaults/src/main.rs"
+
+[[bin]]
+name = "datetimes"
+path = "apps/datetimes/src/main.rs"
+
+[[bin]]
+name = "dupclone"
+path = "apps/dupclone/src/main.rs"
+
+[[bin]]
+name = "pagination"
+path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "persistx"
+path = "apps/persistx/src/main.rs"
+
+[[bin]]
+name = "geodata"
+path = "apps/geodata/src/main.rs"
+
+[[bin]]
+name = "reporting"
+path = "apps/reporting/src/main.rs"
+
+[[bin]]
+name = "secrets"
+path = "apps/secrets/src/main.rs"
+
+[[bin]]
+name = "timekeeper"
+path = "apps/timekeeper/src/main.rs"
+
+[[bin]]
+name = "validations"
+path = "apps/validations/src/main.rs"
+
+[[bin]]
+name = "encrypt"
+path = "apps/encrypt/src/main.rs"
+
+[[bin]]
+name = "dirty"
+path = "apps/dirty/src/main.rs"
+
+[[bin]]
+name = "habtm"
+path = "apps/habtm/src/main.rs"
+
+[[bin]]
+name = "querylogs"
+path = "apps/querylogs/src/main.rs"
+
+[[bin]]
+name = "sti"
+path = "apps/sti/src/main.rs"
+
+[[bin]]
+name = "touch"
+path = "apps/touch/src/main.rs"
+
+[[bin]]
+name = "lifecycle"
+path = "apps/lifecycle/src/main.rs"
+
+[[bin]]
+name = "statements"
+path = "apps/statements/src/main.rs"
+
+[[bin]]
+name = "schemacache"
+path = "apps/schemacache/src/main.rs"
+
+[[bin]]
+name = "assocext"
+path = "apps/assocext/src/main.rs"
+
+[[bin]]
+name = "locks"
+path = "apps/locks/src/main.rs"
+
+[[bin]]
+name = "attributes"
+path = "apps/attributes/src/main.rs"
+
+[[bin]]
+name = "scopes"
+path = "apps/scopes/src/main.rs"
+
+[[bin]]
+name = "advquery"
+path = "apps/advquery/src/main.rs"
+
+[[bin]]
+name = "cpk"
+path = "apps/cpk/src/main.rs"
+
+[[bin]]
+name = "tokens"
+path = "apps/tokens/src/main.rs"
+
+[[bin]]
+name = "fixtures"
+path = "apps/fixtures/src/main.rs"
+
+[[bin]]
+name = "asyncq"
+path = "apps/asyncq/src/main.rs"
+
+[[bin]]
+name = "ordering"
+path = "apps/ordering/src/main.rs"
+
+[[bin]]
+name = "predicates"
+path = "apps/predicates/src/main.rs"
+
+[[bin]]
+name = "attrtypes"
+path = "apps/attrtypes/src/main.rs"
+
+[[bin]]
+name = "joinsx"
+path = "apps/joinsx/src/main.rs"
+
+[[bin]]
+name = "guild"
+path = "apps/guild/src/main.rs"
+
+[[bin]]
+name = "estate"
+path = "apps/estate/src/main.rs"
+
+[[bin]]
+name = "archive"
+path = "apps/archive/src/main.rs"
+
+[[bin]]
+name = "preload"
+path = "apps/preload/src/main.rs"
+
+[[bin]]
+name = "callbackscope"
+path = "apps/callbackscope/src/main.rs"
+
+[[bin]]
+name = "querymethods"
+path = "apps/querymethods/src/main.rs"
+
+[[bin]]
+name = "associationcache"
+path = "apps/associationcache/src/main.rs"
+
+[[bin]]
+name = "countercachex"
+path = "apps/countercachex/src/main.rs"
+
+[[bin]]
+name = "dependentx"
+path = "apps/dependentx/src/main.rs"
+
+[[bin]]
+name = "scopesx2"
+path = "apps/scopesx2/src/main.rs"
+
+[[bin]]
+name = "rawsql"
+path = "apps/rawsql/src/main.rs"
+
+[[bin]]
+name = "attrapi2"
+path = "apps/attrapi2/src/main.rs"

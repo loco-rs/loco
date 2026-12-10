@@ -61,6 +61,16 @@ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
     select::select_inline(ast, dialect)
 }
 
+/// A raw fragment's text with its binds written in place as literals and no parentheses
+/// (Rails `sanitize_sql_array`).
+pub fn sanitize_fragment(
+    text: &str,
+    binds: &[crate::types::Bind],
+    dialect: Dialect,
+) -> Result<String> {
+    expr::sanitize_fragment(text, binds, dialect)
+}
+
 /// Render an `INSERT … RETURNING`.
 pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     dml::insert(ast, dialect)
@@ -114,4 +124,56 @@ pub fn delete_with(
     dialect: Dialect,
 ) -> Result<Statement> {
     dml::delete_with(ast, ctes, dialect)
+}
+
+/// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
+/// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+///
+/// # Errors
+/// A value with no literal form; the caller then sends the statement as it was.
+pub(crate) fn inline_binds(
+    sql: &str,
+    binds: &[crate::types::Bind],
+    dialect: crate::error::Dialect,
+) -> Result<String> {
+    let mut out = String::with_capacity(sql.len() + 16);
+    let mut quote: Option<char> = None;
+    let mut chars = sql.chars().peekable();
+    let mut next = 0;
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(q), c) if c == q => {
+                quote = None;
+                out.push(c);
+            }
+            (Some(_), c) => out.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                out.push(c);
+            }
+            (None, '?') if dialect == crate::error::Dialect::Sqlite => {
+                let bind = binds
+                    .get(next)
+                    .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+                next += 1;
+                out.push_str(&ddl::literal(bind, dialect)?);
+            }
+            (None, '$')
+                if dialect != crate::error::Dialect::Sqlite
+                    && chars.peek().is_some_and(char::is_ascii_digit) =>
+            {
+                let mut n = 0usize;
+                while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
+                    n = n * 10 + d as usize;
+                    chars.next();
+                }
+                let bind = binds
+                    .get(n.wrapping_sub(1))
+                    .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+                out.push_str(&ddl::literal(bind, dialect)?);
+            }
+            (None, c) => out.push(c),
+        }
+    }
+    Ok(out)
 }

@@ -84,13 +84,15 @@ two:
 ";
 
 const AUTHORS: &str = "
-DEFAULTS:
+DEFAULTS: &DEFAULTS
   active: true
   score: 1.5
 david:
+  <<: *DEFAULTS
   name: David $LABEL
   born: 1979-10-15
 mary:
+  <<: *DEFAULTS
   name: Mary
   active: false
   created_at: 2020-01-02 03:04:05

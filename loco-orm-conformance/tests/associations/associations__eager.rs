@@ -3451,7 +3451,6 @@ mod sti_taggings {
             .taggings()
             .iter()
             .filter(|t| t.id.into_inner() == 2)
-            .map(|t| &**t)
             .collect();
         check(
             "L1034",

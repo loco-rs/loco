@@ -54,13 +54,13 @@ type Double p3 [lite] double
 type Double p3 [pg] double precision
 type Double p7 [lite] double
 type Double p7 [pg] double precision
-type Decimal(Some((10, 2))) default [lite] decimal(10, 2)
+type Decimal(Some((10, 2))) default [lite] decimal(10,2)
 type Decimal(Some((10, 2))) default [pg] numeric(10, 2)
-type Decimal(Some((10, 2))) unset [lite] decimal(10, 2)
+type Decimal(Some((10, 2))) unset [lite] decimal(10,2)
 type Decimal(Some((10, 2))) unset [pg] numeric(10, 2)
-type Decimal(Some((10, 2))) p3 [lite] decimal(10, 2)
+type Decimal(Some((10, 2))) p3 [lite] decimal(10,2)
 type Decimal(Some((10, 2))) p3 [pg] numeric(10, 2)
-type Decimal(Some((10, 2))) p7 [lite] decimal(10, 2)
+type Decimal(Some((10, 2))) p7 [lite] decimal(10,2)
 type Decimal(Some((10, 2))) p7 [pg] numeric(10, 2)
 type Decimal(None) default [lite] decimal
 type Decimal(None) default [pg] numeric

@@ -16,6 +16,7 @@ use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
+pub mod hints;
 mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
@@ -41,6 +42,8 @@ pub struct ColumnInfo {
     pub generated: bool,
     /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
     pub encryption: Option<EncryptedColumn>,
+    /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
+    pub changed: Option<crate::types::ChangedFn>,
 }
 
 pub use crate::types::EncryptedColumn;
@@ -211,6 +214,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const VALIDATED: bool = false;
 
+    /// The `has_many .. presence` relations (Rails `validates :players, presence: true`): a new owner with none
+    /// attached is `blank` (D1850).
+    #[doc(hidden)]
+    const PRESENT_RELATIONS: &'static [&'static str] = &[];
+
     /// The `#[validate(..)]` rules over what a write sets (SPEC §6.9).
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
@@ -227,6 +235,26 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _errors: &mut crate::error::ValidationErrors,
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
+    }
+
+    /// Every rule in the order the fields and rules are declared (Rails runs validations in declaration
+    /// order, so `errors` lists a `taken` where its `validates` stood, XF D1850). The default is the sync
+    /// rules and then the query rules; a model with query rules generates the interleaved version.
+    #[doc(hidden)]
+    fn __validate_ordered<E: Executor>(
+        draft: &Draft<'_, Self>,
+        db: &E,
+        errors: &mut crate::error::ValidationErrors,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async move {
+            if Self::VALIDATED {
+                Self::__validate(draft, errors);
+            }
+            if Self::QUERY_RULES {
+                Self::__validate_queries(draft, db, errors).await?;
+            }
+            Ok(())
+        }
     }
 
     /// Whether a `belongs_to .. default = f` runs before validation (D403).
@@ -561,7 +589,24 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
                 "`becomes_as_changes` needs a target that declares `sti(..)`".to_string(),
             ));
         };
-        let record: T = self.becomes()?;
+        let record: T = match self.becomes() {
+            Ok(record) => record,
+            Err(first) => {
+                // The row's discriminator is NULL (a base row), which the target's `Kind` cannot
+                // hold: read it with the target's own kind and remember the stored NULL.
+                let Ok(record) = self.becomes_as::<T>() else {
+                    return Err(first);
+                };
+                let was = Bind::Null(match &value {
+                    Bind::I32(_) => LogicalType::Integer,
+                    _ => LogicalType::Text,
+                });
+                return Ok(Changes::for_record(record)
+                    .set_named(column, value)
+                    .stored_as(column, was)
+                    .into());
+            }
+        };
         Ok(Changes::for_record(record).set_named(column, value).into())
     }
 
@@ -964,7 +1009,12 @@ pub struct Draft<'a, M: Model> {
     contexts: u64,
     /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
     full: bool,
+    /// A graph is writing this record with its children attached: `has_many .. presence` is the graph's check.
+    attached: bool,
 }
+
+/// The bit of a context mask a graph sets on its owner's create: children are attached (D1850).
+pub(crate) const ATTACHED_BIT: u64 = 1 << 63;
 
 pub(crate) enum DraftSlot<'a> {
     Create(&'a mut Vec<(&'static str, Bind)>),
@@ -978,13 +1028,20 @@ impl<'a, M: Model> Draft<'a, M> {
             record: None,
             contexts: 0,
             full: false,
+            attached: false,
         }
     }
 
     /// Check the rules of these contexts instead of the write's own.
     pub(crate) const fn in_contexts(mut self, contexts: u64) -> Self {
-        self.contexts = contexts;
+        self.attached = contexts & ATTACHED_BIT != 0;
+        self.contexts = contexts & !ATTACHED_BIT;
         self
+    }
+
+    /// Whether a graph attached the children (so `has_many .. presence` is not a plain create's failure).
+    pub(crate) const fn __attached(&self) -> bool {
+        self.attached
     }
 
     /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
@@ -1063,6 +1120,7 @@ impl<'a, M: Model> Draft<'a, M> {
             record: Some(record),
             contexts: 0,
             full: false,
+            attached: false,
         }
     }
 
@@ -1139,6 +1197,16 @@ impl<'a, M: Model> Draft<'a, M> {
         }
     }
 
+    /// What the record holds in the column once this write is applied: the value the write sets,
+    /// else the stored one (Rails reading `qty` in a callback, where `qty_changed?` is the
+    /// difference between this and [`Draft::record`]). `None` when the write sets NULL or an
+    /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
+    #[must_use]
+    pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.__effective(C::NAME)
+            .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
+    }
+
     /// Give the column a value, replacing what the write set before.
     pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: impl Into<C::Type>) {
         self.put(C::NAME, value.into().to_bind());
@@ -1210,8 +1278,8 @@ pub trait Keyed: Ordered {
         }
     }
 
-    /// The rows with these keys, in the order given. Duplicate keys give the same row
-    /// more than once; a missing key is `Error::NotFound`. An empty list sends no SQL.
+    /// The rows with these keys, in the order given. A repeated key is one row (Rails
+    /// `ids.uniq`); a missing key is `Error::NotFound`. An empty list sends no SQL.
     fn find_many<E: Executor, K: Into<Self::Key>>(
         keys: impl IntoIterator<Item = K>,
         db: &E,
@@ -1243,8 +1311,9 @@ pub trait Keyed: Ordered {
                     by_key.insert(row.key(), row);
                 }
             }
-            let mut out = Vec::with_capacity(keys.len());
-            for key in &keys {
+            // Rails' `ids.uniq`: a repeated key is one row.
+            let mut out = Vec::with_capacity(unique.len());
+            for key in &unique {
                 match by_key.get(key) {
                     Some(row) => out.push(row.clone()),
                     None => {
@@ -1280,6 +1349,15 @@ pub trait Keyed: Ordered {
 
 /// `RecordNotFound` of `find`: the key column and the ids asked for as Rails writes them.
 fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
+    key_not_found_where::<M>(asked, found, None)
+}
+
+/// [`key_not_found`] under a relation's conditions (`Couldn't find Book with 'id'=1 [WHERE ..]`).
+pub(crate) fn key_not_found_where<M: Keyed>(
+    asked: &[&M::Key],
+    found: usize,
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -1300,6 +1378,7 @@ fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
             columns: M::KEY_COLUMNS.to_vec(),
             ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
             found,
+            conditions,
         })),
     }
 }
@@ -1428,7 +1507,11 @@ fn find_statement<M: Keyed>(
         reports: Vec::new(),
         skip_cache: false,
         internal: false,
-        label: None,
+        // The first `find` renders the statement with its label; the cached text must keep it.
+        label: Some(crate::ast::Label::new(
+            M::NAME,
+            crate::ast::StatementKind::Load,
+        )),
         asynchronous: false,
     }))
 }
@@ -1964,14 +2047,15 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
         if strict || R::STRICT_LAZY {
-            query.strict_violation(M::NAME, R::NAME)
+            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
         },
@@ -1990,14 +2074,15 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
         if strict || R::STRICT_LAZY {
-            query.strict_violation(M::NAME, R::NAME)
+            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
         },

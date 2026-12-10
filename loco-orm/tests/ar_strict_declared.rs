@@ -45,7 +45,7 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
 }
 
 fn is_violation(error: &Error, model: &str, association: &str) -> bool {
-    matches!(error, Error::StrictLoading { model: m, association: a } if *m == model && *a == association)
+    matches!(error, Error::StrictLoading { model: m, association: a, .. } if *m == model && *a == association)
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -62,8 +62,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Tag::new().label("a").create(db).await?;
     let seen = capture(db);
 
-    // Relation-level (Rails `has_many :books, strict_loading: true`): the option guards the association,
-    // so a preload reads as usual and neither the parent nor its books are marked.
+    // Relation-level (Rails `Association#violates_strict_loading?`: `reflection.strict_loading?`
+    // decides for the association itself): a preload still reads, and its rows are not marked.
     let authors = Author::query()
         .with(Author::books)
         .with(Author::notes)
@@ -73,20 +73,20 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let book = &authors[0].books()[0];
     assert!(!book.is_strict_loading());
     assert!(book.related(Book::author).one(db).await.is_ok());
-    // The undeclared relation is not strict.
     let note = &authors[0].notes()[0];
     assert!(!note.is_strict_loading());
     assert!(note.related(Note::author).one(db).await.is_ok());
 
-    // Relation-level, lazy path: reading the declared relation lazily is the violation, with no
-    // statement sent, whatever the owner's own mark.
+    // Relation-level, lazy path: reading the declared relation of a plain record is refused and sends
+    // no statement; the undeclared relation reads as usual.
     let ann_row = Author::query().find(ann.id, db).await?;
     seen.lock().unwrap().clear();
     let error = ann_row.related(Author::books).all(db).await.unwrap_err();
     assert!(is_violation(&error, "Author", "books"), "{error:?}");
-    assert_eq!(seen.lock().unwrap().len(), 0);
+    assert!(seen.lock().unwrap().is_empty());
     let notes = ann_row.related(Author::notes).all(db).await?;
     assert!(!notes[0].is_strict_loading());
+    assert_eq!(seen.lock().unwrap().len(), 1);
 
     // Model-level: every row of Tag is strict, however it was loaded.
     let tags = Tag::query().all(db).await?;

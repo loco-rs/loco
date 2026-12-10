@@ -17,7 +17,7 @@ mod partial;
 pub use partial::Partial;
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use readonly::{Readonly, ReadonlyQuery};
+pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 pub use scoping::Scoped;
 
@@ -58,6 +58,14 @@ pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
 
 /// Order by the primary key when the query has no order of its own, so that
 /// `first`, `last` and `paginate` are deterministic.
+/// Keep the model's implicit order on a query that is about to stop being one: `Select::reverse_order`
+/// reverses it when the select has no order (Rails reverses `implicit_order_column`, then the key).
+fn stash_reverse_fallback<M: Model>(ast: &mut SelectAst) {
+    let mut probe = SelectAst::new(M::TABLE, Vec::new());
+    default_order::<M>(&mut probe);
+    ast.reverse_fallback = Some((M::NAME, probe.order));
+}
+
 pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
     if ast.order.is_empty() {
         // `implicit_order_column` terms first, then the key's columns not already named.
@@ -697,6 +705,30 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
+    /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
+    pub(crate) fn conditions_text<E: Executor>(&self, db: &E) -> Option<String> {
+        let mut ast = self.ast.clone();
+        ast.order.clear();
+        ast.limit = None;
+        ast.offset = None;
+        let statement = crate::render::select(&ast, db.dialect()).ok()?;
+        let sql = statement.sql.as_str();
+        let rest = &sql[sql.find(" WHERE ")? + 1..];
+        let end = [
+            " GROUP BY ",
+            " HAVING ",
+            " ORDER BY ",
+            " LIMIT ",
+            " OFFSET ",
+        ]
+        .iter()
+        .filter_map(|k| rest.find(k))
+        .min()
+        .unwrap_or(rest.len());
+        Some(format!("[{}]", &rest[..end]))
+    }
+
     /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
     /// single-table-inheritance subtype and the soft-delete term stay).
     #[must_use]
@@ -1397,8 +1429,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         mut self,
         model: &'static str,
         association: &'static str,
+        target: &'static str,
     ) -> Self {
-        self.ast.strict_violation = Some((model, association));
+        self.ast.strict_violation = Some((model, association, target));
         self
     }
 
@@ -1422,6 +1455,22 @@ impl<M: Model, S, L> Query<M, S, L> {
                 crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone())),
                 self.loads,
             ),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Hand every row a polymorphic reference answered from a record in hand: Rails' `inverse_of`
+    /// on a polymorphic `has_many as:`, where `article.comments.first.subject` is the article with
+    /// no statement. `Article::comments` read through `related`, then
+    /// `.with_seeded(Comment::subject.seeded(SubjectRecord::Article(article.clone())))` (D1838).
+    pub fn with_seeded<F>(self, seeded: F) -> Query<M, S, (F, L)>
+    where
+        F: crate::load::Load<M>,
+    {
+        Query {
+            ast: self.ast,
+            loads: (seeded, self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1454,6 +1503,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         M: Model,
     {
         let mut ast = self.ast;
+        stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if nodes.is_empty() {
@@ -1475,6 +1525,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
     {
         let mut ast = self.ast;
+        stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if ast.narrowed {
@@ -1695,6 +1746,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
     /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        self.explain_with(db, &crate::exec::ExplainOptions::new())
+            .await
+    }
+
+    /// [`explain`](Self::explain) with options, Rails' `relation.explain(:analyze, :buffers)`:
+    /// `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL. SQLite ignores the options, as Rails'
+    /// SQLite adapter does. `ANALYZE` runs the statement.
+    pub async fn explain_with<E: Executor>(
+        self,
+        db: &E,
+        options: &crate::exec::ExplainOptions,
+    ) -> Result<String> {
         let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let mut binds = Vec::with_capacity(statement.binds.len());
         for (i, bind) in statement.binds.iter().enumerate() {
@@ -1705,10 +1768,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
         }
         let sql = statement.sql.to_string();
-        let prefix = match db.dialect() {
-            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
-            crate::exec::Dialect::Postgres => "EXPLAIN ",
-        };
+        let prefix = options.prefix(db.dialect());
         let rows = db
             .__fetch(crate::ast::Statement {
                 sql: format!("{prefix}{sql}").into(),
@@ -1724,9 +1784,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             })
             .await?;
         let plan = plan_text(db.dialect(), &rows)?;
-        Ok(crate::exec::exec_explain(
+        Ok(crate::exec::exec_explain_with(
             db.dialect(),
             &[(sql, binds)],
+            options,
             |_, _| plan.clone(),
         ))
     }
@@ -2088,15 +2149,40 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.filter(condition).take(db).await
     }
 
+    /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
+    /// (`SoleRecordExceeded`) for more.
+    pub async fn sole<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        self.one(db).await
+    }
+
+    /// The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
+    /// `Error::MultipleRows` for more.
+    pub async fn find_sole_by<C, I, E>(self, condition: C, db: &E) -> Result<L::Output>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.filter(condition).one(db).await
+    }
+
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    ///
+    /// **Deprecated name**: this is Rails' `sole`, which Rails' names win for; use [`sole`](Self::sole).
+    /// (`one?` is [`exactly_one`](crate::Loaded::exactly_one).) Kept until the callers in other
+    /// branches have moved.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
+        let conditions = self.conditions_text(db);
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::not_found(M::NAME)),
+            0 => Err(Error::not_found_where(M::NAME, conditions)),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
@@ -2248,8 +2334,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         // One aggregate over the matching rows: a limit, offset or order would change
         // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
+        // Rails keeps the limit and offset on the statement, where they bound the single
+        // aggregate row: `limit(0)` and any offset leave no row, a larger limit all of them
+        // (`SELECT SUM(x) FROM t LIMIT 0` / `OFFSET 1`, calculations.rb `execute_simple_calculation`).
+        let no_row = self.ast.limit == Some(0) || self.ast.offset.is_some_and(|o| o > 0);
         self.ast.limit = None;
         self.ast.offset = None;
+        if no_row {
+            return Ok(None);
+        }
         // Rails `calculate` over a relation that matches nothing sends no statement.
         if self.ast.is_empty_set() {
             return Ok(None);
@@ -2288,19 +2381,53 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
     /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
     /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
-    /// limit on the query bounds the total. Answers how many batches ran.
+    /// limit on the query bounds the total. The relations the query loads (`with`, `eager_load`)
+    /// are loaded for each batch, as Rails' `includes(..).find_in_batches` does, and the batch
+    /// holds the loaded values (`L::Output`: the plain model when nothing is loaded). Answers how
+    /// many batches ran.
     pub async fn find_in_batches<E>(
         self,
         size: u64,
         db: &E,
-        mut each: impl AsyncFnMut(Vec<M>) -> Result<()>,
+        mut each: impl AsyncFnMut(Vec<L::Output>) -> Result<()>,
     ) -> Result<u64>
     where
         E: Executor,
+        L: LoadSet<M>,
     {
-        self.in_batches(size)
-            .load(true)
-            .each(db, async |batch| each(batch.all(db).await?).await)
+        let loads = self.loads.clone();
+        let eager = !loads.eager_columns().is_empty();
+        let walk = Query::<M, S, ()> {
+            ast: self.ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        };
+        walk.in_batches(size)
+            .load(!eager)
+            .each(db, async |batch| {
+                if eager {
+                    // A joined load reads the batch's rows again, through the batch's relation.
+                    let mut relation = Query::<M, S, L> {
+                        ast: batch.relation().ast,
+                        loads: loads.clone(),
+                        create_with: Vec::new(),
+                        _marker: PhantomData,
+                    };
+                    // The batch is handed over in key order, as the walk reads it.
+                    default_order::<M>(&mut relation.ast);
+                    return each(relation.all(db).await?).await;
+                }
+                let rows = batch.all(db).await?;
+                let values = loads.load_together(&rows, db).await?;
+                each(
+                    rows.into_iter()
+                        .zip(values)
+                        .map(|(m, v)| L::wrap(m, v))
+                        .collect(),
+                )
+                .await
+            })
             .await
     }
 
@@ -2310,13 +2437,14 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self,
         size: u64,
         db: &E,
-        mut each: impl AsyncFnMut(M) -> Result<()>,
+        mut each: impl AsyncFnMut(L::Output) -> Result<()>,
     ) -> Result<u64>
     where
         E: Executor,
+        L: LoadSet<M>,
     {
         let mut n = 0;
-        self.find_in_batches(size, db, async |rows: Vec<M>| {
+        self.find_in_batches(size, db, async |rows: Vec<L::Output>| {
             for row in rows {
                 each(row).await?;
                 n += 1;
@@ -2371,19 +2499,53 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self
     }
 
+    /// The first row by key order, or `Error::NotFound` (Rails `first!`).
+    pub async fn first_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.first(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
+    /// The last row by key order, or `Error::NotFound` (Rails `last!`).
+    pub async fn last_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.last(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
+    /// Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`).
+    pub async fn take_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.take(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
     /// The matching row with this key, or `Error::NotFound`.
     pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
         let key: M::Key = key.into();
+        let conditions = self.conditions_text(db);
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
         self.all(db)
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::not_found(M::NAME))
+            .ok_or_else(|| crate::model::key_not_found_where::<M>(&[&key], 0, conditions))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
@@ -2815,8 +2977,16 @@ where
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
         let at = *index;
         *index += 1;
-        let value = <X::Type as SqlType>::decode(row, at)?;
-        <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
+        type Nullish<X, S, I> = <<X as IntoExpr>::Null as Nullability>::Or<
+            <<X as IntoExpr>::Scope as Within<S, I>>::Null,
+        >;
+        // A nullable enum projection reads a value that names no variant as NULL.
+        let value = if <Nullish<X, S, I> as Nullability>::NULLABLE {
+            <X::Type as SqlType>::decode_optional(row, at)?
+        } else {
+            <X::Type as SqlType>::decode(row, at)?
+        };
+        <Nullish<X, S, I> as Nullability>::wrap(value)
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }
@@ -3576,6 +3746,23 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         Ok(stored)
     }
 
+    /// [`first_or_initialize`](Self::first_or_initialize) whose new row is built only when no row
+    /// matched.
+    pub async fn first_or_initialize_with<E, N>(
+        self,
+        new: impl FnOnce() -> N,
+        db: &E,
+    ) -> Result<OrNew<M>>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok(OrNew::Found(found)),
+            None => Ok(OrNew::New(self.build(new()))),
+        }
+    }
+
     /// The first row matching `condition`, else a row created from `new` (the scope of
     /// the query and `condition`'s equalities fill the rest); `true` when created
     /// (Rails `find_or_create_by`).
@@ -3831,6 +4018,19 @@ pub async fn explain_collected<E: crate::exec::Executor>(
     registry: &crate::exec::ExplainRegistry,
     db: &E,
 ) -> Result<String> {
+    explain_collected_with(registry, db, &crate::exec::ExplainOptions::new()).await
+}
+
+/// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
+/// collected statement is sent as `EXPLAIN (ANALYZE) <sql>`, one entry per query the read ran.
+///
+/// # Errors
+/// As [`explain_collected`].
+pub async fn explain_collected_with<E: crate::exec::Executor>(
+    registry: &crate::exec::ExplainRegistry,
+    db: &E,
+    options: &crate::exec::ExplainOptions,
+) -> Result<String> {
     let dialect = db.dialect();
     let mut entries = Vec::new();
     let mut plans = Vec::new();
@@ -3847,10 +4047,7 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 value.clone(),
             ));
         }
-        let prefix = match dialect {
-            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
-            crate::exec::Dialect::Postgres => "EXPLAIN ",
-        };
+        let prefix = options.prefix(dialect);
         let rows = db
             .__fetch(crate::ast::Statement {
                 sql: format!("{prefix}{sql}").into(),
@@ -3870,10 +4067,15 @@ pub async fn explain_collected<E: crate::exec::Executor>(
         plans.push(plan);
     }
     let mut at = 0;
-    Ok(crate::exec::exec_explain(dialect, &entries, |_, _| {
-        at += 1;
-        plans[at - 1].clone()
-    }))
+    Ok(crate::exec::exec_explain_with(
+        dialect,
+        &entries,
+        options,
+        |_, _| {
+            at += 1;
+            plans[at - 1].clone()
+        },
+    ))
 }
 
 /// The plan text of an `EXPLAIN` answer: SQLite's `EXPLAIN QUERY PLAN` rows as `id|parent|notused|detail`
@@ -3897,7 +4099,11 @@ fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
         crate::exec::Dialect::Postgres => {
             let mut lines = Vec::with_capacity(rows.len());
             for row in rows {
-                let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                // `FORMAT JSON` answers one `json` value (Rails prints its text as the line).
+                let line = match <String as crate::types::SqlType>::decode(row, 0) {
+                    Ok(line) => line,
+                    Err(_) => row.get_json(0)?.map(|doc| doc.to_string()),
+                };
                 lines.push(line.unwrap_or_default());
             }
             plan = crate::exec::pretty_plan("QUERY PLAN", &lines);

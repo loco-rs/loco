@@ -35,6 +35,8 @@ pub enum BinOp {
     ArrayOverlaps,
     /// `value = ANY(array)`: the value is an element of the array (PostgreSQL).
     AnyOf,
+    /// `value = ALL(array)`: every element of the array equals the value (PostgreSQL).
+    AllOf,
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
     /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
@@ -785,6 +787,12 @@ pub struct SelectAst {
     /// A construct the builder accepted but cannot express; rendering reports it as
     /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
     pub pending: Option<&'static str>,
+    /// `reverse_order` found no order and no key to fall back on: the model's name, reported at render
+    /// as `Error::IrreversibleOrder` (Rails `IrreversibleOrderError`).
+    pub irreversible: Option<&'static str>,
+    /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
+    /// query becomes a `Select`, with the model's name.
+    pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
     /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
@@ -800,7 +808,7 @@ pub struct SelectAst {
     /// The query is a lazy association read of a strict-loading record (Rails
     /// `StrictLoadingViolationError`): the model and the association; rendering reports
     /// `Error::StrictLoading` and no statement is sent.
-    pub strict_violation: Option<(&'static str, &'static str)>,
+    pub strict_violation: Option<(&'static str, &'static str, &'static str)>,
     /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
     pub joins_collection: bool,
@@ -959,6 +967,8 @@ impl SelectAst {
             unscoped_columns: Vec::new(),
             disabled: None,
             pending: None,
+            irreversible: None,
+            reverse_fallback: None,
             reordering: false,
             readonly: None,
             none: false,

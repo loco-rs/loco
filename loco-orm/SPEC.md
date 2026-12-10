@@ -160,7 +160,7 @@ The derived table name follows Rails' inflector: a word already ending in `s` is
 | `record.signed_id(db)`, `signed_id_with(db, Signing)`, `Model::find_signed(token, db)`, `find_signed_or_fail`, `find_signed_with`, the same on a `Query`; `generate_token_for::<P, _>(db)`, `Model::find_by_token_for::<P, _>(token, db)`, `find_by_token_for_or_fail` and the `Query` forms; `purpose!`, `token_for!`, `MessageVerifier`, `MessageVerifiers` | Rails `signed_id` and `generates_token_for` (D241): HMAC-SHA256 over a JSON envelope with its purpose and expiry (row 33), the secret passed to the pool (`ConnectOptions::message_verifiers`, `Db::set_message_verifiers`; never read from the environment), expiry on the pool's clock, purpose = model name + a purpose type, rotation with `on_rotation`, per-model verifiers. A token's data (`token_for!`'s `data = |r| -> T { .. }`) is embedded and re-checked, so changing it ends the token. A keyless model, a builder (new record) and an undeclared purpose do not compile; rejections are `Error::InvalidSignature(reason)`; a pool with no verifiers is `Error::Configuration` |
 | `#[column(secure_password)]`, `secure_password(cost = n)`, `password(Model::digest_col, secret).and(..)`, `Query::authenticate_by(conditions, passwords, db)`, `Model::digest_col.digest(plain)`, `.authenticate(&record, plain)` | Rails `has_secure_password` and `authenticate_by` (D255): the marked `String` digest column (`password_digest`) implements `SecurePassword`; `digest` writes bcrypt (`$2b$<cost>$..`, cost 12 unless `cost = n`, 4 to 31) and answers `ValidationErrors` (`TooLong { count: 72 }` on the column) for a password over 72 bytes, never truncating, `authenticate` is `authenticate(password)` (the record or `None`); `authenticate_by` finds one record by the conditions and answers it only when every named password matches, answers `None` with no statement for a NULL or empty password, and hashes the password anyway when no record is found (equal time); every password is checked, a mismatch does not end the loop; a stored digest with a cost above 16 (`MAX_VERIFY_COST`) never matches; a call without conditions or without a password does not compile (Rails `ArgumentError`). |
 | `#[transient]` | Rails `attr_accessor` / `attribute :x` on a model (D219): a field that is not a column. `COLUMNS`, SQL and decode leave it out (`Default` on decode); the create shape and the changeset have a setter, `#[validate(..)]` rules on it run, nothing is stored and the row a write returns holds the default |
-| `#[transient(decimal(precision = p, scale = s))]` | Rails `attribute :n, :decimal, precision:, scale:` (D249): the setter takes a float, text or `Decimal` (`validate::DecimalInput`) and stores `validate::DecimalCast::cast` of it (a float through its shortest text, scale half away from zero, precision on floats; junk text is 0). `range(.., digits = n)` compares value and bounds rounded to `n` significant digits (Rails numericality compares at `Float::DIG`). A strict bound is `custom = f`; `error.base` and the strict kinds `greater_than` / `less_than` are not error kinds |
+| `#[transient(decimal(precision = p, scale = s))]` | Rails `attribute :n, :decimal, precision:, scale:` (D249): the setter takes a float, text or `Decimal` (`validate::DecimalInput`) and stores `validate::DecimalCast::cast` of it (a float through its shortest text, scale half away from zero, precision on floats; junk text is 0). `range(.., digits = n)` compares value and bounds rounded to `n` significant digits (Rails numericality compares at `Float::DIG`). A strict bound is `numericality(greater_than = n)` (D1850); `error.base` is not an error kind |
 | `#[column(precision = n)]` | Rails `precision: n` on a `datetime`/`time` column (D266): the value is truncated to `n` (≤ 6, a compile error beyond) fractional digits on assignment, via `normalize` and `types::Precision` |
 | `#[column(initial = f)]`, `Model::column_defaults()` | Rails `attribute :x, default: -> { .. }` (D266): `f` is a path to a `fn() -> T`, called for every `new()` (also on `#[transient]`); `column_defaults()` lists them |
 | `Attr<T: AttributeType>` (`IntegerAttr`, `FloatAttr`, `StringAttr<L>`, `DateTimeAttr<P, L, S>`) | Rails `attribute :x, :integer` over a column (D266): the field type does the user-input cast (`Attr::cast`) and carries the options Rails forwards to the type (`limit`, `precision`, `scale`) |
@@ -548,6 +548,8 @@ pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>
     fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self @> values
     fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self && values
     fn any<V>(self, value: V) -> Cond<V::Out>;      // value = ANY(self); V: an element value or expression
+    fn all<V>(self, value: V) -> Cond<V::Out>;      // value = ALL(self) (D1881); V as for any
+    // ArrayFuncs (D1881): array_append / array_prepend / array_remove / array_cat / cardinality, as expressions a setter takes
 }
 ```
 
@@ -1114,7 +1116,7 @@ is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
-`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
 the call (Rails' null executor). The executor is an argument, so there is no ambient connection
@@ -1693,9 +1695,9 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
-in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves every
+in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
-false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
+false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 
 **Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create, a bulk write and the `updated_at` of an update; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
 is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may
@@ -2188,9 +2190,10 @@ advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
-`busy_timeout = <lock_timeout>`, `case_sensitive_like = ON` (so `like`, `contains`,
-`starts_with`, `ends_with` are case-sensitive on both dialects; `ilike` renders
-`lower(a) LIKE lower(b)` on SQLite). Timestamps Loco writes come from `Clock`, never from
+`busy_timeout = <lock_timeout>`. `like` is the database's own LIKE, as in Rails
+(case-sensitive on PostgreSQL, ASCII case-insensitive on SQLite; no
+`case_sensitive_like` pragma, D1908). `contains`, `starts_with`, `ends_with` render
+`instr`/`strpos` and are case-sensitive on both; `ilike` renders `lower(a) LIKE lower(b)` on SQLite. Timestamps Loco writes come from `Clock`, never from
 `now()` in SQL, so a test can fix time and a statement is replayable.
 
 ### 7.2 Transactions
@@ -2339,14 +2342,14 @@ advisory lock or open transaction leaks to the next user of a connection.
 | Setting | PostgreSQL | SQLite | Error |
 |---|---|---|---|
 | `statement_timeout` | `statement_timeout` (server) | none on the server side | `StatementTimeout` |
-| `lock_timeout` | `lock_timeout` | `busy_timeout` | `LockTimeout` |
+| `lock_timeout` | `lock_timeout` | `busy_timeout` (a wait that runs out is `StatementTimeout`, D1838) | `LockTimeout` (PostgreSQL) |
 | client deadline | every statement: `statement_timeout` + 1 s | every statement: `statement_timeout` | `StatementTimeout { by: Client }` |
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
 PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`, D216); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
-SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
+SQLite `SQLITE_BUSY` (and its subcodes) is `StatementTimeout { by: Server }`, as Rails maps `SQLite3::BusyException` (`sqlite3_adapter.rb:739-740`; D1838, was `LockTimeout` under D22); `SQLITE_LOCKED` stays `LockTimeout` (Rails has no mapping). `StatementTimeout` is not retryable: a caller that retries a busy SQLite write says so.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
 is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
 statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
@@ -2573,8 +2576,8 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
 | `Deadlock` | 40P01 | — | yes |
 | `SerializationFailure` | 40001 | — | yes |
-| `LockTimeout` | 55P03 | 5 (BUSY), 6 (LOCKED), 261, 517 | yes |
-| `StatementTimeout` | 57014 | client deadline; 9 (INTERRUPT) | no |
+| `LockTimeout` | 55P03 | 6 (LOCKED), 262, 518 | yes |
+| `StatementTimeout` | 57014 | 5 (BUSY), 261, 517, 773 (D1838, Rails `sqlite3_adapter.rb:739`); client deadline; 9 (INTERRUPT) | no |
 | `TransactionAborted` | 25P02 | — | no (roll back, then the cause decides) |
 | `ReadOnly` | 25006 | 8 (READONLY) | no |
 | `ConnectionLost` | 08xxx, 57P01–03, I/O errors | I/O errors on the file | `BeforeSend`, `InTransaction`: yes; `AutocommitWrite`, `Commit`: no |
@@ -2852,8 +2855,8 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
-`index(false)`, `foreign_key(false)` (references only: the column and its index, no
-constraint). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
+`index(false)`, `foreign_key(true)` (references only: without it the column and its index, no
+constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
 
@@ -2875,9 +2878,8 @@ already there. The inverse of a conditional operation that did nothing does
 nothing: going down does not create the index `remove_index(..).if_exists()` did
 not find, nor remove the one `add_index(..).if_not_exists()` found. An operation on a table the migrations never created is
 `Error::Database` on both dialects (Rails `StatementInvalid`).
-`references` / `add_reference` add the foreign key **by default**; Rails adds none
-unless `foreign_key: true`. Loco keeps the constraint as the default because the
-column names another table's rows (D76.3).
+`references` / `add_reference` add no foreign key unless `.foreign_key(true)`, as Rails
+(`ReferenceDefinition` `foreign_key: false`, schema_definitions.rb:207; D1835 reverses D76.3).
 
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
@@ -3083,6 +3085,7 @@ One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_ta
 | `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
 | `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
 | `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
+| `ActiveRecord::SchemaMigration` (`create_table`, `create_version("foo")`, `delete_version`, `versions`; D1832) | `SchemaMigration` (text versions, executor-taking value like `InternalMetadata`) |
 
 The inverse of a conditional call does only what the call did (a skipped `add_column_if_not_exists` is
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
@@ -3157,7 +3160,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
 | `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
@@ -3199,7 +3202,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | shipped | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | shipped | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().update` | shipped | no hooks, as Rails (D68.7) |
+| `update_column(s)` | `.change().col(v).update_columns(&db)` | shipped | one `UPDATE` of the assigned columns: no validation, hooks, `updated_at` or lock bump, as Rails (D1885) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | shipped |  |
 | `increment!`, `decrement!` / `increment` | `.change().col(Col + n)` | shipped | atomic in SQL |
 | `update_counters`, `increment_counter`, `decrement_counter`, `reset_counters` | `Model::counters(keys).add(col, n)` / `.reset(relation)` | shipped | one `COALESCE(col, 0) + n` update, no `updated_at` unless `touch` |
@@ -3330,7 +3333,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 23 | columns nullable by default in migrations | NOT NULL by default | matches `T` vs `Option<T>` |
 | 24 | `schema.rb` | none | one source of truth per concern: struct for code, migrations for history |
 | 25 | migrations refer to symbols, run imperatively | recorded operations | reversible by construction, plannable without a database |
-| 26 | SQLite busy reported as a statement timeout | `LockTimeout` | classified by cause (D22) |
+| 26 | (removed, D1838) | SQLite busy is `StatementTimeout`, as Rails | none |
 | 27 | STI discriminator is any class name | a closed `#[db_enum]` of kinds, `sti(column = .., kinds = [..])` per model, `#[sti_enum]` for the family | exhaustive `match`; an unknown discriminator is `Error::Decode` (D126, D131) |
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
@@ -3367,7 +3370,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `update_all` / `delete_all` with `limit`, `offset` or joins (D75.9) | `key IN (SELECT key … LIMIT n)` | same | — |
 | `case`, `concat`, window functions, aggregate `FILTER`, `as_` (D75.3–D75.5) | yes | yes | — |
 | bitwise `&`, `\|`, `~`, `<<`, `>>`; XOR (D75.6) | `#` | `(a \| b) - (a & b)` | emulated, same number |
-| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; bare `LIKE` is ASCII-ci on SQLite too, as in Rails) | emulated; difference documented |
 | `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
 | `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
@@ -3633,3 +3636,24 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1913 (XJ): a row read lazily through a relation declared `inverse_of = other` (`record.related(rel)`) carries the record it was read through in the inverse slot, as a preload does, so `child.parent()` sends no statement (`Inverse::lazy(owner, ..)`, `Cardinality::lazy_seed`); `with_owner` is no longer needed. Automatic inverse detection and a filled polymorphic inverse need cross-model knowledge a macro lacks: explicit `inverse_of` stays the form. Test `tests/inverse_related_find.rs`; corpus app `inverses`.
 - D1913 (XJ): the polymorphic inverse is filled: rows read through an `as =` relation carry their `#[morph_to]` reference (`MorphSeed`, `SeededMorph`, `PolymorphicSeeded`), so `note.subject()` after loading notes through the owner sends no statement.
 - D1928 (XJ): `belongs_to(x: X, required)` with no `foreign_key` checks `x_id` (it checked no column, so never failed). `Query::unloaded()` drops a load list; `first_or_create` works over any load list. Corpus app `hasone`; test `tests/xj_required.rs`.
+- D1833 (XB): `Encrypted::from_utf8_lossy` (forced UTF-8 with replacement, Rails `encryptor.rb:179-180`); `ConnectOptions::pragma` refuses a `journal_mode`, `synchronous`, `journal_size_limit`, `mmap_size` or `cache_size` value Rails rejects (guide §515).
+- D1876 (XB): `EnumLabels` on `#[db_enum]` (`label`, `from_label`, `LABELS`) and `validate::enum_label` (Rails `validate: true`); guide §515.
+- D1883 (XB): `expr::avg_distinct_decimal`; a SQLite `REAL` read as `Decimal` keeps 16 significant digits (Ruby `Float#to_d`); guide §515.
+- D1899 (XB): `ExplainOptions`, `Query::explain_with`, `explain_collected_with` (Rails `explain(:analyze, ..)`, PostgreSQL; SQLite ignores); guide §515.
+- D1904 (XB): a `#[column(generated)]` field is not refreshed by `update` (kept as loaded) and reads NULL after an insert on SQLite, as Rails; guide §515.
+- D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
+- D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
+- D1921 (XB): `sum`/`minimum`/`maximum`/`average` over a relation with `limit(0)` or an offset above 0 find no row (Rails keeps both on the statement, where they bound the one aggregate row); a limit above 0 still aggregates every row; guide §515.
+
+Association corpus findings (XI, D1841, guide §503): `exists` / `missing` / `any` over a relation whose target is the owner's own table read the target under `<table>_1` (Rails `where.missing(:apprentices)`); `HasOneOf::set_new(new, db)` is `owner.badge = Badge.new(..)` (old target leaves as `dependent` says, then the insert); a has_many collection `destroy` / `destroy_all` / `replace_with` is not `destroyed_by_association`; `Query::find_each` / `find_in_batches` hand over the loaded value of the query's `with` / `eager_load`; `#[has_many(.., strict_loading)]` refuses the lazy `related(..)` of that relation and marks no row.
+
+Callback order and reads (XI, D1925): `dependent: :destroy` children are destroyed before the owner's own `before_destroy` callbacks (`Chain::destroy_hooks_before_dependents()` restores hooks-first); `Draft::current(col)` is the value after the write (set, else stored); `Query::first_or_initialize_with(|| shape, db)` builds the shape only when no row matched.
+- XH D1857: `Spec::method` puts a computed key on an included level; `Json<T>` is `serde::Serialize`/`Deserialize` (the document itself); `serializable::{timestamp, timestamp_opt, decimal, decimal_opt}` write a time/decimal as Rails `as_json` does; `Serializable` omits an included relation that is nil (activemodel serialization.rb:194).
+- XH D1889: the SQL log shows binds as Rails' `type_casted_binds` (quoted dates/times, decimal `1.5`, bool `1`/`0` on SQLite, array `{a,"b c"}`); `StatementEvent::type_casted_binds()`; `Model::find` keeps its statement label.
+- XH D1898: `Error::ReadOnly { sql }` reads `Write query attempted while in readonly mode: <sql>`; `Error::StrictLoading` has Rails' message (names the target model); `Readonly<T>` has `related`/`related_unscoped` (reads are allowed on a readonly row).
+- XH D1903: `#[has_many(.., as = field)]` on an STI subtype (`within = [Base, ..]`) reads the polymorphic reference by the base class name (`load::morph_hop_base`), as Rails' `polymorphic_name`.
+- XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
+- XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
+- XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
+- D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
+- D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.

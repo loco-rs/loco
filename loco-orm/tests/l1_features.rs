@@ -142,7 +142,7 @@ async fn guide_load_async(db: &Db) -> Result<()> {
         .load_async(db);
     assert!(posts.is_scheduled() && posts.is_loaded() && posts.is_async());
     // Two queries in flight together, read together.
-    let mut count = Post::query().count_async(db);
+    let mut count = Post::query().count_async(db).unwrap();
     let (rows, count) = tokio::join!(posts.get(), count.get());
     assert_eq!((rows?.len(), *count?), (3, 5));
     assert!(!posts.is_scheduled());
@@ -233,7 +233,7 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
     assert!(posts.is_background() && posts.is_scheduled());
     assert_eq!(posts.size().await?, 5);
     assert!(!posts.is_scheduled());
-    assert_eq!(Post::query().count_async(&db).wait().await?, 5);
+    assert_eq!(Post::query().count_async(&db).unwrap().wait().await?, 5);
     drop(posts);
     drop(db);
     let _ = std::fs::remove_file(&path);

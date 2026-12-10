@@ -1,0 +1,16 @@
+[[equivalent]]
+test = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
+key = "L431"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "recipes" . * FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = ?'
+loco = 'SELECT "recipes" . "id" , "recipes" . "chef_id" , "recipes" . "hotel_id" FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = ?'
+
+[[equivalent]]
+test = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
+key = "L431"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "recipes" . * FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = $1'
+loco = 'SELECT "recipes" . "id" , "recipes" . "chef_id" , "recipes" . "hotel_id" FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = $1'
+
