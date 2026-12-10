@@ -34,6 +34,8 @@ pub const ALL: &[(&str, Step)] = &[
     ("TK14", |db| Box::pin(tk14(db))),
     ("TK15", |db| Box::pin(tk15(db))),
     ("TK16", |db| Box::pin(tk16(db))),
+    ("TK17", |db| Box::pin(tk17(db))),
+    ("TK18", |db| Box::pin(tk18(db))),
 ];
 
 pub fn base() -> Timestamp {
@@ -54,13 +56,14 @@ fn at_s(s: &str) -> Timestamp {
 
 /// A connection to the same database whose clock reads NOW plus `mins` minutes.
 async fn at(mins: i64) -> Db {
-    Db::connect_with(
-        loco_orm::ConnectOptions::new(URL.get().unwrap().clone())
-            .max_connections(2)
-            .clock(loco_orm::FixedClock(base() + Duration::minutes(mins))),
-    )
-    .await
-    .unwrap()
+    let mut opts = loco_orm::ConnectOptions::new(URL.get().unwrap().clone())
+        .max_connections(2)
+        .clock(loco_orm::FixedClock(base() + Duration::minutes(mins)));
+    // `CORPUS_TZ_LOCAL=1`: Rails' `default_timezone = :local` is process-wide, so every connection has it (D2500).
+    if std::env::var("CORPUS_TZ_LOCAL").as_deref() == Ok("1") {
+        opts = opts.default_timezone(loco_orm::DefaultTimezone::Local);
+    }
+    Db::connect_with(opts).await.unwrap()
 }
 
 fn ev(e: &Event) -> Value {
@@ -350,4 +353,75 @@ async fn tk16(db: &Db) -> Value {
     json!({"events": Event::query().count(db).await.unwrap(), "projects": Project::query().count(db).await.unwrap(),
            "tasks": Task::query().count(db).await.unwrap(), "comments": Comment::query().count(db).await.unwrap(),
            "logs": Log::query().count(db).await.unwrap()})
+}
+
+/// TK17 (D2500, runs with `TZ=America/New_York`): a winter and a summer instant, written and read back; on SQLite the
+/// stored text is the process zone's wall time under `CORPUS_TZ_LOCAL=1`, UTC otherwise.
+async fn tk17(db: &Db) -> Value {
+    let winter = Event::new()
+        .name("tz-winter")
+        .starts_at(at_s("2026-01-15T12:00:00Z"))
+        .starts_at0(at_s("2026-01-15T12:00:00Z"))
+        .create(db)
+        .await
+        .unwrap();
+    let summer = Event::new()
+        .name("tz-summer")
+        .starts_at(at_s("2026-07-15T12:00:00.250000Z"))
+        .starts_at0(at_s("2026-07-15T12:00:00Z"))
+        .create(db)
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for e in [&winter, &summer] {
+        let back = event(db, e.id.into_inner()).await;
+        let text = if db.dialect() == loco_orm::Dialect::Sqlite {
+            let (t,): (String,) = loco_orm::raw::query(&format!(
+                "SELECT starts_at FROM events WHERE id = {}",
+                e.id.into_inner()
+            ))
+            .one(db)
+            .await
+            .unwrap();
+            json!(t)
+        } else {
+            Value::Null
+        };
+        out.push(json!({"read": ts(&back.starts_at), "stored": text}));
+    }
+    json!(out)
+}
+
+/// TK18: wall times written by hand: an ordinary one, one the clocks skip, one they repeat (SQLite only: PostgreSQL
+/// reads such text in its session zone, which Rails leaves at the server's).
+async fn tk18(db: &Db) -> Value {
+    if db.dialect() != loco_orm::Dialect::Sqlite {
+        return json!("sqlite only");
+    }
+    let mut out = Vec::new();
+    for (name, text) in [
+        ("tz-plain", "2026-01-15 07:00:00.000000"),
+        ("tz-gap", "2026-03-08 02:30:00.000000"),
+        ("tz-fold", "2026-11-01 01:30:00.000000"),
+    ] {
+        let e = Event::new()
+            .name(name)
+            .starts_at(at_s("2026-01-01T00:00:00Z"))
+            .starts_at0(at_s("2026-01-01T00:00:00Z"))
+            .create(db)
+            .await
+            .unwrap();
+        loco_orm::raw::execute(&format!(
+            "UPDATE events SET starts_at = '{text}' WHERE id = {}",
+            e.id.into_inner()
+        ))
+        .run(db)
+        .await
+        .unwrap();
+        out.push(json!([
+            name,
+            ts(&event(db, e.id.into_inner()).await.starts_at)
+        ]));
+    }
+    json!(out)
 }

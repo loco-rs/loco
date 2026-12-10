@@ -278,6 +278,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+                local: false,
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
@@ -381,6 +382,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "tsvector" => DumpType::Pg("tsvector"),
         "oid" => DumpType::Pg("oid"),
         "citext" => DumpType::Pg("citext"),
+        "ltree" => DumpType::Pg("ltree"),
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
@@ -711,15 +713,24 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
 /// A catalog column as the dump words it: the DSL's type names and defaults, the SQLite
 /// quirks (a primary key is never null; a generated column carries no default).
 fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
-    let ty = if pg {
+    let mut ty = if pg {
         pg_type(&c.sql_type, enums)
     } else {
         sqlite_type(&c.sql_type)
     };
-    let serial = pg
-        && c.default_sql
-            .as_deref()
-            .is_some_and(|d| d.starts_with("nextval("));
+    // Rails `serial?`: the default draws from the sequence `serial` would have named. A default
+    // drawing from any other sequence is kept as the SQL it is (`default: -> { "nextval(..)" }`).
+    let serial = pg && c.serial;
+    // A serial column other than the bigint `id` key is `t.serial` / `t.bigserial` /
+    // `t.smallserial` (Rails `schema_dumper`, `serial_test.rb` `test_schema_dump_with_shorthand`).
+    if serial && !(c.primary_key && matches!(ty, DumpType::BigInt)) {
+        match ty {
+            DumpType::SmallInt => ty = DumpType::Pg("smallserial"),
+            DumpType::Integer(_) => ty = DumpType::Pg("serial"),
+            DumpType::BigInt => ty = DumpType::Pg("bigserial"),
+            _ => {}
+        }
+    }
     let generated = c.generated.clone();
     let default = if c.generated.is_some() || serial {
         None

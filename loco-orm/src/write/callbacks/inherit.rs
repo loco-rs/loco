@@ -147,16 +147,16 @@ impl<M: Model> Chain<M> {
         };
         let base: &'static Chain<B> = base;
         macro_rules! before_like {
-            ($field:ident, $point:expr) => {
+            ($field:ident, $register:ident, $point:expr) => {
                 for i in 0..base.$field.len() {
                     let flag = self.flag($point, base.name_at($point, i));
-                    self.$field.push(Box::new(move |d: &mut Draft<'_, M>| {
+                    self.$register(move |d: &mut Draft<'_, M>| {
                         if !on(&flag) {
                             return Ok(());
                         }
                         let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
                         d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))
-                    }));
+                    });
                 }
             };
         }
@@ -179,50 +179,51 @@ impl<M: Model> Chain<M> {
             };
         }
         macro_rules! after_row {
-            ($field:ident, $point:expr) => {
+            ($field:ident, $register:ident, $point:expr) => {
                 for i in 0..base.$field.len() {
                     let flag = self.flag($point, base.name_at($point, i));
-                    self.$field.push(Box::new(move |row: &M| {
+                    self.$register(move |row: &M| {
                         if !on(&flag) {
                             return Ok(());
                         }
                         (base.$field[i])(&row.becomes::<B>()?)
-                    }));
+                    });
                 }
             };
         }
         macro_rules! after_saved {
-            ($field:ident, $point:expr) => {
+            ($field:ident, $register:ident, $point:expr) => {
                 for i in 0..base.$field.len() {
                     let flag = self.flag($point, base.name_at($point, i));
-                    self.$field
-                        .push(Box::new(move |row: &M, saved: &SavedChanges<'_, M>| {
-                            if !on(&flag) {
-                                return Ok(());
-                            }
-                            let before = saved.before.map(remap::<M, B>);
-                            let converted = SavedChanges::<B>::new(
-                                before.as_deref(),
-                                remap::<M, B>(&saved.after),
-                            );
-                            (base.$field[i])(&row.becomes::<B>()?, &converted)
-                        }));
+                    self.$register(move |row: &M, saved: &SavedChanges<'_, M>| {
+                        if !on(&flag) {
+                            return Ok(());
+                        }
+                        let before = saved.before.map(remap::<M, B>);
+                        let converted = SavedChanges::<B>::new(
+                            before.as_deref(),
+                            remap::<M, B>(&saved.after),
+                        );
+                        (base.$field[i])(&row.becomes::<B>()?, &converted)
+                    });
                 }
             };
         }
         macro_rules! around_write {
-            ($field:ident, $point:expr) => {
+            ($field:ident, $register:ident, $point:expr) => {
                 for i in 0..base.$field.len() {
                     let flag = self.flag($point, base.name_at($point, i));
-                    self.$field.push(Box::new(move |d: &mut Draft<'_, M>| {
+                    self.$register(move |d: &mut Draft<'_, M>| {
                         let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
                         if !on(&flag) {
-                            return Ok(Box::new(|_: &M| Ok(())) as super::Finish<M>);
+                            return Ok(Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>);
                         }
                         let finish = d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))?;
-                        Ok(Box::new(move |row: &M| finish(&row.becomes::<B>()?))
-                            as super::Finish<M>)
-                    }));
+                        Ok(Box::new(move |row: Option<&M>| match row {
+                            Some(row) => finish(Some(&row.becomes::<B>()?)),
+                            None => finish(None),
+                        }) as super::Finish<M>)
+                    });
                 }
             };
         }
@@ -290,36 +291,39 @@ impl<M: Model> Chain<M> {
             ));
         }
         before_on!(after_validation, Point::AfterValidation);
-        before_like!(before_save, Point::BeforeSave);
-        around_write!(around_save, Point::AroundSave);
-        before_like!(before_create, Point::BeforeCreate);
-        around_write!(around_create, Point::AroundCreate);
-        after_saved!(after_create, Point::AfterCreate);
-        before_like!(before_update, Point::BeforeUpdate);
-        around_write!(around_update, Point::AroundUpdate);
-        after_saved!(after_update, Point::AfterUpdate);
-        after_saved!(after_save, Point::AfterSave);
-        after_row!(after_touch, Point::AfterTouch);
+        before_like!(before_save, before_save, Point::BeforeSave);
+        around_write!(around_save, around_save, Point::AroundSave);
+        before_like!(before_create, before_create, Point::BeforeCreate);
+        around_write!(around_create, around_create, Point::AroundCreate);
+        after_saved!(after_create, after_create_changes, Point::AfterCreate);
+        before_like!(before_update, before_update, Point::BeforeUpdate);
+        around_write!(around_update, around_update, Point::AroundUpdate);
+        after_saved!(after_update, after_update_changes, Point::AfterUpdate);
+        after_saved!(after_save, after_save_changes, Point::AfterSave);
+        after_row!(after_touch, after_touch, Point::AfterTouch);
         for i in 0..base.before_destroy.len() {
             let flag = self.flag(Point::BeforeDestroy, base.name_at(Point::BeforeDestroy, i));
-            self.before_destroy.push(Box::new(move |row: &M, by: bool| {
+            self.before_destroy_by(move |row: &M, by: bool| {
                 if !on(&flag) {
                     return Ok(());
                 }
                 (base.before_destroy[i])(&row.becomes::<B>()?, by)
-            }));
+            });
         }
         for i in 0..base.around_destroy.len() {
             let flag = self.flag(Point::AroundDestroy, base.name_at(Point::AroundDestroy, i));
-            self.around_destroy.push(Box::new(move |row: &M| {
+            self.around_destroy(move |row: &M| {
                 if !on(&flag) {
-                    return Ok(Box::new(|_: &M| Ok(())) as super::Finish<M>);
+                    return Ok(Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>);
                 }
                 let finish = (base.around_destroy[i])(&row.becomes::<B>()?)?;
-                Ok(Box::new(move |row: &M| finish(&row.becomes::<B>()?)) as super::Finish<M>)
-            }));
+                Ok(Box::new(move |row: Option<&M>| match row {
+                    Some(row) => finish(Some(&row.becomes::<B>()?)),
+                    None => finish(None),
+                }) as super::Finish<M>)
+            });
         }
-        after_row!(after_destroy, Point::AfterDestroy);
+        after_row!(after_destroy, after_destroy, Point::AfterDestroy);
         settled!(before_commit, Point::BeforeCommit);
         settled!(after_commit, Point::AfterCommit);
         settled!(after_rollback, Point::AfterRollback);

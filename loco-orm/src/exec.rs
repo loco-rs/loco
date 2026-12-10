@@ -17,6 +17,7 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod async_destroy;
 mod cache;
 mod explain;
 mod guard;
@@ -33,7 +34,9 @@ pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
+pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
+pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
@@ -43,7 +46,7 @@ pub use instrument::{
     StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
-pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
+pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
@@ -156,9 +159,23 @@ pub fn strict_strings_by_default() -> bool {
     STRICT_STRINGS_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How `timestamp` values are spelled in the database (Rails `ActiveRecord.default_timezone`).
+/// A per-connection option here, not process state (D1849).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DefaultTimezone {
+    /// UTC wall time (the default).
+    #[default]
+    Utc,
+    /// The process time zone (`TZ`): SQLite stores and reads local wall time, an inlined timestamp
+    /// literal is local wall time, and PostgreSQL keeps the server's session `TimeZone` instead of
+    /// forcing UTC (Rails' `variables["timezone"] = @local_tz`). `Timestamp` stays a UTC instant in Rust.
+    Local,
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
+    default_timezone: DefaultTimezone,
     url: String,
     max_connections: u32,
     min_connections: u32,
@@ -184,6 +201,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -195,6 +213,7 @@ impl ConnectOptions {
     /// Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
+            default_timezone: DefaultTimezone::Utc,
             url: url.into(),
             max_connections: 10,
             min_connections: 0,
@@ -220,6 +239,7 @@ impl ConnectOptions {
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
+            async_destroyer: None,
             replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -474,6 +494,14 @@ impl ConnectOptions {
         }
     }
 
+    /// Rails `ActiveRecord.default_timezone`: [`DefaultTimezone::Local`] writes and reads `timestamp`
+    /// text as local wall time (default [`DefaultTimezone::Utc`]).
+    #[must_use]
+    pub const fn default_timezone(mut self, zone: DefaultTimezone) -> Self {
+        self.default_timezone = zone;
+        self
+    }
+
     /// Prepared statements each connection keeps (least recently used out; default 100).
     /// Every statement the ORM sends is prepared once per connection and reused, so the
     /// cache should hold the app's distinct statements: a smaller one re-prepares on every
@@ -546,6 +574,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
         self.verifiers = verifiers;
+        self
+    }
+
+    /// Where `dependent: :destroy_async` jobs go once the owner's transaction commits (Rails' Active
+    /// Job queue adapter). Without one the job runs at once, in process, after the commit.
+    #[must_use]
+    pub fn async_destroyer(mut self, destroyer: Arc<dyn AsyncDestroyer>) -> Self {
+        self.async_destroyer = Some(destroyer);
         self
     }
 
@@ -1032,6 +1068,7 @@ fn percent_decode(text: &str) -> String {
 
 fn plain(sql: String) -> Statement {
     Statement {
+        local: false,
         reports: Vec::new(),
         skip_cache: false,
         asynchronous: false,
@@ -1053,6 +1090,8 @@ struct DbInner {
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
+    /// Where `destroy_async` jobs go; `None` runs them in process after the commit.
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
@@ -1453,6 +1492,7 @@ impl Db {
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
+            local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
@@ -1495,6 +1535,7 @@ impl Db {
         let hooks = Arc::new(Hooks::default());
         hooks.set_prepared_capacity(options.statement_cache_capacity);
         hooks.set_dialect(dialect);
+        hooks.set_local(options.default_timezone == DefaultTimezone::Local);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1507,6 +1548,7 @@ impl Db {
             inner: Arc::new(DbInner {
                 pool,
                 replica,
+                async_destroyer: options.async_destroyer,
                 clock: options.clock,
                 dialect,
                 hooks,
@@ -1685,6 +1727,12 @@ impl Db {
         self.inner.hooks.set_verifiers(verifiers);
     }
 
+    /// The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any.
+    #[must_use]
+    pub fn async_destroyer(&self) -> Option<Arc<dyn AsyncDestroyer>> {
+        self.inner.async_destroyer.clone()
+    }
+
     /// A read-only executor: the replica pool when `replica_url` was given, the
     /// primary otherwise. It never writes.
     #[must_use]
@@ -1811,6 +1859,17 @@ impl Db {
         options: &TxOptions,
         lazy: bool,
     ) -> Result<Transaction<'_>> {
+        self.begin_planned_on(options, lazy, false).await
+    }
+
+    /// [`Db::begin_planned`] on the replica pool when `replica` (the primary when there is none):
+    /// the transaction of a reading role.
+    pub(crate) async fn begin_planned_on(
+        &self,
+        options: &TxOptions,
+        lazy: bool,
+        replica: bool,
+    ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(
@@ -1821,7 +1880,12 @@ impl Db {
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
-            inner.pool.begin_pending().await?
+            let pool = if replica {
+                inner.replica.as_ref().unwrap_or(&inner.pool)
+            } else {
+                &inner.pool
+            };
+            pool.begin_pending().await?
         };
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -1869,7 +1933,7 @@ impl Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        match f(&tx).await {
+        match Box::pin(f(&tx)).await {
             Ok(value) => {
                 tx.finish().await?;
                 Ok(value)
@@ -1922,7 +1986,7 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                match f(&tx).await {
+                match Box::pin(f(&tx)).await {
                     Ok(value) => {
                         tx.finish().await?;
                         Ok(value)
@@ -1961,6 +2025,7 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
@@ -2019,6 +2084,16 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
+    }
+
+    /// Rails `ActiveRecord.default_timezone` for this pool (D1849).
+    #[must_use]
+    pub fn default_timezone(&self) -> DefaultTimezone {
+        if self.inner.hooks.local() {
+            DefaultTimezone::Local
+        } else {
+            DefaultTimezone::Utc
+        }
     }
 
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
@@ -2631,6 +2706,7 @@ impl Drop for TxOpen {
 
 fn bare(sql: String) -> Statement {
     Statement {
+        local: false,
         reports: Vec::new(),
         skip_cache: false,
         asynchronous: false,
@@ -2937,6 +3013,9 @@ impl TxCore {
         Some(mine)
     }
 
+    /// A block inside the transaction. The future is boxed: a block nested in a block would
+    /// otherwise hold every level's state inline, and a debug build's stack (a 2 MB test
+    /// thread) overflows at a nesting depth of five (D2101).
     pub(crate) async fn savepoint<F, T, Er>(
         &self,
         f: F,
@@ -2947,11 +3026,19 @@ impl TxCore {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
+        Box::pin(self.savepoint_inline(f, depth, joinable)).await
+    }
+
+    async fn savepoint_inline<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        match f(&savepoint).await {
+        match Box::pin(f(&savepoint)).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
                     savepoint.rollback().await?;
@@ -3275,7 +3362,9 @@ impl Transaction<'_> {
                 Err(poisoned) => poisoned.into_inner(),
             };
             for entry in later {
-                let statement = entry.statement;
+                let mut statement = entry.statement;
+                // Tagged like any statement: query logs and `default_timezone` apply (D1849).
+                open.hooks.tag(&mut statement, open.context.as_deref());
                 let traced = open.hooks.start(&statement, dialect);
                 if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
                     sent = Err(e);

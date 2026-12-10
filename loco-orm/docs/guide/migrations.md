@@ -1127,3 +1127,26 @@ fn down(s: &mut Schema) {
     s.drop_range_type("floatrange", ColType::Double, Some("float8mi"), None);
 }
 ```
+
+## 531. `serial`, `ltree`, and a schema in an index name (XC, D1834)
+
+```rust,ignore
+s.create_table("things", |t| {
+    t.id();
+    t.serial("seq");          // seq serial NOT NULL        (Rails t.serial)
+    t.bigserial("big_seq");   // big_seq bigserial NOT NULL (Rails t.bigserial)
+    t.ltree("path").null();   // path ltree                 (needs the `ltree` extension)
+});
+s.remove_index("s.things", "name").name("s.things_idx"); // DROP INDEX "s"."things_idx"
+```
+
+`serial` / `bigserial` / `smallserial` and `ltree` are PostgreSQL only (`Error::Unsupported` on SQLite for the
+serials). `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
+Postgres would have named (`<table>_<column>_seq`, Rails' `serial?`), and keeps a default that draws from any
+other sequence as `default_sql("nextval(..)")`, so a dump loads back into the same column. `remove_index`
+accepts a schema-qualified index name on PostgreSQL (Rails `remove_index "things", name: "s.things_Index"`): the
+schema moves onto an unqualified table, and one that differs from the table's own is an error (Rails'
+`ArgumentError`).
+
+`db.schema().table(..)` reports a PostgreSQL domain column under the domain's name (`sql_type = "custom_money"`) with
+its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `column.type == :decimal`.

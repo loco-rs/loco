@@ -516,6 +516,12 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
         Some("restrict_with_error") if restrict_word == "Restrict" => {
             quote!(::core::option::Option::Some(#p::Dependent::RestrictWithError))
         }
+        Some("restrict_with_exception") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithException))
+        }
+        Some("destroy_async") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::DestroyAsync))
+        }
         Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
         None => quote!(::core::option::Option::None),
     }
@@ -1071,6 +1077,12 @@ struct NestedDecl {
     update_only: bool,
     index_errors: bool,
     limit: Option<Expr>,
+    /// `limit_fn = path`: a `fn() -> usize` (Rails' `limit: -> { .. }`).
+    limit_fn: Option<Expr>,
+    /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
+    limit_of: Option<Expr>,
+    /// `reject_if_of = path`: a `fn(&Owner, &Params) -> bool` (Rails' `reject_if: :method`).
+    reject_of: Option<Expr>,
     /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
     reject: Option<NestedReject>,
 }
@@ -1356,13 +1368,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
                     ));
                 }
-                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error"]
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception", "destroy_async"]
                     .contains(&how.to_string().as_str())
                 {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
-                         (one DELETE), `nullify`, `restrict` or `restrict_with_error`",
+                         (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`",
                     ));
                 }
                 decl.dependent = Some(how);
@@ -1448,10 +1460,19 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                             Expr::Path(left) if left.path.is_ident("reject_if") => {
                                 nested.reject = Some(NestedReject::With((*assign.right).clone()));
                             }
+                            Expr::Path(left) if left.path.is_ident("limit_fn") => {
+                                nested.limit_fn = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("limit_of") => {
+                                nested.limit_of = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if_of") => {
+                                nested.reject_of = Some((*assign.right).clone());
+                            }
                             other => {
                                 return Err(Error::new(
                                     other.span(),
-                                    "`nested` takes `limit = n` and `reject_if = path`",
+                                    "`nested` takes `limit = n`, `limit_fn = path`, `limit_of = path`, `reject_if = path` and `reject_if_of = path`",
                                 ))
                             }
                         },
@@ -1964,6 +1985,32 @@ fn parse_validate(
             }
         }
     }
+    // `when = f` / `unless = f`: Rails' `if:` / `unless:` (`if` is a keyword, so it cannot be an attribute
+    // key): `f: fn(&Draft<Self>) -> bool` gates every rule of this attribute.
+    let mut gate: Option<Tokens> = None;
+    for meta in &metas {
+        if let Meta::NameValue(pair) = meta {
+            let negate = pair.path.is_ident("unless");
+            if pair.path.is_ident("when") || negate {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
+                    ));
+                };
+                let f = &path.path;
+                let one = if negate {
+                    quote! { !(#f)(__d) }
+                } else {
+                    quote! { (#f)(__d) }
+                };
+                gate = Some(match gate {
+                    Some(prev) => quote! { (#prev) && (#one) },
+                    None => one,
+                });
+            }
+        }
+    }
     for meta in metas {
         let name = meta
             .path()
@@ -1974,7 +2021,7 @@ fn parse_validate(
             quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
-            ("on", Meta::NameValue(_)) => continue,
+            ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
             ("unique", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
@@ -2117,6 +2164,7 @@ fn parse_validate(
                 // error, in the order written (`only_integer` first, as Rails parses before comparing).
                 let mut checks: Vec<(Tokens, Tokens)> = Vec::new();
                 let mut only_integer = false;
+                let mut in_range: Option<Expr> = None;
                 let mut allow_nil = false;
                 let mut message = None;
                 let pairs =
@@ -2131,6 +2179,9 @@ fn parse_validate(
                         }
                         Meta::Path(path) if path.is_ident("only_integer") => only_integer = true,
                         Meta::Path(path) if path.is_ident("allow_nil") => allow_nil = true,
+                        Meta::NameValue(pair) if pair.path.is_ident("in_range") => {
+                            in_range = Some(pair.value.clone());
+                        }
                         Meta::NameValue(pair) if pair.path.is_ident("message") => {
                             message = Some(string_value(&pair.value)?);
                         }
@@ -2167,6 +2218,19 @@ fn parse_validate(
                         }
                     }
                 }
+                // Rails checks the comparisons in its own order (`greater_than` .. `other_than`), then `odd` /
+                // `even`, whatever order the options were written in (`options.slice(*RESERVED_OPTIONS)`).
+                let rank = |t: &Tokens| match t.to_string().as_str() {
+                    "Gt" => 0,
+                    "Ge" => 1,
+                    "Eq" => 2,
+                    "Lt" => 3,
+                    "Le" => 4,
+                    "Ne" => 5,
+                    "Odd" => 6,
+                    _ => 7,
+                };
+                checks.sort_by_key(|c| rank(&c.0));
                 if only_integer {
                     checks.insert(
                         0,
@@ -2184,6 +2248,19 @@ fn parse_validate(
                 } else {
                     quote! { __e.add_kind(#col, #p::error::ErrorKind::NotANumber { value: None }); }
                 };
+                // `in: 1..5` (`1..=5`): one error `in`, "must be in 1..5", after the others.
+                let in_check = in_range.as_ref().map(|range| {
+                    quote! {
+                        {
+                            let __range = #range;
+                            if !__range.contains(__n) {
+                                __e.add_kind(#col, #p::error::ErrorKind::In {
+                                    count: ::std::format!("{}..{}", __range.start(), __range.end()),
+                                });
+                            }
+                        }
+                    }
+                });
                 quote! {
                     match __v {
                         ::core::option::Option::None => { #missing }
@@ -2195,6 +2272,7 @@ fn parse_validate(
                                     #push
                                 }
                             )*
+                            #in_check
                         }
                     }
                 }
@@ -2386,7 +2464,10 @@ fn parse_validate(
         .into_iter()
         .filter(|(_, _, name)| name != "on")
         .map(|(stmt, query, name)| Rule {
-            stmt,
+            stmt: match &gate {
+                Some(gate) => quote! { if #gate { #stmt } },
+                None => stmt,
+            },
             query,
             name,
             contexts: contexts.clone(),
@@ -4788,6 +4869,8 @@ impl<'a> Generator<'a> {
                     "delete_all" => quote!(DeleteAll),
                     "nullify" => quote!(Nullify),
                     "restrict_with_error" => quote!(RestrictWithError),
+                    "restrict_with_exception" => quote!(RestrictWithException),
+                    "destroy_async" => quote!(DestroyAsync),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;
@@ -4796,6 +4879,10 @@ impl<'a> Generator<'a> {
                     Some(through) => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
+                    },
+                    None if how.to_string() == "destroy_async" => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
                     },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -6971,6 +7058,25 @@ impl<'a> Generator<'a> {
                         quote!(::core::option::Option::Some(#f as fn(&#params) -> bool))
                     }
                 };
+                let owner_ty = quote!(<#name as #p::Relation>::Source);
+                let limit_fn = match &nested.limit_fn {
+                    Some(f) => {
+                        quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
+                let limit_of = match &nested.limit_of {
+                    Some(f) => {
+                        quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
+                let reject_of = match &nested.reject_of {
+                    Some(f) => {
+                        quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
@@ -6981,6 +7087,9 @@ impl<'a> Generator<'a> {
                         const INDEX_ERRORS: bool = #index;
                         const LIMIT: ::core::option::Option<usize> = #limit;
                         const REJECT: ::core::option::Option<fn(&#params) -> bool> = #reject;
+                        #limit_fn
+                        #limit_of
+                        #reject_of
                     }
                 });
             }
@@ -9257,8 +9366,13 @@ impl<'a> Generator<'a> {
             let length = f.secure_token?;
             let column = &f.column;
             Some(quote! {
-                if !values.iter().any(|(__n, _)| *__n == #column) {
-                    values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                match values.iter().rposition(|(__n, _)| *__n == #column) {
+                    None => values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>()))),
+                    // A blank value counts as none (Rails `!query_attribute`).
+                    Some(__i) if #p::bind_is_blank(&values[__i].1) => {
+                        values[__i].1 = #p::SqlType::to_bind(&#p::secure_token::<#length>());
+                    }
+                    Some(_) => {}
                 }
             })
         });
@@ -9637,6 +9751,69 @@ impl<'a> Generator<'a> {
                 });
             }
         }
+        // The record's own nested relations: `<relation>_attributes`, saved right after the record
+        // (`accepts_nested_attributes_for` inside `accepts_nested_attributes_for`).
+        let mut child_fields = Vec::new();
+        let mut child_setters = Vec::new();
+        let mut child_saves = Vec::new();
+        let mut child_checks = Vec::new();
+        for relation in self.relations.iter().filter(|r| {
+            r.nested.is_some() && matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+        }) {
+            let rel = &relation.name;
+            let target = &relation.target;
+            let field = format_ident!("{}_attributes", rel);
+            let many = quote!(#p::NestedMany<<#target as #p::NestedModel>::Params>);
+            let key = format!("{}_attributes", rel.unraw());
+            child_fields.push(quote! {
+                #[serde(default, rename = #key)]
+                pub #field: ::core::option::Option<#many>,
+            });
+            child_setters.push(quote! {
+                /// Nested attributes of this relation, inside this record's attributes.
+                #[must_use]
+                pub fn #field(mut self, entries: impl ::core::convert::Into<#many>) -> Self {
+                    self.#field = ::core::option::Option::Some(entries.into());
+                    self
+                }
+            });
+            child_checks.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::__validate_entries(<#model>::#rel, &entries.0, errors);
+                }
+            });
+            child_saves.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::Graph::of(saved)
+                        .nested(<#model>::#rel, entries.clone())
+                        .__save_in(db)
+                        .await?;
+                }
+            });
+        }
+        let children_fn = if child_saves.is_empty() {
+            quote! {}
+        } else {
+            quote! {
+                fn __validate_children(
+                    params: &Self::Params,
+                    errors: &mut #p::ValidationErrors,
+                ) {
+                    #(#child_checks)*
+                }
+
+                fn __children<E: #p::Executor>(
+                    params: &Self::Params,
+                    saved: &Self,
+                    db: &E,
+                ) -> impl ::core::future::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#child_saves)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        };
         quote! {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
@@ -9648,6 +9825,7 @@ impl<'a> Generator<'a> {
                 #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
                 pub destroy: ::core::option::Option<bool>,
                 #(#fields)*
+                #(#child_fields)*
             }
 
             impl #name {
@@ -9672,6 +9850,7 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#setters)*
+                #(#child_setters)*
             }
 
             impl #p::NestedParams for #name {
@@ -9692,6 +9871,7 @@ impl<'a> Generator<'a> {
 
             impl #p::NestedModel for #model {
                 type Params = #name;
+                #children_fn
             }
         }
     }

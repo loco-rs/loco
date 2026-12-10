@@ -85,8 +85,8 @@ fn join_on_is_target_first() {
                 .select(Shop::id)
                 .to_sql(d)
         },
-        r#"SELECT "q5_shops"."id" FROM "q5_shops" LEFT JOIN "q5_items" ON "q5_items"."shop_id" = "q5_shops"."id""#,
-        r#"SELECT "q5_shops"."id" FROM "q5_shops" LEFT JOIN "q5_items" ON "q5_items"."shop_id" = "q5_shops"."id""#,
+        r#"SELECT "q5_shops"."id" FROM "q5_shops" LEFT OUTER JOIN "q5_items" ON "q5_items"."shop_id" = "q5_shops"."id""#,
+        r#"SELECT "q5_shops"."id" FROM "q5_shops" LEFT OUTER JOIN "q5_items" ON "q5_items"."shop_id" = "q5_shops"."id""#,
     );
 }
 

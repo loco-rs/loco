@@ -367,4 +367,13 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](querying.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | querying |
 | 528 | [Query-log tags on COMMIT and ROLLBACK (XB, D1941)](connections-and-schema.md#528-query-log-tags-on-commit-and-rollback-xb-d1941) | connections-and-schema |
 | 529 | [update_attribute, toggle!, increment! (XB, D1932)](writes.md#529-update_attribute-toggle-increment-xb-d1932) | writes |
-| 530 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#530-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
+| 530 | [Blank secure tokens (XB, D2100)](models-and-types.md#530-blank-secure-tokens-xb-d2100) | models-and-types |
+| 531 | [`serial`, `ltree`, and a schema in an index name (XC, D1834)](migrations.md#531-serial-ltree-and-a-schema-in-an-index-name-xc-d1834) | migrations |
+| 532 | [Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)](connections-and-schema.md#532-roles-routedtransaction-and-databaseselector-xc-d1853) | connections-and-schema |
+| 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
+| 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
+
+| 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
+
+| 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
+| 537 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#537-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |

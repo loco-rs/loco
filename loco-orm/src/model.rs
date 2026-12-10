@@ -1541,6 +1541,7 @@ fn find_statement<M: Keyed>(
     binds.extend(key_binds);
     binds.extend_from_slice(&entry.1[n..]);
     Ok(Some(crate::ast::Statement {
+        local: false,
         sql: entry.0.clone(),
         binds,
         reports: Vec::new(),
@@ -1826,6 +1827,32 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
+    }
+
+    /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a
+    /// `dependent: :restrict_with_error` relation refused it (the reason is the `Err` of
+    /// [`delete`](Self::delete): a `base` error "Cannot delete record because dependent X exist");
+    /// any other error stays an `Err`. `dependent: :restrict_with_exception` is
+    /// `Error::DeleteRestricted`, as Rails raises `DeleteRestrictionError`.
+    fn try_delete<E>(&self, db: &E) -> impl Future<Output = Result<bool>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            match crate::write::delete_record::<Self, E>(self, db).await {
+                Ok(()) => Ok(true),
+                Err(Error::Validation(errors))
+                    if errors.details().next().is_some()
+                        && errors.details().all(|(_, kind, _)| {
+                            matches!(kind, crate::error::ErrorKind::Restricted { .. })
+                        }) =>
+                {
+                    Ok(false)
+                }
+                Err(other) => Err(other),
+            }
+        }
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
@@ -2145,6 +2172,14 @@ const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqr
 pub fn secure_token<const N: usize>() -> String {
     const { assert!(N >= 24, "a secure token is at least 24 characters") };
     random_token(N)
+}
+
+/// Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a
+/// secure token column given one is generated, as `query_attribute` is false for it
+/// (`secure_token.rb`: `new_record? && !query_attribute(attribute)`).
+#[must_use]
+pub fn bind_is_blank(bind: &crate::types::Bind) -> bool {
+    matches!(bind, crate::types::Bind::Text(s) if s.trim().is_empty())
 }
 
 pub(crate) fn random_token(length: usize) -> String {

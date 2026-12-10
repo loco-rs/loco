@@ -101,7 +101,7 @@ fn update_from_spells_aliases_per_dialect() {
     assert_eq!(
         String::from(lite.sql),
         format!(
-            r#"UPDATE "posts" AS "{a}" SET "title" = ? FROM "posts" LEFT JOIN "users" AS "u" ON "u"."id" = "posts"."user_id" WHERE "posts"."id" = ?"#
+            r#"UPDATE "posts" AS "{a}" SET "title" = ? FROM "posts" LEFT OUTER JOIN "users" AS "u" ON "u"."id" = "posts"."user_id" WHERE "posts"."id" = ?"#
         )
     );
 }

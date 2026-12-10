@@ -1725,3 +1725,17 @@ pub enum Kind {
 ```
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+
+## 530. Blank secure tokens (XB, D2100)
+
+A `#[column(secure_token)]` column given an empty or whitespace-only string gets a generated token on create, like an absent one (Rails `has_secure_token`: `new_record? && !query_attribute(attribute)`). A non-blank value is kept. `loco-orm-corpus/apps/tokensx2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 534. `store` over a text column and a NULL `serialize` (XC, D1924)
+
+Rails' default `store :settings, accessors: [:color], coder: JSON` keeps the hash in a `text` column. Declare the column
+`Option<AsText<Json<Settings>>>` and each accessor as `Key::text_json(Profile::settings, |s| s.color.clone())` (a json
+column takes `Key::new`, an `hstore` column `Key::hstore`): `will_save_change_to_key`, `attribute_was_key`,
+`attribute_change_key`, `saved_key_change` and `key_before_last_save` are `color_changed?`, `color_was`, `color_change`,
+`saved_change_to_color` and `color_before_last_save`. `prefix:` / `suffix:` name the Rails method, so here they are the
+name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<Serialized<Map>>>`) is `{}` for
+`attribute_was` as well as for a read.
