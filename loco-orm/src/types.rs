@@ -523,6 +523,52 @@ array_item! {
     Decimal, Decimal, get_array_decimal;
 }
 
+/// A PostgreSQL array whose elements may be NULL: `Vec<Option<T>>` (D780).
+impl<T: ArrayItem> SqlType for Vec<Option<T>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(
+            T::ELEMENT,
+            self.iter()
+                .map(|item| {
+                    item.as_ref()
+                        .map_or_else(|| Bind::Null(T::LOGICAL), SqlType::to_bind)
+                })
+                .collect(),
+        )
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(items) = row.get_array_nullable(index, T::ELEMENT)? else {
+            return Ok(None);
+        };
+        items
+            .into_iter()
+            .map(|item| match item {
+                None => Ok(None),
+                Some(bind) => T::from_bind(&bind).map(Some).ok_or_else(|| {
+                    Error::decode(
+                        index,
+                        "array element is not of the column's type".to_owned(),
+                    )
+                }),
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, items) => items
+                .iter()
+                .map(|item| match item {
+                    Bind::Null(_) => Some(None),
+                    other => T::from_bind(other).map(Some),
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+}
+
 /// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and
 /// reading one back, is `Error::Unsupported` there.
 impl<T: ArrayItem> SqlType for Vec<T> {

@@ -996,6 +996,24 @@ impl Row {
     }
 }
 
+impl Row {
+    /// A whole array at `index`, elements as binds of the element type; `None` inside is a NULL
+    /// element (D780).
+    #[doc(hidden)]
+    pub fn get_array_nullable(
+        &self,
+        index: usize,
+        element: crate::types::Element,
+    ) -> Result<Option<Vec<Option<crate::types::Bind>>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_nullable(row, index, element),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_nullable(row, index, element),
+        }
+    }
+}
+
 macro_rules! getters {
     ($($name:ident -> $t:ty;)+) => {
         impl Row {

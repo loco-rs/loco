@@ -81,3 +81,42 @@ async fn sqlite_has_no_arrays() {
         "{made:?}"
     );
 }
+
+#[model(table = "in_arr_nulls")]
+pub struct Holes {
+    pub id: Id<Holes>,
+    pub ints: Vec<Option<i32>>,
+    pub words: Vec<Option<String>>,
+    pub prices: Vec<Option<Decimal>>,
+}
+
+/// D780: `Vec<Option<T>>` holds NULL elements and reads them back.
+#[tokio::test]
+async fn postgres_nullable_elements() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP TABLE IF EXISTS in_arr_nulls",
+        "CREATE TABLE in_arr_nulls (id bigserial PRIMARY KEY, ints integer[] NOT NULL, \
+         words text[] NOT NULL, prices numeric[] NOT NULL)",
+    ] {
+        raw::execute(sql).run(&db).await.unwrap();
+    }
+    let row = Holes::new()
+        .ints(vec![Some(1), None, Some(3)])
+        .words(vec![None, Some("a".into())])
+        .prices(vec![Some(dec("2.5")), None])
+        .create(&db)
+        .await
+        .unwrap();
+    let found = Holes::find(row.id, &db).await.unwrap();
+    assert_eq!(found.ints, vec![Some(1), None, Some(3)]);
+    assert_eq!(found.words, vec![None, Some("a".to_owned())]);
+    assert_eq!(found.prices, vec![Some(dec("2.5")), None]);
+    raw::execute("DROP TABLE in_arr_nulls")
+        .run(&db)
+        .await
+        .unwrap();
+}

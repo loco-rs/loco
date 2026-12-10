@@ -8492,3 +8492,17 @@ pub struct Price {
     pub amounts: Vec<Decimal>,
 }
 ```
+
+## 434. Arrays with NULL elements (D780)
+
+`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
+It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
+
+```rust,ignore
+#[model(table = "holes")]
+pub struct Hole {
+    pub id: Id<Hole>,
+    pub ints: Vec<Option<i32>>,
+}
+Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
+```

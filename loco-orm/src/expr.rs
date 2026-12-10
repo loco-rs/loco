@@ -1459,6 +1459,13 @@ array_values! {
     [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect();
 }
 
+// A column of `Vec<Option<T>>` (NULL elements, D780) takes the same.
+impl<X, T: ArrayItem> Value<X, Vec<Option<T>>> for Vec<Option<T>> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
 /// An array type and its element: `Vec<T>` holds `T`.
 #[doc(hidden)]
 pub trait ArrayType: SqlType {

@@ -190,10 +190,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
                     ($variant:ident, $t:ty) => {{
-                        let mut out: Vec<$t> = Vec::with_capacity(items.len());
+                        let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
                         for item in items {
                             match item {
-                                Bind::$variant(v) => out.push(v),
+                                Bind::$variant(v) => out.push(Some(v)),
+                                Bind::Null(_) => out.push(None),
                                 other => {
                                     return Err(Error::Configuration(format!(
                                         "array element {other:?} is not of the array's element type"
@@ -381,6 +382,34 @@ where
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {
     Error::decode(index, error.to_string())
+}
+
+/// A whole array whose elements may be NULL, each as a [`Bind`] of the element type.
+pub(super) fn get_array_nullable(
+    row: &PgRow,
+    index: usize,
+    element: Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    macro_rules! read {
+        ($t:ty, $wrap:expr) => {
+            row.try_get::<Option<Vec<Option<$t>>>, _>(index)
+                .map_err(|e| fail(index, e))?
+                .map(|items| items.into_iter().map(|v| v.map($wrap)).collect())
+        };
+    }
+    Ok(match element {
+        Element::Bool => read!(bool, Bind::Bool),
+        Element::SmallInt => read!(i16, Bind::I16),
+        Element::Integer => read!(i32, Bind::I32),
+        Element::BigInt => read!(i64, Bind::I64),
+        Element::Double => read!(f64, Bind::F64),
+        Element::Text => read!(String, Bind::Text),
+        Element::Uuid => read!(Uuid, Bind::Uuid),
+        Element::NaiveDateTime => read!(NaiveDateTime, Bind::NaiveDateTime),
+        Element::Timestamp => read!(Timestamp, Bind::Timestamp),
+        Element::Decimal => read!(Decimal, Bind::Decimal),
+        Element::Json => read!(serde_json::Value, Bind::Json),
+    })
 }
 
 macro_rules! exact {

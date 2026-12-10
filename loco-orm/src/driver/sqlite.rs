@@ -389,6 +389,14 @@ const NO_ARRAYS: Error = Error::Unsupported {
     dialect: Dialect::Sqlite,
 };
 
+pub(super) const fn get_array_nullable(
+    _row: &SqliteRow,
+    _index: usize,
+    _element: crate::types::Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    Err(NO_ARRAYS)
+}
+
 macro_rules! no_arrays {
     ($($name:ident -> $t:ty;)+) => {
         $(
