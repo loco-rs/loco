@@ -230,8 +230,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
         Bind::Bool(v) => match (sqlite, *v) {
-            (true, true) => "TRUE".to_owned(),
-            (true, false) => "FALSE".to_owned(),
+            (true, true) => "1".to_owned(),
+            (true, false) => "0".to_owned(),
             (false, true) => "TRUE".to_owned(),
             (false, false) => "FALSE".to_owned(),
         },

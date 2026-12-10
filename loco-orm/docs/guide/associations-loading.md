@@ -952,8 +952,7 @@ Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are
 and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
-value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
-member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
+value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
 `replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
 
 ```rust,no_run
