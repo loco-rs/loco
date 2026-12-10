@@ -8,8 +8,9 @@ use std::time::Duration;
 use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
 
-async fn pool(max: u32, ms: u64) -> Db {
-    let path = std::env::temp_dir().join(format!("xd_pool_{}.db", std::process::id()));
+async fn pool(name: &str, max: u32, ms: u64) -> Db {
+    let path = std::env::temp_dir().join(format!("xd_pool_{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
     let opts = ConnectOptions::new(format!("sqlite:{}?mode=rwc", path.display()))
         .max_connections(max)
         .acquire_timeout(Duration::from_millis(ms));
@@ -18,7 +19,7 @@ async fn pool(max: u32, ms: u64) -> Db {
 
 #[tokio::test]
 async fn checkout_timeout_message_is_rails() {
-    let db = pool(1, 200).await;
+    let db = pool("timeout", 1, 200).await;
     let _held = db.acquire().await.unwrap();
     let err = db.acquire().await.err().unwrap();
     assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
@@ -32,7 +33,7 @@ async fn checkout_timeout_message_is_rails() {
 
 #[tokio::test]
 async fn flush_idle_is_synchronous_and_verify_keeps_a_live_connection() {
-    let db = pool(2, 1000).await;
+    let db = pool("flush", 2, 1000).await;
     let a = db.acquire().await.unwrap();
     let b = db.acquire().await.unwrap();
     drop((a, b));
