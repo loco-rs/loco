@@ -945,10 +945,14 @@ impl Fixtures {
             .filter(|t| t.table == M::TABLE)
             .find_map(|t| t.rows.iter().find(|r| r.label == label));
         let Some(row) = row else {
-            return Err(Error::Configuration(format!(
-                "fixtures: no `{label}` in the {} fixtures",
-                M::TABLE
-            )));
+            // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
+            return Err(Error::not_found_where(
+                M::NAME,
+                Some(format!(
+                    "No fixture named '{label}' found for fixture set '{}'",
+                    M::TABLE
+                )),
+            ));
         };
         // Rails' `Fixture#find` reads the key from the row: a row that gives its `id` is found
         // by it, any other by the label's hash.

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_create_database_with_encoding"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_create_database_with_collation_and_ctype"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_create_database_with_collation_and_ctype"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_create_database_with_locale_provider_and_locale"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_create_database_with_locale_provider_and_locale"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_add_index"
