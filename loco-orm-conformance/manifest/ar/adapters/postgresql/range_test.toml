@@ -505,7 +505,7 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_integer_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_date_subtype"
@@ -514,7 +514,7 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_date_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_timestamp_subtype"
@@ -523,7 +523,7 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_timestamp_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_infinity"
@@ -532,7 +532,7 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_infinity"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_nil_bounds"
@@ -550,7 +550,7 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_infinity_date_range"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_nil_date_range"

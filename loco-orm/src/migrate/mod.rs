@@ -21,6 +21,7 @@ mod catalog;
 mod data;
 mod drift;
 mod dump;
+pub(crate) use dump::range_literal;
 mod files;
 mod internal_metadata;
 mod live;

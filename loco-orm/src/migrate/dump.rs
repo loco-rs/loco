@@ -470,7 +470,7 @@ fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
 /// A range default as the Rust value that builds it (Rails `type_cast_for_schema` for ranges:
 /// `1...10`, `nil..10`, `-Float::INFINITY..Float::INFINITY`), or `None` when the text is a
 /// shape the DSL has no literal for (the default then stays `default_sql`).
-fn range_literal(kind: &str, body: &str) -> Option<String> {
+pub(crate) fn range_literal(kind: &str, body: &str) -> Option<String> {
     let elem = match kind {
         "int4range" => "i32",
         "int8range" => "i64",
@@ -496,7 +496,8 @@ fn range_literal(kind: &str, body: &str) -> Option<String> {
     };
     let inner = body.get(1..body.len() - 1)?;
     let (lo, hi) = split_bounds(inner)?;
-    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange");
+    // `numrange` takes infinite bounds too (PostgreSQL 14+; `Infinitable<Decimal>`).
+    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange" | "numrange");
     let infinite = |t: &str| matches!(t, "infinity" | "-infinity");
     let wrap = temporal
         && [&lo, &hi]
