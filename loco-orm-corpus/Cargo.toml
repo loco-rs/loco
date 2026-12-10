@@ -186,3 +186,7 @@ path = "apps/polymorphic/src/main.rs"
 [[bin]]
 name = "errors"
 path = "apps/errors/src/main.rs"
+
+[[bin]]
+name = "sanitize"
+path = "apps/sanitize/src/main.rs"

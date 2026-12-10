@@ -933,7 +933,16 @@ impl RawInsert {
 #[derive(Clone, Debug)]
 pub struct RawCond {
     text: String,
-    binds: Vec<Bind>,
+    /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
+    pieces: Vec<Piece>,
+    /// Values for `:name` markers (Rails `where("a > :min", min: 1)`).
+    named: Vec<(String, Piece)>,
+}
+
+#[derive(Clone, Debug)]
+enum Piece {
+    One(Bind),
+    List(Vec<Bind>),
 }
 
 /// Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`.
@@ -941,7 +950,8 @@ pub struct RawCond {
 pub fn condition(text: &str) -> RawCond {
     RawCond {
         text: text.into(),
-        binds: Vec::new(),
+        pieces: Vec::new(),
+        named: Vec::new(),
     }
 }
 
@@ -950,15 +960,140 @@ impl RawCond {
     #[allow(clippy::needless_pass_by_value)]
     #[must_use]
     pub fn bind<T: SqlType>(mut self, value: T) -> Self {
-        self.binds.push(value.to_bind());
+        self.pieces.push(Piece::One(value.to_bind()));
         self
     }
 
-    pub(crate) fn into_node(self) -> crate::ast::Node {
-        crate::ast::Node::Fragment {
-            text: self.text,
-            binds: self.binds,
+    /// Bind the next `?` to a list: it becomes `?,?,?` (Rails `where("id IN (?)", [1, 2, 3])`,
+    /// written `1,2,3`); an empty list is `NULL`.
+    #[must_use]
+    pub fn bind_list<T: SqlType>(mut self, values: impl IntoIterator<Item = T>) -> Self {
+        self.pieces
+            .push(Piece::List(values.into_iter().map(|v| v.to_bind()).collect()));
+        self
+    }
+
+    /// Bind the marker `:name` (Rails `where("qty > :min", min: 1)`); a `::` cast is left alone and
+    /// a name used twice takes the value twice.
+    #[allow(clippy::needless_pass_by_value)]
+    #[must_use]
+    pub fn bind_named<T: SqlType>(mut self, name: &str, value: T) -> Self {
+        self.named
+            .push((name.to_owned(), Piece::One(value.to_bind())));
+        self
+    }
+
+    /// Bind the marker `:name` to a list (`:ids` in `id IN (:ids)`); an empty list is `NULL`.
+    #[must_use]
+    pub fn bind_named_list<T: SqlType>(
+        mut self,
+        name: &str,
+        values: impl IntoIterator<Item = T>,
+    ) -> Self {
+        self.named.push((
+            name.to_owned(),
+            Piece::List(values.into_iter().map(|v| v.to_bind()).collect()),
+        ));
+        self
+    }
+
+    /// The text with every `:name` written as `?` and every list expanded, and the binds in
+    /// the order the `?` appear.
+    fn expand(self) -> (String, Vec<Bind>) {
+        let Self {
+            text,
+            pieces,
+            named,
+        } = self;
+        let mut out = String::with_capacity(text.len());
+        let mut binds = Vec::new();
+        let mut positional = pieces.into_iter();
+        let chars: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        let mut quote: Option<char> = None;
+        let mut put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
+            Piece::One(bind) => {
+                out.push('?');
+                binds.push(bind);
+            }
+            Piece::List(list) if list.is_empty() => out.push_str("NULL"),
+            Piece::List(list) => {
+                for (n, bind) in list.into_iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    out.push('?');
+                    binds.push(bind);
+                }
+            }
+        };
+        while i < chars.len() {
+            let c = chars[i];
+            if let Some(q) = quote {
+                out.push(c);
+                if c == q {
+                    quote = None;
+                }
+                i += 1;
+                continue;
+            }
+            match c {
+                '\'' | '"' => {
+                    quote = Some(c);
+                    out.push(c);
+                }
+                '?' => match positional.next() {
+                    Some(piece) => put(&mut out, &mut binds, piece),
+                    // too few binds: leave the `?`; the renderer reports it
+                    None => out.push('?'),
+                },
+                ':' if chars.get(i + 1) == Some(&':') => {
+                    out.push_str("::");
+                    i += 1;
+                }
+                ':' if chars
+                    .get(i + 1)
+                    .is_some_and(|n| n.is_ascii_alphabetic() || *n == '_') =>
+                {
+                    let start = i + 1;
+                    let mut end = start;
+                    while chars
+                        .get(end)
+                        .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+                    {
+                        end += 1;
+                    }
+                    let name: String = chars[start..end].iter().collect();
+                    match named.iter().find(|(n, _)| *n == name) {
+                        Some((_, piece)) => put(&mut out, &mut binds, piece.clone()),
+                        None => {
+                            out.push(':');
+                            out.push_str(&name);
+                        }
+                    }
+                    i = end;
+                    continue;
+                }
+                _ => out.push(c),
+            }
+            i += 1;
         }
+        (out, binds)
+    }
+
+    /// Rails `sanitize_sql_array`: the text with every value written in place as a literal, in
+    /// the dialect's quoting, no parentheses. For logs, tests and `order` fragments; never to run.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for too few or too many values.
+    pub fn sanitized(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        let (text, binds) = self.expand();
+        crate::render::sanitize_fragment(&text, &binds, dialect)
+    }
+
+    pub(crate) fn into_node(self) -> crate::ast::Node {
+        let (text, binds) = self.expand();
+        crate::ast::Node::Fragment { text, binds }
     }
 
     /// The condition as a [`Cond`](crate::expr::Cond) of scope `S`, to combine with `&` / `|`.
