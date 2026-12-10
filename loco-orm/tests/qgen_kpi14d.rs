@@ -197,8 +197,10 @@ impl Change for Step {
             Self::IntToStr(t, c) => {
                 let mut to = c.clone();
                 to.int = false;
+                // Back to an integer needs a cast: Rails' `change_column` adds no `USING`.
                 s.change_column(t, &c.name, |b| cdef(b, &to))
-                    .from(|b| cdef(b, c));
+                    .from(|b| cdef(b, c))
+                    .using_back(&format!("\"{}\"::integer", c.name));
             }
             Self::Default(t, c, to) => s.change_default(
                 t,

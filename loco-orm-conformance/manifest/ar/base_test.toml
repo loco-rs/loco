@@ -1682,7 +1682,7 @@ area = "misc"
 ruby = "test_ignored_columns_have_no_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1692,7 +1692,7 @@ area = "misc"
 ruby = "test_ignored_columns_don't_prevent_explicit_declaration_of_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1702,7 +1702,7 @@ area = "misc"
 ruby = "test_permitted_columns_have_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1712,7 +1712,7 @@ area = "misc"
 ruby = "test_not_permitted_columns_have_not_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]

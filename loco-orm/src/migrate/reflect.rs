@@ -655,6 +655,37 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
+    /// Rails `current_database` (PostgreSQL).
+    pub async fn current_database(&self) -> Result<String> {
+        self.pg_scalar(Read::CurrentDatabase, "current_database").await
+    }
+
+    /// Rails `encoding` (PostgreSQL): the database's encoding, `UTF8`.
+    pub async fn encoding(&self) -> Result<String> {
+        self.pg_scalar(Read::Encoding, "encoding").await
+    }
+
+    /// Rails `table_alias_length` / `max_identifier_length` (PostgreSQL): 63 by default.
+    pub async fn table_alias_length(&self) -> Result<usize> {
+        let text = self
+            .pg_scalar(Read::MaxIdentifierLength, "table_alias_length")
+            .await?;
+        text.trim()
+            .parse()
+            .map_err(|_| Error::Configuration(format!("max_identifier_length is {text:?}")))
+    }
+
+    async fn pg_scalar(&self, read: Read, feature: &'static str) -> Result<String> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature,
+                dialect: self.exec.dialect(),
+            });
+        }
+        let rows = self.rows(read, &[]).await?;
+        rows.first().map_or_else(|| Ok(String::new()), |r| st(r, 0))
+    }
+
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
     /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {

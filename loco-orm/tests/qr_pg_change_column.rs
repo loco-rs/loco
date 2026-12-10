@@ -77,7 +77,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol() {
     let Some(db) = changed("qr_cc_b", |s| {
         s.change_column("strings", "somedate", |c| {
             c.timestamp_naive().null();
-        });
+        }).cast_as();
     })
     .await
     else {
@@ -91,7 +91,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_with_
     let Some(db) = changed("qr_cc_c", |s| {
         s.change_column("strings", "somedate", |c| {
             c.timestamp().null();
-        });
+        }).cast_as();
     })
     .await
     else {
@@ -106,7 +106,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using
     let Some(db) = changed("qr_cc_d", |s| {
         s.change_column("strings", "somedate", |c| {
             c.datetime().null();
-        });
+        }).cast_as();
     })
     .await
     else {
@@ -124,7 +124,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using
     let Some(db) = changed("qr_cc_e", |s| {
         s.change_column("strings", "somedate", |c| {
             c.timestamp_naive().null();
-        });
+        }).cast_as();
     })
     .await
     else {
@@ -142,7 +142,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_with_
     let Some(db) = changed("qr_cc_f", |s| {
         s.change_column("strings", "somedate", |c| {
             c.timestamp().null();
-        });
+        }).cast_as();
     })
     .await
     else {
@@ -161,7 +161,7 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using
     let Some(db) = changed("qr_cc_g", |s| {
         s.change_column("strings", "somedate", |c| {
             c.datetime().null();
-        });
+        }).cast_as();
     })
     .await
     else {

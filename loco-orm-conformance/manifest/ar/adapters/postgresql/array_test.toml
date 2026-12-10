@@ -21,6 +21,7 @@ ruby = "test_not_compatible_with_serialize_array"
 class = "PostgresqlArrayTest"
 kind = "def"
 status = "na(R11)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__array__test_array_with_serialized_attributes"
@@ -30,6 +31,7 @@ ruby = "test_array_with_serialized_attributes"
 class = "PostgresqlArrayTest"
 kind = "def"
 status = "na(R11)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__array__test_default"
