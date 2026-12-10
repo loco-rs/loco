@@ -156,6 +156,10 @@ name = "conference"
 path = "apps/conference/src/main.rs"
 
 [[bin]]
+name = "json"
+path = "apps/json/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
