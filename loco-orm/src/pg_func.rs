@@ -37,7 +37,7 @@ column_values! {
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
     [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] TsQuery;
-    [] BitString; [] Xml;
+    [] BitString; [] Xml; [] Vec<Xml>;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
     [T] Infinitable<T>;
@@ -467,6 +467,37 @@ impl<X: IntoExpr> LineRelations for X where X::Type: LineLike {}
 pub trait LineLike: Geometric {}
 impl LineLike for LSeg {}
 impl LineLike for Line {}
+
+/// Queries into an `xml` expression. PostgreSQL only.
+pub trait XmlOps: IntoExpr<Type = Xml> {
+    /// `xpath_exists(path, self)`: the XPath expression selects at least one node.
+    fn xpath_exists(self, path: &str) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(
+            Func::Pg("xpath_exists"),
+            vec![Node::Bind(Bind::Text(path.to_owned())), self.into_node()],
+        ))
+    }
+    /// `xpath(path, self)`: the selected nodes, one `xml` value each.
+    fn xpath(self, path: &str) -> Expr<Self::Scope, Vec<Xml>, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("xpath"),
+            vec![Node::Bind(Bind::Text(path.to_owned())), self.into_node()],
+        ))
+    }
+}
+impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
+
+/// `xml_is_well_formed(self)` of a text expression. PostgreSQL only.
+pub trait XmlText: IntoExpr<Type = String> {
+    /// Whether the text parses as an XML document or fragment.
+    fn is_well_formed_xml(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(
+            Func::Pg("xml_is_well_formed"),
+            vec![self.into_node()],
+        ))
+    }
+}
+impl<X: IntoExpr<Type = String>> XmlText for X {}
 
 #[doc(hidden)]
 pub trait NetType: SqlType {}

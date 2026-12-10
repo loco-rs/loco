@@ -8226,3 +8226,14 @@ Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shap
 Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
 Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 ```
+
+## 327. xml queries (CO, D1610)
+
+`Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
+`xml[]` now reads and writes as `Vec<Xml>`.
+
+```rust,ignore
+Doc::query().filter(Doc::body.xpath_exists("/a/b"));
+Doc::query().select((Doc::body.xpath("/a/b"),));        // Vec<Xml>, one per node
+Doc::query().filter(Doc::raw.is_well_formed_xml());     // on a text column
+```

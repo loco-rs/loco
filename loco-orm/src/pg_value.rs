@@ -2035,7 +2035,7 @@ pg_array! {
     Point, PgKind::Point; Line, PgKind::Line; LSeg, PgKind::LSeg; Box2D, PgKind::Box;
     Path, PgKind::Path; Polygon, PgKind::Polygon; Circle, PgKind::Circle;
     PgInterval, PgKind::Interval; Inet, PgKind::Inet; Cidr, PgKind::Cidr;
-    MacAddr, PgKind::MacAddr;
+    MacAddr, PgKind::MacAddr; Xml, PgKind::Xml;
 }
 
 #[cfg(test)]
