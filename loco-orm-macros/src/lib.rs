@@ -2043,6 +2043,13 @@ fn parse_validate(
                     }
                     None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
                 };
+                // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
+                let add = quote! {
+                    #add
+                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__v);
+                    }
+                };
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #p::validate::column_name(#col),

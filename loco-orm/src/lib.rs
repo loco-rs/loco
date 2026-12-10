@@ -305,7 +305,7 @@ pub mod __private {
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
         retarget_unkeyed_row, run_dependent, run_dependent_habtm, run_dependent_through,
-        touch_children, touch_parent, touch_parent_on, unique_taken, valid_record_in, validate_new,
+        touch_children, touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in, validate_new,
         validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
         Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
         HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,

@@ -225,9 +225,30 @@ pub struct ValidationErrors {
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
     /// a message catalog leaves those alone.
     explicit: Vec<usize>,
+    /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
+    values: Vec<(usize, serde_json::Value)>,
 }
 
 impl ValidationErrors {
+    /// Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
+    /// `errors.details` shows it).
+    pub fn with_last_value(&mut self, value: serde_json::Value) {
+        if let Some(last) = self.errors.len().checked_sub(1) {
+            self.values.push((last, value));
+        }
+    }
+
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
+    pub fn details_valued(
+        &self,
+    ) -> impl Iterator<Item = (&str, &ErrorKind, &str, Option<&serde_json::Value>)> {
+        self.errors.iter().enumerate().map(|(i, (name, kind, message))| {
+            let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
+            (name.as_str(), kind, message.as_str(), value)
+        })
+    }
+
     /// An empty set.
     #[must_use]
     pub fn new() -> Self {

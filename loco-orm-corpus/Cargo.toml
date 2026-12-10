@@ -192,6 +192,10 @@ name = "finders"
 path = "apps/finders/src/main.rs"
 
 [[bin]]
+name = "uniqueness"
+path = "apps/uniqueness/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
