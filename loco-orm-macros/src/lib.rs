@@ -7363,6 +7363,11 @@ impl<'a> Generator<'a> {
                         ))
                     }
                 },
+                (Some(_), false) if relation.kind == RelationKind::BelongsTo && relation.touch => {
+                    quote! {
+                        const COUNTER_TOUCH: bool = true;
+                    }
+                }
                 _ => quote! {},
             };
             // A `through` read joins the middle table, so a query of the target over it may merge a
