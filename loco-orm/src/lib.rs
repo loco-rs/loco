@@ -250,10 +250,11 @@ pub mod __private {
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
         uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here, Hop, HopScope, Include,
         InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LinkScope, Load,
-        LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
-        NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
-        Relation, RelationInfo, SameSet, Seeded, SingleCard, StrictMark, There, ThroughScope,
-        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        LoadSet, LoadedRow, Many, MarkHead, MarkSet, MorphLoaded, MorphTarget, MorphVariant,
+        MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse,
+        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
+        SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With,
+        WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

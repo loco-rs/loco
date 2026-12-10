@@ -1997,6 +1997,133 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
+/// The mark `strict_loading_n_plus_one` puts in a load list (Rails `strict_loading(mode:
+/// :n_plus_one_only)`, D1343): it loads nothing but records, per row, whether the row came from a
+/// load of more than one row. Only such a row refuses `related(..)`; a row read alone (`first`,
+/// `find`, a one-row page) may lazy-load, since that is one statement and not N+1.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NPlusOneMark;
+
+impl<M: Model> Load<M> for NPlusOneMark {
+    /// Whether the row was one of several.
+    type Value = bool;
+    fn strict_value(value: &bool) -> bool {
+        *value
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![count > 1; count]) }
+    }
+}
+
+/// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
+/// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
+#[doc(hidden)]
+pub trait MarkHead<M: Model, Mk>: Load<M> {
+    /// The head with the mark added to what it loads.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn mark_head(self, mark: &Mk) -> Self::Out;
+}
+
+/// A load list whose includes (and theirs, recursively) carry `Mk` in what they load.
+#[doc(hidden)]
+pub trait MarkSet<M: Model, Mk>: LoadSet<M> {
+    /// The list after the rewrite.
+    type Out: LoadSet<M>;
+    #[doc(hidden)]
+    fn mark_set(self, mark: &Mk) -> Self::Out;
+}
+
+impl<M: Model, Mk> MarkSet<M, Mk> for () {
+    type Out = ();
+    fn mark_set(self, _mark: &Mk) {}
+}
+
+impl<M, Mk, H, T> MarkSet<M, Mk> for (H, T)
+where
+    M: Model,
+    H: MarkHead<M, Mk>,
+    T: MarkSet<M, Mk>,
+{
+    type Out = (H::Out, T::Out);
+    fn mark_set(self, mark: &Mk) -> Self::Out {
+        (self.0.mark_head(mark), self.1.mark_set(mark))
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for NPlusOneMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R: Relation, Mk> MarkHead<R::Source, Mk> for WithCount<R> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<I: Relation, Mk> MarkHead<I::Source, Mk> for Seeded<I> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for Include<R, N>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = Include<R, (Mk, N::Out)>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        let nested = self.nested.clone().mark_set(mark);
+        self.with_loads((mark.clone(), nested))
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = JoinedNested<Include<R, (Mk, N::Out)>>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        JoinedNested(self.0.mark_head(mark))
+    }
+}
+
+/// A polymorphic reference loads rows of several models; their nested loads are not rewritten.
+impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
+where
+    M: Model,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value>,
+{
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
 /// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
 /// came from when `R` declares an `inverse_of` that reaches one row.
 #[doc(hidden)]
@@ -2322,6 +2449,12 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
+    /// Whether the row carrying `value` is strict at run time (`strict_loading_n_plus_one`, D1343):
+    /// only [`NPlusOneMark`], whose value says the row came from a multi-row load.
+    #[doc(hidden)]
+    fn strict_value(_value: &Self::Value) -> bool {
+        false
+    }
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -2393,6 +2526,10 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// Whether the set carries a [`StrictMark`]: the rows are strict-loading (D1326).
     #[doc(hidden)]
     const STRICT: bool;
+    /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
+    /// set, or an [`NPlusOneMark`] whose row came from a multi-row load (D1326, D1343).
+    #[doc(hidden)]
+    fn strict_in(values: &Self::Values) -> bool;
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// `wrap` undone: the record and what is loaded next to it.
@@ -2469,6 +2606,9 @@ impl<M: Model> LoadSet<M> for () {
     type Values = ();
     type Output = M;
     const STRICT: bool = false;
+    fn strict_in(_values: &()) -> bool {
+        false
+    }
     fn wrap(model: M, _values: ()) -> M {
         model
     }
@@ -2535,6 +2675,11 @@ where
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
+    fn strict_in(values: &Self::Values) -> bool {
+        <H as Load<M>>::STRICT
+            || <H as Load<M>>::strict_value(&values.0)
+            || <T as LoadSet<M>>::strict_in(&values.1)
+    }
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
     }
@@ -3024,22 +3169,24 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
-    /// children, D1326): their own lazy `related(..)` reads fail.
-    pub fn strict_loading(self) -> Include<R, (StrictMark, N)> {
-        Include {
-            nested: (StrictMark, self.nested),
-            deleted: self.deleted,
-            filter: self.filter,
-            order: self.order,
-            joined: self.joined,
-            alias: self.alias,
-            auto_alias: self.auto_alias,
-            pool: self.pool,
-            middle: self.middle,
-            per_parent: self.per_parent,
-            hops: self.hops,
-            _relation: PhantomData,
-        }
+    /// children, D1326): their own lazy `related(..)` reads fail, and so do those of the rows
+    /// the includes already added under it load (D1343).
+    pub fn strict_loading(self) -> Include<R, (StrictMark, N::Out)>
+    where
+        N: MarkSet<R::Target, StrictMark>,
+    {
+        let nested = self.nested.clone().mark_set(&StrictMark);
+        self.with_loads((StrictMark, nested))
+    }
+
+    /// As [`Include::strict_loading`] in `n_plus_one_only` mode (D1343): only a child read as one
+    /// of several refuses a lazy read.
+    pub fn strict_loading_n_plus_one(self) -> Include<R, (NPlusOneMark, N::Out)>
+    where
+        N: MarkSet<R::Target, NPlusOneMark>,
+    {
+        let nested = self.nested.clone().mark_set(&NPlusOneMark);
+        self.with_loads((NPlusOneMark, nested))
     }
 
     /// Order the loaded rows of each parent.
@@ -4586,6 +4733,11 @@ pub trait RelationOps: Relation {
     /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
     fn strict_loading(self) -> Include<Self, (StrictMark, ())> {
         Include::<Self, ()>::new().strict_loading()
+    }
+
+    /// [`strict_loading`](RelationOps::strict_loading) in `n_plus_one_only` mode (D1343).
+    fn strict_loading_n_plus_one(self) -> Include<Self, (NPlusOneMark, ())> {
+        Include::<Self, ()>::new().strict_loading_n_plus_one()
     }
 
     /// Order the loaded rows of each parent.

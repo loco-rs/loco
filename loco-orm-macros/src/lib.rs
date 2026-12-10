@@ -6717,6 +6717,15 @@ impl<'a> Generator<'a> {
                     }
                 }
 
+                impl __ser_head for #p::NPlusOneMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
                 /// Every loaded thing of a load list, as fields.
                 #[doc(hidden)]
                 pub trait __ser_set: #p::LoadSet<#model> {
@@ -9799,7 +9808,7 @@ impl<'a> Generator<'a> {
                 /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
                 /// came from a query marked `strict_loading()` or was marked itself.
                 pub fn is_strict_loading(&self) -> bool {
-                    <L as #p::LoadSet<#model>>::STRICT
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
 
                 /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
@@ -9815,7 +9824,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 /// [`Self::related`] without the target's default scope.
@@ -9823,7 +9832,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 /// [`Self::related`] of a `through` relation.
@@ -9834,7 +9843,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::ThroughScope<Source = #model, Card = #p::Many>,
                 {
-                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 #(#accessors)*

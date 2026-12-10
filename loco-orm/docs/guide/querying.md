@@ -8369,9 +8369,9 @@ assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
 
-Not built: the `mode: :n_plus_one_only` form, a declaration-level `strict_loading` option on
-the association, and automatic propagation of the query mark into nested includes (mark a
-nested include with `Include::strict_loading()`).
+The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
+section 358. Not built: a declaration-level `strict_loading` option on the association (the mark is
+chosen where the rows are loaded, associations.md).
 
 
 ## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)
@@ -9006,3 +9006,38 @@ for post in &posts {
 
 `tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
+
+
+## 358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)
+
+`strict_loading()` refuses every lazy association read. Rails' `strict_loading(mode: :n_plus_one_only)` refuses
+only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
+`Error::StrictLoading` on a row that came with others. `strict_loading_n_plus_one()` is that form, on the query
+and on an include:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading_n_plus_one().all(db).await?;   // several rows: strict
+let one = Book::query().strict_loading_n_plus_one().first(db).await?;   // one row: may read lazily
+let authors = Book::query()
+    .with(Book::author.strict_loading_n_plus_one())                      // only a multi-row preload is strict
+    .all(db).await?;
+# Ok(()) }
+```
+
+The row decides when it is read: a query that returns more than one row marks them all, one that returns one row
+marks none. A single-row `all()` counts as alone, as in Rails. The record-level `strict_loading()` has no
+`n_plus_one` form, because one record is never an N+1.
+
+**Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
+query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
+the reviews strict too (Rails propagates the mark to the preloaded records). The mark reaches only the includes
+already on the query, so call it after the `with(..)`s: `.strict_loading().with(..)` leaves the later include
+plain. A polymorphic nested include (`MorphWith`) is not rewritten.
+
+**Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
+the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).
+
+`tests/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
+for a refused read.

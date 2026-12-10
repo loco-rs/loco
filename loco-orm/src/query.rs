@@ -1254,11 +1254,34 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
     /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
     /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.
-    /// A relation loaded by `with(Rel.strict_loading())` marks its rows in turn.
-    pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L)> {
+    /// The mark propagates into the includes the query holds when it is called (Rails marks the
+    /// preloaded records too, D1343): call it after the `with(..)`s. A relation loaded by
+    /// `with(Rel.strict_loading())` marks its rows in turn.
+    pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
+    where
+        L: crate::load::MarkSet<M, crate::load::StrictMark>,
+    {
+        let loads = self.loads.mark_set(&crate::load::StrictMark);
         Query {
             ast: self.ast,
-            loads: (crate::load::StrictMark, self.loads),
+            loads: (crate::load::StrictMark, loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `strict_loading` in Rails' `mode: :n_plus_one_only` (D1343): a row refuses a lazy
+    /// association read only when it was read together with other rows, which is the read that
+    /// repeats per row. A query that returns one row (`first`, `find`, a one-row page) leaves it
+    /// free to lazy-load. Propagates into the held includes like [`Query::strict_loading`].
+    pub fn strict_loading_n_plus_one(self) -> Query<M, S, (crate::load::NPlusOneMark, L::Out)>
+    where
+        L: crate::load::MarkSet<M, crate::load::NPlusOneMark>,
+    {
+        let loads = self.loads.mark_set(&crate::load::NPlusOneMark);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::NPlusOneMark, loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
