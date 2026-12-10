@@ -141,11 +141,15 @@ async fn d07(db: &Db) -> Value {
 
 /// D08 `disable_referential_integrity`, then `check_all_foreign_keys_valid!`.
 async fn d08(db: &Db) -> Value {
-    let inside = disable_referential_integrity::<_, _, Error, _>(db, async || {
-        KidRestrict::new().parent_id(Id::new(555)).create(db).await?;
+    // A pool hands each statement any connection, and SQLite's switch is per connection: the block
+    // runs on one pinned connection (Rails' `connection`).
+    let conn = db.acquire().await.unwrap();
+    let inside = disable_referential_integrity::<_, _, Error, _>(&conn, async || {
+        KidRestrict::new().parent_id(Id::new(555)).create(&conn).await?;
         Ok(())
     })
     .await;
+    drop(conn);
     let check = check_all_foreign_keys_valid(db).await;
     // enforcement is back
     let after = KidRestrict::new().parent_id(Id::new(556)).create(db).await;

@@ -19,7 +19,7 @@ fn quote(name: &str) -> String {
 /// superuser. Without one the switch is skipped with a warning and the block still runs,
 /// so a transaction is never broken by the attempt (Rails
 /// `test_does_not_break_transactions`); a [`Error::ForeignKeyViolation`] from the block is
-/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`. Errors that are not database errors bubble up untouched.
+/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`, which belongs to one connection: on a pool pass a pinned `Connection` (`db.acquire()`) and run the block on it, or the block's statements may use a connection that still enforces the keys. Errors that are not database errors bubble up untouched.
 pub async fn disable_referential_integrity<E, T, Er, F>(db: &E, f: F) -> core::result::Result<T, Er>
 where
     E: Primary,
