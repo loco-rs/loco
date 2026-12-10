@@ -33,7 +33,7 @@ async fn y01(db: &Db) -> Value {
     let mut out = Vec::new();
     for s in ["12abc", " 12 ", "1e3", "", "  ", "abc", "0", "-5", "1_000", "1__0", "+7", "99999999999", "2147483647", "2147483648", "0x1A", "007"] {
         let reader = cast::integer(s);
-        let stored = match cast::integer_serialize(s, 4) {
+        let stored = match cast::integer_for_write(s, 4) {
             Ok(v) => {
                 let row = Item::new()
                     .qty(v.and_then(|n| i32::try_from(n).ok()))

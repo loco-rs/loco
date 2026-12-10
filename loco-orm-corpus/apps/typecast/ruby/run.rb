@@ -12,7 +12,11 @@ path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 
-class Item < ActiveRecord::Base; end
+class Item < ActiveRecord::Base
+  # Loco's migrations write `REAL` for `t.float` on SQLite, a type Rails does not know (Rails writes `float`);
+  # the model declares the type a Rails-made schema would give it.
+  attribute :ratio, :float
+end
 
 def dec(d)
   return nil if d.nil?
@@ -33,6 +37,11 @@ STEPS["Y01"] = lambda do
       Item.create!(qty: s).reload.qty
     rescue ActiveModel::RangeError
       "range_error"
+    rescue ActiveRecord::CheckViolation => e
+      # SQLite: Rails' integer column is 8 bytes; Loco's migrations add the 4-byte `loco_range_*` CHECK (D1861).
+      raise unless e.message.include?("loco_range_")
+
+      "range_error"
     end
     [s, reader, stored]
   end
@@ -47,7 +56,7 @@ end
 STEPS["Y03"] = lambda do
   ["1.5", "1e3", "abc", "", "  ", ".5", "1_0.5", "-2.5e-1", "1.5abc", "3e", "+4.25", "Infinity", "-Infinity", "NaN"].map do |s|
     v = Item.new(ratio: s).ratio
-    shown = v.nil? ? nil : (v.finite? ? v : v.to_s.sub("Infinity", "inf").sub("-inf", "-inf").sub("NaN", "NaN"))
+    shown = v.nil? ? nil : (v.finite? ? v : (v.nan? ? "NaN" : (v.positive? ? "inf" : "-inf")))
     stored = if v.nil?
       Item.create!(ratio: s).reload.ratio
     elsif v.finite?

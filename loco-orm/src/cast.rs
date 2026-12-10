@@ -82,6 +82,24 @@ pub fn integer(text: &str) -> Option<i64> {
     i64::try_from(ruby_to_i(text)).ok()
 }
 
+/// The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked
+/// against the column's size (Rails `serialize_cast_value`).
+///
+/// # Errors
+/// [`RangeError`] when the number does not fit `bytes` bytes.
+pub fn integer_for_write(text: &str, bytes: u32) -> Result<Option<i64>, RangeError> {
+    let Some(value) = integer(text) else {
+        return Ok(None);
+    };
+    let limit = 1_i64 << (bytes * 8 - 1);
+    if value >= limit || value < -limit {
+        return Err(RangeError(format!(
+            "{value} is out of range for ActiveModel::Type::Integer with limit {bytes} bytes"
+        )));
+    }
+    Ok(Some(value))
+}
+
 /// A number that has no leading digit (`"abc"`, `"-"`): Rails stores `NULL` for it (`serialize`).
 fn non_numeric(text: &str) -> bool {
     let t = text.trim_start();
@@ -89,7 +107,7 @@ fn non_numeric(text: &str) -> bool {
     !t.starts_with(|c: char| c.is_ascii_digit())
 }
 
-/// `ActiveModel::Type::Integer#serialize` for a column of `bytes` bytes (4 for `integer`): the value
+/// `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment: `"abc"` is NULL) for a column of `bytes` bytes (4 for `integer`): the value
 /// written to the database. Text with no leading digit is `None` (NULL), and a value outside the
 /// size is a [`RangeError`].
 ///
