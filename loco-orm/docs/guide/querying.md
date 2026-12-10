@@ -14351,7 +14351,7 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
 
-## 504. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
+## 518. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
 
 Rails stores the base class name in a polymorphic type column, so `book.reviews` (`Book < Media < Product`, with
 `has_many :reviews, as: :reviewable` on `Product`) asks for `reviewable_type = 'Product'`. A subtype that declares
@@ -14379,7 +14379,7 @@ Book::query().with(Book::reviews).all(db).await?;
 
 `tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
 
-## 505. Callback order that follows declaration order (XE, D1836)
+## 519. Callback order that follows declaration order (XE, D1836)
 
 In Rails `has_many :tasks, dependent: :destroy` and `accepts_nested_attributes_for :tasks` register callbacks
 (a `before_destroy` and an `after_create` / `after_update` autosave) at the line the association is declared, so a
