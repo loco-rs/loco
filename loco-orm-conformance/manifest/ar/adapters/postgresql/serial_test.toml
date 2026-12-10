@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_serial_column"
 class = "PostgresqlSerialTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_not_serial_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_not_serial_column"
 class = "PostgresqlSerialTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_shorthand"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_bigserial_column"
 class = "PostgresqlBigSerialTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_not_bigserial_column"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_not_bigserial_column"
 class = "PostgresqlBigSerialTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_shorthand_2"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_serial_columns"
 class = "SequenceNameDetectionTestCases::CollidedSequenceNameTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_collided_sequence_name"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_serial_columns"
 class = "SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest"
 kind = "def"
-status = "deferred(pg-serial)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_long_table_name"
