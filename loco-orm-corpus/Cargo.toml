@@ -371,3 +371,7 @@ path = "apps/callbackscope/src/main.rs"
 [[bin]]
 name = "associationcache"
 path = "apps/associationcache/src/main.rs"
+
+[[bin]]
+name = "countercachex"
+path = "apps/countercachex/src/main.rs"
