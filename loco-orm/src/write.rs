@@ -292,7 +292,7 @@ pub(crate) fn apply_scope<M: Model>(
                 let untouched = initial
                     .iter()
                     .find(|(name, _)| name == column)
-                    .is_some_and(|(_, was)| same_bind(was, &given[at].1));
+                    .is_some_and(|(_, was)| same_value::<M>(column, was, &given[at].1));
                 if untouched {
                     given[at].1 = bind.clone();
                 }
@@ -2472,7 +2472,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     let at = M::COLUMNS.iter().position(|c| c.name == *name);
                     match at.and_then(|i| current.get(i)) {
                         Some(existing) => {
-                            !same_bind(existing, bind)
+                            !same_value::<M>(name, existing, bind)
                                 || forced.iter().any(|(forced, _)| forced == name)
                         }
                         None => true,
@@ -2536,6 +2536,25 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         Ok((stored, changes))
     }
+}
+
+/// Two binds of column `name` hold the same value. An encrypted column is compared by plaintext:
+/// its binds are sealed texts, and a non-deterministic seal differs every time (Rails compares
+/// the deserialized values, so `name_previously_changed?` stays false for an unchanged name).
+pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
+    if let (Some(open), Bind::Text(x), Bind::Text(y)) = (
+        M::COLUMNS
+            .iter()
+            .find(|c| c.name == name)
+            .and_then(|c| c.encryption),
+        a,
+        b,
+    ) {
+        if let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y)) {
+            return x == y;
+        }
+    }
+    same_bind(a, b)
 }
 
 /// Two binds hold the same value; a typed NULL equals any NULL.

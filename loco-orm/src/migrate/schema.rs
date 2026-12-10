@@ -4163,7 +4163,42 @@ fn view_op(name: &str, sql: &str, create: bool) -> Op {
     }
 }
 
+/// A table name written with quoted parts (`schema."things.table"`): every quote
+/// opens or closes a whole part, so the parts are plain identifiers.
+fn quoted_parts(name: &str) -> Option<Vec<String>> {
+    if !name.contains('"') || name.contains('\0') || name.contains("\"\"") {
+        return None;
+    }
+    let mut parts = Vec::new();
+    let mut rest = name;
+    loop {
+        if let Some(inner) = rest.strip_prefix('"') {
+            let end = inner.find('"')?;
+            parts.push(inner[..end].to_owned());
+            rest = &inner[end + 1..];
+        } else {
+            let end = rest.find('.').unwrap_or(rest.len());
+            if rest[..end].contains('"') {
+                return None;
+            }
+            parts.push(rest[..end].to_owned());
+            rest = &rest[end..];
+        }
+        match rest.strip_prefix('.') {
+            Some(more) => rest = more,
+            None if rest.is_empty() => return Some(parts),
+            None => return None,
+        }
+    }
+}
+
 fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
+    if let Some(parts) = quoted_parts(name) {
+        for part in parts {
+            check_ident(&part, limit, errors);
+        }
+        return;
+    }
     if name.is_empty() {
         errors.push("an empty name".to_owned());
     } else if name.len() > limit {

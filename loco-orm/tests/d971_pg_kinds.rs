@@ -258,3 +258,20 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
     raw::execute("DROP TABLE d971_reflect").run(&db).await?;
     Ok(())
 }
+
+/// D1600: a point column is searched by a viewport box with `lies_in` (`point <@ box`).
+#[tokio::test]
+async fn point_lies_in_box() -> Result<()> {
+    let Some((db, _g)) = db().await else {
+        return Ok(());
+    };
+    Kind::new().name("in").pt(p(2.0, 2.0)).create(&db).await?;
+    Kind::new().name("out").pt(p(9.0, 9.0)).create(&db).await?;
+    let n = |c: Cond<Kind>| {
+        let db = &db;
+        async move { Kind::query().filter(c).count(db).await }
+    };
+    assert_eq!(n(Kind::pt.lies_in(bx(0.0, 0.0, 4.0, 4.0))).await?, 1);
+    assert_eq!(n(Kind::pt.lies_in(bx(5.0, 5.0, 6.0, 6.0))).await?, 0);
+    Ok(())
+}

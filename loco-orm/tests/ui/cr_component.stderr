@@ -1,16 +1,16 @@
-error[E0277]: `belongs_to(order: ..)`: foreign key column `order_id` is `String`, but component 1 of the key of the target is `i64`
+error[E0277]: `belongs_to(order: ..)`: foreign key column `order_id` is `std::string::String`, but component 1 of the key of the target is `i64`
   --> tests/ui/cr_component.rs:11:52
    |
 11 | #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
    |                                                    ^^^^^^^^ `order_id` cannot hold `i64`
    |
-   = help: the trait `loco_orm::load::KeyField<i64>` is not implemented for `String`
+   = help: the trait `loco_orm::load::KeyField<i64>` is not implemented for `std::string::String`
 help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
   --> src/load.rs
    |
    | impl<K: Clone> KeyField<K> for Option<K> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required for `String` to implement `<item::order as Relation>::source_key::{closure#0}::__Component<i64>`
+note: required for `std::string::String` to implement `<item::order as Relation>::source_key::{closure#0}::__Component<i64>`
   --> tests/ui/cr_component.rs:10:1
    |
 10 | #[model(table = "ui_items")]

@@ -78,20 +78,23 @@ fn serializer_round_trip_and_rejections() {
         .unwrap();
     let text = JsonSerializer::dump(&m);
     assert_eq!(JsonSerializer::load(&text).unwrap(), m);
-    for bad in [
-        "not json",
-        "{}",
-        "[1]",
-        r#"{"p":"!!"}"#,
-        r#"{"z":1}"#,
-        r#"{"p":1}"#,
-    ] {
+    for bad in ["not json", "[1]", r#"{"p":"!!"}"#, r#"{"p":1}"#] {
         assert_eq!(
             JsonSerializer::load(bad).unwrap_err().kind(),
             ErrorKind::Decryption,
             "{bad}"
         );
     }
+    // Rails: a hash without `p` is refused, an empty message dumps `{"p":null,"h":{}}` and loads back.
+    let empty = Message::new(None);
+    let dumped: serde_json::Value = serde_json::from_str(&JsonSerializer::dump(&empty)).unwrap();
+    assert_eq!(dumped, serde_json::json!({"p": null, "h": {}}));
+    assert_eq!(JsonSerializer::load(r#"{"p":null,"h":{}}"#).unwrap(), empty);
+    assert_eq!(
+        JsonSerializer::load("{}").unwrap_err().kind(),
+        ErrorKind::Decryption
+    );
+    assert!(JsonSerializer::load(r#"{"p":"YQ==","extra":1}"#).is_ok());
     // Only one level of nesting.
     let deep = r#"{"p":"YQ==","h":{"a":{"p":"YQ==","h":{"b":{"p":"YQ=="}}}}}"#;
     assert!(JsonSerializer::load(deep).is_err());

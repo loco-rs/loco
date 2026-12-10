@@ -57,5 +57,9 @@ async fn citext_features() -> Result<()> {
         .await;
     assert!(dup.is_err(), "case-insensitive duplicate must be refused");
     raw::execute("DROP TABLE d968_users").run(&db).await?;
+    // Leave the shared database as found: the schema-dump tests expect no extensions.
+    raw::execute("DROP EXTENSION IF EXISTS citext")
+        .run(&db)
+        .await?;
     Ok(())
 }
