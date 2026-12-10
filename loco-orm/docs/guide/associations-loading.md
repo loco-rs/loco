@@ -3267,3 +3267,9 @@ the old owner to the new, and `delete` subtracts one.
 #[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
 pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ```
+
+## 537. `dependent = delete` on a polymorphic reference (XC, D2202)
+
+`#[morph_to(Message, Comment, dependent = delete)]` is `belongs_to :entryable, polymorphic: true, dependent: :destroy`, and over a
+`#[delegated_type]` it is `delegated_type .., dependent: :destroy`: when the owner is deleted, the row its key names (of whichever class)
+goes through its own delete after it, with its callbacks and not as `destroyed_by_association`; a target already gone is skipped.

@@ -3662,3 +3662,4 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - D2100 (XB): a blank string (empty or whitespace) for a `#[column(secure_token)]` column is replaced by a generated token on create, as Rails `has_secure_token` does; guide §530.
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
+- `#[morph_to(.., dependent = delete)]` (D2202, guide §537).

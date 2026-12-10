@@ -2586,3 +2586,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2204 | XC | change_column keeps the default unless given (PostgreSQL and the SQLite rebuild) | decisions/D2204.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
 | D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
+| D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |

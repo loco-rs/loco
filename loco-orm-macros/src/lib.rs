@@ -1630,6 +1630,9 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `dependent = delete`: the target row is deleted, callbacks and dependents with it, after this record
+    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
+    dependent: bool,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
     touch_columns: Vec<Ident>,
@@ -2505,6 +2508,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_key = None;
     let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
+    let mut dependent = false;
     let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -2571,6 +2575,19 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                     .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
                 touch_columns.push(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            // `dependent = delete`: the target is destroyed with this record.
+            Meta::NameValue(pair) if pair.path.is_ident("dependent") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("delete") => dependent = true,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "a `#[morph_to]` `dependent` is `delete` (through the target's own delete)",
+                        ));
+                    }
+                }
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
@@ -2714,6 +2731,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        dependent,
         touch_columns,
         no_from,
         scope,
@@ -4909,6 +4927,26 @@ impl<'a> Generator<'a> {
                     #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                 })
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.dependent {
+                    return None;
+                }
+                let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let arms = morph.targets.iter().map(|t| {
+                    let (v, ty) = (&t.variant, &t.ty);
+                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                });
+                let body = if field.nullable {
+                    quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
+                } else {
+                    quote! { match &self.#ident { #(#arms,)* } }
+                };
+                Some(body)
+            }))
             .collect::<Vec<_>>();
         let depends_after = (!dependents_after.is_empty()).then(|| {
             quote! {
