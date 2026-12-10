@@ -971,12 +971,13 @@ fn rebuild(
         let list = list.join(", ");
         out.push(format!(
             "INSERT INTO {} ({list}) SELECT {list} FROM {}",
-            quote(&temp),
-            quote(&def.name)
+            quote_table(&temp),
+            quote_table(&def.name)
         ));
     }
-    // Q9: the table names are one identifier, not split on `.`.
-    out.push(format!("DROP TABLE {}", quote(&def.name)));
+    // The table names are read like `create_table` and `rename_table` read them (D694): a
+    // `schema.t` name stays in its schema in every statement of the rebuild.
+    out.push(format!("DROP TABLE {}", quote_table(&def.name)));
     out.push(rename_table(&temp, &def.name));
     for index in indexes {
         out.push(create_index(index, dialect, false)?);
@@ -1556,7 +1557,7 @@ mod tests {
     }
 
     /// Ruling (D142.S6): a table name splits on the FIRST dot only (`a.b.c` is
-    /// `"a"."b.c"`); `RENAME TABLE` (Q9) quotes each whole name as one identifier.
+    /// `"a"."b.c"`); `RENAME TABLE` keeps the table in its schema and renames to the table part (D694).
     #[test]
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
@@ -1575,12 +1576,16 @@ mod tests {
             },
             r#"DROP TABLE "a"."b.c""#,
         );
-        pin(
-            &DdlOp::RenameTable {
-                from: t(),
-                to: "s.u".to_owned(),
-            },
-            r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#,
+        let rename = DdlOp::RenameTable {
+            from: t(),
+            to: "s.u".to_owned(),
+        };
+        assert_eq!(
+            show(&rename, Dialect::Sqlite),
+            r#"ALTER TABLE "a"."b.c" RENAME TO "u""#
+        );
+        assert!(
+            show(&rename, Dialect::Postgres).starts_with(r#"ALTER TABLE "a"."b.c" RENAME TO "u""#)
         );
         pin(
             &DdlOp::AddColumn {
@@ -1608,7 +1613,7 @@ mod tests {
         );
     }
 
-    /// Q9: the rebuild's `DROP`/`RENAME` quote `schema.t` as one identifier.
+    /// The rebuild keeps `schema.t` in its schema in every statement (D694; Q9 read it as one identifier).
     #[test]
     fn rebuild_quotes_the_table_as_one_identifier() {
         let op = DdlOp::Rebuild {
@@ -1618,7 +1623,7 @@ mod tests {
         };
         pin(
             &op,
-            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s.t__new" ("x") SELECT "x" FROM "s.t" ; DROP TABLE "s.t" ; ALTER TABLE "s.t__new" RENAME TO "s.t""#,
+            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }
 

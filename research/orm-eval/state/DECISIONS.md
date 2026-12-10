@@ -2029,3 +2029,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D698 | EA | circular-join-alias: join/left_join back to the query's own table read it under an alias (table_n); eager_load unchanged | decisions/D698.md |
+| D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |

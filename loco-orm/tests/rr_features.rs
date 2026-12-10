@@ -456,8 +456,25 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn sqlite_then_postgres() -> Result<()> {
+/// The guide page is one long async fn, whose future is larger than a test thread's default stack
+/// in a debug build (as in `au_features`): run it on a thread with room for it.
+#[test]
+fn sqlite_then_postgres() -> Result<()> {
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(sqlite_then_postgres_run())
+        })
+        .expect("thread")
+        .join()
+        .expect("the checks panicked")
+}
+
+async fn sqlite_then_postgres_run() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     guide_record_page(&db).await?;
