@@ -7,6 +7,8 @@
 // TODO(spec §4.12): `#[derive(Row)]`, `stream`.
 // Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
+pub mod quoting;
+
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
