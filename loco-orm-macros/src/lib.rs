@@ -6910,7 +6910,7 @@ impl<'a> Generator<'a> {
                 if !<A as #p::CountName>::ALIASED && #taken {
                     return ::core::result::Result::Ok(());
                 }
-                map.serialize_entry(<A as #p::CountName>::key(#key), value)
+                map.serialize_entry(<A as #p::CountName>::key(#key), __value)
             }
         };
         quote! {

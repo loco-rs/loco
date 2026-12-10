@@ -2392,3 +2392,16 @@ Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed
 D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-only solvers. First compile and pass 4/12 (33%), target NOT met; 12/12 after one repair. Classes: E (07, 08, 09) child struct omitted the `belongs_to` fk field, and the solver wrote `.recipe(id)` on the create shape; F (10, 11, 12) `find_by(..).await?.required()` (Option has no `required`); G (07, 08, 09) migration `t.timestamps()` with no `created_at`/`updated_at` fields; H (11) counter_cache column not `#[column(default)]`; I (02, 06, 08, 12) solver inventions (`ProductNew`, `id.get()` in a sort key, `Query::<M>::sum`, `Model::with_deleted()`, `UnfilteredWrite` unit). API: `Required` is also implemented for `Option<M>`; the create shape of a lone-fk `belongs_to` gains the relation-named setter; the missing-fk-field error says which field to add. Guide: basics 2.2 states that the struct lists fk, timestamp and counter columns. Not done: auto-injecting the fk field, defaulting a counter column from the child's declaration (the parent cannot see it).
 | D1980 | BE | fixtures gaps: `table_dir` (directory tree = one table), path-named format errors, all unknown columns in one Rails-style error; rows stay deferred(fixtures) | decisions/D1980.md |
 | D1981 | BE | pg-serial: `serial` reflected only when the default draws `<table>_<column>_seq[N]` (Rails `serial?`, 63-byte truncation); SET CONSTRAINTS multi-name test; extensions/db-error/session-vars audited, no gap; rows stay deferred | decisions/D1981.md |
+| D1162 | HP | Pool-of-1 blackhole recovery unreproduced in 200 loaded runs; no code change | decisions/D1162.md |
+| D1163 | HP | pg-infinity: 12 manifest rows ported one by one (hp_pg_infinity.rs, 13 pass); no feature gap; traceless, status unchanged | decisions/D1163.md |
+| D1164 | HP | pg-money: 7 manifest rows ported (hp_pg_money.rs, 7 pass); reflection now reports scale 2 for money; traceless, status unchanged | decisions/D1164.md |
+| D1165 | HP | pg-interval: 6 rows already ported by QR (qr_pg_interval.rs, D1061); re-run 6 pass; no change | decisions/D1165.md |
+| D1166 | HP | pg-network: 9 manifest rows ported (hp_pg_network.rs, 9 pass); no feature gap; traceless, status unchanged | decisions/D1166.md |
+| D1167 | HP | pg-bit-string: 6 manifest rows ported (hp_pg_bit_string.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1167.md |
+| D1168 | HP | pg-citext: 6 manifest rows ported (hp_pg_citext.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1168.md |
+| D1169 | HP | pg uuid_test: 17 oracle-trace rows ported (hp_pg_uuid.rs, 17 pass); no feature gap; traceless, status unchanged | decisions/D1169.md |
+| D1170 | HP | pg bytea_test: 10 oracle-trace rows ported (hp_pg_bytea.rs, 10 pass); binary column accepts limit (<=1GB-1) as Rails; traceless, status unchanged | decisions/D1170.md |
+| D1171 | HP | pg connection_test prepare_false_with_binds ported, no gap | decisions/D1171.md |
+| D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
+| D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
+| D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |

@@ -2722,6 +2722,8 @@ impl Change for Migration {
 }
 ```
 
+A `binary` column accepts `limit(n)` and ignores it (`bytea` has no length); `n` above 1 GB - 1 byte is refused (Rails `type_to_sql(:binary, limit:)`, D1170).
+
 ```rust
 pub trait Change: Send + Sync + 'static {
     fn change(&self, s: &mut Schema) {}                    // reversible description

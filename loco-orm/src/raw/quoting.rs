@@ -25,12 +25,14 @@ pub fn quote_table_name(name: &str) -> String {
 
 /// `quote(value)`: the value as a SQL literal. Non-finite floats are the quoted words PostgreSQL
 /// and SQLite both read (`'NaN'`, `'Infinity'`, `'-Infinity'`); a time of day is pinned to
-/// `2000-01-01` (`quoted_time`); a decimal is bare on both dialects (`BigDecimal#to_s("F")`).
+/// `2000-01-01` (`quoted_time`); a decimal is bare on both dialects (`BigDecimal#to_s("F")`); a bool is `TRUE`/`FALSE` on both
+/// (`quoted_true`/`quoted_false`, which the SQLite adapter inherits, D1174).
 pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match value {
         Bind::F32(v) if !v.is_finite() => non_finite(f64::from(*v)),
         Bind::F64(v) if !v.is_finite() => non_finite(*v),
         Bind::Decimal(d) => d.to_string(),
+        Bind::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
         Bind::Time(t) => format!("'2000-01-01 {}'", t.format("%H:%M:%S%.6f")),
         other => ddl::literal(other, dialect)?,
     })
