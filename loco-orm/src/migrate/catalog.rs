@@ -213,6 +213,21 @@ fn removed_foreign_key(keys: &[ForeignKeyDef], fk: &ForeignKeyDef) -> Option<usi
         })
 }
 
+/// The table SQLite has to rebuild for `op`, when `ALTER TABLE` cannot do it.
+fn rebuilt_table(op: &DdlOp) -> Option<&String> {
+    match op {
+        DdlOp::AddColumn { table, column, .. } if !sqlite_can_add(column) => Some(table),
+        DdlOp::RemoveColumn { table, .. }
+        | DdlOp::ChangeColumn { table, .. }
+        | DdlOp::ChangeNull { table, .. }
+        | DdlOp::ChangeDefault { table, .. }
+        | DdlOp::AddCheck { table, .. }
+        | DdlOp::RemoveCheck { table, .. } => Some(table),
+        DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => Some(&fk.table),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Table {
     def: TableDef,
@@ -1021,17 +1036,7 @@ impl Catalog {
             self.apply(op);
             return Ok(vec![op.clone()]);
         }
-        let rebuild_table = match op {
-            DdlOp::AddColumn { table, column, .. } if !sqlite_can_add(column) => Some(table),
-            DdlOp::RemoveColumn { table, .. }
-            | DdlOp::ChangeColumn { table, .. }
-            | DdlOp::ChangeNull { table, .. }
-            | DdlOp::ChangeDefault { table, .. }
-            | DdlOp::AddCheck { table, .. }
-            | DdlOp::RemoveCheck { table, .. } => Some(table),
-            DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => Some(&fk.table),
-            _ => None,
-        };
+        let rebuild_table = rebuilt_table(op);
         if let DdlOp::RenameEnumValue { name, .. } = op
             && self.tables.values().any(|t| {
                 t.def.columns.iter().any(
@@ -1077,6 +1082,53 @@ impl Catalog {
             _ => {}
         }
         Ok(vec![op])
+    }
+
+    /// The tables `steps` rebuild on SQLite that the catalog cannot describe: none
+    /// created them, or `execute()` changed them. The runner reads these from the
+    /// live database (`adopt`) before the migration is planned.
+    pub(super) fn unknown_rebuilds<'a>(
+        &self,
+        steps: impl Iterator<Item = &'a DdlOp>,
+    ) -> Vec<String> {
+        fn collect<'a>(op: &'a DdlOp, out: &mut Vec<&'a String>) {
+            if let DdlOp::Bulk { ops, .. } = op {
+                ops.iter().for_each(|o| collect(o, out));
+            } else if let Some(t) = rebuilt_table(op) {
+                out.push(t);
+            }
+        }
+        let mut found = Vec::new();
+        steps.for_each(|s| collect(s, &mut found));
+        let mut out: Vec<String> = Vec::new();
+        for table in found {
+            if self.tables.get(table).is_none_or(|t| t.tainted) && !out.contains(table) {
+                out.push(table.clone());
+            }
+        }
+        out
+    }
+
+    /// Record a table read from the live database as what the catalog knows of it.
+    pub(super) fn adopt(
+        &mut self,
+        def: TableDef,
+        indexes: Vec<IndexDef>,
+        views: Vec<(String, String)>,
+    ) {
+        for (name, sql) in views {
+            self.views.entry(name).or_insert(sql);
+        }
+        self.tables.insert(
+            def.name.clone(),
+            Table {
+                def,
+                indexes,
+                uniques: Vec::new(),
+                exclusions: Vec::new(),
+                tainted: false,
+            },
+        );
     }
 
     fn known(&self, table: &str) -> Result<&Table> {

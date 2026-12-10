@@ -2349,3 +2349,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1175 | HP | sqlite3_adapter_test 12 exec/insert/transaction rows ported; SelectAll decodes by SQLite storage class | decisions/D1175.md |
 | D1176 | HP | sqlite3_adapter_test 6 DDL/primary-key rows ported, pass; raw-SQL tables not rebuildable (SPEC 10.6) | decisions/D1176.md |
 | D1177 | HP | sqlite3_adapter_test 6 index/AUTOINCREMENT/FK rows ported, pass | decisions/D1177.md |
+| D1178 | HP | SQLite rebuild reflects tables unknown to the catalog live (raw-SQL / execute); ColType::Raw; plan stays offline | decisions/D1178.md |

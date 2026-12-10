@@ -2998,19 +2998,22 @@ while the old table is dropped), only for a migration that contains a rebuild, a
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
 comes from **replaying the recorded operations of all earlier migrations**
-(operations are data), not from parsing `sqlite_master`. Reverting a migration
+(operations are data). A table that replay does not know (created by raw SQL outside
+the migrations, or changed by `execute`) is **reflected live** when the migration runs
+(D1178, as Rails does): `table_xinfo`, `index_list`, `foreign_key_list` and the table's
+`sqlite_master` SQL for `CHECK`s. `Migrator::plan` has no database and stays offline,
+so it still reports the unknown table. Reverting a migration
 records only its `down` (Rails never runs `up` to go down): the state its `up` left
 is the catalog before it plus the inverse of each `down` operation, applied in
 reverse order. Only a hand-written `down` with an operation that has no inverse
 (`execute`, `drop_table`) falls back to recording `up` for the catalog. PostgreSQL
 needs no catalog, and neither does a migration without statements, so nothing else is
-recorded there. A table whose shape was
-changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
-rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
-a SQLite table changed by execute()", .. }` before any statement; `feature` is a
-`&'static str`, so the migration is named by the `MigrationStarted` event, not by the
-error (D72.5). The fix is to write that step as operations or to do the rebuild in
-`execute`. Adding a value to an enum used by an `enum_native` column rebuilds those
+recorded there. A reflected column keeps its declared
+type as `ColType::Raw`, so the rebuild adds no `loco_range_*`/`loco_len_*` check that
+existing rows could break; an anonymous foreign key or check gets a generated name, and
+a multi-column `UNIQUE` constraint becomes a unique index. A generated column, or an
+index mixing columns and expressions, fails with `Error::Unsupported` before any
+statement (D1178, replacing the D72.5 refusal of tables changed by `execute`). Adding a value to an enum used by an `enum_native` column rebuilds those
 tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
 (`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited
 `string`/`char` columns map to `Error::ValueOutOfRange` / `Error::ValueTooLong`
