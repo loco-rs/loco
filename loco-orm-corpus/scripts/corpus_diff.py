@@ -50,7 +50,10 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings",
+                                 # D1831: the cms.37 racers that lose burn tag sequence values, so the
+                                 # ids of tags created afterwards depend on scheduling (v123 PG: 1206 vs 1212).
+                                 "tags"],
              # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
              ("social", "32"): ["likes", "notifications"],
              # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
@@ -245,8 +248,24 @@ def main_pg(a, app_dir, exe, steps, wd):
             admin.execute(f'drop database if exists "{n}" with (force)')
 
 
+# D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
+# 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
+# ("#" + 1000 + id) printed by later steps (39, 40) differs under load; the rest of the output is compared.
+STEP_SUBS = {"commerce": ({"21", "22", "23"}, [(re.compile(r'"number":"#\d+"'), '"number":"#<seq>"')])}
+
+
+def _sub_steps(app, steps, outs):
+    racy, subs = STEP_SUBS.get(app, (set(), []))
+    if not subs or not (racy & set(steps or outs)):
+        return outs
+    for rx, rep in subs:
+        outs = {k: rx.sub(rep, v) if isinstance(v, str) else v for k, v in outs.items()}
+    return outs
+
+
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0
+    loco, ar = _sub_steps(a.app, steps, loco), _sub_steps(a.app, steps, ar)
     for s in sorted(set(loco) | set(ar)):
         if loco.get(s) != ar.get(s):
             bad += 1
