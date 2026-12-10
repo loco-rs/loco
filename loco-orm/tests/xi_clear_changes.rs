@@ -31,11 +31,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!((stored.title.as_deref(), stored.score), (Some("alpha"), 3));
 
     // One column kept, the other still pending; a forced change is written with the same value.
-    let c = n.clone().change().title("kept").score(8).clear_change(Note::title);
+    let c = n
+        .clone()
+        .change()
+        .title("kept")
+        .score(8)
+        .clear_change(Note::title);
     assert_eq!(c.changed().len(), 1);
     let saved = c.update_saved(db).await?;
     assert_eq!(saved.saved_changes().len(), 1);
-    let forced = Note::find(n.id, db).await?.change().will_change(Note::title);
+    let forced = Note::find(n.id, db)
+        .await?
+        .change()
+        .will_change(Note::title);
     assert!(forced.will_save_change_to(Note::title));
     assert_eq!(forced.update_saved(db).await?.saved_changes().len(), 1);
     Ok(())
