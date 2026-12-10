@@ -2516,3 +2516,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1853 | XC | corpus app `replicas` (18 steps, 0 differences SQLite+PG): a read `execute` through a reading-role executor runs; gaps listed | decisions/D1853.md |
 | D1856 | XC | corpus app `counters` (18 steps, 0 differences SQLite+PG): counter_cache create/destroy/reassign, polymorphic, custom column, touch, reset_counters, update_counters | decisions/D1856.md |
 | D1859 | XC | corpus app `nested` (18 steps, 0 differences SQLite+PG): accepts_nested_attributes_for, validation errors, dependent options; gaps listed | decisions/D1859.md |
+| D1917 | XC | corpus app `callbackhalt` (12 steps, 0 differences SQLite+PG, 6 expected): one list per event for before/around/after, `Chain::prepend`, halt messages, update_columns | decisions/D1917.md |

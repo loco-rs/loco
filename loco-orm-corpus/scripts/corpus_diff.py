@@ -260,6 +260,8 @@ EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs 
 # XC/D1845: Loco's update_all stamps updated_at, Rails' does not; D1835 removes it. Delete these when D1835 is in.
 # XC/D1848: Rails runs an around callback's after half when an inner before_* halts; Loco's Finish<M> takes the stored
 # row, so it needs a signature change (Finish -> Option<&M>), reported to the coordinator.
+EXPECTED_DIFF.update({("callbackhalt", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("H01", "H02", "H03", "H06", "H12")})
+EXPECTED_DIFF[("callbackhalt", "H04")] = "Error::Aborted carries no key: Rails' RecordNotDestroyed message names `id=N` (shared enum change, ruling asked)"
 EXPECTED_DIFF.update({("callbacks", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("C08", "C09")})
 EXPECTED_DIFF.update({("bulkops", s): "D1835: update_all stamps updated_at" for s in ("B08", "B10", "B11", "B16")})
 

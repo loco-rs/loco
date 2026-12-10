@@ -982,6 +982,11 @@ impl fmt::Display for Error {
             }
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
+            // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
+            Self::Aborted {
+                operation: Op::Create | Op::Update,
+                ..
+            } => f.write_str("Failed to save the record"),
             Self::Aborted { model, operation } => {
                 write!(f, "{model}: a before hook stopped the {operation:?}")
             }
@@ -990,7 +995,7 @@ impl fmt::Display for Error {
                 "Failed to replace {association} because one or more of the new records could not be saved."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
-            Self::Validation(errors) => write!(f, "validation failed: {errors}"),
+            Self::Validation(errors) => write!(f, "Validation failed: {errors}"),
             Self::Decode {
                 model,
                 column,
