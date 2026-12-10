@@ -731,6 +731,32 @@ impl Catalog {
         let Some(op) = self.checked(op)? else {
             return Ok(Vec::new());
         };
+        // Rails' SQLite `change_column` redefines the column from the given options alone
+        // (`sqlite3/schema_definitions.rb`: `@columns_hash[name] = nil; column(name, type, **options)`): without
+        // `null:` it is nullable, without `default:` it has none. PostgreSQL leaves both alone.
+        let op = match op {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                using,
+            } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
+                let mut column = column.clone();
+                if column.keep_null {
+                    column.null = true;
+                }
+                if column.keep_default {
+                    column.default = None;
+                }
+                column.keep_null = false;
+                column.keep_default = false;
+                DdlOp::ChangeColumn {
+                    table: table.clone(),
+                    column,
+                    using: using.clone(),
+                }
+            }
+            other => other.clone(),
+        };
         let op = &op;
         let renamed = match op {
             DdlOp::RenameColumn { table, .. } => Some((table.clone(), self.index_names(table))),

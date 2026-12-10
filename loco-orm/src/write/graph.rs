@@ -1898,6 +1898,9 @@ where
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         let mode_ = owned_mode::<R>(fresh);
+        // `autosave` with `validate: false` inserts the child without its rules (`association.insert_record(record,
+        // false)`); without `autosave` a new invalid child is left unsaved instead.
+        let skip = skip || (mode::<R>() == Mode::On && !validates::<R>());
         if child.__marked() {
             if mode_ == MODE_ON
                 && let Some(row) = &before
