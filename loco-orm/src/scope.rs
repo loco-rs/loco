@@ -34,6 +34,51 @@ impl Scope for ScopeFull {
 /// A left-joined table: its columns are nullable in projections.
 pub struct Opt<T>(PhantomData<fn() -> T>);
 
+/// The scope of `Model::query()` for a model with `default_eager_load` (D1348): the model and the
+/// tables its eager relations joined (`E` is the tuple of their targets). A condition on one of
+/// them type-checks, as Rails' `default_scope { includes(..).references(..) }` lets
+/// `where(authors: { .. })` follow. A later `join` grows it like the model's own scope (the
+/// eager tables drop out; the join is the same `JOIN`). `unscoped()` is a plain `Query<M>`,
+/// which has no eager join, so a condition on the table does not type-check there.
+pub struct Eagered<M, E>(PhantomData<fn() -> (M, E)>);
+
+impl<M: Model, E> Scope for Eagered<M, E> {
+    type Plus<N> = (M, N);
+}
+
+/// Witness: the model of an [`Eagered`] scope.
+pub struct EagerSelf;
+/// Witness: the `K`th eager table of an [`Eagered`] scope (left-joined, so nullable).
+pub struct EagerAt<const K: usize>;
+
+impl<M: Model, E> Within<Eagered<M, E>, EagerSelf> for M {
+    type Null = NotNull;
+}
+
+impl<M, A> Within<Eagered<M, (A,)>, EagerAt<0>> for A {
+    type Null = Nullable;
+}
+
+impl<M, A, B> Within<Eagered<M, (A, B)>, EagerAt<0>> for A {
+    type Null = Nullable;
+}
+
+impl<M, A, B> Within<Eagered<M, (A, B)>, EagerAt<1>> for B {
+    type Null = Nullable;
+}
+
+impl<M, A, B, C> Within<Eagered<M, (A, B, C)>, EagerAt<0>> for A {
+    type Null = Nullable;
+}
+
+impl<M, A, B, C> Within<Eagered<M, (A, B, C)>, EagerAt<1>> for B {
+    type Null = Nullable;
+}
+
+impl<M, A, B, C> Within<Eagered<M, (A, B, C)>, EagerAt<2>> for C {
+    type Null = Nullable;
+}
+
 /// The scope of an aggregate over `S`: never NULL because of an outer join
 /// (`COUNT` over no rows is 0).
 pub struct Agg<S>(PhantomData<fn() -> S>);

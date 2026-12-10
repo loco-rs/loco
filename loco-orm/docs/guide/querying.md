@@ -966,6 +966,7 @@ Rows you already hold can be loaded after the fact:
 query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
 `Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
 query names onto rows already in hand (a `load_for` that answers a map is not built).
+query names onto rows already in hand (`count_for`, §357, answers the per-parent count; `count_for_keyed` answers it as a map; a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -13852,23 +13853,32 @@ let posts = Post::query().all(db).await?;
 let name = &posts[0].author().name;               // no statement
 let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
 let bare = Post::unscoped().all(db).await?;       // no join, no accessor
-# let _ = (name, live, bare);
+// The joined table is in the scope of `query()`: a typed filter on it needs no `.join(..)`.
+// WHERE de_authors.active = ?   (the same one LEFT JOIN)
+let active = Post::query().filter(Author::active.eq(true)).all(db).await?;
+# let _ = (name, live, bare, active);
 # Ok(()) }
 ```
 
 - **One statement.** `all`, `find`, `first` and `count` carry the join; a
   `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
   as `eager_load` does (D1323).
-- **Filtering.** The joined table is filtered in the `default_scope` closure, where the query
-  type is open (`q.join(..).filter(Author::active.eq(true))`). The scope's join and the eager
-  join are the same `JOIN` (Rails merges them the same way), so rows and association agree.
-  `Post::query()` itself has one fixed type, so a typed filter on the joined table after
-  `query()` is written as `.join(..)` as usual; it is not widened by the default.
+- **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
+  `Model::` starters (D1348): `Post::query().filter(Author::active.eq(true))`, `order_by(Author::name)`
+  and the like type-check with no `.join(..)`, and the statement keeps its one `LEFT JOIN`
+  (the filter makes it behave as an inner one, as in Rails' `references`). The `default_scope`
+  closure joins and filters the same way (`q.join(..).filter(..)`); the scope's join and the eager
+  join are the same `JOIN`, so rows and association agree. `.join(Post::author)` after `query()`
+  still works and reuses the eager join. The limits are exact: the scope names up to three
+  eager relations (more keep the model's own scope, so write the `.join(..)`); `unscoped()` has no
+  join and no eager table in its scope, so a filter on `Author` does not compile there; a model that
+  eager-loads **itself** is not covered (its own table would be two witnesses, an ambiguous
+  filter), so keep that condition in the scope closure.
 - **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
 - **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
   eager `LEFT JOIN` is not part of a write.
 
-`tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
+`tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
 
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
 
@@ -13900,18 +13910,48 @@ let posts = Post::query().all(db).await?;
 let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
 let same = Post::comments.count_for(&posts, db).await?;              // the relation form
 let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
-# let _ = (counts, same, approved);
+// The keyed form answers a `HashMap` from the parent's key to its count: one statement, repeated
+// parents collapse to one entry, a parent with no related row is present as `0`.
+let by_key = Post::count_for_keyed(Post::comments, &posts, db).await?;   // HashMap<Id<Post>, i64>
+let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the relation form
+# let _ = (counts, same, approved, by_key, same_key);
 # Ok(()) }
 ```
 
 Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
-`into_parts` first. SPEC planned a `HashMap` keyed by the parent's key; the aligned
-vector is what a caller zips with the rows and what a composite key needs no key type for.
+`into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
+`count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
+`CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
+null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
 
 **A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
-statement count is unchanged. The accessor is the relation's `comments_count()`; counting one relation twice
-(whole and filtered) in one query is not supported, as both would answer the same accessor.
+statement count is unchanged. The accessor is the relation's `comments_count()`.
+
+**The same relation counted twice (D1348).** A second count of one relation takes a name of its own:
+declare a marker with `count_alias!`, pass it to `with_count_as`, and read it with `count_as`. Each count is
+its own statement and its own accessor, the plain one still `comments_count()`; the alias is also the key
+the count serializes under. It works at the top level and on an include (`Post::comments.with_count_as::<..>(..)`).
+
+```rust
+# use loco_orm::{count_alias, prelude::*};
+# fn main() {}
+# #[model(table = "cc3_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc3_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+count_alias!(Approved = "approved_comments");
+# async fn guide_count_twice(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments)                                                         // comments_count()
+    .with_count_as::<Approved, _, _>(Post::comments.filter(Comment::approved.eq(true))) // count_as::<Approved>()
+    .all(db).await?;
+let (all, approved) = (posts[0].comments_count(), posts[0].count_as::<Approved, _, _>());
+# let _ = (all, approved);
+# Ok(()) }
+```
 
 **A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
 reads, in one more statement for all of them, and the accessor is on those rows:
@@ -13942,7 +13982,7 @@ for post in &posts {
 # Ok(()) }
 ```
 
-`tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
+`tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
 
 
