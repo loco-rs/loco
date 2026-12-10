@@ -190,7 +190,7 @@ def thread(root, v)
   build = lambda do |id, depth|
     r = rows.find { |x| x[0] == id }
     kids = rows.select { |c| c[0] != id && c[1] == id }.map { |c| build.call(c[0], depth + 1) }
-    if r[2] == 1
+    if [1, true].include?(r[2])
       count += 1
       maxd = [maxd, depth].max
       { "id" => r[0], "author" => r[3], "body" => r[4], "created_at" => r[5], "children" => kids }
@@ -256,7 +256,7 @@ STEPS["16"] = lambda do
 end
 
 STEPS["17"] = lambda do
-  q("SELECT day, n, LAG(n) OVER (ORDER BY day), SUM(n) OVER (ORDER BY day) FROM " \
+  q("SELECT day, n, LAG(n) OVER (ORDER BY day), CAST(SUM(n) OVER (ORDER BY day) AS BIGINT) FROM " \
     "(SELECT #{IS_PG ? "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')" : "substr(created_at, 1, 10)"} AS day, COUNT(*) AS n FROM posts " \
     "WHERE author_id = 1 AND deleted_at IS NULL AND created_at >= '2025-06-01 00:00:00.000000' " \
     "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) t ORDER BY day")
@@ -675,7 +675,7 @@ def race(n)
     Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do |conn|
         # A busy wait inside SQLite holds the GVL and would stall the writer; wait in Ruby.
-        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 }
+        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 } unless IS_PG
         m.synchronize do
           ready += 1
           cv.broadcast if ready == n
@@ -685,7 +685,7 @@ def race(n)
         begin
           yield k
         rescue ActiveRecord::StatementInvalid, ActiveRecord::Deadlocked => e
-          raise unless e.message =~ /locked|busy/i && (retries += 1) <= 3
+          raise unless (e.is_a?(ActiveRecord::Deadlocked) || e.message =~ /locked|busy/i) && (retries += 1) <= 3
           retry
         end
       end
