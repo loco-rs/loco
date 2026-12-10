@@ -1695,6 +1695,10 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
+in `DO UPDATE`. `.no_touch()` on a one-row changeset (`update`) leaves every
+`updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
+false)`); `update_all` is a bare `UPDATE` (Rails `relation.rb:602`, D1911) and `.touch()` on its
+changeset opts in to the `updated` stamp; there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
 false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`

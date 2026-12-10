@@ -308,7 +308,6 @@ async fn tk13(db: &Db) -> Value {
     let later = at(330).await;
     let n = Event::filter(Event::id.eq(Id::<Event>::new(2)))
         .change()
-        .no_touch()
         .name("standup2")
         .update_all(&later)
         .await
