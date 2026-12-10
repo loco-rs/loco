@@ -96,3 +96,122 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_rename_
         .unwrap_or_else(|e| panic!("revert: {e}"));
     check("L114", &enum_types(&m).await);
 }
+
+// ---- constraints and expression indexes (`pg-constraint-ddl`, `pg-expression-index`) ------
+
+#[tokio::test]
+async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_index_with_expression() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    // `ExpressionIndexMigration#change`
+    m.apply(|s| {
+        s.create_table("settings", |t| {
+            t.id();
+            t.jsonb("data").null();
+        });
+        s.add_index("settings", "data")
+            .expression("(data->'foo')")
+            .using("gin")
+            .name("index_settings_data_foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("ExpressionIndexMigration: {e}"));
+    check("L73", &m.catalog().table_exists("settings").await);
+    let exists = |m: &Mig| {
+        let db = m.db().clone();
+        async move {
+            db.schema()
+                .index_name_exists("settings", "index_settings_data_foo")
+                .await
+                .unwrap_or(false)
+        }
+    };
+    check("L74", &exists(&m).await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("revert: {e}"));
+    check("L79", &m.catalog().table_exists("settings").await);
+    check("L80", &exists(&m).await);
+}
+
+async fn check_constraint_exists(m: &Mig, table: &str, name: &str) -> bool {
+    m.db()
+        .schema()
+        .check_constraints(table)
+        .await
+        .unwrap_or_default()
+        .iter()
+        .any(|c| c.name.as_deref() == Some(name))
+}
+
+#[tokio::test]
+async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and_validate_check_constraint(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("settings", |t| {
+            t.id();
+            t.integer("value").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `AddAndValidateCheckConstraint#change`
+    m.apply(|s| {
+        s.add_check_not_valid("settings", "positive_value", "value >= 0");
+        s.validate_check("settings", "positive_value");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("AddAndValidateCheckConstraint: {e}"));
+    check("L123", &check_constraint_exists(&m, "settings", "positive_value").await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("revert: {e}"));
+    check("L125", &check_constraint_exists(&m, "settings", "positive_value").await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and_validate_foreign_key(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("foos", |t| {
+            t.id();
+        });
+        s.create_table("bars", |t| {
+            t.id();
+            t.integer("foo_id").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `AddAndValidateForeignKey#change`
+    m.apply(|s| {
+        s.add_foreign_key_to("bars", "foos").validate(false);
+        s.validate_foreign_key_to("bars", "foos");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("AddAndValidateForeignKey: {e}"));
+    let exists = |m: &Mig| {
+        let db = m.db().clone();
+        async move {
+            db.schema()
+                .foreign_key_exists("bars", "foos")
+                .await
+                .unwrap_or(false)
+        }
+    };
+    check("L135", &exists(&m).await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("revert: {e}"));
+    check("L137", &exists(&m).await);
+}
