@@ -48,10 +48,8 @@ async fn using_replaces_the_default_cast() {
         });
     })
     .await;
-    assert!(
-        default[0].ends_with("USING \"somedate\"::timestamp(6)"),
-        "{default:?}"
-    );
+    // Rails adds a USING only for `using:` or `cast_as:` (`postgresql/schema_creation.rb:92-97`).
+    assert!(!default[0].contains("USING"), "{default:?}");
     let custom = plan(|s| {
         s.change_column("strings", "somedate", |c| {
             c.datetime().null();
