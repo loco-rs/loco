@@ -494,3 +494,28 @@ mod fulltext {
     }
 }
 pub use fulltext::*;
+
+/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// [`select`](crate::query::select) on one connection: the lock belongs to that
+/// session. PostgreSQL only.
+pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_try_advisory_lock"),
+        vec![key.into_node()],
+    ))
+}
+
+/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
+/// `false` when the session did not hold it (D1064). PostgreSQL only.
+pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_advisory_unlock"),
+        vec![key.into_node()],
+    ))
+}

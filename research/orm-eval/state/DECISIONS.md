@@ -8,6 +8,21 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D1400 | ST | KPI 14 random-query rounds: 3 seeds x 1500 trees, 0 mismatches | decisions/D1400.md |
 | D1013 | ST | ltree type and column collation in the schema dump | decisions/D1013.md |
 | D1012 | ST | i18n generated-message validation rows na(R14) | decisions/D1012.md |
+| D1062 | QR | advisory locks (`Connection::advisory_lock`); row-named ports of session-variable and deferred-constraint rows over D889 | decisions/D1062.md |
+| D1063 | QR | qr_virtual_column models use `id: i64` to match `t.id()`; qr_pg_interval moved to `Vec<PgInterval>` after the base merge | decisions/D1063.md |
+| D1064 | QR | typed advisory lock: `pg::try_advisory_lock` / `advisory_unlock` over `Func::Pg`; Connection methods use `select`; D1062 raw-SQL gap closed | decisions/D1064.md |
+| D1061 | QR | pg-interval rows (6), incl. `IntervalText` string read | decisions/D1061.md |
+| D1060 | QR | typed composite `create_type` / `drop_type` | decisions/D1060.md |
+| D1059 | QR | generated-columns rows (delta over D951) | decisions/D1059.md |
+| D1058 | QR | change-table (18 PG rows) | decisions/D1058.md |
+| D1057 | QR | pg-composite rows (4) | decisions/D1057.md |
+| D1056 | QR | xml type and rename_table objects (small-bucket sweep, pair 3) | decisions/D1056.md |
+| D1055 | QR | unlogged tables and multi-database (small-bucket sweep, pair 2) | decisions/D1055.md |
+| D1054 | QR | optimizer-hints and disable-referential-integrity buckets built; rows ported, manifest unchanged (no traces) | decisions/D1054.md |
+| D1053 | QR | raw fragment with binds as a typed condition (SPEC §4.12, D205) | decisions/D1053.md |
+| D1052 | QR | merge-a-hash and condition-input rows (D93 design pick) | decisions/D1052.md |
+| D1051 | QR | `Query::where_values_hash` (EA's R03 leftovers) | decisions/D1051.md |
+| D1050 | QR | deferred(pool-config) bucket: 57 rows ported | decisions/D1050.md |
 | D1011 | ST | has_many dynamic-find order and Kernel-name scope rows ported with typed API | decisions/D1011.md |
 | D1010 | ST | Filtered binds in the SQL log; 3 bind_parameter log-line rows ported | decisions/D1010.md |
 | D1009 | ST | join_model has_many_array_methods_called_by_method_missing ported (explicit load + Vec methods) | decisions/D1009.md |
