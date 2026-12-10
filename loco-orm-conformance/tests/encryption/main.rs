@@ -14,6 +14,7 @@ mod api;
 mod cipher;
 mod common;
 mod contexts;
+mod fixtures;
 mod keys;
 mod leftovers;
 mod misc;
