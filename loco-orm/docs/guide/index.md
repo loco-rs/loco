@@ -388,3 +388,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
 
 
+| 543 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#543-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |

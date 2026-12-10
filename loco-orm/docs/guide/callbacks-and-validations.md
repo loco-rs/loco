@@ -780,3 +780,7 @@ first (Rails `before_destroy ..., prepend: true`).
 
 `loco-orm/tests/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
 `callbackscope` (21 steps) diffs it against ActiveRecord.
+
+## 543. Rollback callbacks run once per row (XB, D2105)
+
+A row written several times in a transaction (created, updated, destroyed) that rolls back gets its `after_rollback` callbacks once, with the action of its whole life in the transaction: created and updated is a create, created and destroyed is a destroy (Rails `unique_records`). Rows run in the order they were first written, for commit and rollback alike. `loco-orm-corpus/apps/txcallbacksx2` matches ActiveRecord on SQLite and PostgreSQL.

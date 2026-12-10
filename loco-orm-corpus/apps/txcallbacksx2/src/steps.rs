@@ -25,7 +25,14 @@ steps! {
 }
 
 async fn titles(db: &Db) -> Vec<String> {
-    Note::query().order_by(Note::id).all(db).await.unwrap().into_iter().map(|n| n.title).collect()
+    Note::query()
+        .order_by(Note::id)
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|n| n.title)
+        .collect()
 }
 
 async fn make(db: &impl Transact, title: &str) -> Note {
@@ -67,7 +74,12 @@ async fn z02(db: &Db) -> Value {
     let created_updated = take_log();
     let existing = Note::find(Id::new(1), db).await.unwrap();
     db.transaction(async |tx| {
-        let n = existing.change().title("seed one b").update(tx).await.unwrap();
+        let n = existing
+            .change()
+            .title("seed one b")
+            .update(tx)
+            .await
+            .unwrap();
         n.delete(tx).await.unwrap();
         Ok::<_, Error>(())
     })
@@ -89,7 +101,12 @@ async fn z03(db: &Db) -> Value {
     let existing = Note::find(Id::new(2), db).await.unwrap();
     let updated: Result<(), Error> = db
         .transaction(async |tx| {
-            existing.change().title("seed two b").update(tx).await.unwrap();
+            existing
+                .change()
+                .title("seed two b")
+                .update(tx)
+                .await
+                .unwrap();
             Err(Error::RolledBack)
         })
         .await;
@@ -150,10 +167,19 @@ async fn z05(db: &Db) -> Value {
 /// Z06 what a block returns: its value, a nested block's value, nil after a rollback.
 async fn z06(db: &Db) -> Value {
     take_log();
-    let plain: Result<i64, Error> = db.transaction(async |tx| { make(tx, "r1").await; Ok(42) }).await;
+    let plain: Result<i64, Error> = db
+        .transaction(async |tx| {
+            make(tx, "r1").await;
+            Ok(42)
+        })
+        .await;
     let nested: Result<String, Error> = db
         .transaction(async |tx| {
-            let inner: String = tx.transaction(async |sp| Ok::<_, Error>(format!("inner {}", make(sp, "r2").await.title))).await?;
+            let inner: String = tx
+                .transaction(async |sp| {
+                    Ok::<_, Error>(format!("inner {}", make(sp, "r2").await.title))
+                })
+                .await?;
             Ok(format!("outer {inner}"))
         })
         .await;

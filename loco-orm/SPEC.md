@@ -3674,3 +3674,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2102 (XB): a `#[transient]` attribute set on a changeset is validated by `validate()` and an update's checks, and its errors are filed under its own name.
 - D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §531.
 - `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
+- D2105 (XB): after-rollback callbacks run once per row per transaction (savepoint, error, rollback) with the row's whole-transaction action, in first-seen order, as Rails `unique_records`; guide §543.

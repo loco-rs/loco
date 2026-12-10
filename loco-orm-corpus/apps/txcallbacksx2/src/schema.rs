@@ -19,10 +19,13 @@ impl Change for CreateNotes {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260301000001, "create_txcallbacksx2", CreateNotes))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260301000001, "create_txcallbacksx2", CreateNotes),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 /// The callbacks' event log (the Ruby side keeps an array).
@@ -46,11 +49,21 @@ impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         // Declared in this order; commit callbacks run in the order defined (Rails 7.1+ defaults).
         chain
-            .after_commit_on(&[Op::Create, Op::Update], |n, _| log(format!("cu {}", n.title)))
-            .after_commit_on(&[Op::Create, Op::Update], |n, _| log(format!("save_commit {}", n.title)))
-            .after_commit_on(&[Op::Create], |n, _| log(format!("create_commit {}", n.title)))
-            .after_commit_on(&[Op::Update], |n, _| log(format!("update_commit {}", n.title)))
-            .after_commit_on(&[Op::Delete], |n, _| log(format!("destroy_commit {}", n.title)))
+            .after_commit_on(&[Op::Create, Op::Update], |n, _| {
+                log(format!("cu {}", n.title))
+            })
+            .after_commit_on(&[Op::Create, Op::Update], |n, _| {
+                log(format!("save_commit {}", n.title))
+            })
+            .after_commit_on(&[Op::Create], |n, _| {
+                log(format!("create_commit {}", n.title))
+            })
+            .after_commit_on(&[Op::Update], |n, _| {
+                log(format!("update_commit {}", n.title))
+            })
+            .after_commit_on(&[Op::Delete], |n, _| {
+                log(format!("destroy_commit {}", n.title))
+            })
             .after_rollback_on(&[Op::Create], |n, _| log(format!("rb_create {}", n.title)))
             .after_rollback_on(&[Op::Update], |n, _| log(format!("rb_update {}", n.title)))
             .after_rollback_on(&[Op::Delete], |n, _| log(format!("rb_destroy {}", n.title)))
