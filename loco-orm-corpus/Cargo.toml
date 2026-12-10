@@ -752,3 +752,7 @@ path = "apps/attrtypes2/src/main.rs"
 [[bin]]
 name = "nestedattrsx2"
 path = "apps/nestedattrsx2/src/main.rs"
+
+[[bin]]
+name = "dependentx2"
+path = "apps/dependentx2/src/main.rs"

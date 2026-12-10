@@ -3343,3 +3343,9 @@ A `belongs_to` with both `counter_cache` and `touch` sends one `UPDATE parent SE
 and its own `belongs_to .. touch` parents are not touched. A `belongs_to` with `touch` alone is the full touch (`touch_later`): the
 parent's `after_touch` runs, then its commit callbacks, and its parents are touched in turn. `no_touching` leaves the stamps out of
 the counter's `UPDATE` and the counter still moves.
+
+## 566. A `has_one` dependent acts only on a row that exists (XC, D2210)
+
+`#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
+when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A
+`has_many` with `delete_all` or `nullify` sends its single statement whatever is there. The restrict kinds only read.

@@ -415,3 +415,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 564 | [`DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)](models-and-types.md#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names-xi-d2803) | models-and-types |
 | 565 | [`counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)](associations-loading.md#565-countercache-with-touch-touches-in-the-counters-update-xc-d2208) | associations-loading |
+| 566 | [A `has_one` dependent acts only on a row that exists (XC, D2210)](associations-loading.md#566-a-hasone-dependent-acts-only-on-a-row-that-exists-xc-d2210) | associations-loading |
