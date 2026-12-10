@@ -4,7 +4,6 @@
 //! reads whose SQL other ports already compare (Rails' `.*` against the column list). `pirate.parrot` is `pirate.related(SpacePirate::parrot)` (a `limit(1).all` where Rails
 //! sends no order), `pirate.parrots.first` is `related(..).first`.
 use loco_orm_conformance::ar::assoc::h3::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :parrots_pirates, :pirates, :treasures`

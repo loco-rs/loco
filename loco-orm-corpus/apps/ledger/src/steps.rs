@@ -482,7 +482,7 @@ async fn g14(db: &Db) -> Value {
             .filter(Account::code.eq("W-ALICE"))
             .filter(
                 Journal::effective_date.lt(*last_date)
-                    | (Journal::effective_date.eq(*last_date) & Entry::id.lt(last_id.clone())),
+                    | (Journal::effective_date.eq(*last_date) & Entry::id.lt(*last_id)),
             )
             .select((Entry::id, Journal::effective_date, Entry::amount))
             .order_by((Journal::effective_date.desc(), Entry::id.desc()))
@@ -493,10 +493,7 @@ async fn g14(db: &Db) -> Value {
         None => Vec::new(),
     };
     let offset = page(100).all(db).await.unwrap();
-    let equal = keyset
-        .iter()
-        .map(|r| r.0.clone())
-        .eq(offset.iter().map(|r| r.0.clone()));
+    let equal = keyset.iter().map(|r| r.0).eq(offset.iter().map(|r| r.0));
     json!({
         "rows": keyset.iter().map(|(id, d, a)| json!({"id": *id.get(), "effective_date": d.to_string(), "amount": dec(*a, 4)})).collect::<Vec<_>>(),
         "equal": equal,

@@ -168,12 +168,17 @@ impl Migrations {
     }
 }
 
+/// Called for each skipped migration.
+type OnSkip<'a> = Box<dyn FnMut(&str, &MigrationFile) + 'a>;
+/// Called for each copied migration.
+type OnCopy<'a> = Box<dyn FnMut(&str, &MigrationFile, &Path) + 'a>;
+
 /// What `copy_migrations` does besides copying.
 pub struct CopyOptions<'a> {
     now: DateTime<Utc>,
     timestamped: bool,
-    on_skip: Option<Box<dyn FnMut(&str, &MigrationFile) + 'a>>,
-    on_copy: Option<Box<dyn FnMut(&str, &MigrationFile, &Path) + 'a>>,
+    on_skip: Option<OnSkip<'a>>,
+    on_copy: Option<OnCopy<'a>>,
 }
 
 impl Default for CopyOptions<'_> {
@@ -243,10 +248,10 @@ pub fn copy_migrations(
     for (scope, dir) in sources {
         for migration in scan(&[dir])? {
             if let Some(dup) = present.iter().find(|m| m.name == migration.name) {
-                if dup.scope.as_deref() != Some(*scope) {
-                    if let Some(f) = options.on_skip.as_mut() {
-                        f(scope, &migration);
-                    }
+                if dup.scope.as_deref() != Some(*scope)
+                    && let Some(f) = options.on_skip.as_mut()
+                {
+                    f(scope, &migration);
                 }
                 continue;
             }
@@ -301,7 +306,10 @@ pub fn copy_migrations(
 fn with_comment(source: &[u8], comment: &str, ruby: bool) -> Vec<u8> {
     let mut magic: Vec<u8> = Vec::new();
     let mut rest = source;
-    while ruby {
+    loop {
+        if !ruby {
+            break;
+        }
         let Some(end) = rest.iter().position(|b| *b == b'\n') else {
             break;
         };

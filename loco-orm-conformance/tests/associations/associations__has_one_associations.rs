@@ -2,7 +2,6 @@
 //!
 //! `firm.create_account(..)` is the child create with the owner's key set (`SPEC` 5.2).
 //! A whole `Account` record is compared through `AsRails` (its 64-character column).
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::e3::{
     self, EAccount, EClub, EExclusiveFirm, EFirm, EMembership, ERestrictedFirm, PkFirm,
 };
@@ -684,11 +683,11 @@ async fn associations__has_one_associations__test_async_load_has_one() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"accounts\"")
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"accounts\"")
+            && let Ok(mut list) = seen.lock()
         {
-            if let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+            list.push(event.is_async());
         }
     });
     let mut loading = firm.related(Company::account).load_async(db);

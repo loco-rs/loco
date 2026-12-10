@@ -498,7 +498,7 @@ async fn s16(db: &Db) -> Value {
 async fn s17(db: &Db) -> Value {
     let mut out = Vec::new();
     for d in ['1', '2', '3', '4', '8', '0'] {
-        let digest: String = std::iter::repeat(d).take(64).collect();
+        let digest: String = std::iter::repeat_n(d, 64).collect();
         let k = ApiKey::filter(ApiKey::token_digest.eq(digest))
             .first(db)
             .await

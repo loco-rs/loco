@@ -1,7 +1,6 @@
 //! Unit AH (D393): models of the polymorphic-reference rows that name their own columns.
 #![allow(missing_docs)]
 
-use crate::ser::Ser;
 use loco_orm::prelude::*;
 
 /// `Member` (`members`).

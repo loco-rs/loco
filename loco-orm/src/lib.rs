@@ -12,7 +12,8 @@
     clippy::return_self_not_must_use,
     clippy::manual_async_fn,
     clippy::option_if_let_else,
-    clippy::too_long_first_doc_paragraph
+    clippy::too_long_first_doc_paragraph,
+    clippy::type_complexity
 )]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
@@ -87,6 +88,7 @@ pub use integration::{
 };
 pub use model::{secure_token, SecureToken};
 pub use password::{password, Passwords, SecurePassword};
+pub mod locale;
 pub mod messages;
 pub mod types;
 pub mod upsert;
@@ -99,7 +101,7 @@ pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
-    Previous, Scheme,
+    Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
@@ -108,9 +110,9 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
-    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
-    TransactionState,
+    Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock,
+    Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
+    TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -140,8 +142,8 @@ pub use query::{
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
     BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
-    Select, TableAlias, Unscope,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, RowStream, ScopeForCreate,
+    Scoped, Select, TableAlias, Unscope,
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
@@ -202,7 +204,11 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
+        XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};

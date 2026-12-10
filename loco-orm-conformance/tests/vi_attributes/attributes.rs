@@ -6,7 +6,7 @@
 //! answers the type's constants (`Attr::limit()`) or the column's own (`db.schema().column`).
 use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
-use loco_orm::types::{Attr, AttributeType, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
+use loco_orm::types::{Attr, AttributeType, DateTimeAttr};
 use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::prelude::*;
 
