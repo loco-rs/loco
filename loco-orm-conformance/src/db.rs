@@ -80,6 +80,9 @@ enum ClockChoice {
     System,
     At(Timestamp),
     Travel(Arc<TravelClock>),
+    /// The system clock, with `ActiveRecord.default_timezone = :local` in the process zone named here
+    /// (Rails `with_env_tz zone { with_timezone_config default: :local { .. } }`).
+    LocalZone(&'static str),
 }
 
 /// Tests in one process run one at a time: the SQL capture and the oracle state
@@ -170,6 +173,16 @@ impl Cx {
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn new(fixtures: &[&str]) -> Self {
         Self::open_with(fixtures, false, false, false, ClockChoice::System).await
+    }
+
+    /// An ActiveRecord-area test run with `default_timezone = :local` in the process zone `zone`
+    /// (Rails `with_env_tz` + `with_timezone_config default: :local`); the zone stays set for the
+    /// rest of the process, which only a `:local` connection reads.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn in_zone(fixtures: &[&str], zone: &'static str) -> Self {
+        Self::open_with(fixtures, false, false, false, ClockChoice::LocalZone(zone)).await
     }
 
     /// An ActiveRecord-area test whose clock [`Cx::travel`] moves (Rails `travel 2.minutes`).
@@ -501,6 +514,11 @@ fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
         ClockChoice::System => options,
         ClockChoice::At(at) => options.clock(FixedClock(*at)),
         ClockChoice::Travel(shared) => options.clock(SharedClock(shared.clone())),
+        ClockChoice::LocalZone(zone) => {
+            // SAFETY: tests of one process hold `SERIAL`, so nothing reads the environment while it changes.
+            unsafe { std::env::set_var("TZ", zone) };
+            options.default_timezone(loco_orm::DefaultTimezone::Local)
+        }
     }
 }
 

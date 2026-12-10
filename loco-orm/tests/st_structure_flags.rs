@@ -96,7 +96,7 @@ async fn postgres_schema_selection_and_driver_flags() {
         .await
         .unwrap_err()
         .to_string();
-    assert!(err.contains("failed to dump the structure"), "{err}");
+    assert!(err.contains("failed to execute"), "{err}");
     let comments = StructureDump {
         driver_flags: vec![(Dialect::Postgres, vec!["--no-comments".into()])],
         ..StructureDump::default()

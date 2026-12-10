@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypt_encrypts_all_the_encryptable_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes_without_attributes_to_encrypt"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_encrypt_won't_fail_for_classes_without_attributes_to_encrypt"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_attributes"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_decrypt_decrypts_encrypted_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_decrypt_can_be_invoked_multiple_times"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_decrypt_can_be_invoked_multiple_times"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypt_can_be_invoked_multiple_times"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_encrypt_can_be_invoked_multiple_times"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_regular_attributes"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_encrypted_attribute?_returns_false_for_regular_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypted_attribute_returns_true_for_encrypted_attributes_which_content_is_encrypted"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_encrypted_attribute?_returns_true_for_encrypted_attributes_which_content_is_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_encrypted_attributes_which_content_is_not_encrypted"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_encrypted_attribute?_returns_false_for_encrypted_attributes_which_content_is_not_encrypted"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_for_a_given_attribute"
@@ -83,7 +83,7 @@ area = "encryption"
 ruby = "test_ciphertext_for_returns_the_ciphertext_for_a_given_attribute"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non_deterministically_encrypted_attribute"
@@ -92,7 +92,7 @@ area = "encryption"
 ruby = "test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non-deterministically_encrypted_attribute"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_new_value"
@@ -101,7 +101,7 @@ area = "encryption"
 ruby = "test_ciphertext_for_returns_the_ciphertext_of_a_new_value"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_decrypted_value"
@@ -110,7 +110,7 @@ area = "encryption"
 ruby = "test_ciphertext_for_returns_the_ciphertext_of_a_decrypted_value"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_value_when_the_record_is_new"
@@ -119,7 +119,7 @@ area = "encryption"
 ruby = "test_ciphertext_for_returns_the_ciphertext_of_a_value_when_the_record_is_new"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypt_won_t_change_the_encoding_of_strings_even_when_compression_is_used"
@@ -128,7 +128,7 @@ area = "encryption"
 ruby = "test_encrypt_won't_change_the_encoding_of_strings_even_when_compression_is_used"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypt_will_honor_forced_encoding_for_deterministic_attributes"
@@ -137,7 +137,7 @@ area = "encryption"
 ruby = "test_encrypt_will_honor_forced_encoding_for_deterministic_attributes"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "na(R17)"
+status = "port"
 decision = "D1801"
 tags = ["d1801:was:deferred(encryption)"]
 
@@ -148,7 +148,7 @@ area = "encryption"
 ruby = "test_encrypt_won't_force_encoding_for_deterministic_attributes_when_option_is_nil"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "na(R17)"
+status = "port"
 decision = "D1801"
 tags = ["d1801:was:deferred(encryption)"]
 
@@ -159,7 +159,7 @@ area = "encryption"
 ruby = "test_encrypt_will_preserve_case_when_:ignore_case_option_is_used"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_re_encrypting_will_preserve_case_when_ignore_case_option_is_used"
@@ -168,7 +168,7 @@ area = "encryption"
 ruby = "test_re-encrypting_will_preserve_case_when_:ignore_case_option_is_used"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record_api__test_encrypt_attributes_encrypted_with_a_previous_encryption_scheme"
@@ -177,4 +177,4 @@ area = "encryption"
 ruby = "test_encrypt_attributes_encrypted_with_a_previous_encryption_scheme"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"

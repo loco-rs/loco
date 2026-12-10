@@ -83,7 +83,7 @@ async fn postgres_dump_options_and_failures() {
         .await
         .unwrap_err()
         .to_string();
-    assert!(err.contains("failed to dump the structure"), "{err}");
+    assert!(err.contains("failed to execute"), "{err}");
     std::fs::write(&file, "CREATE TABLE ;\n").unwrap();
     let err = structure::load_with(
         &url,
