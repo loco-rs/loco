@@ -704,3 +704,7 @@ path = "apps/asyncx2/src/main.rs"
 [[bin]]
 name = "nplusonex"
 path = "apps/nplusonex/src/main.rs"
+
+[[bin]]
+name = "scopesx3"
+path = "apps/scopesx3/src/main.rs"
