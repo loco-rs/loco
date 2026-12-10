@@ -1167,12 +1167,20 @@ pub trait Keyed: Ordered {
                     unique.push(key.clone());
                 }
             }
-            let mut ast = Query::<Self>::new().into_ast();
-            ast.and_filter(keys_filter::<Self>(&unique));
-            let rows = crate::query::fetch_models::<Self, E>(ast, db).await?;
+            // A composite key binds one value per column, so a long list is sent in chunks that
+            // keep each statement under the driver's variable limit (D1711).
+            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
+                unique.len()
+            } else {
+                crate::load::chunk_of(Self::KEY_COLUMNS.len())
+            };
             let mut by_key = std::collections::HashMap::new();
-            for row in rows {
-                by_key.insert(row.key(), row);
+            for chunk in unique.chunks(per_statement) {
+                let mut ast = Query::<Self>::new().into_ast();
+                ast.and_filter(keys_filter::<Self>(chunk));
+                for row in crate::query::fetch_models::<Self, E>(ast, db).await? {
+                    by_key.insert(row.key(), row);
+                }
             }
             let mut out = Vec::with_capacity(keys.len());
             for key in &keys {

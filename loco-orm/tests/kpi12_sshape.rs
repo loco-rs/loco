@@ -594,11 +594,13 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
                 .map_err(|e| e.to_string().len()),
             by_filter
         );
-        // BUG: composite-key find_many / filter_keys is not chunked: tuples x arity past the
-        // bind limit reaches the driver as one statement ("too many SQL variables" on SQLite),
-        // where the single-key `in_list` path chunks or inlines literals.
-        assert!(matches!(found, Err(Error::Database(_))), "{d}");
-        assert!(matches!(by_filter, Err(Error::Database(_))), "{d}");
+        // D1711: `find_many` sends a composite list in chunks under the limit. `filter_keys`
+        // is one statement in the caller's query, so past the limit it is the driver's error.
+        assert_eq!(found.map(|v| v.len()).unwrap(), pairs, "{d}");
+        assert!(
+            matches!(by_filter, Err(Error::Database(_))),
+            "{d}: {by_filter:?}"
+        );
     }
 }
 
@@ -1462,13 +1464,8 @@ async fn s_key_composite3() {
             .collect();
         let found = C3::find_many(wanted.clone(), &db).await;
         let counted = C3::query().filter_keys(wanted).count(&db).await;
-        // BUG: composite-key find_many / filter_keys are not chunked (same defect as
-        // s_in_over_bind_limit_preload_and_tuples): the statement carries tuples x arity binds.
-        assert!(
-            matches!(found, Err(Error::Database(_))),
-            "{d}: {:?}",
-            found.map(|v| v.len())
-        );
+        // D1711: `find_many` chunks the 3-part key list; `filter_keys` stays one statement.
+        assert_eq!(found.map(|v| v.len()).unwrap(), n, "{d}");
         assert!(
             matches!(counted, Err(Error::Database(_))),
             "{d}: {counted:?}"
@@ -3768,14 +3765,8 @@ async fn s_schema_drift() {
         let e = DrExtra::new().name("x").create(&db).await.unwrap();
         assert_eq!(DrExtra::find(e.id, &db).await.unwrap().name, "x", "{d}");
         let extra_drift = drift_kinds(&db.check_schema::<DrExtra>().await.unwrap());
-        let mut want = vec![("extra".to_string(), DriftKind::ExtraColumn)];
-        if !pg {
-            // BUG: a SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` column without a spelled-out NOT NULL
-            // reports as nullable (PRAGMA table_info), so the check flags the key column as a
-            // nullability mismatch although a rowid alias can never hold NULL. A false positive on
-            // the most common SQLite key DDL; the other tables here spell NOT NULL out.
-            want.insert(0, ("id".to_string(), DriftKind::NullabilityMismatch));
-        }
+        // D1712: a rowid-alias `INTEGER PRIMARY KEY AUTOINCREMENT` is not flagged as nullable.
+        let want = vec![("extra".to_string(), DriftKind::ExtraColumn)];
         assert_eq!(extra_drift, want, "{d}");
 
         // Extra NOT NULL column without a default: reads work, a create is a typed database

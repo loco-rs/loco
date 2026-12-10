@@ -10803,6 +10803,10 @@ let _ = Note::new().title("a").archived(false).score(1).body("a").create(&guard)
 Note::new().title("b").archived(false).score(1).body("b").create(guard.allowing_writes()).await?; // lands
 # Ok(())
 # }
+```rust,ignore
+let guard = db.preventing_writes();
+Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().body("b").create(guard.allowing_writes()).await?; // lands
 ```
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
@@ -11837,28 +11841,6 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 `pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
 
-## 410. Row-value ordering, the keyset predicate (HP, D1155)
-
-```rust,ignore
-// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
-let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
-    .order_by(Book::created_at)
-    .order_by(Book::id)
-    .limit(25)
-    .all(db)
-    .await?;
-```
-
-A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
-`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
-`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
-defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
-`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
-in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
-either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
-`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
-§4 is still planned; this predicate is the part of it that needs the database.
-
 ## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
 
 ```rust,ignore
@@ -12285,6 +12267,25 @@ assert_eq!(r.unwrap_err().label(), "statement_timeout");
 
 A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
 zoneless column. No library change was needed.
+
+## 414. Typed operator traits in the prelude (HP, D1160)
+
+Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
+
+- Geometry shapes: `BoxOps` (`height`), `CircleOps` (`diameter`), `CenterOps`, `AreaOps`, `LengthOps`, `PathOps` (`is_closed`), `VertexOps` (`npoints`), `LineRelations` (`perpendicular`), `ShapeRelations` (`same_as`, `translated_by`).
+- Network: `NetFuncs` (`abbrev`, `diff`, `host_text`, `hostmask`, `masklen`, `netmask`, `strictly_holds`) and `MacOps`.
+- Bit strings: `BitOps` (`concat_bits`, `set_bit`).
+- Ranges: `MultirangeOps` (`contains_range`, `overlaps_range`).
+- Money: `MoneyOps` (`divided_by`).
+- XML: `XmlOps` and `XmlText`.
+
+```rust,ignore
+use loco_orm::prelude::*;
+
+// the same shape for every trait: import the prelude, call on a typed column
+let wide = Shape::Dims.height().gt(10.0);
+let bits = Flags::Mask.set_bit(3, 1).concat_bits(Flags::Mask);
+```
 
 ## 333. Migrations and the runner across contexts (CM, D930)
 
@@ -13082,3 +13083,10 @@ let insert: RawInsert = raw::insert("INSERT INTO books (title) VALUES (?)").bind
 # let _ = (update, insert, db);
 # Ok(()) }
 ```
+### 339.5 Fixes from the size cells (CM, D1711, D1712)
+
+`Model::find_many` with a composite key sends the list in chunks of `30000 / key width`, so a list past
+the driver's variable limit no longer fails (`Query::filter_keys` is one statement in your query, so a
+list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
+longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
+the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.

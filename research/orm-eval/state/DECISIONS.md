@@ -2257,6 +2257,25 @@ Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name c
 Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files error-free (50%; a doubled `#[derive]` in the shared common.rs also blocked the target). Causes: derives on `#[db_enum]` (E0119), `kinds_on` is an iterator, `having` after `select`, `from_db`/`find_by` return `Option`, `Error::NotFound` is a struct variant, `Timestamp::now`, `delete`/`change` consume. Fixes: guide notes for each (basics, querying §having). After repair 11/12; t10 left failing: it assumes `#[soft_delete]`, which the guide marks planned. TARGET (>=85% first try) NOT met on this set; the guide-only agent hits Option/struct-variant/derive details the compiler already names but the guide did not state.
 | D1158 | HP | Mixed integer widths in arithmetic (Common), decimal/f64 value literals in comparisons; so_features stack overflow fixed by splitting/boxing the test futures; guide §413 | decisions/D1158.md |
 | D1159 | HP | ui snapshot re-bless (31 files, rustc noise and renamed eq/ne helper traits; no regression) | decisions/D1159.md |
+| D930 | CM | KPI 12 migrate and runner cells (up/down/redo/reset/status, auto-invert, failed step, violations, two runners, PG lock) on SQLite and PG; no src change | decisions/D930.md |
+| D931 | CM | KPI 12 filter, order and page cells (28 features) on SQLite and PG; pool-only per the space; no src change | decisions/D931.md |
+| D932 | CM | KPI 12 column type cells (18 types) on SQLite and PG; pool-only per the space; native PG enum not bound by the model (spec TODO); no src change | decisions/D932.md |
+| D1700 | CM | KPI 12 join cells (inner, left, relation, self) on SQLite and PG; pool-only per the space; no src change | decisions/D1700.md |
+| D1701 | CM | KPI 12 validation (6) and write-helper (3) cells on SQLite and PG; pool-only per the space; no src change | decisions/D1701.md |
+| D1702 | CM | KPI 12 cte/set/window/bulk/expression cells (13) on SQLite and PG; distinct_on has no typed API; no src change | decisions/D1702.md |
+| D1703 | CM | KPI 12 soft-delete (5) and hook (3) cells on SQLite and PG, committed and rolled back; no src change | decisions/D1703.md |
+| D1704 | CM | KPI 12 relation/tx/conn/filter cells (20 features) on SQLite and PG; no src change | decisions/D1704.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D1705 | CM | kpi12_types: native PG enum + array columns (type.array, enumv.column) | decisions/D1705.md |
+| D785 | IN | columns_for_distinct helper | decisions/D785.md |
+| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D1706 | CM | kpi12_distinct: page.distinct_on in four contexts after merging IN D786 | decisions/D1706.md |
+| D1707 | CM | kpi12_elock: lock/violation/race/pool/schema E cells | decisions/D1707.md |
+| D1708 | CM | kpi12_efault: connection fault E cells via proxy | decisions/D1708.md |
 | D1042 | BE | KPI 17 round 2 museum corpus app: polymorphic as:, STI by discriminator, enums, lock_version, scopes with args, batches, touch, dependent chains; 10 steps 0 diffs SQLite+PG | decisions/D1042.md |
 | D1043 | BE | museum moved to real STI (sti(..), #[sti_enum], becomes/becomes_as); STI was already implemented, guide associations §5 rewritten; 0 diffs SQLite+PG | decisions/D1043.md |
 | D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
@@ -2400,3 +2419,10 @@ New app `loco-orm-corpus/apps/fleet` (dup-check: no `fleet` app existed). 12 ste
 D758 (MG, KPI 9 trial 11). 12 multi-model tasks (>=3 models each), fresh solvers. First compile 7/12 (58%), target NOT met. Classes: A record moved by `change()`/`delete()` then re-read in one expression (01,04,08); B macro `singular("courses")` gave `cours` (02); C `eq(Some(id))` on a non-null `Id` column (04); D `has_many` needs `foreign_key` when the child's belongs_to is named differently (11). Fixes: B taken from orm-unit-cb/cw (same text, dup-check found it), A/C/D guide notes with a compiled example in basics. After repair 12/12. See state/kpi9/results-mg-t11.md. A trial 12 on fresh tasks is needed to close KPI 9.
 D759 (MG, KPI 9 trial 11 follow-up, per COORD). Guide notes alone do not move first-try, so the API changed. A: `Model::change` and `Model::delete` take `&self` (the changeset clones the record as its baseline), so `p.change().stock(p.stock - n)` and `p.delete(db)` then `p.id` compile; this also lets `books[0].change()` work without a clone. C: the `Operand` diagnostic gains a note: a non-null column compares with the value (`.eq(id)`), `Some(..)` is for a nullable column. D: a model's single `belongs_to(owner: User)` also defines the conventional `user_id` const as an alias of `owner_id` (never over an existing name, and not when two `belongs_to` target the same parent), so `has_many(documents: Document)` resolves without `foreign_key`. B: SX's D1119 inflector merged in (supersedes the cb/cw `singular`). Tests: loco-orm/tests/mg_fk_alias.rs, newcomer11 targets 01/02/04/08/11, guide doctests (215 pass, 12 base-owned querying failures).
 | D1507 | CW | First half of ST PARTIAL rows: 9 built in cw_pg_partials (pk reset, cursors under preventing_writes, cidr nil, citext+json, tsvector/ltree, infinity), rest already built or sent for ruling | decisions/D1507.md |
+| D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
+| D1160 | HP | proof_pg diagnostics matcher stable across rustc wording; dedupe querying §410, fix misaligned §300 block | decisions/D1160.md |
+| D1709 | CM | kpi12_sval: value-shape S cells on SQLite and PG | decisions/D1709.md |
+| D1710 | CM | kpi12_sshape: size and structure S cells on SQLite and PG | decisions/D1710.md |
+| D1711 | CM | find_many chunks composite-key lists under the bind limit (inlining a 32k-term OR hangs the PG planner) | decisions/D1711.md |
+| D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |
+| D1161 | HP | Driver: BEGIN/acquire loss is InTransaction/BeforeSend not AutocommitWrite; SQLite BUSY/LOCKED subcodes 262/518/773 | decisions/D1161.md |
