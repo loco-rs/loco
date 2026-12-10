@@ -138,6 +138,7 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
                 )
                 .change()
                 .reserved(InventoryLevel::reserved + take32)
+                .updated_at(now_ts())
                 .update_all(tx)
                 .await?;
                 if n > 0 {
@@ -296,6 +297,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         )
         .change()
         .times_used(DiscountCode::times_used + 1)
+        .updated_at(now_ts())
         .update_all(tx)
         .await?;
         if n == 0 {
@@ -319,6 +321,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         .tax_total(tax_total)
         .total(total)
         .keep_version()
+        .updated_at(now_ts())
         .update_all(tx)
         .await?;
     // (8) customer counter
@@ -326,6 +329,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         Customer::filter(Customer::id.eq(Id::new(c)))
             .change()
             .orders_count(Customer::orders_count + 1)
+            .updated_at(now_ts())
             .update_all(tx)
             .await?;
     }
@@ -609,6 +613,7 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
         let n = Order::filter(Order::id.eq(Id::new(order)) & Order::lock_version.eq(loaded as i32))
             .change()
             .status("paid".to_string())
+            .updated_at(now_ts())
             .update_all(tx)
             .await?;
         if n == 0 {
@@ -618,6 +623,7 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
             Customer::filter(Customer::id.eq(c))
                 .change()
                 .total_spent(Customer::total_spent + total)
+                .updated_at(now_ts())
                 .update_all(tx)
                 .await?;
         }
@@ -688,6 +694,7 @@ async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String
         Customer::filter(Customer::id.eq(c))
             .change()
             .total_spent(Customer::total_spent - amount)
+            .updated_at(now_ts())
             .update_all(tx)
             .await?;
     }
@@ -760,6 +767,7 @@ pub async fn s27(db: &Db) -> Value {
                 InventoryLevel::filter(InventoryLevel::id.eq(level))
                     .change()
                     .on_hand(InventoryLevel::on_hand + li.quantity)
+                    .updated_at(now_ts())
                     .update_all(tx)
                     .await?;
                 restocked.push(
@@ -840,6 +848,7 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
         InventoryLevel::filter(InventoryLevel::id.eq(Id::new(level)))
             .change()
             .reserved(InventoryLevel::reserved - q as i32)
+            .updated_at(now_ts())
             .update_all(tx)
             .await?;
         released.push(json!({"sku": sku, "warehouse": wh, "quantity": q}));
@@ -851,6 +860,7 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
         Customer::filter(Customer::id.eq(c))
             .change()
             .orders_count(Customer::orders_count - 1)
+            .updated_at(now_ts())
             .update_all(tx)
             .await?;
     }
@@ -892,6 +902,7 @@ pub async fn s30(db: &Db) -> Value {
                     .change()
                     .on_hand(InventoryLevel::on_hand - q as i32)
                     .reserved(InventoryLevel::reserved - q as i32)
+                    .updated_at(now_ts())
                     .update_all(tx)
                     .await?;
             }
@@ -932,6 +943,7 @@ pub async fn s31(db: &Db) -> Value {
                                 InventoryLevel::filter(InventoryLevel::id.eq(Id::new(level)))
                                     .change()
                                     .on_hand(InventoryLevel::on_hand + 1)
+                                    .updated_at(now_ts())
                                     .update_all(tx)
                                     .await?;
                                 if k == 0 && n == 0 {
@@ -1025,6 +1037,7 @@ pub async fn s32(db: &Db) -> Value {
                 InventoryLevel::filter(InventoryLevel::id.eq(Id::new(1)))
                     .change()
                     .on_hand(7)
+                    .updated_at(now_ts())
                     .update_all(tx)
                     .await?;
             }
@@ -1043,6 +1056,7 @@ pub async fn s34(db: &Db) -> Value {
     let updated = scope()
         .change()
         .price(round(Product::price * Decimal::new(1075, 3), 2))
+        .updated_at(now_ts())
         .update_all(db)
         .await
         .unwrap();
@@ -1114,6 +1128,7 @@ pub async fn s36(db: &Db) -> Value {
                 .change()
                 .orders_count(count as i32)
                 .total_spent(spent)
+                .updated_at(now_ts())
                 .update_all(tx)
                 .await?;
             Customer::filter(Customer::id.eq(Id::new(4)))
@@ -1180,6 +1195,7 @@ async fn receive<E: Primary>(sp: &E, sku: &str, wh: &str, qty: i64) -> R<()> {
     InventoryLevel::filter(InventoryLevel::id.eq(level.id))
         .change()
         .on_hand(InventoryLevel::on_hand + qty as i32)
+        .updated_at(now_ts())
         .update_all(sp)
         .await?;
     Ok(())

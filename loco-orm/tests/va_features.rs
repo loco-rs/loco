@@ -186,8 +186,13 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .skip_validation()
         .create(db)
         .await?;
-    // An update validates the whole merged record (D1850), so the changeset sees the stored `note`.
-    assert!(bad.clone().change().shop("s").validate().is_err());
+    // Rails validates the whole record on every save (D1850): a changeset checks the stored values it leaves
+    // alone too, so the short note fails an update of another column.
+    let changed = bad.clone().change().shop("s").validate().unwrap_err();
+    assert_eq!(
+        changed.on(Booking::note).collect::<Vec<_>>(),
+        ["is too short (minimum is 2 characters)"]
+    );
     let errors = bad.valid().unwrap_err();
     assert_eq!(
         errors.on(Booking::note).collect::<Vec<_>>(),

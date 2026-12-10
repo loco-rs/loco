@@ -124,6 +124,8 @@ pub struct Parcel {
 
 impl Callbacks for Parcel {
     fn callbacks(chain: &mut Chain<Self>) {
+        // The Ruby model declares `before_destroy` above `has_many :leases, dependent: :destroy`.
+        chain.destroy_hooks_before_dependents();
         chain.before_destroy_by(|row, by| {
             log(format!("parcel:{}:by_assoc={by}", row.id));
             Ok(())

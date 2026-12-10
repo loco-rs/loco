@@ -1,4 +1,6 @@
-//! Migrations and models: STI over `staff` with namespaced stored names, a plain `type` on `notes`.
+//! Inheritance2 (D2002): STI with a custom inheritance column (`kind`), an overridden `sti_name`
+//! (`SportsCar` is stored as "Sports"), a legacy stored name read as a class (`find_sti_class`), full and
+//! demodulized stored class names (`store_full_sti_class`), `becomes` / `becomes!`, and associations to subtypes.
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
@@ -8,16 +10,17 @@ pub struct CreateInheritance2;
 
 impl Change for CreateInheritance2 {
     fn change(&self, s: &mut Schema) {
-        s.create_table("staff", |t| {
+        s.create_table("owners", |t| {
             t.id();
-            t.string("type").limit(32).null();
-            t.string("name").limit(32);
-            t.integer("level");
+            t.string("name").limit(10);
         });
-        s.create_table("notes", |t| {
+        s.create_table("vehicles", |t| {
             t.id();
-            t.string("type").limit(32);
-            t.string("body").limit(32);
+            t.string("kind").limit(20).null();
+            t.string("name").limit(10);
+            t.integer("wheels");
+            t.big_integer("owner_id").null();
+            t.foreign_key("owner_id", "owners", "id");
         });
     }
 }
@@ -25,53 +28,89 @@ impl Change for CreateInheritance2 {
 pub async fn migrate(db: &Db) {
     Migrator::new(
         db,
-        Migrations::new().add(20261210000021, "create_inheritance2", CreateInheritance2),
+        Migrations::new().add(20260401000001, "create_inheritance2", CreateInheritance2),
     )
     .up()
     .await
     .expect("migrate");
 }
 
-/// The stored class names: namespaced ones are stored in full (Rails `store_full_sti_class`).
+/// The stored class names. `SportsCar#sti_name` is "Sports"; "Legacy" is read as a `Car`
+/// (`find_sti_class`) and never written; `Boat` stores its demodulized name.
 #[db_enum]
 pub enum Kind {
-    #[stored("Worker")]
-    Worker,
-    #[stored("Admin::Boss")]
-    Boss,
-    #[stored("Admin::Director")]
-    Director,
+    #[stored("Fleet::Car")]
+    #[also("Legacy")]
+    Car,
+    #[stored("Fleet::Truck")]
+    Truck,
+    #[stored("Sports")]
+    SportsCar,
+    #[stored("Boat")]
+    Boat,
 }
 
-#[model(table = "staff", sti(column = r#type))]
-pub struct Employee {
-    pub id: Id<Employee>,
-    pub r#type: Option<Kind>,
+#[model]
+#[has_many(vehicles: Vehicle)]
+#[has_many(cars: Car, foreign_key = owner_id)]
+pub struct Owner {
+    pub id: Id<Owner>,
     pub name: String,
-    pub level: i32,
 }
 
-#[model(table = "staff", sti(column = r#type, kinds = [Kind::Worker]))]
-pub struct Worker {
-    pub id: Id<Worker>,
-    pub r#type: Kind,
+#[model(table = "vehicles", sti(column = kind))]
+#[belongs_to(owner: Owner)]
+pub struct Vehicle {
+    pub id: Id<Vehicle>,
+    pub kind: Option<Kind>,
     pub name: String,
-    pub level: i32,
+    pub wheels: i32,
+    pub owner_id: Option<Id<Owner>>,
 }
 
-/// `Admin::Boss`; `Admin::Director < Admin::Boss` is a boss too.
-#[model(table = "staff", sti(column = r#type, kinds = [Kind::Boss, Kind::Director]))]
-pub struct Boss {
-    pub id: Id<Boss>,
-    pub r#type: Kind,
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Car, Kind::SportsCar]))]
+#[belongs_to(owner: Owner)]
+pub struct Car {
+    pub id: Id<Car>,
+    pub kind: Kind,
     pub name: String,
-    pub level: i32,
+    pub wheels: i32,
+    pub owner_id: Option<Id<Owner>>,
 }
 
-/// `inheritance_column = nil`: `type` is just a column.
-#[model(table = "notes")]
-pub struct Note {
-    pub id: Id<Note>,
-    pub r#type: String,
-    pub body: String,
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Truck]))]
+pub struct Truck {
+    pub id: Id<Truck>,
+    pub kind: Kind,
+    pub name: String,
+    pub wheels: i32,
+    pub owner_id: Option<Id<Owner>>,
+}
+
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::SportsCar]))]
+pub struct SportsCar {
+    pub id: Id<SportsCar>,
+    pub kind: Kind,
+    pub name: String,
+    pub wheels: i32,
+    pub owner_id: Option<Id<Owner>>,
+}
+
+#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Boat]))]
+pub struct Boat {
+    pub id: Id<Boat>,
+    pub kind: Kind,
+    pub name: String,
+    pub wheels: i32,
+    pub owner_id: Option<Id<Owner>>,
+}
+
+#[sti_enum(base = Vehicle, kind = Kind, column = kind)]
+pub enum AnyVehicle {
+    #[base]
+    Vehicle(Vehicle),
+    Car(Car),
+    Truck(Truck),
+    SportsCar(SportsCar),
+    Boat(Boat),
 }
