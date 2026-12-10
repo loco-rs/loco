@@ -17,6 +17,7 @@ mod pg_array;
 mod pg_bytea;
 mod pg_connection;
 mod pg_datatype;
+mod pg_enum;
 mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
