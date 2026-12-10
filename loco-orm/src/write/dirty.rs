@@ -174,6 +174,30 @@ where
     <crate::types::Json<T> as SqlType>::from_bind(bind).map(|j| j.0)
 }
 
+fn decode_text_json<T>(bind: &Bind) -> Option<T>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    <crate::serialized::AsText<crate::types::Json<T>> as SqlType>::from_bind(bind).map(|j| j.0 .0)
+}
+
+impl<M: Model, T, V> Key<M, T, V> {
+    /// The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default `store
+    /// :settings, coder: JSON` over a `text` column: `Key::text_json(Profile::settings, |s| s.color.clone())`.
+    pub const fn text_json<C>(_column: C, read: fn(&T) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::serialized::AsText<crate::types::Json<T>>>,
+        T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+    {
+        Self {
+            column: C::NAME,
+            decode: decode_text_json::<T>,
+            read,
+            _model: PhantomData,
+        }
+    }
+}
+
 impl<M: Model, V> Key<M, crate::pg_value::Hstore, V> {
     /// The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over
     /// an `hstore`): `Key::hstore(Store::settings, |h| h.get("language").map(str::to_owned))`. A NULL store

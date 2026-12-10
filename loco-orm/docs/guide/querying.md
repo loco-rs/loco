@@ -14586,3 +14586,13 @@ An `around_*` callback returns its after half, a `Finish` that takes `Option<&M>
 out of a write that went through, `None` when an inner `before_*` halted or failed after the around began (Rails'
 `yield` returns and the code after it goes on). The halted write is still the `Err`; the after halves of the
 arounds that began run innermost first (D1848, D1917).
+
+## 522. `store` over a text column and a NULL `serialize` (XC, D1924)
+
+Rails' default `store :settings, accessors: [:color], coder: JSON` keeps the hash in a `text` column. Declare the column
+`Option<AsText<Json<Settings>>>` and each accessor as `Key::text_json(Profile::settings, |s| s.color.clone())` (a json
+column takes `Key::new`, an `hstore` column `Key::hstore`): `will_save_change_to_key`, `attribute_was_key`,
+`attribute_change_key`, `saved_key_change` and `key_before_last_save` are `color_changed?`, `color_was`, `color_change`,
+`saved_change_to_color` and `color_before_last_save`. `prefix:` / `suffix:` name the Rails method, so here they are the
+name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<Serialized<Map>>>`) is `{}` for
+`attribute_was` as well as for a read.
