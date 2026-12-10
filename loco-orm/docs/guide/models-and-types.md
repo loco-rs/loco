@@ -1806,7 +1806,7 @@ Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed stor
 
 `#[column(stored(color, size))]` on a store column names its keys (Rails `store :settings, accessors: [:color, :size]` / `store_accessor :options, :language`); `Account::stored_attributes()` answers the list, `[("settings", ["color", "size"]), ..]`, in declaration order, like Rails' `stored_attributes`. The `Stored` trait (in the prelude) reads a store by key name, the counterpart of `record.settings[:color]` (a typed store has one spelling of a key, so symbol/string indifference is the `&str`): `account.settings.stored("color")` is the JSON value or `None` (absent, null, or a NULL store), and `stored_keys()` lists the keys the document holds. It works on `Serialized<T>`, `AsText<..>`, `Json<T>` and an `Option` of them. `loco-orm-corpus/apps/storex` (Z06) matches ActiveRecord on SQLite and PostgreSQL.
 
-## 560. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
+## 564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
 
 `attribute :price, :decimal, precision: 5, scale: 2`, `:boolean`, `:date` and `:json` over a column are `Attr<T>` fields of these types:
 

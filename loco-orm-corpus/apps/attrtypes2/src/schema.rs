@@ -1,9 +1,9 @@
 //! Attrtypes2 (D2803): the built-in attribute types Rails names (`:decimal`, `:boolean`, `:date`, `:json`) over columns.
 
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
-use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::types::Attr;
 
 pub struct CreateThings;

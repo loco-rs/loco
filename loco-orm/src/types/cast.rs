@@ -488,21 +488,31 @@ impl<const P: u32, const S: u32> crate::types::AttributeType for DecimalAttr<P, 
     const SCALE: Option<u32> = Some(S);
     fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Decimal>> {
         let exact = match input {
-            crate::types::AttributeInput::Nil | crate::types::AttributeInput::Time(_) | crate::types::AttributeInput::Date(_) | crate::types::AttributeInput::Json(_) | crate::types::AttributeInput::Bytes(_) => {
-                None
-            }
+            crate::types::AttributeInput::Nil
+            | crate::types::AttributeInput::Time(_)
+            | crate::types::AttributeInput::Date(_)
+            | crate::types::AttributeInput::Json(_)
+            | crate::types::AttributeInput::Bytes(_) => None,
             // `true.to_s.to_d`: Rails reads the word, which is not a number.
             crate::types::AttributeInput::Bool(_) => Some(Decimal::ZERO),
             crate::types::AttributeInput::Int(n) => Some(Decimal::from(n)),
             crate::types::AttributeInput::Float(f) => {
                 let digits = P.min(16);
-                let text = if digits == 0 { f.to_string() } else { format!("{:.*e}", (digits - 1) as usize, f) };
-                text.parse::<Decimal>().or_else(|_| Decimal::from_scientific(&text)).ok()
+                let text = if digits == 0 {
+                    f.to_string()
+                } else {
+                    format!("{:.*e}", (digits - 1) as usize, f)
+                };
+                text.parse::<Decimal>()
+                    .or_else(|_| Decimal::from_scientific(&text))
+                    .ok()
             }
             crate::types::AttributeInput::Text(t) => decimal(&t),
             crate::types::AttributeInput::Decimal(d) => Some(d),
         };
-        Ok(exact.map(|d| d.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)))
+        Ok(exact.map(|d| {
+            d.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        }))
     }
     fn deserialize(db: Decimal) -> Decimal {
         crate::types::cast_decimal::<P, S>(db)
@@ -525,9 +535,14 @@ impl crate::types::AttributeType for BooleanAttr {
             crate::types::AttributeInput::Bool(b) => Some(b),
             crate::types::AttributeInput::Int(n) => Some(n != 0),
             // Rails tests `FALSE_VALUES.include?(value)` on a Set: only the integer 0 is in it, not `0.0` or `BigDecimal("0")`.
-            crate::types::AttributeInput::Float(_) | crate::types::AttributeInput::Decimal(_) => Some(true),
+            crate::types::AttributeInput::Float(_) | crate::types::AttributeInput::Decimal(_) => {
+                Some(true)
+            }
             crate::types::AttributeInput::Text(t) => boolean(&t),
-            crate::types::AttributeInput::Time(_) | crate::types::AttributeInput::Date(_) | crate::types::AttributeInput::Json(_) | crate::types::AttributeInput::Bytes(_) => Some(true),
+            crate::types::AttributeInput::Time(_)
+            | crate::types::AttributeInput::Date(_)
+            | crate::types::AttributeInput::Json(_)
+            | crate::types::AttributeInput::Bytes(_) => Some(true),
         })
     }
     fn deserialize(db: bool) -> bool {
@@ -568,18 +583,26 @@ pub struct JsonAttr;
 impl crate::types::AttributeType for JsonAttr {
     type Value = serde_json::Value;
     type Db = String;
-    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<serde_json::Value>> {
+    fn cast(
+        input: crate::types::AttributeInput,
+    ) -> crate::error::Result<Option<serde_json::Value>> {
         Ok(match input {
             crate::types::AttributeInput::Nil => None,
             crate::types::AttributeInput::Bool(b) => Some(serde_json::Value::Bool(b)),
             crate::types::AttributeInput::Int(n) => Some(n.into()),
-            crate::types::AttributeInput::Float(f) => serde_json::Number::from_f64(f).map(serde_json::Value::Number),
+            crate::types::AttributeInput::Float(f) => {
+                serde_json::Number::from_f64(f).map(serde_json::Value::Number)
+            }
             crate::types::AttributeInput::Text(t) => Some(serde_json::Value::String(t)),
-            crate::types::AttributeInput::Decimal(d) => Some(serde_json::Value::String(d.to_string())),
+            crate::types::AttributeInput::Decimal(d) => {
+                Some(serde_json::Value::String(d.to_string()))
+            }
             crate::types::AttributeInput::Time(t) => Some(serde_json::Value::String(t.to_string())),
             crate::types::AttributeInput::Date(d) => Some(serde_json::Value::String(d.to_string())),
             crate::types::AttributeInput::Json(j) => Some(j),
-            crate::types::AttributeInput::Bytes(b) => Some(serde_json::Value::String(String::from_utf8_lossy(&b).into_owned())),
+            crate::types::AttributeInput::Bytes(b) => Some(serde_json::Value::String(
+                String::from_utf8_lossy(&b).into_owned(),
+            )),
         })
     }
     fn deserialize(db: String) -> serde_json::Value {
@@ -589,4 +612,3 @@ impl crate::types::AttributeType for JsonAttr {
         value.to_string()
     }
 }
-

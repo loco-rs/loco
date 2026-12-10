@@ -4,9 +4,9 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::types::{Attr, AttributeInput, AttributeType};
 use rust_decimal::Decimal;
 use serde_json::{json, Map, Value};
