@@ -1751,26 +1751,12 @@ macro_rules! array_values {
 array_values! {
     [T: ArrayItem] Vec<T> => T, |v| v, T::ELEMENT == Element::Text;
     [T: ArrayItem] Vec<Option<T>> => Option<T>, |v| v, T::ELEMENT == Element::Text;
-    [T: ArrayItem] Vec<Vec<T>> => Vec<T>, |v| v, false;
+    [T: BinaryElement] Vec<Vec<T>> => Vec<T>, |v| v, false;
     [T: ArrayItem] &[T] => T, |v| v.to_vec(), T::ELEMENT == Element::Text;
     [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec(), T::ELEMENT == Element::Text;
     [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect(), true;
     [] &[&str] => String, |v| v.iter().copied().map(String::from).collect(), true;
     [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect(), true;
-}
-
-// A two-dimensional array column takes a `Vec<Vec<T>>` (D781).
-impl<X, T: BinaryElement> Value<X, Vec<Vec<T>>> for Vec<Vec<T>> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
-
-// A column of `Vec<Option<T>>` (NULL elements, D780) takes the same.
-impl<X, T: ArrayItem> Value<X, Vec<Option<T>>> for Vec<Option<T>> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
 }
 
 /// An array type and its element: `Vec<T>` holds `T`.

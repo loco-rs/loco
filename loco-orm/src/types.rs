@@ -491,7 +491,24 @@ pub trait ArrayItem: SqlType {
     fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>>;
     /// Read a whole array whose elements may be NULL (`Vec<Option<Self>>`).
     #[doc(hidden)]
-    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>>;
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        let Some(items) = row.get_array_nullable(index, Self::ELEMENT)? else {
+            return Ok(None);
+        };
+        items
+            .into_iter()
+            .map(|item| match item {
+                None => Ok(None),
+                Some(bind) => Self::from_bind(&bind).map(Some).ok_or_else(|| {
+                    Error::decode(
+                        index,
+                        "array element is not of the column's type".to_owned(),
+                    )
+                }),
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
     /// One element from PostgreSQL's binary format, for a multi-dimensional array; `None`
     /// where the element type has no such reader.
     #[doc(hidden)]
@@ -770,85 +787,6 @@ impl<T: ArrayItem> SqlType for Vec<T> {
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
             Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
-            _ => None,
-        }
-    }
-}
-
-/// A PostgreSQL array whose elements may be NULL (Rails `test_contains_nils`).
-impl<T: ArrayItem> SqlType for Vec<Option<T>> {
-    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
-    fn to_bind(&self) -> Bind {
-        Bind::Array(
-            T::ELEMENT,
-            self.iter()
-                .map(|item| match item {
-                    Some(v) => v.to_bind(),
-                    None => Bind::Null(T::LOGICAL),
-                })
-                .collect(),
-        )
-    }
-    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        T::decode_array_nullable(row, index)
-    }
-    fn from_bind(bind: &Bind) -> Option<Self> {
-        match bind {
-            Bind::Array(_, items) => items
-                .iter()
-                .map(|b| match b {
-                    Bind::Null(_) => Some(None),
-                    other => T::from_bind(other).map(Some),
-                })
-                .collect(),
-            _ => None,
-        }
-    }
-}
-
-/// A two-dimensional PostgreSQL array (`integer[][]`, Rails `array: true` with nested values).
-/// Elements are `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; every row must be the
-/// same length, which PostgreSQL checks.
-impl<T: ArrayItem> SqlType for Vec<Vec<T>> {
-    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
-    fn to_bind(&self) -> Bind {
-        Bind::Array(T::ELEMENT, self.iter().map(SqlType::to_bind).collect())
-    }
-    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        let Some((dims, elements)) = row.get_array_dims(index)? else {
-            return Ok(None);
-        };
-        let bad = |message: String| Error::decode(index, message);
-        let (rows, cols) = match dims.as_slice() {
-            [] => return Ok(Some(Vec::new())),
-            [rows, cols] => (*rows, *cols),
-            other => {
-                return Err(bad(format!(
-                    "encountered an array of {} dimensions; a `Vec<Vec<_>>` column holds two",
-                    other.len()
-                )))
-            }
-        };
-        let mut items = elements.into_iter();
-        let mut out = Vec::with_capacity(rows);
-        for _ in 0..rows {
-            let mut line = Vec::with_capacity(cols);
-            for _ in 0..cols {
-                let value = items
-                    .next()
-                    .flatten()
-                    .ok_or_else(|| bad("a NULL element in a `Vec<Vec<_>>` column".to_owned()))?;
-                line.push(T::from_binary(&value).ok_or_else(|| {
-                    bad("this element type cannot be read from a two-dimensional array".to_owned())
-                })?);
-            }
-            out.push(line);
-        }
-        Ok(Some(out))
-    }
-    fn from_bind(bind: &Bind) -> Option<Self> {
-        match bind {
-            Bind::Array(_, items) => items.iter().map(<Vec<T>>::from_bind).collect(),
             _ => None,
         }
     }
