@@ -17,7 +17,7 @@ mod partial;
 pub use partial::Partial;
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use readonly::{Readonly, ReadonlyQuery};
+pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 pub use scoping::Scoped;
 
@@ -1407,8 +1407,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         mut self,
         model: &'static str,
         association: &'static str,
+        target: &'static str,
     ) -> Self {
-        self.ast.strict_violation = Some((model, association));
+        self.ast.strict_violation = Some((model, association, target));
         self
     }
 

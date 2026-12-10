@@ -10071,6 +10071,16 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
+                type Model = #model;
+                fn __model(&self) -> &#model {
+                    &self.model
+                }
+                fn __strict(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
+                }
+            }
+
             const _: () = {
                 use #p::serde::ser::SerializeMap as _;
 

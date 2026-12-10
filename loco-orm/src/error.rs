@@ -636,6 +636,8 @@ pub enum Error {
         model: &'static str,
         /// The association asked for.
         association: &'static str,
+        /// The model the association reads (Rails names the class in the message).
+        target: &'static str,
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
@@ -689,8 +691,10 @@ pub enum Error {
     StatementTimeout { by: TimeoutSource },
     /// The PostgreSQL transaction is aborted; only rollback is accepted.
     TransactionAborted,
-    /// A write reached a read-only connection.
-    ReadOnly,
+    /// A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message
+    /// is `Write query attempted while in readonly mode: <sql>`). `sql` is empty when the
+    /// database itself refused the write.
+    ReadOnly { sql: String },
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed { model: &'static str },
@@ -794,6 +798,12 @@ pub struct KeyLookup {
 }
 
 impl Error {
+    /// A write refused on a read-only connection; `sql` is the statement that was not sent.
+    #[must_use]
+    pub fn read_only(sql: &str) -> Self {
+        Self::ReadOnly { sql: sql.to_string() }
+    }
+
     /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
@@ -896,7 +906,7 @@ impl Error {
             Self::LockTimeout => "lock_timeout",
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
-            Self::ReadOnly => "read_only",
+            Self::ReadOnly { .. } => "read_only",
             Self::Suppressed { .. } => "suppressed",
             Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
@@ -1005,16 +1015,21 @@ impl fmt::Display for Error {
             Self::LockTimeout => f.write_str("lock timeout"),
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
-            Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
                 write!(f, "{model}: missing attribute '{column}'")
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
-            Self::StrictLoading { model, association } => write!(
+            Self::StrictLoading {
+                model,
+                association,
+                target,
+            } => write!(
                 f,
-                "`{association}` called on {model} is marked for strict_loading: preload it with `with(..)`"
+                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
             ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),

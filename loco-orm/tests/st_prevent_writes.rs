@@ -22,7 +22,7 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     // Model writes are refused, and nothing was stored.
     let created = Subscriber::new().nick("a").create(&guard).await;
-    assert!(matches!(created, Err(Error::ReadOnly)), "{created:?}");
+    assert!(matches!(created, Err(Error::ReadOnly { .. })), "{created:?}");
     assert_eq!(Subscriber::query().count(db).await.unwrap(), 0);
 
     let row = Subscriber::new()
@@ -31,12 +31,12 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     let updated = row.clone().change().nick("9989").update(&guard).await;
-    assert!(matches!(updated, Err(Error::ReadOnly)), "{updated:?}");
+    assert!(matches!(updated, Err(Error::ReadOnly { .. })), "{updated:?}");
     let deleted = Subscriber::query()
         .filter(Subscriber::nick.eq("138853948594"))
         .delete_all(&guard)
         .await;
-    assert!(matches!(deleted, Err(Error::ReadOnly)), "{deleted:?}");
+    assert!(matches!(deleted, Err(Error::ReadOnly { .. })), "{deleted:?}");
     assert_eq!(
         Subscriber::find(row.id, db).await.unwrap().nick,
         "138853948594"
@@ -50,7 +50,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         "  (INSERT INTO st_subscribers(nick) VALUES ('x'))",
     ] {
         let out = raw::execute(sql).run(&guard).await;
-        assert!(matches!(out, Err(Error::ReadOnly)), "{sql}: {out:?}");
+        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     let many_comments = format!(
         "{}INSERT INTO st_subscribers(nick) VALUES ('x')",
@@ -58,7 +58,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     assert!(matches!(
         raw::execute(&many_comments).run(&guard).await,
-        Err(Error::ReadOnly)
+        Err(Error::ReadOnly { .. })
     ));
 
     // Reads are fine: model reads, a CTE, and selects behind comments.

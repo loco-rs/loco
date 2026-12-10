@@ -1899,7 +1899,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(if strict {
-        query.strict_violation(M::NAME, R::NAME)
+        query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
     } else {
         query
     })
@@ -1922,7 +1922,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(if strict {
-        query.strict_violation(M::NAME, R::NAME)
+        query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
     } else {
         query
     })
