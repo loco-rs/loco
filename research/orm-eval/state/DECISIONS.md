@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1407 | ST | Migration data steps: `Schema::run(|db| ..)` and `run_with_down(up, down)` run a typed Rust closure on the migration's connection inside its transaction; `run` alone is Irreversible on rollback (refused before any statement) | decisions/D1407.md |
 | D1406 | ST | Derived check and foreign key names follow rename_table / rename_column (new resolve-only DdlOp::RenameConstraint; SQLite rebuilds) | decisions/D1406.md |
 | D1405 | ST | PostgreSQL change_column drops the old default before the type change (rollback of int<->string with a default failed) | decisions/D1405.md |
 | D1404 | ST | KPI 14 schema-migration rounds: random create/drop/rename/add/remove/change/index/FK/check steps with data and rollback after each, SQLite vs PG; 5 seeds x 1500, 0 mismatches after 2 root fixes | decisions/D1404.md |

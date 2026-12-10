@@ -1342,6 +1342,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
+        DdlOp::Data { .. } => Vec::new(),
         DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
     })
 }

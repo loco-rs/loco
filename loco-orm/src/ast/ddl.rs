@@ -497,6 +497,10 @@ pub enum DdlOp {
         name: String,
     },
     Execute(String),
+    /// A Rust data step (`Schema::run`); `id` names it in the owning `Op`. It renders no SQL.
+    Data {
+        id: u64,
+    },
     /// SQLite: create `<table>__new`, copy, drop, rename, recreate indexes.
     Rebuild {
         def: TableDef,
