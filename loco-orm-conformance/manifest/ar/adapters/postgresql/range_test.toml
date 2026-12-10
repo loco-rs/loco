@@ -402,7 +402,7 @@ class = "PostgresqlRangeTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1820"
-tags = ["d1820:was:deferred(pg-range)"]
+tags = ["d1820:was:deferred(pg-range)", "ui:be_range_string_bound_on_int8"]
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_correctly_unescape_output"
@@ -476,7 +476,7 @@ class = "PostgresqlRangeTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1820"
-tags = ["d1820:was:deferred(pg-range)"]
+tags = ["d1820:was:deferred(pg-range)", "ui:be_range_float_infinity_on_int"]
 
 [[test]]
 id = "adapters__postgresql__range__test_endless_range_values"
@@ -496,7 +496,7 @@ class = "PostgresqlRangeTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1820"
-tags = ["d1820:was:deferred(pg-range)"]
+tags = ["d1820:was:deferred(pg-range)", "ui:be_range_empty_string_bound"]
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_integer_subtype"

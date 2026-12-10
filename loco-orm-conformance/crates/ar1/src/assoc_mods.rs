@@ -27,3 +27,7 @@ pub mod t2;
 /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
 #[path = "../../../src/ar/assoc/t4.rs"]
 pub mod t4;
+
+/// Unit XO: the foxy-fixtures models (`src/ar/assoc/xo.rs`).
+#[path = "../../../src/ar/assoc/xo.rs"]
+pub mod xo;

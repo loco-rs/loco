@@ -399,3 +399,33 @@ async fn adapter__test_numeric_value_out_of_ranges_are_translated_to_specific_ex
         &cause("PG::NumericValueOutOfRange", r.as_ref().unwrap_err()),
     );
 }
+
+/// The `allow_retry` of every non-`SCHEMA` statement `f` sent (Rails `capture_notifications("sql.active_record")`).
+async fn retry_flags(db: &loco_orm::Db, f: impl std::future::Future<Output = ()>) -> Vec<bool> {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    db.on_statement(move |e| {
+        if e.name().as_deref() != Some("SCHEMA") {
+            log.lock().unwrap().push(e.allow_retry());
+        }
+    });
+    f.await;
+    let flags = seen.lock().unwrap().clone();
+    flags
+}
+
+/// A SQL function that is not an aggregate (`ABS`) is not retryable.
+#[tokio::test]
+async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
+    let cx = Cx::new(&["posts"]).await;
+    let db = cx.db();
+    let flags = retry_flags(db, async {
+        Post::filter(loco_orm::sql::abs(Post::tags_count).eq(2))
+            .first(db)
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L805", &n(flags.len()));
+    check("L808", &flags.iter().any(|f| *f));
+}

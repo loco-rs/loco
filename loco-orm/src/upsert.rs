@@ -271,6 +271,7 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
         self.target_where = Some(crate::ast::Node::Fragment {
             text: predicate.to_owned(),
             binds: Vec::new(),
+            retryable: false,
         });
         self
     }

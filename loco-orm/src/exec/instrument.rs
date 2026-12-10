@@ -959,7 +959,7 @@ impl StatementEvent<'_> {
     /// writes and transaction control.
     #[must_use]
     pub fn allow_retry(&self) -> bool {
-        self.operation() == Operation::Select
+        self.operation() == Operation::Select && self.label.is_none_or(|l| l.retryable)
     }
 
     /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.
