@@ -2266,6 +2266,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
 | D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
 | D1802 | coord | `banned.sh` allows `task_local!` in `locale.rs` too (BE D1039 scoped `with_locale`), same as D1800 | decisions/D1802.md |
+| D1803 | coord | prevent_writes_handles_class_reloading n/a(R09): no class reloading in Rust; scope covered by st_roles.rs (D1413) | decisions/D1803.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
