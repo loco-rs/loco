@@ -2604,3 +2604,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
 | D2064 | BE | merge SR 48f25a9fd; ui suite on 1.98 has one mismatch (be_range_string_needs_custom_type, help list), re-recorded | decisions/D2064.md |
 | D2065 | BE | lib clippy clean on 1.98; parse_with alias lookup restored; D1990-AH removed | decisions/D2065.md |
+| D2066 | BE | render lib tests green at 48f25a9fd: ddl golden (PG NaN/inf literals, schema-qualified sequence rename) and two seeded select digests (ad4fb2e31 text[] cast) re-pinned, no code change | decisions/D2066.md |
