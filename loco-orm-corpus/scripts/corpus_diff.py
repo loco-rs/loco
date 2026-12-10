@@ -70,6 +70,8 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
+        # XF/D1837: secrets encrypts columns with random IVs (D985) and Loco derives keys with HKDF, Rails with PBKDF2 (D1118).
+        "secrets": ({f"SC{i:02}" for i in range(1, 15)}, {"accounts": ["token", "tier", "email", "original_email", "pin", "recovery"]}),
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
