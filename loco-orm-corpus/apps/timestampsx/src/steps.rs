@@ -43,7 +43,14 @@ async fn at(mins: i64) -> Db {
 fn row(e: &Entry) -> Value {
     let t = |t: &Option<Timestamp>| t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
     let d = |d: &Option<Date>| d.map(|d| d.to_string());
-    json!([e.title, e.hits, t(&e.created_at), t(&e.updated_at), d(&e.created_on), d(&e.updated_on)])
+    json!([
+        e.title,
+        e.hits,
+        t(&e.created_at),
+        t(&e.updated_at),
+        d(&e.created_on),
+        d(&e.updated_on)
+    ])
 }
 
 async fn by_title(db: &Db, title: &str) -> Entry {
@@ -52,7 +59,12 @@ async fn by_title(db: &Db, title: &str) -> Entry {
 
 /// S01 create stamps the four managed columns.
 async fn s01(db: &Db) -> Value {
-    let e = Entry::new().title("third").hits(0).create(db).await.unwrap();
+    let e = Entry::new()
+        .title("third")
+        .hits(0)
+        .create(db)
+        .await
+        .unwrap();
     json!({"created": row(&e), "reloaded": row(&by_title(db, "third").await)})
 }
 
@@ -132,6 +144,10 @@ async fn s06(_: &Db) -> Value {
 
 /// S07 every row, in id order.
 async fn s07(db: &Db) -> Value {
-    let rows = Entry::query().order_by(Entry::id.asc()).all(db).await.unwrap();
+    let rows = Entry::query()
+        .order_by(Entry::id.asc())
+        .all(db)
+        .await
+        .unwrap();
     json!(rows.iter().map(row).collect::<Vec<_>>())
 }
