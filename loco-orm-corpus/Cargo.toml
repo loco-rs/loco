@@ -174,3 +174,7 @@ path = "apps/locks/src/main.rs"
 [[bin]]
 name = "attributes"
 path = "apps/attributes/src/main.rs"
+
+[[bin]]
+name = "scopes"
+path = "apps/scopes/src/main.rs"
