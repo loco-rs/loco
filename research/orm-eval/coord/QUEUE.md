@@ -92,7 +92,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 80. (post-merge, XH, D1911 ruling) `update_all` is a bare UPDATE as in Rails (no updated_at stamp); stamping becomes opt-in (`.touch()`), `.no_touch()` removed; re-pin the callers; basics §5.4 divergence note removed; bulkwrites B08 then 0 diffs.
 81. [CLAIMED XJ 16:10, D1913] Corpus app "inverses": automatic inverse detection (has_many/belongs_to, has_one), inverse_of explicit and false, object identity through the inverse after load/preload/build, scopes that disable automatic inverses, inverse with polymorphic.
 82. [CLAIMED XH 16:11, D1914] Corpus app "finders": find with an array (order preserved? per Rails), find_by!/take!/first!/last! errors and RecordNotFound messages (model, primary key, id), sole/find_sole_by (SoleRecordExceeded), first(n)/last(n) with and without order, find on a relation with limit.
-83. Corpus app "attrassign": assign_attributes/attributes=, UnknownAttributeError message, write_attribute/[]=, has_attribute?, attribute_present? (blank strings), attributes hash for loaded vs selected-subset records, MissingAttributeError on partial select.
+83. [CLAIMED XE 16:11, D1915] Corpus app "attrassign": assign_attributes/attributes=, UnknownAttributeError message, write_attribute/[]=, has_attribute?, attribute_present? (blank strings), attributes hash for loaded vs selected-subset records, MissingAttributeError on partial select.
 84. Corpus app "dupclone": dup (new record, no id, timestamps cleared), clone (same id, shared attributes), becomes/becomes! between STI classes, dup with dirty state, initialize_dup hooks, saving a dup.
 
 ## Coordinator-only (not for units)
