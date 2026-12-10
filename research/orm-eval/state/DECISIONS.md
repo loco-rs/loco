@@ -2715,6 +2715,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
+| D2910 | XJ | pg-infinity: 12 rows ported against the PG traces; in_range with infinite ends is 1=1 | decisions/D2910.md |
 | D2122 | XB | check_raised reads the Encryption::Errors mappings; ForbiddenClass rows stay typed-away (decision) | decisions/D2122.md |
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
 | D2124 | XB | encryption ports group 4: contexts (9 rows -> port) | decisions/D2124.md |
@@ -2722,3 +2723,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
 | D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
+| D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
