@@ -292,8 +292,8 @@ fn snapshots() {
                     .select(Photo::url)
                     .to_sql(d)
             }),
-            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = ?"#,
-            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = $1"#,
+            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id""#,
+            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id""#,
         ),
         (
             "as join",
@@ -339,8 +339,8 @@ fn snapshots() {
         (
             "source_type exists",
             Box::new(|d| Author::filter(Author::commented_photos.exists()).to_sql(d)),
-            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = ? WHERE "a1_photos"."id" IS NOT NULL"#,
-            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = $1 WHERE "a1_photos"."id" IS NOT NULL"#,
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_photos"."id" IS NOT NULL"#,
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_photos"."id" IS NOT NULL"#,
         ),
         (
             "group by a joined column",

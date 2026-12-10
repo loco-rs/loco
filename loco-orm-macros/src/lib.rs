@@ -6282,7 +6282,20 @@ impl<'a> Generator<'a> {
                     }
                 };
                 let last = if relation.source_type.is_some() {
-                    quote!(__hops.push(#last);)
+                    // Rails writes the `source_type` test in the `ON` of the join to the through table
+                    // (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`),
+                    // so a `LEFT JOIN` / `where.missing` over it does not see the other types' rows (D1929).
+                    quote! {
+                        let mut __source = #last;
+                        if let ::core::option::Option::Some(__prev) = __hops.last_mut() {
+                            if __prev.extra.is_none()
+                                && __source.extra.is_some_and(|e| e.0 == __source.from_table && e.0 == __prev.to_table)
+                            {
+                                __prev.extra = __source.extra.take();
+                            }
+                        }
+                        __hops.push(__source);
+                    }
                 } else {
                     quote!(__hops.extend(#last);)
                 };

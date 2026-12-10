@@ -231,3 +231,8 @@ fn app_findcreate() {
 fn app_attrassign() {
     app("attrassign", true);
 }
+
+#[test]
+fn app_throughx() {
+    app("throughx", true);
+}

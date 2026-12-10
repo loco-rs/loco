@@ -107,3 +107,8 @@ after a failed `unique` validation, where Rails returns the invalid record (`xe_
 
 attrassign: 14 steps, 0 differences (SQLite and PostgreSQL). Fixed: MissingAttributeError message (Rails wording), the key as a nil attribute on a
 partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, guide §533). Stringly assignment forms recorded as not representable in D1915.
+
+## throughx (D1929)
+
+throughx: 14 steps, 0 differences (SQLite and PostgreSQL). Fixed: source_type test in the through join's ON (where.missing over it), create through a scoped
+relation, one DELETE for delete/clear of join rows (`xe_through.rs`). See D1929.

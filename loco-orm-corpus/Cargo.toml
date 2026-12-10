@@ -105,6 +105,10 @@ path = "apps/findcreate/src/main.rs"
 name = "attrassign"
 path = "apps/attrassign/src/main.rs"
 
+[[bin]]
+name = "throughx"
+path = "apps/throughx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
