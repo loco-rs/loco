@@ -3,11 +3,11 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::prelude::*;
+use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::exec::TxOptions;
+use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
-use loco_orm::error::{ErrorKind, ValidationErrors};
 use serde_json::{json, Map, Value};
 
 use crate::schema::*;
@@ -130,8 +130,14 @@ async fn e06(_db: &Db) -> Value {
         ("too_short_1", ErrorKind::TooShort { count: 1 }),
         ("too_long", ErrorKind::TooLong { count: 3 }),
         ("wrong_length", ErrorKind::WrongLength { count: 3 }),
-        ("greater_than_or_equal_to", ErrorKind::GreaterThanOrEqualTo { count: "2".into() }),
-        ("less_than_or_equal_to", ErrorKind::LessThanOrEqualTo { count: "9".into() }),
+        (
+            "greater_than_or_equal_to",
+            ErrorKind::GreaterThanOrEqualTo { count: "2".into() },
+        ),
+        (
+            "less_than_or_equal_to",
+            ErrorKind::LessThanOrEqualTo { count: "9".into() },
+        ),
         ("inclusion", ErrorKind::Inclusion),
         ("exclusion", ErrorKind::Exclusion),
         ("invalid", ErrorKind::Invalid),
@@ -149,14 +155,19 @@ async fn e06(_db: &Db) -> Value {
 /// E07 a custom message with `%{attribute}` and `%{count}` filled in.
 async fn e07(_db: &Db) -> Value {
     let mut e = ValidationErrors::new();
-    e.add_kind_with(Post::title, ErrorKind::TooLong { count: 4 }, "needs %{attribute} of at most %{count}");
+    e.add_kind_with(
+        Post::title,
+        ErrorKind::TooLong { count: 4 },
+        "needs %{attribute} of at most %{count}",
+    );
     e.add_kind_with(Post::code, ErrorKind::Blank, "%{attribute} is required");
     json!({"messages": messages(&e), "full_messages": e.full_messages(), "details": details(&e)})
 }
 
 /// The label of what a statement raised.
 fn label<T>(out: Result<T>) -> String {
-    out.map(|_| "ok".to_owned()).unwrap_or_else(|e| e.label().to_owned())
+    out.map(|_| "ok".to_owned())
+        .unwrap_or_else(|e| e.label().to_owned())
 }
 
 /// E08 the class every database constraint maps to.
@@ -211,14 +222,20 @@ async fn e09(db: &Db) -> Value {
     }
     let held = db
         .transaction::<_, _, Error>(async |holder| {
-            Post::filter(Post::id.eq(Id::new(1))).for_update().one(holder).await?;
+            Post::filter(Post::id.eq(Id::new(1)))
+                .for_update()
+                .one(holder)
+                .await?;
             let other = db.clone();
             let waiter = tokio::spawn(async move {
                 other
                     .transaction_with::<_, (), Error>(
                         TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
                         async |tx| {
-                            Post::filter(Post::id.eq(Id::new(1))).for_update().one(tx).await?;
+                            Post::filter(Post::id.eq(Id::new(1)))
+                                .for_update()
+                                .one(tx)
+                                .await?;
                             Ok(())
                         },
                     )

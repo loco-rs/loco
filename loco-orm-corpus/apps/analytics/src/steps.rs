@@ -1021,7 +1021,10 @@ where
                                     if tries < 3
                                         && matches!(
                                             e.label(),
-                                            "deadlock" | "serialization_failure" | "lock_timeout" | "statement_timeout"
+                                            "deadlock"
+                                                | "serialization_failure"
+                                                | "lock_timeout"
+                                                | "statement_timeout"
                                         ) =>
                                 {
                                     tries += 1;

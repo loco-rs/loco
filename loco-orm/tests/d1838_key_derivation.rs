@@ -57,8 +57,14 @@ fn deterministic_ciphertext_matches_activerecord_encryption() {
     use loco_orm::crypto::Cipher;
     let key = KeyGenerator::new("salt", Digest::Sha256).derive_key_from("some password", 32);
     let message = Cipher::encrypt(b"hello world", &key, true).unwrap();
-    assert_eq!(hex(&message.payload.clone().unwrap()), "e924940436ea18ef430fcf");
-    assert_eq!(hex(message.headers.iv().unwrap()), "267e6c7677f1a1aee558a03b");
+    assert_eq!(
+        hex(&message.payload.clone().unwrap()),
+        "e924940436ea18ef430fcf"
+    );
+    assert_eq!(
+        hex(message.headers.iv().unwrap()),
+        "267e6c7677f1a1aee558a03b"
+    );
     assert_eq!(
         hex(message.headers.auth_tag().unwrap()),
         "e3f41fe45ee7f4956eb869f6a3b80ee2"

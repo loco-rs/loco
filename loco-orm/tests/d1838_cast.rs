@@ -35,7 +35,10 @@ fn dates_and_times_that_do_not_exist_are_nil() {
     assert!(cast::date("2020-13-45").is_none());
     assert!(cast::date("2023-02-29").is_none());
     assert_eq!(cast::date("2020-1-2").unwrap().to_string(), "2020-01-02");
-    assert_eq!(cast::date("2020-01-02 10:00").unwrap().to_string(), "2020-01-02");
+    assert_eq!(
+        cast::date("2020-01-02 10:00").unwrap().to_string(),
+        "2020-01-02"
+    );
     // Ruby's Time.utc rolls a day past the month's end over
     assert_eq!(
         cast::datetime("2020-02-30 10:00:00").unwrap().to_rfc3339(),
@@ -43,7 +46,9 @@ fn dates_and_times_that_do_not_exist_are_nil() {
     );
     assert!(cast::datetime("2020-13-01 00:00:00").is_none());
     assert_eq!(
-        cast::datetime("2020-01-02 03:04:05+02:00").unwrap().to_rfc3339(),
+        cast::datetime("2020-01-02 03:04:05+02:00")
+            .unwrap()
+            .to_rfc3339(),
         "2020-01-02T01:04:05+00:00"
     );
 }
@@ -51,7 +56,10 @@ fn dates_and_times_that_do_not_exist_are_nil() {
 #[test]
 fn casted_keeps_the_text() {
     let c = Casted::from_user("12abc", cast::integer);
-    assert_eq!((c.before_type_cast(), c.came_from_user(), c.value()), ("12abc", true, &Some(12)));
+    assert_eq!(
+        (c.before_type_cast(), c.came_from_user(), c.value()),
+        ("12abc", true, &Some(12))
+    );
     let d = Casted::from_database("12", Some(12_i64));
     assert!(!d.came_from_user());
 }

@@ -18,13 +18,15 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
         (7, "A1a1", Some(4), 0),
         (8, "B", None, 0),
     ] {
-        sqlx::query("INSERT INTO categories (id, name, parent_id, children_count) VALUES (?,?,?,?)")
-            .bind(id)
-            .bind(name)
-            .bind(parent)
-            .bind(count)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT INTO categories (id, name, parent_id, children_count) VALUES (?,?,?,?)",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(parent)
+        .bind(count)
+        .execute(&mut *tx)
+        .await?;
     }
     for id in 1..=4 {
         sqlx::query("INSERT INTO users (id, name) VALUES (?, ?)")

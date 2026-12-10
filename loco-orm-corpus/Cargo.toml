@@ -157,6 +157,46 @@ name = "conference"
 path = "apps/conference/src/main.rs"
 
 [[bin]]
+name = "json"
+path = "apps/json/src/main.rs"
+
+[[bin]]
+name = "collections"
+path = "apps/collections/src/main.rs"
+
+[[bin]]
+name = "sqllog"
+path = "apps/sqllog/src/main.rs"
+
+[[bin]]
+name = "readonlyx"
+path = "apps/readonlyx/src/main.rs"
+
+[[bin]]
+name = "stiassoc"
+path = "apps/stiassoc/src/main.rs"
+
+[[bin]]
+name = "largedata"
+path = "apps/largedata/src/main.rs"
+
+[[bin]]
+name = "bulkwrites"
+path = "apps/bulkwrites/src/main.rs"
+
+[[bin]]
+name = "txcallbacks"
+path = "apps/txcallbacks/src/main.rs"
+
+[[bin]]
+name = "finders"
+path = "apps/finders/src/main.rs"
+
+[[bin]]
+name = "uniqueness"
+path = "apps/uniqueness/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
@@ -203,6 +243,46 @@ path = "apps/typecast/src/main.rs"
 [[bin]]
 name = "selfref"
 path = "apps/selfref/src/main.rs"
+
+[[bin]]
+name = "enumsx"
+path = "apps/enumsx/src/main.rs"
+
+[[bin]]
+name = "calcs"
+path = "apps/calcs/src/main.rs"
+
+[[bin]]
+name = "composedof"
+path = "apps/composedof/src/main.rs"
+
+[[bin]]
+name = "tenancy"
+path = "apps/tenancy/src/main.rs"
+
+[[bin]]
+name = "explain"
+path = "apps/explain/src/main.rs"
+
+[[bin]]
+name = "defaults"
+path = "apps/defaults/src/main.rs"
+
+[[bin]]
+name = "datetimes"
+path = "apps/datetimes/src/main.rs"
+
+[[bin]]
+name = "dupclone"
+path = "apps/dupclone/src/main.rs"
+
+[[bin]]
+name = "pagination"
+path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "persistx"
+path = "apps/persistx/src/main.rs"
 
 [[bin]]
 name = "geodata"
@@ -263,42 +343,6 @@ path = "apps/schemacache/src/main.rs"
 [[bin]]
 name = "assocext"
 path = "apps/assocext/src/main.rs"
-
-[[bin]]
-name = "enumsx"
-path = "apps/enumsx/src/main.rs"
-
-[[bin]]
-name = "calcs"
-path = "apps/calcs/src/main.rs"
-
-[[bin]]
-name = "composedof"
-path = "apps/composedof/src/main.rs"
-
-[[bin]]
-name = "tenancy"
-path = "apps/tenancy/src/main.rs"
-
-[[bin]]
-name = "explain"
-path = "apps/explain/src/main.rs"
-
-[[bin]]
-name = "defaults"
-path = "apps/defaults/src/main.rs"
-
-[[bin]]
-name = "datetimes"
-path = "apps/datetimes/src/main.rs"
-
-[[bin]]
-name = "dupclone"
-path = "apps/dupclone/src/main.rs"
-
-[[bin]]
-name = "pagination"
-path = "apps/pagination/src/main.rs"
 
 [[bin]]
 name = "locks"
@@ -391,3 +435,7 @@ path = "apps/rawsql/src/main.rs"
 [[bin]]
 name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
+
+[[bin]]
+name = "querymethods"
+path = "apps/querymethods/src/main.rs"

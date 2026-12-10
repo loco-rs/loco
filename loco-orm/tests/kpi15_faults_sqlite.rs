@@ -423,7 +423,9 @@ async fn sqlite_sixteen_writers_lose_no_update() {
                         .await;
                     match r {
                         Ok(()) => return seen,
-                        Err(e) if e.is_retryable() || matches!(e, Error::StatementTimeout { .. }) => {
+                        Err(e)
+                            if e.is_retryable() || matches!(e, Error::StatementTimeout { .. }) =>
+                        {
                             seen += 1;
                             tokio::time::sleep(Duration::from_millis(5)).await;
                         }

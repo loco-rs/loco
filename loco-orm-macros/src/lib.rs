@@ -2048,6 +2048,13 @@ fn parse_validate(
                     }
                     None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
                 };
+                // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
+                let add = quote! {
+                    #add
+                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__v);
+                    }
+                };
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #p::validate::column_name(#col),
@@ -6618,10 +6625,18 @@ impl<'a> Generator<'a> {
                                 .as_ref()
                                 .is_some_and(|d| d == "nullify")
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
+                            // An STI subtype reads the reference by the base class name, as Rails'
+                            // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            let hop = match self.sti_within.first() {
+                                Some(base) => {
+                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
+                                }
+                                None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
+                            };
                             quote! {
                                 {
                                     #nullifies
-                                    ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                                    ::std::vec![#hop]
                                 }
                             }
                         } else {
@@ -10363,6 +10378,16 @@ impl<'a> Generator<'a> {
             impl<L: #p::LoadSet<#model>> ::core::borrow::Borrow<#model> for #loaded<L> {
                 fn borrow(&self) -> &#model {
                     &self.model
+                }
+            }
+
+            impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
+                type Model = #model;
+                fn __model(&self) -> &#model {
+                    &self.model
+                }
+                fn __strict(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
             }
 

@@ -17,7 +17,7 @@ mod partial;
 pub use partial::Partial;
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use readonly::{Readonly, ReadonlyQuery};
+pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 pub use scoping::Scoped;
 
@@ -705,6 +705,30 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
+    /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
+    pub(crate) fn conditions_text<E: Executor>(&self, db: &E) -> Option<String> {
+        let mut ast = self.ast.clone();
+        ast.order.clear();
+        ast.limit = None;
+        ast.offset = None;
+        let statement = crate::render::select(&ast, db.dialect()).ok()?;
+        let sql = statement.sql.as_str();
+        let rest = &sql[sql.find(" WHERE ")? + 1..];
+        let end = [
+            " GROUP BY ",
+            " HAVING ",
+            " ORDER BY ",
+            " LIMIT ",
+            " OFFSET ",
+        ]
+        .iter()
+        .filter_map(|k| rest.find(k))
+        .min()
+        .unwrap_or(rest.len());
+        Some(format!("[{}]", &rest[..end]))
+    }
+
     /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
     /// single-table-inheritance subtype and the soft-delete term stay).
     #[must_use]
@@ -1415,8 +1439,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         mut self,
         model: &'static str,
         association: &'static str,
+        target: &'static str,
     ) -> Self {
-        self.ast.strict_violation = Some((model, association));
+        self.ast.strict_violation = Some((model, association, target));
         self
     }
 
@@ -2134,15 +2159,40 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.filter(condition).take(db).await
     }
 
+    /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
+    /// (`SoleRecordExceeded`) for more.
+    pub async fn sole<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        self.one(db).await
+    }
+
+    /// The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
+    /// `Error::MultipleRows` for more.
+    pub async fn find_sole_by<C, I, E>(self, condition: C, db: &E) -> Result<L::Output>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.filter(condition).one(db).await
+    }
+
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    ///
+    /// **Deprecated name**: this is Rails' `sole`, which Rails' names win for; use [`sole`](Self::sole).
+    /// (`one?` is [`exactly_one`](crate::Loaded::exactly_one).) Kept until the callers in other
+    /// branches have moved.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
+        let conditions = self.conditions_text(db);
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::not_found(M::NAME)),
+            0 => Err(Error::not_found_where(M::NAME, conditions)),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
@@ -2459,19 +2509,53 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self
     }
 
+    /// The first row by key order, or `Error::NotFound` (Rails `first!`).
+    pub async fn first_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.first(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
+    /// The last row by key order, or `Error::NotFound` (Rails `last!`).
+    pub async fn last_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.last(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
+    /// Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`).
+    pub async fn take_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let conditions = self.conditions_text(db);
+        self.take(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+    }
+
     /// The matching row with this key, or `Error::NotFound`.
     pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
         let key: M::Key = key.into();
+        let conditions = self.conditions_text(db);
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
         self.all(db)
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::not_found(M::NAME))
+            .ok_or_else(|| crate::model::key_not_found_where::<M>(&[&key], 0, conditions))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts

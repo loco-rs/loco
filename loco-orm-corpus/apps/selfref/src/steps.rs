@@ -20,7 +20,11 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
-    q.order_by(Category::id).select(Category::name).all(db).await.unwrap()
+    q.order_by(Category::id)
+        .select(Category::name)
+        .all(db)
+        .await
+        .unwrap()
 }
 
 async fn counts(db: &Db) -> Vec<Value> {
@@ -69,7 +73,11 @@ async fn z02(db: &Db) -> Value {
         .unwrap();
     out.insert("after_create".into(), json!(counts(db).await));
     let a1a1 = Category::find(7, db).await.unwrap();
-    a1a1.change().parent_id(Some(Id::new(5))).update(db).await.unwrap();
+    a1a1.change()
+        .parent_id(Some(Id::new(5)))
+        .update(db)
+        .await
+        .unwrap();
     out.insert("after_reparent".into(), json!(counts(db).await));
     kid.delete(db).await.unwrap();
     out.insert("after_delete".into(), json!(counts(db).await));
@@ -92,7 +100,11 @@ async fn z03(db: &Db) -> Value {
 }
 
 async fn user_names(q: Query<User>, db: &Db) -> Vec<String> {
-    q.order_by(User::id).select(User::name).all(db).await.unwrap()
+    q.order_by(User::id)
+        .select(User::name)
+        .all(db)
+        .await
+        .unwrap()
 }
 
 /// Z04 followers and following through the join table.
@@ -108,7 +120,15 @@ async fn z04(db: &Db) -> Value {
         .unwrap();
     let per_user: Vec<Value> = loaded
         .iter()
-        .map(|u| json!([u.name, u.following().iter().map(|f| f.name.clone()).collect::<Vec<_>>()]))
+        .map(|u| {
+            json!([
+                u.name,
+                u.following()
+                    .iter()
+                    .map(|f| f.name.clone())
+                    .collect::<Vec<_>>()
+            ])
+        })
         .collect();
     json!({"following": following, "followers": followers, "per_user": per_user})
 }
@@ -116,7 +136,12 @@ async fn z04(db: &Db) -> Value {
 /// Z05 `dependent` down a tree.
 async fn z05(db: &Db) -> Value {
     let before = counts(db).await;
-    Category::find(2, db).await.unwrap().delete(db).await.unwrap();
+    Category::find(2, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let left = names(Category::query(), db).await;
     json!({"before": before, "left": left, "counts": counts(db).await})
 }

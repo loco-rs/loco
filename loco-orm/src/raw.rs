@@ -976,8 +976,9 @@ impl RawCond {
     /// written `1, 2, 3` in a condition and `1,2,3` by `sanitized`); an empty list is `NULL`.
     #[must_use]
     pub fn bind_list<T: SqlType>(mut self, values: impl IntoIterator<Item = T>) -> Self {
-        self.pieces
-            .push(Piece::List(values.into_iter().map(|v| v.to_bind()).collect()));
+        self.pieces.push(Piece::List(
+            values.into_iter().map(|v| v.to_bind()).collect(),
+        ));
         self
     }
 
@@ -1029,7 +1030,7 @@ impl RawCond {
         let chars: Vec<char> = text.chars().collect();
         let mut i = 0;
         let mut quote: Option<char> = None;
-        let mut put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
+        let put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
             Piece::One(bind) => {
                 out.push('?');
                 binds.push(bind);

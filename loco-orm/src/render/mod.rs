@@ -63,7 +63,11 @@ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
 
 /// A raw fragment's text with its binds written in place as literals and no parentheses
 /// (Rails `sanitize_sql_array`).
-pub fn sanitize_fragment(text: &str, binds: &[crate::types::Bind], dialect: Dialect) -> Result<String> {
+pub fn sanitize_fragment(
+    text: &str,
+    binds: &[crate::types::Bind],
+    dialect: Dialect,
+) -> Result<String> {
     expr::sanitize_fragment(text, binds, dialect)
 }
 

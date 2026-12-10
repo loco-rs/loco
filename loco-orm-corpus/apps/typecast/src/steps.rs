@@ -31,7 +31,24 @@ fn dec(d: Decimal) -> String {
 /// Y01 integer: the reader value and what is stored.
 async fn y01(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["12abc", " 12 ", "1e3", "", "  ", "abc", "0", "-5", "1_000", "1__0", "+7", "99999999999", "2147483647", "2147483648", "0x1A", "007"] {
+    for s in [
+        "12abc",
+        " 12 ",
+        "1e3",
+        "",
+        "  ",
+        "abc",
+        "0",
+        "-5",
+        "1_000",
+        "1__0",
+        "+7",
+        "99999999999",
+        "2147483647",
+        "2147483648",
+        "0x1A",
+        "007",
+    ] {
         let reader = cast::integer(s);
         let stored = match cast::integer_for_write(s, 4) {
             Ok(v) => {
@@ -52,7 +69,10 @@ async fn y01(db: &Db) -> Value {
 /// Y02 boolean.
 async fn y02(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["0", "f", "F", "false", "FALSE", "off", "OFF", "", "no", "n", "1", "t", "true", "TRUE", "on", " ", "x", "False"] {
+    for s in [
+        "0", "f", "F", "false", "FALSE", "off", "OFF", "", "no", "n", "1", "t", "true", "TRUE",
+        "on", " ", "x", "False",
+    ] {
         let v = cast::boolean(s);
         let row = Item::new().flag(v).create(db).await.unwrap();
         out.push(json!([s, v, row.flag]));
@@ -63,9 +83,30 @@ async fn y02(db: &Db) -> Value {
 /// Y03 float.
 async fn y03(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["1.5", "1e3", "abc", "", "  ", ".5", "1_0.5", "-2.5e-1", "1.5abc", "3e", "+4.25", "Infinity", "-Infinity", "NaN"] {
+    for s in [
+        "1.5",
+        "1e3",
+        "abc",
+        "",
+        "  ",
+        ".5",
+        "1_0.5",
+        "-2.5e-1",
+        "1.5abc",
+        "3e",
+        "+4.25",
+        "Infinity",
+        "-Infinity",
+        "NaN",
+    ] {
         let v = cast::float(s);
-        let shown = v.map(|f| if f.is_finite() { json!(f) } else { json!(format!("{f}")) });
+        let shown = v.map(|f| {
+            if f.is_finite() {
+                json!(f)
+            } else {
+                json!(format!("{f}"))
+            }
+        });
         let stored = match v {
             Some(f) if f.is_finite() => {
                 let row = Item::new().ratio(Some(f)).create(db).await.unwrap();
@@ -85,8 +126,11 @@ async fn y03(db: &Db) -> Value {
 /// Y04 decimal, rounded to the column scale (2).
 async fn y04(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["12.50", "12.345", "abc", "", "1,5", "1e2", "  7 ", "-0.005", "0.015", "1_000.5"] {
-        let v = cast::decimal(s).map(|d| d.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero));
+    for s in [
+        "12.50", "12.345", "abc", "", "1,5", "1e2", "  7 ", "-0.005", "0.015", "1_000.5",
+    ] {
+        let v = cast::decimal(s)
+            .map(|d| d.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero));
         let row = Item::new().price(v).create(db).await.unwrap();
         out.push(json!([s, v.map(dec), row.price.map(dec)]));
     }
@@ -96,10 +140,25 @@ async fn y04(db: &Db) -> Value {
 /// Y05 date.
 async fn y05(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["2020-01-02", "2020-13-45", "", "abc", "2020-02-30", "2020/01/02", "2020-1-2", "2020-01-02 10:00", "2024-02-29", "2023-02-29"] {
+    for s in [
+        "2020-01-02",
+        "2020-13-45",
+        "",
+        "abc",
+        "2020-02-30",
+        "2020/01/02",
+        "2020-1-2",
+        "2020-01-02 10:00",
+        "2024-02-29",
+        "2023-02-29",
+    ] {
         let v = cast::date(s);
         let row = Item::new().born(v).create(db).await.unwrap();
-        out.push(json!([s, v.map(|d| d.to_string()), row.born.map(|d| d.to_string())]));
+        out.push(json!([
+            s,
+            v.map(|d| d.to_string()),
+            row.born.map(|d| d.to_string())
+        ]));
     }
     Value::Array(out)
 }
@@ -142,7 +201,10 @@ async fn y07(db: &Db) -> Value {
         .await
         .unwrap();
     let loaded = Item::find(row.id, db).await.unwrap();
-    let from_db = Casted::from_database(loaded.qty.map_or(String::new(), |n| n.to_string()), loaded.qty);
+    let from_db = Casted::from_database(
+        loaded.qty.map_or(String::new(), |n| n.to_string()),
+        loaded.qty,
+    );
     json!({
         "assigned": [typed.before_type_cast(), typed.came_from_user(), typed.value()],
         "reloaded": [from_db.before_type_cast(), from_db.came_from_user(), from_db.value()],

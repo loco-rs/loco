@@ -39,7 +39,11 @@ async fn rails_messages() {
     );
     let prohibited = Scope::new().on(&[plain]).prohibit_shard_swapping();
     assert_eq!(
-        message(reg.route(plain, &prohibited.shard(ShardKey("two"))).err().unwrap()),
+        message(
+            reg.route(plain, &prohibited.shard(ShardKey("two")))
+                .err()
+                .unwrap()
+        ),
         "cannot swap `shard` while shard swapping is prohibited."
     );
     assert!(reg.route(plain, &prohibited.role(Role::Reading)).is_ok());

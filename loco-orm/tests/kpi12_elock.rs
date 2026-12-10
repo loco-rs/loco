@@ -1699,7 +1699,7 @@ async fn e_read_only_write() {
         let row = item!(db, "ro", 0);
         let denied = |what: &str, out: Result<()>| {
             let err = out.unwrap_err();
-            assert!(matches!(err, Error::ReadOnly), "{d} {what}: {err:?}");
+            assert!(matches!(err, Error::ReadOnly { .. }), "{d} {what}: {err:?}");
             assert!(!err.is_retryable(), "{what}");
         };
         // The read-only session proper.

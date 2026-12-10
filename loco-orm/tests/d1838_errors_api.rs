@@ -30,9 +30,16 @@ fn delete_and_queries() {
     assert!(e.added_message(Item::title, "custom text"));
     assert_eq!(
         e.full_messages_for(Item::title),
-        ["Title can't be blank", "Title is too long (maximum is 5 characters)", "Title custom text"]
+        [
+            "Title can't be blank",
+            "Title is too long (maximum is 5 characters)",
+            "Title custom text"
+        ]
     );
-    assert_eq!(e.delete_kind(Item::title, &ErrorKind::Blank), ["can't be blank"]);
+    assert_eq!(
+        e.delete_kind(Item::title, &ErrorKind::Blank),
+        ["can't be blank"]
+    );
     assert_eq!(e.len(), 3);
     assert_eq!(e.delete(Item::title).len(), 2);
     assert!(e.delete(Item::title).is_empty());

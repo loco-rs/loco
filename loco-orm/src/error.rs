@@ -258,9 +258,33 @@ pub struct ValidationErrors {
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
     /// a message catalog leaves those alone.
     explicit: Vec<usize>,
+    /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
+    values: Vec<(usize, serde_json::Value)>,
 }
 
 impl ValidationErrors {
+    /// Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
+    /// `errors.details` shows it).
+    pub fn with_last_value(&mut self, value: serde_json::Value) {
+        if let Some(last) = self.errors.len().checked_sub(1) {
+            self.values.push((last, value));
+        }
+    }
+
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
+    pub fn details_valued(
+        &self,
+    ) -> impl Iterator<Item = (&str, &ErrorKind, &str, Option<&serde_json::Value>)> {
+        self.errors
+            .iter()
+            .enumerate()
+            .map(|(i, (name, kind, message))| {
+                let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
+                (name.as_str(), kind, message.as_str(), value)
+            })
+    }
+
     /// An empty set.
     #[must_use]
     pub fn new() -> Self {
@@ -769,6 +793,8 @@ pub enum Error {
         model: &'static str,
         /// The association asked for.
         association: &'static str,
+        /// The model the association reads (Rails names the class in the message).
+        target: &'static str,
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
@@ -822,8 +848,10 @@ pub enum Error {
     StatementTimeout { by: TimeoutSource },
     /// The PostgreSQL transaction is aborted; only rollback is accepted.
     TransactionAborted,
-    /// A write reached a read-only connection.
-    ReadOnly,
+    /// A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message
+    /// is `Write query attempted while in readonly mode: <sql>`). `sql` is empty when the
+    /// database itself refused the write.
+    ReadOnly { sql: String },
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed { model: &'static str },
@@ -929,9 +957,20 @@ pub struct KeyLookup {
     pub ids: Vec<String>,
     /// How many rows the lookup found.
     pub found: usize,
+    /// The relation's own conditions as Rails prints them after the ids,
+    /// `[WHERE "books"."pages" BETWEEN ? AND ?]` (none when the relation has no `WHERE`).
+    pub conditions: Option<String>,
 }
 
 impl Error {
+    /// A write refused on a read-only connection; `sql` is the statement that was not sent.
+    #[must_use]
+    pub fn read_only(sql: &str) -> Self {
+        Self::ReadOnly {
+            sql: sql.to_string(),
+        }
+    }
+
     /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
@@ -947,6 +986,24 @@ impl Error {
         Self::NotFound {
             model,
             lookup: None,
+        }
+    }
+
+    /// A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`,
+    /// `take!`, `sole`: `Couldn't find Book with [WHERE ..]`).
+    #[must_use]
+    pub fn not_found_where(model: &'static str, conditions: Option<String>) -> Self {
+        match conditions {
+            None => Self::not_found(model),
+            Some(conditions) => Self::NotFound {
+                model,
+                lookup: Some(Box::new(KeyLookup {
+                    columns: Vec::new(),
+                    ids: Vec::new(),
+                    found: 0,
+                    conditions: Some(conditions),
+                })),
+            },
         }
     }
 
@@ -1034,7 +1091,7 @@ impl Error {
             Self::LockTimeout => "lock_timeout",
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
-            Self::ReadOnly => "read_only",
+            Self::ReadOnly { .. } => "read_only",
             Self::Suppressed { .. } => "suppressed",
             Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
@@ -1096,10 +1153,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Warning(w) => write!(f, "[loco_orm::Warning] {w}"),
-            Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
+            Self::NotFound { model, lookup: None } => write!(f, "Couldn't find {model}"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { columns, ids, found } = &**lookup;
+                let KeyLookup { columns, ids, found, conditions } = &**lookup;
+                let after = conditions.as_ref().map_or_else(String::new, |c| format!(" {c}"));
                 let column = match columns.as_slice() {
                     [one] => (*one).to_owned(),
                     many => format!(
@@ -1108,17 +1166,22 @@ impl fmt::Display for Error {
                     ),
                 };
                 match ids.as_slice() {
-                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                    [] => match conditions {
+                        // Rails' `find_by!` / `first!` / `take!` / `sole`.
+                        Some(c) => write!(f, "Couldn't find {model} with {c}"),
+                        None => write!(f, "Couldn't find {model}"),
+                    },
+                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}{after}"),
                     many => write!(
                         f,
-                        "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                        "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
                         pluralize(model),
                         many.join(", "),
                         many.len()
                     ),
                 }
             }
-            Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
+            Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             Self::Aborted { model, operation } => {
                 write!(f, "{model}: a before hook stopped the {operation:?}")
@@ -1128,7 +1191,7 @@ impl fmt::Display for Error {
                 "Failed to replace {association} because one or more of the new records could not be saved."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
-            Self::Validation(errors) => write!(f, "validation failed: {errors}"),
+            Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::Decode {
                 model,
                 column,
@@ -1148,7 +1211,8 @@ impl fmt::Display for Error {
             Self::LockTimeout => f.write_str("lock timeout"),
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
-            Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
                 write!(f, "{model}: missing attribute '{column}'")
@@ -1162,9 +1226,13 @@ impl fmt::Display for Error {
             Self::AsynchronousQueryInsideTransaction => {
                 f.write_str("Asynchronous queries are not allowed inside transactions")
             }
-            Self::StrictLoading { model, association } => write!(
+            Self::StrictLoading {
+                model,
+                association,
+                target,
+            } => write!(
                 f,
-                "`{association}` called on {model} is marked for strict_loading: preload it with `with(..)`"
+                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
             ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),

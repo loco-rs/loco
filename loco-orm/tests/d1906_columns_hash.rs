@@ -13,21 +13,39 @@ async fn columns_stay_until_reset_and_a_dump_carries_them() {
         .run(&db)
         .await
         .unwrap();
-    assert_eq!(db.column_names("d1906").await.unwrap(), ["id", "name", "qty"]);
-    raw::execute("ALTER TABLE d1906 ADD COLUMN rating integer").run(&db).await.unwrap();
-    assert_eq!(db.column_names("d1906").await.unwrap(), ["id", "name", "qty"]);
+    assert_eq!(
+        db.column_names("d1906").await.unwrap(),
+        ["id", "name", "qty"]
+    );
+    raw::execute("ALTER TABLE d1906 ADD COLUMN rating integer")
+        .run(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        db.column_names("d1906").await.unwrap(),
+        ["id", "name", "qty"]
+    );
     let columns = db.columns_hash("d1906").await.unwrap();
     assert_eq!(columns[2].default.as_deref(), Some("0"));
     assert!(!columns[1].null);
     db.reset_column_information("d1906");
-    assert_eq!(db.column_names("d1906").await.unwrap(), ["id", "name", "qty", "rating"]);
+    assert_eq!(
+        db.column_names("d1906").await.unwrap(),
+        ["id", "name", "qty", "rating"]
+    );
 
     db.add_all_to_schema_cache().await.unwrap();
     let dump = db.dump_schema_cache();
     db.clear_schema_cache();
-    raw::execute("ALTER TABLE d1906 ADD COLUMN extra integer").run(&db).await.unwrap();
+    raw::execute("ALTER TABLE d1906 ADD COLUMN extra integer")
+        .run(&db)
+        .await
+        .unwrap();
     db.load_schema_cache(&dump).unwrap();
-    assert_eq!(db.column_names("d1906").await.unwrap(), ["id", "name", "qty", "rating"]);
+    assert_eq!(
+        db.column_names("d1906").await.unwrap(),
+        ["id", "name", "qty", "rating"]
+    );
     db.clear_schema_cache();
     assert_eq!(
         db.column_names("d1906").await.unwrap(),

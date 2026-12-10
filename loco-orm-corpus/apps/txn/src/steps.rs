@@ -4,9 +4,9 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::exec::{Isolation, TxOptions};
-use loco_orm::Dialect;
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::Dialect;
 use serde_json::{json, Value};
 
 use crate::schema::*;
@@ -27,7 +27,10 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn exists(db: &Db, name: &str) -> bool {
-    Account::filter(Account::name.eq(name)).exists(db).await.unwrap()
+    Account::filter(Account::name.eq(name))
+        .exists(db)
+        .await
+        .unwrap()
 }
 
 /// X01 `transaction` returns the block's value; `raise Rollback` makes it nil.

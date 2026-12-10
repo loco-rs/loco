@@ -39,7 +39,11 @@ async fn run(query: Query<Item>, db: &Db) -> Value {
 
 /// S01 `?` binds with a quote in the value.
 async fn s01(db: &Db) -> Value {
-    run(Item::filter(raw::condition("name = ?").bind("o'brien".to_owned())), db).await
+    run(
+        Item::filter(raw::condition("name = ?").bind("o'brien".to_owned())),
+        db,
+    )
+    .await
 }
 
 /// S02 named binds, a name used twice.
