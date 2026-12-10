@@ -2339,3 +2339,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
 | D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
 | D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
+| D1506 | CW | 13 UNBUILT pg/array + pg/timestamp rows: 5 pinned on Vec<Vec<T>>/Vec<Option<T>> (cw_pg_array_rows), 8 already ST D1420 / coord D1806 | decisions/D1506.md |
