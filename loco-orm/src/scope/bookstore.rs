@@ -6,6 +6,10 @@ use crate::expr::*;
 use crate::prelude::*;
 use crate::query::{exists, not_exists, select};
 
+/// The guide's other worlds (querying.md fragments): models that do not collide with the bookstore's.
+#[path = "worlds.rs"]
+pub mod worlds;
+
 #[db_enum(text)]
 pub enum OrderStatus {
     BeingPackaged,
