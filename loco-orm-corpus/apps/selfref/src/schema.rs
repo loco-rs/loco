@@ -40,7 +40,7 @@ pub async fn migrate(db: &Db) {
 }
 
 #[model]
-#[belongs_to(parent: Category, foreign_key = parent_id, counter_cache = children_count)]
+#[belongs_to(parent: Category, foreign_key = parent_id, counter_cache = children_count, optional)]
 #[has_many(children: Category, foreign_key = parent_id, dependent = delete)]
 pub struct Category {
     pub id: Id<Category>,

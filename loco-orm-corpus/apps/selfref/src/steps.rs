@@ -46,13 +46,13 @@ async fn z01(db: &Db) -> Value {
         .await
         .unwrap();
     let siblings = names(
-        Category::filter(Category::parent_id.eq(a1.parent_id) & Category::id.ne(a1.id)),
+        Category::filter(Category::parent_id.eq(a1.parent_id.unwrap()) & Category::id.ne(a1.id)),
         db,
     )
     .await;
     json!({
         "roots": names(Category::filter(Category::parent_id.is_null()), db).await,
-        "children_of_a1": names(Category::filter(Category::parent_id.eq(Some(a1.id))), db).await,
+        "children_of_a1": names(Category::filter(Category::parent_id.eq(a1.id)), db).await,
         "parent_of_a1a": parent,
         "siblings_of_a1": siblings,
     })
