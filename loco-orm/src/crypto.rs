@@ -10,6 +10,7 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
+use sha1::Sha1;
 use sha2::{Sha256, Sha512};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -325,7 +326,7 @@ impl Key {
     /// A key whose secret is derived from a password (Rails `Key.derive_from`).
     pub fn derive_from(password: &str, salt: &str) -> Self {
         Self::new(
-            KeyGenerator::new(salt, Digest::Sha256).derive_key_from(password, Cipher::KEY_LEN),
+            KeyGenerator::new(salt, Digest::Sha1).derive_key_from(password, Cipher::KEY_LEN),
         )
     }
 }
@@ -333,6 +334,8 @@ impl Key {
 /// The digest of the derivation (`config.hash_digest_class`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Digest {
+    /// SHA-1 (Rails' `hash_digest_class` default, `encryption/config.rb:58`).
+    Sha1,
     /// SHA-256.
     Sha256,
     /// SHA-512.
@@ -369,22 +372,54 @@ impl KeyGenerator {
             .map(|b| format!("{b:02x}"))
             .collect()
     }
-    /// A `len`-byte key from a password (HKDF; Rails: PBKDF2).
+    /// A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'
+    /// `ActiveSupport::KeyGenerator#generate_key` (`active_support/key_generator.rb`), so a
+    /// key derived here equals the one Rails derives from the same password and salt.
     pub fn derive_key_from(&self, password: &str, len: usize) -> Vec<u8> {
-        let mut out = vec![0u8; len];
-        let salt = Some(self.salt.as_bytes());
-        let info = b"loco-orm encryption";
-        // HKDF output is at most 255 digest lengths; any sane key length is far below it.
-        let _ = match self.digest {
-            Digest::Sha256 => {
-                hkdf::Hkdf::<Sha256>::new(salt, password.as_bytes()).expand(info, &mut out)
-            }
-            Digest::Sha512 => {
-                hkdf::Hkdf::<Sha512>::new(salt, password.as_bytes()).expand(info, &mut out)
-            }
-        };
-        out
+        let (p, s) = (password.as_bytes(), self.salt.as_bytes());
+        match self.digest {
+            Digest::Sha1 => pbkdf2::<Hmac<Sha1>>(p, s, KEY_ITERATIONS, len),
+            Digest::Sha256 => pbkdf2::<Hmac<Sha256>>(p, s, KEY_ITERATIONS, len),
+            Digest::Sha512 => pbkdf2::<Hmac<Sha512>>(p, s, KEY_ITERATIONS, len),
+        }
     }
+}
+
+/// `ActiveSupport::KeyGenerator`'s iteration count (`2**16`).
+const KEY_ITERATIONS: u32 = 1 << 16;
+
+/// PBKDF2 (RFC 8018) over the HMAC `M`, as `OpenSSL::PKCS5.pbkdf2_hmac`.
+pub(crate) fn pbkdf2<M: Mac + KeyInit + Clone>(
+    password: &[u8],
+    salt: &[u8],
+    iterations: u32,
+    len: usize,
+) -> Vec<u8> {
+    // A key of any length is valid for HMAC.
+    let Ok(base) = <M as KeyInit>::new_from_slice(password) else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(len);
+    let mut block = 1_u32;
+    while out.len() < len {
+        let mut mac = base.clone();
+        mac.update(salt);
+        mac.update(&block.to_be_bytes());
+        let mut u = mac.finalize().into_bytes();
+        let mut t = u.clone();
+        for _ in 1..iterations {
+            let mut mac = base.clone();
+            mac.update(&u);
+            u = mac.finalize().into_bytes();
+            for (a, b) in t.iter_mut().zip(u.iter()) {
+                *a ^= *b;
+            }
+        }
+        out.extend_from_slice(&t);
+        block += 1;
+    }
+    out.truncate(len);
+    out
 }
 
 // ---- Cipher -----------------------------------------------------------------------------------

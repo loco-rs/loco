@@ -41,13 +41,13 @@ serde_json = { version = "1.0.154", features = ["preserve_order"] }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 # D241: signed ids. Both are in the lock already through sqlx.
 hmac = "0.13.0"
+sha1 = "0.11.0"
 sha2 = "0.11.3"
 # D255: the MD5 digest of a query in a collection cache key (Rails `ActiveSupport::Digest`); in the lock through sqlx.
 md-5 = "0.11.0"
 # D255: has_secure_password digests are bcrypt, as Rails.
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
 aes-gcm = "0.10.3"
-hkdf = "0.13.0"
 base64 = "0.22.1"
 flate2 = "1.1.11"
 
