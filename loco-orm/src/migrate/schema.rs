@@ -7,6 +7,9 @@ use crate::ast::ddl::{
     FkAction, ForeignKeyDef, IndexDef, Precision, Presence, TableDef, UniqueDef,
 };
 use crate::error::Dialect;
+use crate::exec::Connection;
+
+use super::data::{DataFuture, DataStep};
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
 
@@ -131,6 +134,8 @@ pub struct Op {
     pub irreversible: bool,
     /// Only on this dialect (`Schema::on`).
     pub only: Option<Dialect>,
+    /// The Rust closures the `DdlOp::Data` steps of `steps` and of `inverse` name.
+    pub data: Vec<DataStep>,
 }
 
 impl Op {
@@ -147,6 +152,7 @@ impl Op {
             inverse,
             irreversible: false,
             only: None,
+            data: Vec::new(),
         }
     }
 
@@ -163,6 +169,7 @@ impl Op {
                 inverse: Some((self.recorded.clone(), self.steps.clone())),
                 irreversible: false,
                 only: self.only,
+                data: self.data.clone(),
             },
             _ => Self {
                 recorded: match &self.recorded {
@@ -174,6 +181,7 @@ impl Op {
                 inverse: None,
                 irreversible: true,
                 only: self.only,
+                data: self.data.clone(),
             },
         }
     }
@@ -295,6 +303,18 @@ column_types! {
     tsrange => ColType::Pg(PgKind::TsRange);
     /// PostgreSQL `tstzrange`.
     tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `int4multirange` (`PgMultirange<i32>`).
+    int4multirange => ColType::Pg(PgKind::Int4Multirange);
+    /// PostgreSQL `int8multirange`.
+    int8multirange => ColType::Pg(PgKind::Int8Multirange);
+    /// PostgreSQL `nummultirange`.
+    nummultirange => ColType::Pg(PgKind::NumMultirange);
+    /// PostgreSQL `datemultirange`.
+    datemultirange => ColType::Pg(PgKind::DateMultirange);
+    /// PostgreSQL `tsmultirange`.
+    tsmultirange => ColType::Pg(PgKind::TsMultirange);
+    /// PostgreSQL `tstzmultirange`.
+    tstzmultirange => ColType::Pg(PgKind::TstzMultirange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
@@ -3915,6 +3935,65 @@ impl Schema {
         ));
     }
 
+    /// A data step in Rust, run on the migration's own connection and inside its
+    /// transaction (§10.4): backfill rows through your models, the typed way. Rails'
+    /// `reversible`-less data migration; going down it fails with `Error::Irreversible`
+    /// before anything runs, as `execute` does. `run_with_down` is reversible.
+    ///
+    /// ```ignore
+    /// s.run(|db| Box::pin(async move {
+    ///     for post in Post::all(db).await? { post.update(db, ..).await?; }
+    ///     Ok(())
+    /// }));
+    /// ```
+    pub fn run<F>(&mut self, up: F)
+    where
+        F: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+    {
+        let up = DataStep::new(std::any::type_name::<F>(), up);
+        self.push(Op {
+            recorded: RecordedOp::Data {
+                label: up.label.clone(),
+                down: None,
+            },
+            target: up.label.clone(),
+            steps: vec![DdlOp::Data { id: up.id }],
+            inverse: None,
+            irreversible: false,
+            only: None,
+            data: vec![up],
+        });
+    }
+
+    /// `run` with the step that undoes it, run when the migration goes down (and the
+    /// other way round when the migration is reverted).
+    pub fn run_with_down<U, D>(&mut self, up: U, down: D)
+    where
+        U: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+        D: for<'a> Fn(&'a Connection) -> DataFuture<'a> + Send + Sync + 'static,
+    {
+        let up = DataStep::new(std::any::type_name::<U>(), up);
+        let down = DataStep::new(std::any::type_name::<D>(), down);
+        self.push(Op {
+            recorded: RecordedOp::Data {
+                label: up.label.clone(),
+                down: Some(down.label.clone()),
+            },
+            target: up.label.clone(),
+            steps: vec![DdlOp::Data { id: up.id }],
+            inverse: Some((
+                RecordedOp::Data {
+                    label: down.label.clone(),
+                    down: Some(up.label.clone()),
+                },
+                vec![DdlOp::Data { id: down.id }],
+            )),
+            irreversible: false,
+            only: None,
+            data: vec![up, down],
+        });
+    }
+
     /// Raw SQL with the SQL that undoes it.
     pub fn execute_with_down(&mut self, up_sql: &str, down_sql: &str) {
         self.push(Op::new(
@@ -4066,20 +4145,20 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     }
 }
 
-fn domain_op(name: &str, base: ColType, create: bool) -> Op {
-    let recorded_create = RecordedOp::CreateDomain {
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
         name: name.to_owned(),
-        base: base.clone(),
+        fields: fields.clone(),
     };
-    let recorded_drop = RecordedOp::DropDomain {
+    let recorded_drop = RecordedOp::DropType {
         name: name.to_owned(),
-        base: base.clone(),
+        fields: fields.clone(),
     };
-    let created = DdlOp::CreateDomain {
+    let created = DdlOp::CreateType {
         name: name.to_owned(),
-        base,
+        fields,
     };
-    let dropped = DdlOp::DropDomain {
+    let dropped = DdlOp::DropType {
         name: name.to_owned(),
     };
     if create {
@@ -4099,20 +4178,20 @@ fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     }
 }
 
-fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
-    let recorded_create = RecordedOp::CreateType {
+fn domain_op(name: &str, base: ColType, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateDomain {
         name: name.to_owned(),
-        fields: fields.clone(),
+        base: base.clone(),
     };
-    let recorded_drop = RecordedOp::DropType {
+    let recorded_drop = RecordedOp::DropDomain {
         name: name.to_owned(),
-        fields: fields.clone(),
+        base: base.clone(),
     };
-    let created = DdlOp::CreateType {
+    let created = DdlOp::CreateDomain {
         name: name.to_owned(),
-        fields,
+        base,
     };
-    let dropped = DdlOp::DropType {
+    let dropped = DdlOp::DropDomain {
         name: name.to_owned(),
     };
     if create {
@@ -4246,7 +4325,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::RenameIndexTo { table, from, to } => {
+        DdlOp::RenameConstraint { table, from, to } | DdlOp::RenameIndexTo { table, from, to } => {
             check_name(table, errors);
             check_ident(from, errors);
             check_ident(to, errors);
@@ -4370,6 +4449,6 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
                 validate(op, limit, errors);
             }
         }
-        DdlOp::Execute(_) => {}
+        DdlOp::Execute(_) | DdlOp::Data { .. } => {}
     }
 }

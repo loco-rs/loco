@@ -1,11 +1,5 @@
 //! `relation/select_test.rb` (D118).
 
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
-
-/// A gap on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

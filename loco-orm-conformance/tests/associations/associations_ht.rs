@@ -1,5 +1,5 @@
 //! `associations/has_many_through_associations_test.rb`: the rows of unit HT (D202).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::nq::{NqClub, NqMember, NqMembership};
 use loco_orm_conformance::ar::assoc::t1::hmt::{

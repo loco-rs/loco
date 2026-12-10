@@ -148,6 +148,66 @@ pub enum Pool {
     Postgres(sqlx::PgPool, PgOpts),
 }
 
+/// Rows handed over one at a time (D927). Over a pool the statement runs on a connection the
+/// cursor holds until it is drained or dropped; anywhere else the rows were read already.
+pub struct RowCursor(Cursor);
+
+enum Cursor {
+    Buffered(std::vec::IntoIter<Row>),
+    Live {
+        rows: tokio::sync::mpsc::Receiver<Result<Row>>,
+        task: tokio::task::JoinHandle<()>,
+    },
+}
+
+impl RowCursor {
+    pub(crate) fn buffered(rows: Vec<Row>) -> Self {
+        Self(Cursor::Buffered(rows.into_iter()))
+    }
+
+    /// The next row; `None` once the statement has no more.
+    pub(crate) async fn next(&mut self) -> Result<Option<Row>> {
+        match &mut self.0 {
+            Cursor::Buffered(rows) => Ok(rows.next()),
+            Cursor::Live { rows, .. } => rows.recv().await.transpose(),
+        }
+    }
+}
+
+impl Drop for RowCursor {
+    fn drop(&mut self) {
+        if let Cursor::Live { task, .. } = &self.0 {
+            task.abort();
+        }
+    }
+}
+
+const CURSOR_AHEAD: usize = 16;
+
+impl Pool {
+    /// Run a read on one acquired connection and stream its rows (D927). The acquire happens
+    /// here, so a pool with no free connection fails now with `PoolTimeout`.
+    pub(crate) async fn stream(&self, statement: Statement) -> Result<RowCursor> {
+        let (tx, rows) = tokio::sync::mpsc::channel(CURSOR_AHEAD);
+        let task = match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, o) => {
+                let mut conn = pg_acquire(pool, o).await?;
+                tokio::spawn(async move { postgres::stream_into(&mut *conn, statement, tx).await })
+            }
+        };
+        Ok(RowCursor(Cursor::Live { rows, task }))
+    }
+}
+
 /// Per-pool PostgreSQL settings every call site needs.
 #[cfg(feature = "postgres")]
 #[derive(Clone, Debug)]
@@ -276,7 +336,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -305,7 +365,7 @@ impl Pool {
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let waited = started.elapsed();
                 let out = bounded(
                     o.timeout,
@@ -325,7 +385,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -355,7 +415,7 @@ impl Pool {
                     .await?
                 }
                 None => {
-                    let mut conn = pg_acquire(pool, &copy_at).await?;
+                    let mut conn = pg_acquire(pool, copy_at).await?;
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
@@ -379,7 +439,7 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
-                Some(pg_acquire(pool, &copy_at).await?),
+                Some(pg_acquire(pool, copy_at).await?),
                 copy_at.clone(),
             )),
         }
@@ -1038,6 +1098,9 @@ getters! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 

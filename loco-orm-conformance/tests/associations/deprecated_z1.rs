@@ -13,17 +13,12 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode, UseContext};
 use loco_orm_conformance::ar::assoc::z1::*;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const CARS: &[&str] = &["cars"];
 const AUTHORS: &[&str] = &["authors", "author_addresses"];
 
 type Uses = Arc<Mutex<Vec<AssociationUse>>>;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 fn watch(cx: &Cx) -> Uses {
     cx.db()
@@ -154,7 +149,7 @@ async fn associations__belongs_to_associations__test_build_association() {
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.assoc(Bulb::car).build_on(Car::new(), &tx).unwrap();
+    let _ = bulb.assoc(Bulb::car).build_on(Car::new(), &tx).unwrap();
     check("L2037", &reported(&drain(&uses), "Bulb", "car"));
     let built: loco_orm::write::Built<Car> = bulb
         .assoc(Bulb::deprecated_car)
@@ -469,7 +464,7 @@ async fn associations__has_one_associations__test_build_association() {
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
     let uses = watch(&cx);
-    car.assoc(Car::bulb).build_on(Bulb::new(), &tx).unwrap();
+    let _ = car.assoc(Car::bulb).build_on(Bulb::new(), &tx).unwrap();
     check("L1130", &reported(&drain(&uses), "Car", "bulb"));
     let built: loco_orm::write::Built<Bulb> = car
         .assoc(Car::deprecated_bulb)

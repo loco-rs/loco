@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::load::{Counted, Relation};
 use crate::model::{key_filter, Column, Keyed, Model};
-use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+use crate::types::{Bind, LogicalType, Timestamp};
 
 /// The counters to reset from a count of related rows: `()` (none), a has-many relation that
 /// names its column with `counter_cache = col`, or a tuple of them.

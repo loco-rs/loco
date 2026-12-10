@@ -347,7 +347,6 @@ where
 
     // Header inspection only — see `extractor/auth.rs` for why the `async fn`
     // shape stays anyway.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
         Ok(Self(accepts_turbo_stream(&parts.headers)))
     }

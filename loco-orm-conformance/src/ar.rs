@@ -110,7 +110,6 @@ impl Callbacks for HaltedDeveloper {
         Ok(())
     }
 
-    #[allow(clippy::unused_async_trait_impl)]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         HALTED_AFTER_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(())

@@ -810,7 +810,7 @@ async fn enum__test_validate_inclusion_of_value_in_array() {
             .status(Status1::Written)
             .validate()
             .err()
-            .map_or(true, |e| e.full_messages().is_empty()),
+            .is_none_or(|e| e.full_messages().is_empty()),
     );
 }
 

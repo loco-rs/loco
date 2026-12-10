@@ -37,8 +37,10 @@ column_values! {
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
     [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] TsQuery;
-    [] BitString; [] Xml;
+    [] BitString; [] Xml; [] Vec<Xml>;
     [T: RangeBound] PgRange<T>;
+    [T: RangeBound] PgMultirange<T>;
+    [T: RangeBound] Vec<PgRange<T>>;
     [C: CompositeType] Composite<C>;
     [T] Infinitable<T>;
 }
@@ -156,6 +158,10 @@ where
         ))
     }
     /// `isempty(self)`: the range holds no point.
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "consumes the expression like every operator here"
+    )]
     fn is_empty(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
     }
@@ -169,6 +175,140 @@ where
     }
 }
 impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
+
+/// A multirange type, its element and its member range.
+#[doc(hidden)]
+pub trait MultirangeType: SqlType {
+    /// The element type.
+    type Item: SqlType;
+    /// The member range type.
+    type Member: SqlType;
+}
+impl<T: RangeBound + SqlType> MultirangeType for PgMultirange<T>
+where
+    PgRange<T>: SqlType,
+{
+    type Item = T;
+    type Member = PgRange<T>;
+}
+
+/// Operators of a multirange column (`int4multirange` and the others, D1611). PostgreSQL only.
+///
+/// A multirange is never described to sqlx: binds go out as text and a selected multirange
+/// reads back as an array of ranges, so these work on the same terms as [`RangeOps`].
+pub trait MultirangeOps: IntoExpr
+where
+    Self::Type: MultirangeType,
+{
+    /// `self @> other`: this multirange holds the whole of `other`.
+    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "@>", other)
+    }
+    /// `self @> range`: one range lies inside the multirange.
+    #[allow(clippy::type_complexity)]
+    fn contains_range<V>(self, range: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as MultirangeType>::Member, Self::Null>,
+            <Self::Type as MultirangeType>::Member,
+        >,
+    {
+        op_as(self, "@>", range)
+    }
+    /// `self @> value`: the value lies in one of the ranges.
+    #[allow(clippy::type_complexity)]
+    fn contains_value<V>(self, value: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as MultirangeType>::Item, Self::Null>,
+            <Self::Type as MultirangeType>::Item,
+        >,
+    {
+        op_as(self, "@>", value)
+    }
+    /// `self <@ other`: the whole of this multirange lies in `other`.
+    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "<@", other)
+    }
+    /// `self && other`: the two share a point.
+    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "&&", other)
+    }
+    /// `self && range`: the multirange shares a point with one range.
+    #[allow(clippy::type_complexity)]
+    fn overlaps_range<V>(self, range: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as MultirangeType>::Member, Self::Null>,
+            <Self::Type as MultirangeType>::Member,
+        >,
+    {
+        op_as(self, "&&", range)
+    }
+    /// `self << other`: this multirange ends before `other` starts.
+    fn strictly_left_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "<<", other)
+    }
+    /// `self >> other`: this multirange starts after `other` ends.
+    fn strictly_right_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, ">>", other)
+    }
+    /// `self -|- other`: the two touch without overlapping.
+    fn adjacent_to<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "-|-", other)
+    }
+    /// `self + other`: every point of either.
+    fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), other.operand_node().0),
+        )
+    }
+    /// `self * other`: the points both share.
+    fn intersection<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("*"), other.operand_node().0),
+        )
+    }
+    /// `self - other`: this multirange without the points `other` covers.
+    fn difference<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+    /// `isempty(self)`: the multirange holds no point.
+    #[allow(clippy::wrong_self_convention)]
+    fn is_empty(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
+    }
+    /// `lower(self)`: the lowest bound, NULL when unbounded or empty.
+    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
+    }
+    /// `upper(self)`: the highest bound, NULL when unbounded or empty.
+    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
+    }
+    /// `range_merge(self)`: the smallest single range holding every member.
+    fn merged(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Member, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("range_merge"), vec![self.into_node()]))
+    }
+    /// How many member ranges there are: `cardinality` of the unnested array (PostgreSQL has no
+    /// `cardinality(multirange)`).
+    fn range_count(self) -> Expr<Self::Scope, i32, Self::Null> {
+        let members = Node::Func(Func::MultirangeRead, vec![self.into_node()]);
+        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![members]))
+    }
+}
+impl<X: IntoExpr> MultirangeOps for X where X::Type: MultirangeType {}
 
 #[doc(hidden)]
 pub trait HstoreType: SqlType {}
@@ -467,6 +607,37 @@ impl<X: IntoExpr> LineRelations for X where X::Type: LineLike {}
 pub trait LineLike: Geometric {}
 impl LineLike for LSeg {}
 impl LineLike for Line {}
+
+/// Queries into an `xml` expression. PostgreSQL only.
+pub trait XmlOps: IntoExpr<Type = Xml> {
+    /// `xpath_exists(path, self)`: the XPath expression selects at least one node.
+    fn xpath_exists(self, path: &str) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(
+            Func::Pg("xpath_exists"),
+            vec![Node::Bind(Bind::Text(path.to_owned())), self.into_node()],
+        ))
+    }
+    /// `xpath(path, self)`: the selected nodes, one `xml` value each.
+    fn xpath(self, path: &str) -> Expr<Self::Scope, Vec<Xml>, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("xpath"),
+            vec![Node::Bind(Bind::Text(path.to_owned())), self.into_node()],
+        ))
+    }
+}
+impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
+
+/// `xml_is_well_formed(self)` of a text expression. PostgreSQL only.
+pub trait XmlText: IntoExpr<Type = String> {
+    /// Whether the text parses as an XML document or fragment.
+    fn is_well_formed_xml(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(
+            Func::Pg("xml_is_well_formed"),
+            vec![self.into_node()],
+        ))
+    }
+}
+impl<X: IntoExpr<Type = String>> XmlText for X {}
 
 #[doc(hidden)]
 pub trait NetType: SqlType {}
@@ -907,6 +1078,31 @@ impl crate::expr::Summable for Money {
     const CAST: Option<crate::types::LogicalType> = None;
 }
 
+/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// [`select`](crate::query::select) on one connection: the lock belongs to that
+/// session. PostgreSQL only.
+pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_try_advisory_lock"),
+        vec![key.into_node()],
+    ))
+}
+
+/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
+/// `false` when the session did not hold it (D1064). PostgreSQL only.
+pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_advisory_unlock"),
+        vec![key.into_node()],
+    ))
+}
+
 #[doc(hidden)]
 pub trait LtreeType: SqlType {}
 impl LtreeType for Ltree {}
@@ -1127,29 +1323,15 @@ pub trait TsvectorMore: IntoExpr<Type = Tsvector> {
     }
 }
 impl<X: IntoExpr<Type = Tsvector>> TsvectorMore for X {}
-/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
-/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
-/// [`select`](crate::query::select) on one connection: the lock belongs to that
-/// session. PostgreSQL only.
-pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
-    key: X,
-) -> Expr<X::Scope, bool, crate::types::NotNull> {
-    Expr::from_node(Node::Func(
-        Func::Pg("pg_try_advisory_lock"),
-        vec![key.into_node()],
-    ))
-}
 
-/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
-/// `false` when the session did not hold it (D1064). PostgreSQL only.
-pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
-    key: X,
-) -> Expr<X::Scope, bool, crate::types::NotNull> {
-    Expr::from_node(Node::Func(
-        Func::Pg("pg_advisory_unlock"),
-        vec![key.into_node()],
-    ))
+/// The select node for a column or expression of `logical`: a multirange is wrapped so it
+/// reads as an array of ranges (D1611).
+pub(crate) fn read_node(node: Node, logical: crate::types::LogicalType) -> Node {
+    if matches!(logical, crate::types::LogicalType::Pg(k) if k.is_multirange()) {
+        crate::ast::Node::Func(crate::ast::Func::MultirangeRead, vec![node])
+    } else {
+        node
+    }
 }
 
 impl crate::exec::Connection {

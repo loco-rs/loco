@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `ActiveRecord::Base.filter_attributes` is process-wide: tests that set it take this lock.
-static FILTERS: Mutex<()> = Mutex::new(());
+static FILTERS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The log line of the first statement whose SQL contains `needle`.
 fn log_of(cx: &Cx) -> Arc<Mutex<Vec<(String, String)>>> {
@@ -77,7 +77,7 @@ async fn bind_parameter__test_logs_unnamed_binds() {
 async fn bind_parameter__test_binds_with_filtered_attributes() {
     // `filter_attributes = [:auth]` masks `auth_token`: `[["auth_token", "[FILTERED]"]]`, and the mask is gone
     // once the filter is reset.
-    let _lock = FILTERS.lock().unwrap_or_else(PoisonError::into_inner);
+    let _lock = FILTERS.lock().await;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let seen = log_of(&cx);

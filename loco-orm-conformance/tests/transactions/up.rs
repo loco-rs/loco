@@ -1,12 +1,6 @@
 //! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap.
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::oracle::{known_gap, Dialect};
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 // ---- real ports (D212 round 2) -----------------------------------------------------------------
 //
 // A record is an immutable value, so Rails' `persisted?` is the row's existence: the database-

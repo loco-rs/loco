@@ -56,7 +56,6 @@ where
 
     // A shared-store lookup, no I/O — see `extractor/auth.rs` for why the
     // `async fn` shape stays anyway.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(_: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let store = Arc::<SharedStore>::from_ref(state);
         store.get::<T>().map(Self).ok_or_else(|| {
@@ -86,7 +85,6 @@ where
     type Rejection = std::convert::Infallible;
 
     // See the note on `Service`.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(_: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         Ok(Self(DatabaseConnection::from_ref(state)))
     }
@@ -121,7 +119,6 @@ where
     type Rejection = Error;
 
     // See the note on `Service`.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(_: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         // The cached copy needs only the store; the whole context is cloned
         // only for the first parse.
