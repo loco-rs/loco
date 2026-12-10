@@ -44,11 +44,17 @@ where
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        match row.get_json(index)? {
-            None | Some(serde_json::Value::Null) => Ok(Some(Self(T::default()))),
-            Some(value) => serde_json::from_value(value)
+        match row.get_json(index) {
+            Ok(None | Some(serde_json::Value::Null)) => Ok(Some(Self(T::default()))),
+            Ok(Some(value)) => serde_json::from_value(value)
                 .map(|v| Some(Self(v)))
                 .map_err(|e| Error::decode(index, e.to_string())),
+            // Rails' JSON coder: `decode(json) unless json.blank?`, so a blank stored text (a
+            // `DEFAULT ''` column) reads as the class' empty value.
+            Err(e) => match row.get_string(index) {
+                Ok(Some(text)) if text.trim().is_empty() => Ok(Some(Self(T::default()))),
+                _ => Err(e),
+            },
         }
     }
     fn from_bind(bind: &Bind) -> Option<Self> {

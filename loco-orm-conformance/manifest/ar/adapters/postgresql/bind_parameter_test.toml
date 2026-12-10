@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_where_with_string_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::BindParameterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters"

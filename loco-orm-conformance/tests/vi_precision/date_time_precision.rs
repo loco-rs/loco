@@ -281,3 +281,47 @@ async fn date_time_precision__test_datetime_precision_with_zero_should_be_dumped
         r#"t\.(?:datetime|timestamp)\("updated_at"\)\.precision\(0\);"#,
     );
 }
+
+/// `create_table(:foos, force: true) { |t| t.datetime :happened_at }`.
+async fn foos_happened_at() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("foos", |t| {
+            t.id();
+            t.datetime("happened_at").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn date_time_precision__test_writing_a_blank_attribute() {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::assoc::xn::XnFoo;
+    let m = foos_happened_at().await;
+    // `Foo.create!(happened_at: nil)` and `happened_at: ""`: a blank string casts to nil.
+    let nil = XnFoo::new().happened_at(None).create(m.db()).await.unwrap();
+    check("L180", &nil.happened_at);
+    let blank = XnFoo::new()
+        .happened_at(cast::datetime("").map(|t| t.naive_utc()))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L181", &blank.happened_at);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_writing_a_date_attribute() {
+    use loco_orm_conformance::ar::assoc::xn::XnFoo;
+    let m = foos_happened_at().await;
+    // `happened_at: Date.new(2001, 2, 3)`: a date written to a datetime column is midnight of it.
+    let date = NaiveDate::from_ymd_opt(2001, 2, 3).unwrap();
+    let made = XnFoo::new()
+        .happened_at(date.and_hms_opt(0, 0, 0).unwrap())
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L190", &made.happened_at.map(|t| t.date().to_string()));
+}

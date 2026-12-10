@@ -48,8 +48,19 @@ async fn using_replaces_the_default_cast() {
         });
     })
     .await;
-    // Rails adds a USING only for `using:` or `cast_as:` (`postgresql/schema_creation.rb:92-97`).
+    // Rails (`change_column_for_alter`): no `USING` unless `using:` or `cast_as:` is given.
     assert!(!default[0].contains("USING"), "{default:?}");
+    let cast = plan(|s| {
+        s.change_column("strings", "somedate", |c| {
+            c.datetime().null();
+        })
+        .cast_as();
+    })
+    .await;
+    assert!(
+        cast[0].ends_with("USING CAST(\"somedate\" AS timestamp(6))"),
+        "{cast:?}"
+    );
     let custom = plan(|s| {
         s.change_column("strings", "somedate", |c| {
             c.datetime().null();
@@ -124,8 +135,10 @@ async fn string_to_timestamp_keeps_the_values() {
 }
 
 #[tokio::test]
-async fn string_to_array_on_an_empty_table() {
-    fn op(s: &mut Schema) {
+async fn string_to_array_needs_a_cast() {
+    // Rails' `change_column_cant_make_non_array_column_to_array`: PostgreSQL has no automatic
+    // cast from `varchar` to an array, empty table or not; `cast_as:` (or `using:`) supplies one.
+    fn plain(s: &mut Schema) {
         s.change_column("strings", "somedate", |c| {
             c.array(|e| {
                 e.datetime();
@@ -133,10 +146,29 @@ async fn string_to_array_on_an_empty_table() {
             .null();
         });
     }
+    fn cast(s: &mut Schema) {
+        s.change_column("strings", "somedate", |c| {
+            c.array(|e| {
+                e.datetime();
+            })
+            .null();
+        })
+        .cast_as();
+    }
     let Some(db) = common::pg("ag_cc_array").await else {
         return;
     };
-    Migrator::new(&db, two(F(base), F(op))).up().await.unwrap();
+    assert!(Migrator::new(&db, two(F(base), F(plain)))
+        .up()
+        .await
+        .is_err());
+    let Some(db) = common::pg("ag_cc_array_cast").await else {
+        return;
+    };
+    Migrator::new(&db, two(F(base), F(cast)))
+        .up()
+        .await
+        .unwrap();
     assert_eq!(pg_type(&db).await, "ARRAY");
 }
 
