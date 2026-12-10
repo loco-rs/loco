@@ -10,7 +10,7 @@ error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, loco_orm
    | ------------------------- doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
-           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
 
 error[E0599]: the method `set_ids` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:11:42
@@ -24,7 +24,7 @@ error[E0599]: the method `set_ids` exists for struct `ThroughManyOf<'_, loco_orm
    | ------------------------- doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
-           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
 
 error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:12:42
@@ -38,7 +38,7 @@ error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, loco_orm_co
    | ------------------------- doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
-           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
 
 error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:13:42
@@ -59,7 +59,7 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_
    = note: the following trait bounds were not satisfied:
            `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
            which is required by `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
-           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
            `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
            which is required by `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
            `&mut ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`

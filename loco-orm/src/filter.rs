@@ -15,7 +15,7 @@ use crate::model::{Column, Model};
 use crate::write::dirty::ColumnRef;
 
 /// What a filtered value shows as.
-pub const MASK: &str = "[FILTERED]";
+pub use crate::exec::LOG_MASK as MASK;
 
 type Pattern = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 type Rewriter = Arc<dyn Fn(&'static str, String) -> String + Send + Sync>;
@@ -123,6 +123,9 @@ fn default_filters() -> Option<Arc<Vec<AttrFilter>>> {
 }
 
 fn store_default(filters: Option<Arc<Vec<AttrFilter>>>) {
+    crate::exec::set_bind_mask(filters.clone().map(|f| {
+        Arc::new(move |name: &str| bind_masked(&f, name)) as Arc<dyn Fn(&str) -> bool + Send + Sync>
+    }));
     *DEFAULT
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = filters;
@@ -156,15 +159,13 @@ pub fn set_default(filters: impl IntoIterator<Item = AttrFilter>) -> DefaultFilt
     DefaultFilters { previous }
 }
 
-/// Whether the process-wide default hides the bind named `name` in the SQL log (Rails
+/// Whether `filters` hide the bind named `name` in the SQL log (Rails
 /// `ActiveRecord::Base.filter_attributes` applied by `LogSubscriber#render_bind`, D1010). Only the
 /// name-based entries ([`AttrFilter::name_contains`], [`AttrFilter::name_where`]) apply: a log bind
 /// knows its column's name, not its model.
-pub(crate) fn default_masks_bind(name: &str) -> bool {
-    default_filters().is_some_and(|filters| {
-        filters.iter().any(|f| {
-            matches!(f.0, Rule::Contains(_) | Rule::Name(_)) && f.masks(TypeId::of::<()>(), name)
-        })
+fn bind_masked(filters: &[AttrFilter], name: &str) -> bool {
+    filters.iter().any(|f| {
+        matches!(f.0, Rule::Contains(_) | Rule::Name(_)) && f.masks(TypeId::of::<()>(), name)
     })
 }
 

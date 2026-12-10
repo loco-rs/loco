@@ -130,7 +130,7 @@ pub struct Comment {
     #[column(name = "type")]
     pub type_: Option<String>,
     #[column(default)]
-    pub label: Option<String>,
+    pub label: Option<i32>,
     #[column(default)]
     pub tags_count: Option<i32>,
     #[column(default)]
