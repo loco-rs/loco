@@ -9585,3 +9585,12 @@ takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags`
 the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
 reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
 with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
+
+## 332. Nested, filtered and counted preloads across contexts (CM, D929)
+
+`.with(Shop::items.order_by(Item::name).with(Item::notes))` loads two levels in one batch per level, and the same
+call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one connection and a current-thread runtime.
+`Shop::items.filter(..)` and `.order_by(..)` shape the loaded rows of each parent; a parent with no match gets an
+empty list, and a missing `has_one` gives `None`. A soft-deleted target is left out unless the preload says
+`with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
+A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
