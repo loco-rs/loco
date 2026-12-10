@@ -463,5 +463,7 @@ path = "apps/rawsql/src/main.rs"
 [[bin]]
 name = "tokensx2"
 path = "apps/tokensx2/src/main.rs"
+
+[[bin]]
 name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
