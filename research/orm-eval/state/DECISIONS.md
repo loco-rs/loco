@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1933 | XD | corpus app `readsx` (computed columns, qualified pluck over joins, pick, ids on joins, distinct pluck, inline async, select + count): 7 steps, 0 diffs SQLite and PG | decisions/D1933.md |
 | D1922 | XD | corpus app `groupcalc` (multi-column group, having, count distinct, sums over duplicating joins, order by aggregate, through calculations, pluck with group): 8 steps, 0 diffs SQLite and PG | decisions/D1922.md |
 | D1887 | XD | corpus app `pool` (stat, with_connection, checkout timeout, tasks over the pool, disconnect!, verify! after pg_terminate_backend): 7 steps, 0 diffs SQLite and PG; PoolTimeout carries Rails' message, flush_idle synchronous, Connection::verify | decisions/D1887.md |
 | D1881 | XD | corpus app `pgtypes` (enum evolution, arrays, ranges + exclusion, interval, money, inet/cidr): 9 steps, 0 diffs SQLite and PG; built Array::all, ArrayFuncs | decisions/D1881.md |

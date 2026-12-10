@@ -51,7 +51,7 @@ STEPS["R06"] = lambda do
 end
 
 STEPS["R07"] = lambda do
-  { count: Book.count, count_distinct_genre: Book.select(:genre).distinct.count, count_star: Book.select("count(*)").first.attributes.values.compact.first.to_i }
+  { count: Book.count, count_distinct_genre: Book.select(:genre).distinct.count, count_star: Book.select("count(*) AS n").take.n.to_i }
 end
 
 STEPS.each do |id, f|

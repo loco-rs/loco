@@ -138,11 +138,11 @@ async fn r06(db: &Db) -> Value {
 /// R07 select and count.
 async fn r07(db: &Db) -> Value {
     let all = Book::query().count(db).await.unwrap();
-    let genres = Book::query()
+    let genres: i64 = Book::query()
         .select(count_distinct(Book::genre))
-        .one::<i64, _>(db)
+        .one(db)
         .await
         .unwrap();
-    let plain = Book::query().select(count()).one::<i64, _>(db).await.unwrap();
+    let plain: i64 = Book::query().select(count()).one(db).await.unwrap();
     json!({"count": all, "count_distinct_genre": genres, "count_star": plain})
 }
