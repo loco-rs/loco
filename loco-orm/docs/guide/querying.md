@@ -7992,10 +7992,7 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
 
-`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
-whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
-when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
-one session, and are `Unsupported` on SQLite.
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
@@ -8020,3 +8017,37 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 231. Names added by other units, as the guide now states them (HP, D1154)
+
+**Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
+is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
+`Zlib` is the default. `Digest` names the hash of a key derivation, `Key::derive_from(password, salt)`
+derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
+`derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
+and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
+returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
+`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
+`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
+`EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
+`Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
+its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
+under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+`Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
+describes how a column is encrypted (deterministic, downcased).
+
+**Connections and queries.** `ConnectOptions::schema_search_path(&["a", "b"])` sets `search_path` on
+every new connection, `Db::prepared_statements_enabled()` reads whether the pool prepares statements,
+`Connection::advisory_lock(key)` and `release_advisory_lock(key)` take and release a session advisory
+lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::with_owner(Inverse::rel,
+&owner)` hands the rows the record they were read through, so the inverse needs no statement.
+`IntoBind` is what `raw::query(..).bind(..)` accepts: any `SqlType`, and `&str` as text.
+`Fixtures::with_template(hook)` expands `<%= expr %>` tags in a fixture file before it is read.
+
+**Migrations.** `t.oid(name)` (`TableBuilder::oid`, `ColumnBuilder::oid`) is a PostgreSQL `oid` column.
+Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
+`create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
+`set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
+`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
+`set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
