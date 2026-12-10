@@ -422,8 +422,17 @@ STEPS["J36"] = lambda do
   end
 end
 
+# D1355: J26 already completed anchor:claimed-live; J37 re-arms it (claimed, execution running).
+def rearm_claimed(key)
+  j = find_job(key)
+  return if j.status == "claimed"
+  JobExecution.find_by!(job_id: j.id, attempt: j.attempts).update!(outcome: "running", finished_at: nil, duration_ms: nil)
+  j.update!(status: "claimed", result: nil, finished_at: nil, locked_by: "w-live-1", locked_at: NOW)
+end
+
 STEPS["J37"] = lambda do
   keys = ["anchor:claimed-dead-1", "anchor:claimed-live", "anchor:claimed-dead-2"]
+  keys.each { |key| rearm_claimed(key) }
   outcomes = Job.transaction do
     keys.map do |key|
       begin
@@ -447,8 +456,8 @@ def in_threads(n)
   Array.new(n) { |i| Thread.new { ActiveRecord::Base.connection_pool.with_connection { yield i } } }.map(&:value)
 end
 
-def drain(tasks, per_tx)
-  q = JobQueue.create!(name: "drain", paused: false, max_concurrency: nil)
+def drain(qname, tasks, per_tx)
+  q = JobQueue.create!(name: qname, paused: false, max_concurrency: nil)
   rows = (1..2000).map do |i|
     { queue_id: q.id, job_class: "Drain::Job", args: { "n" => i }, priority: 0, status: "ready", run_at: NOW,
       attempts: 0, max_attempts: 25, created_at: NOW, updated_at: NOW }
@@ -457,7 +466,7 @@ def drain(tasks, per_tx)
   in_threads(tasks) do
     loop do
       n = Job.transaction do
-        got = claim("w-drain", %w[drain], per_tx)
+        got = claim("w-drain", [qname], per_tx)
         got.each do |j, _|
           end_execution(j, "ok")
           j.update!(status: "succeeded", finished_at: NOW, locked_by: nil, locked_at: nil)
@@ -473,8 +482,8 @@ def drain(tasks, per_tx)
     max_executions_per_job: per.values.max || 0, still_ready: Job.where(queue_id: q.id, status: "ready").count }
 end
 
-STEPS["J38"] = -> { drain(8, 1) }
-STEPS["J39"] = -> { drain(32, 5) }
+STEPS["J38"] = -> { drain("drain", 8, 1) }
+STEPS["J39"] = -> { drain("drain32", 32, 5) }
 
 STEPS["J40"] = lambda do
   in_threads(8) { Job.transaction { claim("w-race", %w[critical], 1).length } }

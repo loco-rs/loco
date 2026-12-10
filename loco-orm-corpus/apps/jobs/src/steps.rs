@@ -1120,6 +1120,38 @@ async fn j36(db: &Db) -> Value {
     Value::Array(out)
 }
 
+/// D1355: earlier steps already completed or reaped the J37 anchors, and J37 needs each claimed
+/// with a running execution again. The step re-arms them first (job back to `claimed`, its
+/// execution `running`), so a full run no longer depends on J37 running without J26 before it.
+async fn rearm_claimed(db: &Db, key: &str) {
+    let j = find_job(db, key).await;
+    if j.status == "claimed" {
+        return;
+    }
+    let ex = JobExecution::filter(JobExecution::job_id.eq(j.id))
+        .filter(JobExecution::attempt.eq(j.attempts))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    ex.change()
+        .outcome("running".to_string())
+        .finished_at(None::<NaiveDateTime>)
+        .duration_ms(None::<i32>)
+        .update(db)
+        .await
+        .unwrap();
+    j.change()
+        .status("claimed".to_string())
+        .result(None::<serde_json::Value>)
+        .finished_at(None::<NaiveDateTime>)
+        .locked_by(Some("w-live-1".to_string()))
+        .locked_at(Some(now()))
+        .update(db)
+        .await
+        .unwrap();
+}
+
 /// J37 savepoint_completion_batch.
 async fn j37(db: &Db) -> Value {
     let keys = [
@@ -1127,6 +1159,9 @@ async fn j37(db: &Db) -> Value {
         "anchor:claimed-live",
         "anchor:claimed-dead-2",
     ];
+    for key in keys {
+        rearm_claimed(db, key).await;
+    }
     let outcomes = db
         .transaction(async |tx| {
             let mut out = Vec::new();
@@ -1167,9 +1202,10 @@ async fn j37(db: &Db) -> Value {
 // SQLite has no SKIP LOCKED: writers serialize on `BEGIN IMMEDIATE` plus the busy timeout (SPEC [D]).
 // Every task uses one fixed worker name so the table dump does not depend on scheduling.
 
-async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
+/// D1356: each drain step owns its queue (`ux_queues_name`), so J38 and J39 coexist in a full run.
+async fn drain(db: &Db, qname: &str, tasks: usize, per_tx: usize) -> Value {
     let q = Queue::new()
-        .name("drain".to_string())
+        .name(qname.to_string())
         .paused(false)
         .max_concurrency(None::<i32>)
         .create(db)
@@ -1194,7 +1230,7 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
         loop {
             let n = db
                 .transaction(async |tx| {
-                    let got = claim(tx, "w-drain", &["drain"], per_tx).await;
+                    let got = claim(tx, "w-drain", &[qname], per_tx).await;
                     for (j, _) in &got {
                         end_execution(tx, j, "ok", None, Some(0)).await;
                         j.clone()
@@ -1246,12 +1282,12 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
 
 /// J38 drain_8_workers.
 async fn j38(db: &Db) -> Value {
-    drain(db, 8, 1).await
+    drain(db, "drain", 8, 1).await
 }
 
 /// J39 drain_32_workers_batched.
 async fn j39(db: &Db) -> Value {
-    drain(db, 32, 5).await
+    drain(db, "drain32", 32, 5).await
 }
 
 /// J40 concurrency_limit_race: 8 tasks, limit 2 on `critical`.
@@ -1344,16 +1380,20 @@ async fn j42(db: &Db) -> Value {
             if seen {
                 return Ok::<_, loco_orm::Error>("existing");
             }
-            enqueue(
-                tx,
-                "default",
-                "Race::Job",
-                json!({}),
-                now(),
-                "ready",
-                Some("race:1"),
-            )
-            .await;
+            // D1356: the unique violation must reach the caller (as Rails' RecordNotUnique does),
+            // so this inserts directly instead of through the unwrapping `enqueue` helper.
+            Job::new()
+                .queue_id(qid(tx, "default").await)
+                .job_class("Race::Job".to_string())
+                .args(json!({}))
+                .priority(0)
+                .status("ready".to_string())
+                .run_at(now())
+                .attempts(0)
+                .max_attempts(25)
+                .idempotency_key(Some("race:1".to_string()))
+                .create(tx)
+                .await?;
             Ok("created")
         })
         .await
