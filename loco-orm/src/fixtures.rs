@@ -60,6 +60,14 @@ use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlT
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
 
+/// What a name of an `enum` stands for in the column (`{ unread: 0, forgotten: nil, enabled: true }`).
+#[derive(Clone, Copy, Debug)]
+enum EnumStored {
+    Int(i32),
+    Null,
+    Bool(bool),
+}
+
 /// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
 const MAX_ID: u32 = (1 << 30) - 1;
 
@@ -292,7 +300,7 @@ struct TableSet {
     /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
-    enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
+    enums: Vec<(&'static str, Vec<(&'static str, EnumStored)>)>,
     /// `encrypted::<S>(table, column)`: the column's value is encrypted before it is written.
     encrypted: Vec<(&'static str, EncryptFn)>,
     /// The `_fixture: model_class:` the file named.
@@ -588,7 +596,72 @@ impl Fixtures {
             .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
         set.enums.push((
             column,
-            names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
+            names
+                .iter()
+                .map(|(n, v)| (*n, EnumStored::Int(v.as_int())))
+                .collect(),
+        ));
+        self
+    }
+
+    /// [`enum_names`](Self::enum_names) for an enum with a name for NULL (Rails'
+    /// `enum :last_read, { unread: 0, forgotten: nil }`): `None` stands for NULL.
+    #[must_use]
+    pub fn enum_names_nullable<C: crate::model::Column, E: DbIntEnum>(
+        mut self,
+        _column: C,
+        names: &[(&'static str, Option<E>)],
+    ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| {
+                panic!("fixtures: `enum_names_nullable({table}.{column})` before its table")
+            });
+        set.enums.push((
+            column,
+            names
+                .iter()
+                .map(|(n, v)| {
+                    (
+                        *n,
+                        v.as_ref()
+                            .map_or(EnumStored::Null, |v| EnumStored::Int(v.as_int())),
+                    )
+                })
+                .collect(),
+        ));
+        self
+    }
+
+    /// [`enum_names`](Self::enum_names) for a boolean enum (Rails'
+    /// `enum :boolean_status, { enabled: true, disabled: false }`).
+    #[must_use]
+    pub fn enum_names_bool<C: crate::model::Column>(
+        mut self,
+        _column: C,
+        names: &[(&'static str, bool)],
+    ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| {
+                panic!("fixtures: `enum_names_bool({table}.{column})` before its table")
+            });
+        set.enums.push((
+            column,
+            names
+                .iter()
+                .map(|(n, v)| (*n, EnumStored::Bool(*v)))
+                .collect(),
         ));
         self
     }
@@ -1741,7 +1814,11 @@ impl TableSet {
                             names.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
                         ))
                     })?;
-                    value = Yaml::Number(i64::from(stored.1).into());
+                    value = match stored.1 {
+                        EnumStored::Int(n) => Yaml::Number(i64::from(n).into()),
+                        EnumStored::Bool(b) => Yaml::Bool(b),
+                        EnumStored::Null => Yaml::Null,
+                    };
                 }
             }
             let bind = if let Some((_, encrypt)) =
