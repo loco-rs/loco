@@ -734,6 +734,10 @@ name = "storex"
 path = "apps/storex/src/main.rs"
 
 [[bin]]
+name = "touchx"
+path = "apps/touchx/src/main.rs"
+
+[[bin]]
 name = "eagerx"
 path = "apps/eagerx/src/main.rs"
 
@@ -756,3 +760,7 @@ path = "apps/attrtypes2/src/main.rs"
 [[bin]]
 name = "findersx2"
 path = "apps/findersx2/src/main.rs"
+
+[[bin]]
+name = "nestedattrsx2"
+path = "apps/nestedattrsx2/src/main.rs"

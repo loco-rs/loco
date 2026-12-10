@@ -3333,3 +3333,13 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `with(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
 The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
+
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `with(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 565. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
+
+A `belongs_to` with both `counter_cache` and `touch` sends one `UPDATE parent SET count = count + 1, updated_at = .. [, lock_version = ..]`
+(Rails `update_counters(touch:)`). Nothing else runs on the parent: not its `after_touch`, not its `after_commit` / `after_commit_in`,
+and its own `belongs_to .. touch` parents are not touched. A `belongs_to` with `touch` alone is the full touch (`touch_later`): the
+parent's `after_touch` runs, then its commit callbacks, and its parents are touched in turn. `no_touching` leaves the stamps out of
+the counter's `UPDATE` and the counter still moves.

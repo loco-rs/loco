@@ -2653,9 +2653,11 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
 | D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2208 | XC | touchx corpus app (8 steps, 0 diffs): a counter_cache + touch parent is touched in the counter UPDATE only (no after_touch, no commit callbacks, no cascade); a touched parent runs after_touch before its commit callbacks | decisions/D2208.md |
 | D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
 | D2115 | XB | storex Z06 checked: `stored_attributes` registry (`#[column(stored(..))]`) and `Stored` key reads | decisions/D2115.md |
 | D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
 | D2118 | XB | serializex2 corpus app (8 steps, 0 diffs): `Coded<C>` writes NULL for the coder default | decisions/D2118.md |
 | D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |
+| D2209 | XC | nestedattrsx2 corpus app (8 steps, 0 diffs): has_one replace, allow_destroy on has_one, _destroy with reject_if, several index_errors, limit counts attributes, nested saves in a failing transaction; no Loco defect | decisions/D2209.md |
