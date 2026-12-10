@@ -64,6 +64,8 @@ fn struct_derive() {
 
 #[test]
 fn derived_errors_convert_with_question_mark() {
+    // `loco_rs::Error` is the framework's public error type; its size is not ours to change.
+    #[allow(clippy::result_large_err)]
     fn handler() -> loco_rs::Result<()> {
         fn check() -> std::result::Result<(), OrderError> {
             Err(OrderError::Shipped(1))

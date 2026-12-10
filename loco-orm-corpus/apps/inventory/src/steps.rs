@@ -340,7 +340,8 @@ async fn w08(db: &Db) -> Value {
 
 /// W10 moves by kind: count, net quantity and moved volume (sum of |qty|).
 async fn w10(db: &Db) -> Value {
-    let rows: Vec<(String, i64, Option<i64>, Option<i64>)> = StockMove::query()
+    type Row = (String, i64, Option<i64>, Option<i64>);
+    let rows: Vec<Row> = StockMove::query()
         .group_by(StockMove::kind)
         .select((
             StockMove::kind,
@@ -360,28 +361,28 @@ async fn w10(db: &Db) -> Value {
 
 /// W11 running balance of warehouse 1's moves per product, and each move's rank by size.
 async fn w11(db: &Db) -> Value {
-    let rows: Vec<(Id<StockMove>, Id<Product>, i32, Option<i64>, i64)> =
-        StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
-            .select((
-                StockMove::id,
-                StockMove::product_id,
-                StockMove::qty,
-                sum(StockMove::qty).over(
-                    Window::new()
-                        .partition_by(StockMove::product_id)
-                        .order_by(StockMove::id),
-                ),
-                rank().over(
-                    Window::new()
-                        .partition_by(StockMove::product_id)
-                        .order_by(StockMove::qty.desc()),
-                ),
-            ))
-            .order_by(StockMove::product_id)
-            .order_by(StockMove::id)
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (Id<StockMove>, Id<Product>, i32, Option<i64>, i64);
+    let rows: Vec<Row> = StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
+        .select((
+            StockMove::id,
+            StockMove::product_id,
+            StockMove::qty,
+            sum(StockMove::qty).over(
+                Window::new()
+                    .partition_by(StockMove::product_id)
+                    .order_by(StockMove::id),
+            ),
+            rank().over(
+                Window::new()
+                    .partition_by(StockMove::product_id)
+                    .order_by(StockMove::qty.desc()),
+            ),
+        ))
+        .order_by(StockMove::product_id)
+        .order_by(StockMove::id)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .into_iter()
         .map(|(i, p, q, run, rk)| json!([i.get(), p.get(), q, run, rk]))

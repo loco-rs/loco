@@ -25,7 +25,6 @@ use crate::steps::{book_id, d, day, dec, display, post_error, Step};
 pub static URL: OnceLock<String> = OnceLock::new();
 
 #[path = "../../../../loco-orm/tests/faultproxy/mod.rs"]
-#[allow(dead_code)]
 mod faultproxy;
 
 alias!(Other = Entry as "e2");

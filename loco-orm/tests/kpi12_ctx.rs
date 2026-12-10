@@ -34,7 +34,7 @@ fn mine(owner: &str) -> Query<Note, Note> {
 
 /// Every operation of the find and write features, once, on one executor. `owner` keeps the
 /// rows of this run apart from any other run on the same table.
-async fn battery(ex: &(impl Writes<Note> + Executor), owner: &str) -> Result<()> {
+async fn battery(ex: &impl Writes<Note>, owner: &str) -> Result<()> {
     // write.create
     let a = Note::new().owner(owner).body("a").qty(1).create(ex).await?;
     let b = Note::new().owner(owner).body("b").qty(2).create(ex).await?;

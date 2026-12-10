@@ -88,20 +88,20 @@ fn pieces(m: &PgMultirange<Timestamp>) -> Value {
 
 /// F01 stats of the active vehicles per class.
 async fn f01(db: &Db) -> Value {
-    let rows: Vec<(String, i64, Option<i64>, Option<i64>, Option<i64>)> =
-        Vehicle::filter(Vehicle::status.eq("active"))
-            .group_by(Vehicle::category)
-            .select((
-                Vehicle::category,
-                count(),
-                sum(Vehicle::seats),
-                min(Vehicle::daily_cents),
-                max(Vehicle::daily_cents),
-            ))
-            .order_by(Vehicle::category)
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
+    let rows: Vec<Row> = Vehicle::filter(Vehicle::status.eq("active"))
+        .group_by(Vehicle::category)
+        .select((
+            Vehicle::category,
+            count(),
+            sum(Vehicle::seats),
+            min(Vehicle::daily_cents),
+            max(Vehicle::daily_cents),
+        ))
+        .order_by(Vehicle::category)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
         .map(|r| json!({"category": r.0, "n": r.1, "seats": r.2, "min": r.3, "max": r.4}))
@@ -287,13 +287,14 @@ async fn f07(db: &Db) -> Value {
         ("2026-05-03T00:00:00Z", "2026-05-05T00:00:00Z"),
         ("2026-05-12T00:00:00Z", "2026-05-22T00:00:00Z"),
     ]);
-    let rows: Vec<(
+    type Row = (
         Id<Vehicle>,
         PgMultirange<Timestamp>,
         i32,
         Option<Timestamp>,
         Option<Timestamp>,
-    )> = VehicleWindows::query()
+    );
+    let rows: Vec<Row> = VehicleWindows::query()
         .select((
             VehicleWindows::vehicle_id,
             VehicleWindows::open.difference(blocks),
@@ -346,12 +347,13 @@ async fn f08(db: &Db) -> Value {
         book(db, 5, 4, "2026-05-12T00:00:00Z", "2026-05-15T00:00:00Z").await,
         book(db, 5, 1, "2026-05-14T00:00:00Z", "2026-05-16T00:00:00Z").await,
     ]);
-    let rows: Vec<(
+    type Row = (
         Id<Vehicle>,
         Id<Customer>,
         Option<Timestamp>,
         Option<Timestamp>,
-    )> = Booking::query()
+    );
+    let rows: Vec<Row> = Booking::query()
         .select((
             Booking::vehicle_id,
             Booking::customer_id,
