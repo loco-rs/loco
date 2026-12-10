@@ -423,28 +423,7 @@ This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
-Not built: a named projection struct (`#[projection(Book)]` with `select_as`). The shape
-below is planned and not compiled; today select a tuple (`select((Book::id, Book::title))`)
-or a `Partial`:
-
-```rust,ignore
-use loco_orm::prelude::*;
-use loco_orm::guide::bookstore::*;
-
-#[projection(Book)]
-pub struct BookLine {
-    pub id: Id<Book>,
-    pub title: String,
-    pub price: Decimal,
-}
-
-pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
-    Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await
-}
-```
-
-`#[projection(Book)]` checks at compile time that `Book` has columns `id`, `title`
-and `price` of exactly those types.
+A named projection struct, `#[projection(Book)]` with `select_as`, is §354.
 
 A select-list entry can be given a name with `as_`, and `order_by` can then sort by
 that name with `aliased`. The name is a column of a model, never a string; usually
@@ -1169,10 +1148,8 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
 # Ok(()) }
 ```
 
-Not built: a typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`
-(the driver reads columns by position and a derive needs its own decode path; the guide's
-`raw::query(..).all(db)` answers `ResultRow`s). The block below is the planned shape and is not
-compiled:
+A typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`, is §354. The block
+below reads the same query into a struct and is not compiled (it shows a raw fragment as well):
 
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -8396,6 +8373,103 @@ assert!(!books[0].is_strict_loading());
 Not built: the `mode: :n_plus_one_only` form, a declaration-level `strict_loading` option on
 the association, and automatic propagation of the query mark into nested includes (mark a
 nested include with `Include::strict_loading()`).
+
+
+## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)
+
+A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
+**name**, so the select list can be in any order and can return more columns than the struct
+reads. A field of type `Option<T>` reads a column that can be NULL; `#[row(rename = "..")]`
+names the column when it is not the field's name. Any type a tuple entry can be works as a
+field. `raw::query::<T>(..)` then ends in `all`, `first` (an `Option`) or `one` as ever (Rails
+`find_by_sql`, whose rows carry the extra columns as attributes).
+
+```rust
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
+#[derive(Row, Debug)]
+pub struct Bestseller {
+    pub title: String,
+    #[row(rename = "sold")]
+    pub copies: i64,
+    pub isbn: Option<String>,
+}
+
+# async fn guide_derive_row(db: &Db) -> Result<()> {
+let rows: Vec<Bestseller> = raw::query::<Bestseller>(
+    "SELECT b.title, SUM(li.quantity) AS sold, NULL AS isbn
+       FROM books b JOIN line_items li ON li.book_id = b.id
+      GROUP BY b.title ORDER BY sold DESC LIMIT ?")
+    .portable()
+    .bind(10_i64)
+    .all(db)
+    .await?;
+# let _ = rows;
+# Ok(()) }
+```
+
+A column the statement does not return is an `Error::Decode` that names the struct and the
+column; a NULL in a field that is not an `Option` is the same error.
+
+`#[projection(Book)]` is the typed counterpart: a struct whose fields are columns of `Book` of
+the same name and exactly the same type (checked when it compiles; `Option<T>` for a nullable
+column). `select_as::<BookLine>()` selects those columns, in field order, and returns
+`Vec<BookLine>`. It takes the place of `select((..))` in a chain, so filters, order, limit,
+`first` and the other terminals read as they do there.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+#[projection(Book)]
+#[derive(Debug)]
+pub struct BookLine {
+    pub id: Id<Book>,
+    pub title: String,
+    pub price: Decimal,
+}
+
+# async fn guide_select_as(db: &Db) -> Result<()> {
+let lines: Vec<BookLine> = Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await?;
+let cheap: Option<BookLine> = Book::filter(Book::price.lt(Decimal::from(10)))
+    .select_as::<BookLine>()
+    .first(db)
+    .await?;
+# let _ = (lines, cheap);
+# Ok(()) }
+```
+
+Rails `select(:id, :title)` returns partially filled `Book`s whose other attributes raise
+when read; a projection is a different type that has only what was selected. A field that
+is not the column of its name, or is an expression, carries `#[select(..)]` with the
+expression; its type must be the expression's own (`i64` for `count()`, `Option<i64>` for
+`max` of a column). A grouped query takes `select_as` as well:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+#[projection(Book)]
+#[derive(Debug)]
+pub struct YearStat {
+    #[select(Book::year_published)]
+    pub year: i32,
+    #[select(count())]
+    pub books: i64,
+    #[select(max(Book::views))]
+    pub most_viewed: Option<i32>,
+}
+
+# async fn guide_select_as_grouped(db: &Db) -> Result<()> {
+let stats: Vec<YearStat> = Book::query()
+    .group_by(Book::year_published)
+    .order_by(Book::year_published)
+    .select_as::<YearStat>()
+    .all(db)
+    .await?;
+# let _ = stats;
+# Ok(()) }
+```
+
+Not built: `select_as` over a column of a joined model (a projection names the columns of the
+one model it is declared for; select a tuple across a join), a `#[cte]` struct (`derive(Row)`
+does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
 
 
 ## 232. Ordering groups, and the model-level shortcuts

@@ -1134,8 +1134,12 @@ another name) keeps `WITH "m" ("cols") AS (…)`. `recursive_cte_distinct(base, 
 is the `UNION` form (`WITH RECURSIVE … base UNION step`): a row already in the table
 is not added again, so walking a graph that has cycles ends. Inside a subquery the
 common table is read by name, `M::query()`, and its definition is attached to the
-statement with `with_cte`. The `#[cte]` attribute and `#[derive(Row)]` below
-stay planned (deferred: raw-typed).
+statement with `with_cte`. The `#[cte]` attribute below stays planned (deferred: raw-typed);
+`#[derive(Row)]` and `#[projection(M)]` with `select_as` are built (D1336, guide §354):
+`derive(Row)` reads a raw row by column name (`#[row(rename = "..")]`, `Option<T>` for NULL), and
+`select_as` reads the columns or `#[select(expr)]` expressions a `#[projection]` struct declares, from
+a `Query` or a grouped query of the model. Not built: a projection over a joined model's columns,
+`#[derive(Row)]` on a tuple struct, `#[cte]`.
 
 A CTE is a model-shaped type backed by a query instead of a table:
 

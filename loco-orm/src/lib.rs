@@ -93,7 +93,7 @@ pub mod upsert;
 pub mod validate;
 pub mod write;
 
-pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
+pub use loco_orm_macros::{db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
@@ -183,7 +183,7 @@ pub mod prelude {
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
-    pub use crate::{alias, db_enum, model, sti_enum};
+    pub use crate::{alias, db_enum, model, projection, sti_enum, Row};
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;

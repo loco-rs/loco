@@ -32,6 +32,28 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+/// Read a raw statement's rows into a struct by column name (D1336): `#[derive(Row)]` on a struct
+/// of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
+/// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn derive_row(input: TokenStream) -> TokenStream {
+    match derive_row_impl(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
+/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression),
+/// selected with `Book::query().select_as::<Struct>()`.
+#[proc_macro_attribute]
+pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
+    match projection_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
 /// Map a unit enum to a text column holding the `snake_case` variant name.
 #[proc_macro_attribute]
 pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
@@ -9878,6 +9900,126 @@ impl<'a> Generator<'a> {
 
 // ---------------------------------------------------------------------------
 // #[db_enum]
+
+fn derive_row_impl(input: Tokens) -> Result<Tokens> {
+    let item: syn::DeriveInput = syn::parse2(input)?;
+    let syn::Data::Struct(data) = &item.data else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[derive(Row)]` reads a struct of named fields",
+        ));
+    };
+    let Fields::Named(fields) = &data.fields else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[derive(Row)]` reads a struct of named fields; use a tuple type for positional rows",
+        ));
+    };
+    let krate = quote!(::loco_orm);
+    let name = &item.ident;
+    let name_text = name.to_string();
+    let mut reads = Vec::new();
+    for field in &fields.named {
+        let ident = field.ident.as_ref().expect("named field");
+        let mut column = ident.unraw().to_string();
+        for attr in field.attrs.iter().filter(|a| a.path().is_ident("row")) {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("rename") {
+                    let lit: syn::LitStr = meta.value()?.parse()?;
+                    column = lit.value();
+                    Ok(())
+                } else {
+                    Err(meta.error("only `#[row(rename = \"column\")]` is supported"))
+                }
+            })?;
+        }
+        let ty = &field.ty;
+        reads.push(quote_spanned! {ty.span()=>
+            #ident: #krate::raw::read_named::<#ty>(row, #name_text, #column)?
+        });
+    }
+    let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+    Ok(quote! {
+        impl #impl_generics #krate::raw::FromRow for #name #ty_generics #where_clause {
+            const NAME: &'static str = #name_text;
+            fn __from_raw(row: &#krate::__private::Row) -> #krate::Result<Self> {
+                ::core::result::Result::Ok(Self { #(#reads,)* })
+            }
+        }
+    })
+}
+
+fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let mut krate = None;
+    let mut model: Option<syn::Path> = None;
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in &metas {
+        match meta {
+            Meta::Path(path) if model.is_none() => model = Some(path.clone()),
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate_path(&pair.value)?);
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[projection(Model)]` takes the model the columns belong to (and `crate = path`)",
+                ));
+            }
+        }
+    }
+    let model = model.ok_or_else(|| {
+        Error::new(
+            Span::call_site(),
+            "`#[projection(Model)]` needs the model the columns belong to",
+        )
+    })?;
+    let mut item: ItemStruct = syn::parse2(input)?;
+    let Fields::Named(fields) = &mut item.fields else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[projection(Model)]` is for a struct of named fields",
+        ));
+    };
+    let krate = crate_tokens(krate.as_ref());
+    let q = quote!(#krate::query);
+    let mut nodes = Vec::new();
+    let mut reads = Vec::new();
+    for field in &mut fields.named {
+        let ident = field.ident.clone().expect("named field");
+        let mut expr: Option<Expr> = None;
+        let mut kept = Vec::new();
+        for attr in std::mem::take(&mut field.attrs) {
+            if attr.path().is_ident("select") {
+                expr = Some(attr.parse_args::<Expr>()?);
+            } else {
+                kept.push(attr);
+            }
+        }
+        field.attrs = kept;
+        let expr = expr.map_or_else(|| quote!(#model::#ident), |e| quote!(#e));
+        let span = field.ty.span();
+        nodes.push(quote_spanned! {span=>
+            #q::__projection_node::<#model, _, _>(#expr, out);
+        });
+        reads.push(quote_spanned! {span=>
+            #ident: #q::__projection_read::<#model, _, _>(#expr, row, index)?
+        });
+    }
+    let name = &item.ident;
+    let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+    Ok(quote! {
+        #item
+
+        impl #impl_generics #q::ProjectionOf<#model> for #name #ty_generics #where_clause {
+            fn __nodes(out: &mut #q::ProjectionNodes) {
+                #(#nodes)*
+            }
+            fn __decode(row: &#krate::__private::Row, index: &mut usize) -> #krate::Result<Self> {
+                ::core::result::Result::Ok(Self { #(#reads,)* })
+            }
+        }
+    })
+}
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
