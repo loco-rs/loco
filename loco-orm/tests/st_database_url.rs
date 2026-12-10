@@ -27,11 +27,7 @@ fn query_credentials_and_trailing_ampersand() {
     let u = parse("postgres:///?user=user&password=passwd&dbname=app");
     assert_eq!(u.host, None);
     assert_eq!(
-        (
-            u.user.as_deref(),
-            u.password.as_deref(),
-            u.database_name()
-        ),
+        (u.user.as_deref(), u.password.as_deref(), u.database_name()),
         (Some("user"), Some("passwd"), Some("app"))
     );
     assert_eq!(u.database, None);

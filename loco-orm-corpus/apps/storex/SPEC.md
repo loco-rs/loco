@@ -9,8 +9,8 @@
 | Z03 | per-key dirty tracking: `color_changed?` / `_was` / `_change`, the other key unchanged, `settings_changed?`; the saved forms; assigning the same value is no change |
 | Z04 | a store with arbitrary keys: add a key, delete one, the stored document; an in-place edit is dirty |
 | Z05 | replacing a whole store, and clearing it (the empty store is stored as NULL) |
-| Z06 | `stored_attributes`, indifferent access (n_a) |
+| Z06 | `stored_attributes` and reading a store by key name (D2115) |
 
 Built (Z05, Rails wins): the empty store is NULL (`Serialized<T>` already did this for maps; typed stores use it too), and `Key::text_serialized` reads a key of an `AsText<Serialized<T>>` store (`Key::text_json` is the form that keeps `{}`).
-Unrepresentable (`{"n_a": ..}`, Rails checking its claim first): `Account.stored_attributes` (a class-level list of store keys; Rust names the keys as struct fields or `Key` consts) and string / symbol indifferent access.
+Built (D2115): `Account::stored_attributes()` (`#[column(stored(color, size))]`) and `Stored::stored("key")` / `stored_keys()`. A json-column store reads string keys only in Rails (`options["language"]`), as here.
 Result: 6 steps, 0 differences on SQLite and PostgreSQL.

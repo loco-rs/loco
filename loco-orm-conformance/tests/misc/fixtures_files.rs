@@ -18,14 +18,18 @@ fn file(name: &str) -> PathBuf {
 #[tokio::test]
 async fn fixtures__test_empty_yaml_fixture() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Account>(file("naked/yml/accounts.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Account>(file("naked/yml/accounts.yml"))
+        .unwrap();
     check("L523", &fx.labels::<Account>());
 }
 
 #[tokio::test]
 async fn fixtures__test_empty_yaml_fixture_with_a_comment_in_it() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Company>(file("naked/yml/companies.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Company>(file("naked/yml/companies.yml"))
+        .unwrap();
     check("L527", &fx.labels::<Company>());
 }
 
@@ -42,7 +46,9 @@ async fn fixtures__test_nonexistent_fixture_file() {
     check("L534", &found);
     check_err(
         "L536",
-        &Fixtures::new().table_file::<Company>(path.with_extension("yml")).map(|_| ()),
+        &Fixtures::new()
+            .table_file::<Company>(path.with_extension("yml"))
+            .map(|_| ()),
     );
 }
 
@@ -51,7 +57,9 @@ async fn fixtures__test_dirty_dirty_yaml_file() {
     let _cx = Cx::new(&[]).await;
     check_err(
         "L543",
-        &Fixtures::new().table_file::<Course>(file("naked/yml/courses.yml")).map(|_| ()),
+        &Fixtures::new()
+            .table_file::<Course>(file("naked/yml/courses.yml"))
+            .map(|_| ()),
     );
 }
 
@@ -70,7 +78,9 @@ async fn fixtures__test_yaml_file_with_one_invalid_fixture() {
 async fn fixtures__test_yaml_file_with_invalid_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = Fixtures::new().table_file::<Parrot>(file("naked/yml/parrots.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Parrot>(file("naked/yml/parrots.yml"))
+        .unwrap();
     let loaded = fx.load(&tx).await;
     check_err("L558", &loaded);
     let message = match loaded {
@@ -84,7 +94,9 @@ async fn fixtures__test_yaml_file_with_invalid_column() {
 async fn fixtures__test_yaml_file_with_symbol_columns() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = Fixtures::new().table_file::<Tree>(file("naked/yml/trees.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Tree>(file("naked/yml/trees.yml"))
+        .unwrap();
     fx.load(&tx).await.unwrap();
     check("L568", &Tree::find(Id::new(1), &tx).await.unwrap());
 }
@@ -92,14 +104,21 @@ async fn fixtures__test_yaml_file_with_symbol_columns() {
 #[tokio::test]
 async fn fixtures__test_omap_fixtures() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Category>(file("categories_ordered.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Category>(file("categories_ordered.yml"))
+        .unwrap();
     // Rails' block also asserts `fixture_no_#{i}` at position i (L575, unrecorded: the Rails block
     // runs inside `assert_nothing_raised`, which records the whole hash); the order is the file's
     // and is covered by loco-orm's own omap test.
     let labels: Vec<&str> = fx.labels::<Category>();
     let all: serde_json::Map<String, serde_json::Value> = labels
         .iter()
-        .map(|l| ((*l).to_string(), serde_json::json!({ "__opaque": "ActiveRecord::Fixture" })))
+        .map(|l| {
+            (
+                (*l).to_string(),
+                serde_json::json!({ "__opaque": "ActiveRecord::Fixture" }),
+            )
+        })
         .collect();
     check("L572", &serde_json::Value::Object(all));
 }
@@ -107,6 +126,12 @@ async fn fixtures__test_omap_fixtures() {
 #[tokio::test]
 async fn fixtures__test_erb_in_fixtures() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Developer>(file("developers.yml")).unwrap();
-    check("L519", &fx.raw_value::<Developer>("dev_5", "name").and_then(|v| v.as_str().map(str::to_owned)));
+    let fx = Fixtures::new()
+        .table_file::<Developer>(file("developers.yml"))
+        .unwrap();
+    check(
+        "L519",
+        &fx.raw_value::<Developer>("dev_5", "name")
+            .and_then(|v| v.as_str().map(str::to_owned)),
+    );
 }
