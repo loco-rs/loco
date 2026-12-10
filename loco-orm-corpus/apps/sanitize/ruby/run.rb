@@ -53,7 +53,7 @@ STEPS["S05"] = lambda do
     bang: Item.sanitize_sql_like("a_b!", "!"),
     pct_where: run(Item.where("name LIKE ?", pct)),
     under_where: run(Item.where("name LIKE ? ESCAPE '!'", under)),
-    slash_where: run(Item.where("name LIKE ? ESCAPE '\\\\'", slash))
+    slash_where: run(Item.where("name LIKE ? ESCAPE '\\'", slash))
   }
 end
 

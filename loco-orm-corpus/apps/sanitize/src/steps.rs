@@ -33,7 +33,7 @@ async fn run(query: Query<Item>, db: &Db) -> Value {
         .select(Item::id)
         .all(db)
         .await
-        .unwrap_or_default();
+        .unwrap();
     json!({"sql": sql, "ids": ids.iter().map(|i| i64::from(*i.get())).collect::<Vec<_>>()})
 }
 
@@ -84,7 +84,7 @@ async fn s05(db: &Db) -> Value {
         "bang": sanitize_like("a_b!", '!'),
         "pct_where": run(Item::filter(raw::condition("name LIKE ?").bind(pct)), db).await,
         "under_where": run(Item::filter(raw::condition("name LIKE ? ESCAPE '!'").bind(under)), db).await,
-        "slash_where": run(Item::filter(raw::condition("name LIKE ? ESCAPE '\\\\'").bind(slash)), db).await,
+        "slash_where": run(Item::filter(raw::condition("name LIKE ? ESCAPE '\\'").bind(slash)), db).await,
     })
 }
 

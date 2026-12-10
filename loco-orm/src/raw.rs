@@ -972,8 +972,8 @@ impl RawCond {
         self
     }
 
-    /// Bind the next `?` to a list: it becomes `?,?,?` (Rails `where("id IN (?)", [1, 2, 3])`,
-    /// written `1,2,3`); an empty list is `NULL`.
+    /// Bind the next `?` to a list: it becomes `?, ?, ?` (Rails `where("id IN (?)", [1, 2, 3])`,
+    /// written `1, 2, 3`); an empty list is `NULL`.
     #[must_use]
     pub fn bind_list<T: SqlType>(mut self, values: impl IntoIterator<Item = T>) -> Self {
         self.pieces
@@ -1038,7 +1038,7 @@ impl RawCond {
             Piece::List(list) => {
                 for (n, bind) in list.into_iter().enumerate() {
                     if n > 0 {
-                        out.push(',');
+                        out.push_str(", ");
                     }
                     out.push('?');
                     binds.push(bind);
