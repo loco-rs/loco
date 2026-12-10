@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/scheme_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__scheme__test_validates_config_options_when_using_encrypted_attributes"

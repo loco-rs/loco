@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/encryptable_record_message_pack_serialized_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_serialized_with_message_pack"

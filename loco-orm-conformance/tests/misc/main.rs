@@ -10,11 +10,18 @@
     clippy::type_complexity
 )]
 
+mod adapter_truncate;
 mod base_test;
 mod cache_key;
-mod gaps_be;
+mod fixture_set_file;
+mod fixtures_files;
+mod fixtures_identify;
+mod fixtures_loader;
+mod hash_config;
 mod i18n;
+mod inherited;
 mod instrumentation;
 mod quoting;
 mod r10;
+mod resolver;
 mod small;

@@ -1,0 +1,2074 @@
+{
+  "file": "test/cases/adapters/postgresql/enum_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_assigning_enum_to_nil",
+      "class": "PostgresqlEnumTest",
+      "name": "test_assigning_enum_to_nil",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_enums\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" WHERE \"postgresql_enums\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_column",
+      "class": "PostgresqlEnumTest",
+      "name": "test_column",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "enum"
+          },
+          "value": {
+            "__sym": "enum"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "mood",
+          "value": "mood",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_drop_enum",
+      "class": "PostgresqlEnumTest",
+      "name": "test_drop_enum",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'unused'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"unused\" AS ENUM ();\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TYPE \"unused\";\n",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TYPE IF EXISTS \"unused\";\n",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::UndefinedObject: ERROR:  type \"unused\" does not exist\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TYPE \"unused\";\n",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 42
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_defaults",
+      "class": "PostgresqlEnumTest",
+      "name": "test_enum_defaults",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "happy",
+          "value": "happy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"postgresql_enums\" ADD \"good_mood\" mood DEFAULT 'happy'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "happy",
+          "value": "happy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_mapping",
+      "class": "PostgresqlEnumTest",
+      "name": "test_enum_mapping",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sad",
+          "value": "sad",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_enums VALUES (1, 'sad');",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" ORDER BY \"postgresql_enums\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "happy",
+          "value": "happy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_enums\" SET \"current_mood\" = $1 WHERE \"postgresql_enums\".\"id\" = $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Update",
+              "binds": [
+                "happy",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" WHERE \"postgresql_enums\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 35
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_type_cast",
+      "class": "PostgresqlEnumTest",
+      "name": "test_enum_type_cast",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "happy",
+          "value": "happy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_type_explicit_schema",
+      "class": "PostgresqlEnumTest",
+      "name": "test_enum_type_explicit_schema",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood_in_other_schema'\n        AND n.nspname = 'test_schema'\n    ) THEN\n        CREATE TYPE \"test_schema\".\"mood_in_other_schema\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test_schema\".\"postgresql_enums_in_other_schema\" (\"id\" bigserial primary key, \"current_mood\" test_schema.mood_in_other_schema)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"test_schema\".\"postgresql_enums_in_other_schema\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TYPE \"test_schema\".\"mood_in_other_schema\";\n",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_enum_type_scoped_to_schemas",
+      "class": "PostgresqlEnumTest",
+      "name": "test_enum_type_scoped_to_schemas",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 208,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "PG::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood_in_other_schema'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood_in_other_schema\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums_in_other_schema\" (\"id\" bigserial primary key, \"current_mood\" mood_in_other_schema DEFAULT 'happy' NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 208,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_invalid_enum_update",
+      "class": "PostgresqlEnumTest",
+      "name": "test_invalid_enum_update",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "'angry' is not a valid current_mood"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_enums VALUES (1, 'sad');",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" ORDER BY \"postgresql_enums\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_no_oid_warning",
+      "class": "PostgresqlEnumTest",
+      "name": "test_no_oid_warning",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "blank?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_enums VALUES (1, 'sad');",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" ORDER BY \"postgresql_enums\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n",
+          "expected": "# Note that some types may not work with other database engines. Be careful if changing database.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"postgresql_enums\" ADD \"good_mood\" mood DEFAULT 'happy' NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n",
+          "expected": "create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n",
+          "expected": "t.enum \"current_mood\", enum_type: \"mood\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n",
+          "expected": "t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n    t.enum \"good_mood\", default: \"happy\", null: false, enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 55
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_added_enum_value",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_added_enum_value",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "PG::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" ADD VALUE 'angry' BEFORE 'ok'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" ADD VALUE 'nervous' AFTER 'ok'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" ADD VALUE 'glad'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" ADD VALUE IF NOT EXISTS 'glad'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" ADD VALUE IF NOT EXISTS 'curious'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"angry\", \"ok\", \"nervous\", \"happy\", \"glad\", \"curious\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n  end\nend\n",
+          "expected": "create_enum \"mood\", [\"sad\", \"angry\", \"ok\", \"nervous\", \"happy\", \"glad\", \"curious\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"angry\", \"ok\", \"nervous\", \"happy\", \"glad\", \"curious\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 69
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_enums_with_same_name_in_different_schemas",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_enums_with_same_name_in_different_schemas",
+      "line": 260,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 261,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n",
+          "expected": "create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = 'test_schema'\n    ) THEN\n        CREATE TYPE \"test_schema\".\"mood\" AS ENUM ('angry', 'frustrated', 'content');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums_in_test_schema\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO test_schema",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 261,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n",
+          "expected": "create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 261,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n",
+          "expected": "t.enum \"current_mood\", enum_type: \"test_schema.mood\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood\", [\"angry\", \"frustrated\", \"content\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 61
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_renamed_enum",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_renamed_enum",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n",
+          "expected": "create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" RENAME TO \"feeling\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n",
+          "expected": "t.enum \"current_mood\", enum_type: \"feeling\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 57
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_renamed_enum_value",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_renamed_enum_value",
+      "line": 151,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"okay\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n  end\nend\n",
+          "expected": "create_enum \"mood\", [\"sad\", \"okay\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"mood\", [\"sad\", \"okay\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"mood\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" RENAME VALUE 'ok' TO 'okay'",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 57
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_renamed_enum_with_to_option",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_renamed_enum_with_to_option",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n",
+          "expected": "create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TYPE \"mood\" RENAME TO \"feeling\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n",
+          "expected": "t.enum \"current_mood\", enum_type: \"feeling\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"feeling\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"postgresql_enums\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"feeling\"\n  end\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 57
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_dump_scoped_to_schemas",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_dump_scoped_to_schemas",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 243,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n",
+          "expected": "create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA \"other_schema\"",
+              "name": null
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood_in_other_schema'\n        AND n.nspname = 'other_schema'\n    ) THEN\n        CREATE TYPE \"other_schema\".\"mood_in_other_schema\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood_in_test_schema'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood_in_test_schema\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums_in_test_schema\" (\"id\" bigserial primary key, \"current_mood\" mood_in_test_schema)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO test_schema",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 243,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n",
+          "expected": "create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 243,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n",
+          "expected": "t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 243,
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n",
+          "expected": "create_enum \"other_schema.mood_in_other_schema\"",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_schema \"test_schema\"\n\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"public.pgcrypto\"\n  enable_extension \"public.uuid-ossp\"\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"test_schema.mood_in_test_schema\", [\"sad\", \"ok\", \"happy\"]\n\n  # Custom types defined in this database.\n  # Note that some types may not work with other database engines. Be careful if changing database.\n  create_enum \"public.mood\", [\"sad\", \"ok\", \"happy\"]\n\n  create_table \"test_schema.postgresql_enums_in_test_schema\", force: :cascade do |t|\n    t.enum \"current_mood\", enum_type: \"test_schema.mood_in_test_schema\"\n  end\n\nend\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 64
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_load",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_load",
+      "line": 161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'color'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"color\" AS ENUM ('blue', 'green');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "ALTER TABLE \"postgresql_enums\" ADD \"best_color\" color DEFAULT 'blue' NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_schema_load_scoped_to_schemas",
+      "class": "PostgresqlEnumTest",
+      "name": "test_schema_load_scoped_to_schemas",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 278,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "SET search_path TO test_schema, public",
+              "name": "SQL"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood_in_test_schema'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood_in_test_schema\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = 'public'\n    ) THEN\n        CREATE TYPE \"public\".\"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_enums_in_test_schema\" CASCADE",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums_in_test_schema\" (\"id\" bigserial primary key, \"current_mood\" mood_in_test_schema)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 293,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 278,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 43
+    },
+    {
+      "id": "test/cases/adapters/postgresql/enum_test.rb::PostgresqlEnumTest#test_works_with_activerecord_enum",
+      "class": "PostgresqlEnumTest",
+      "name": "test_works_with_activerecord_enum",
+      "line": 193,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "okay",
+          "value": "okay",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"mood\" AS ENUM ('sad', 'ok', 'happy');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_enums\" (\"id\" bigserial primary key, \"current_mood\" mood)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_enums\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_enums\" SET \"current_mood\" = $1 WHERE \"postgresql_enums\".\"id\" = $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Update",
+              "binds": [
+                "ok",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" WHERE \"postgresql_enums\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "current_mood_happy?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_enums\" SET \"current_mood\" = $1 WHERE \"postgresql_enums\".\"id\" = $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Update",
+              "binds": [
+                "happy",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_enums\".* FROM \"postgresql_enums\" WHERE \"postgresql_enums\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlEnumTest::PostgresqlEnum Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 33
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

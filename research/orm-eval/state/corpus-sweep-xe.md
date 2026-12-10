@@ -112,3 +112,7 @@ partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, gui
 
 throughx: 14 steps, 0 differences (SQLite and PostgreSQL). Fixed: source_type test in the through join's ON (where.missing over it), create through a scoped
 relation, one DELETE for delete/clear of join rows (`xe_through.rs`). See D1929.
+
+## datetimex (D2402)
+
+datetimex: 7 steps, 0 differences (SQLite and PostgreSQL). No Loco change needed; corpus_diff reads PostgreSQL infinity dates.

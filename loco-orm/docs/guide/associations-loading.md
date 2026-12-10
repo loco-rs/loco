@@ -69,6 +69,8 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups-ea-d704)
 - [421. A scoped link read twice by a `through` chain (EA, D705)](#421-a-scoped-link-read-twice-by-a-through-chain-ea-d705)
 - [427. A counter cache over a composite foreign key (EA, D711)](#427-a-counter-cache-over-a-composite-foreign-key-ea-d711)
+- [524. Association corpus findings: guild, estate, archive (XI, D1841)](#524-association-corpus-findings-guild-estate-archive-xi-d1841)
+- [527. Association extensions through the proxy, `size` of any collection (XG, D1927)](#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927)
 
 ## 14. Eager loading
 
@@ -3324,6 +3326,31 @@ join model is in that query's scope. A nested through (`Country::pets`) reads an
 `HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
 
+## 524. Association corpus findings: guild, estate, archive (XI, D1841)
+
+Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
+SQLite and PostgreSQL. What they added:
+
+- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
+  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
+  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
+  (`tests/xi_self_exists.rs`).
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
+  `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
+  on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
+  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
+- **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
+  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
+- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().with(Document::reviews).find_each(500, db,
+  async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
+  (`tests/xi_find_each_includes.rs`).
+- **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
+  nothing (`tests/xi_strict_assoc_option.rs`).
+
+## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
+
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
+
 ## 556. `reload` keeps strict loading (XB, D2111)
 
 A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `with(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in §560. `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
@@ -3333,3 +3360,19 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `with(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
 The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
+
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `with(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 567. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
+
+A `belongs_to` with both `counter_cache` and `touch` sends one `UPDATE parent SET count = count + 1, updated_at = .. [, lock_version = ..]`
+(Rails `update_counters(touch:)`). Nothing else runs on the parent: not its `after_touch`, not its `after_commit` / `after_commit_in`,
+and its own `belongs_to .. touch` parents are not touched. A `belongs_to` with `touch` alone is the full touch (`touch_later`): the
+parent's `after_touch` runs, then its commit callbacks, and its parents are touched in turn. `no_touching` leaves the stamps out of
+the counter's `UPDATE` and the counter still moves.
+
+## 569. A `has_one` dependent acts only on a row that exists (XC, D2210)
+
+`#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
+when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A
+`has_many` with `delete_all` or `nullify` sends its single statement whatever is there. The restrict kinds only read.

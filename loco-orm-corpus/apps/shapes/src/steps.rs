@@ -347,12 +347,19 @@ async fn h06(db: &Db) -> Value {
         .update_all(db)
         .await
         .map_err(err);
-    let after: Vec<(Option<i64>, i16, Option<i32>)> = base()
-        .order_by(Num::id)
-        .select((Num::big, Num::tiny, Num::mid))
-        .all(db)
-        .await
-        .unwrap();
+    // SQLite keeps `tiny + 1` = 32768 in a smallint column (Rails reads it back): read the three columns at 64 bits, as a
+    // typed `i16` cannot hold what the database held.
+    let id_list = ids
+        .iter()
+        .map(|i| i.into_inner().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let after: Vec<(Option<i64>, i64, Option<i64>)> = raw::query(&format!(
+        "SELECT big, tiny, mid FROM nums WHERE id IN ({id_list}) ORDER BY id"
+    ))
+    .all(db)
+    .await
+    .unwrap();
     json!({"bigs": bigs_back, "max": ext.0, "min": ext.1, "around": around,
            "pair_sum": pair.map(|v| v.to_string()),
            "over": over.err(), "under": under.err(),

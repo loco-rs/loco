@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/postgresql/quoting_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_type_cast_true"
@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_type_cast_true"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_type_cast_false"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_type_cast_false"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_float_nan"
@@ -29,7 +33,9 @@ area = "adapters"
 ruby = "test_quote_float_nan"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_float_infinity"
@@ -38,7 +44,9 @@ area = "adapters"
 ruby = "test_quote_float_infinity"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_integer"
@@ -47,7 +55,9 @@ area = "adapters"
 ruby = "test_quote_integer"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_big_decimal"
@@ -56,7 +66,9 @@ area = "adapters"
 ruby = "test_quote_big_decimal"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_rational"
@@ -103,7 +115,9 @@ area = "adapters"
 ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_column_name"
@@ -130,7 +144,9 @@ area = "adapters"
 ruby = "test_raise_when_int_is_wider_than_64bit"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_do_not_raise_when_int_is_not_wider_than_64bit"
@@ -139,7 +155,9 @@ area = "adapters"
 ruby = "test_do_not_raise_when_int_is_not_wider_than_64bit"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_do_not_raise_when_raise_int_wider_than_64bit_is_false"
@@ -148,4 +166,6 @@ area = "adapters"
 ruby = "test_do_not_raise_when_raise_int_wider_than_64bit_is_false"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3005"
+dialects = ["postgres"]

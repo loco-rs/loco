@@ -1,0 +1,6427 @@
+{
+  "file": "test/cases/encryption/concurrency_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/concurrency_test.rb::ActiveRecord::Encryption::ConcurrencyTest#test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently",
+      "class": "ActiveRecord::Encryption::ConcurrencyTest",
+      "name": "test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "{\"p\":\"Mt2rhPxa3GG8TN0Ak1w61gvoWDA=\",\"h\":{\"iv\":\"H+SPzNA0edejjBku\",\"at\":\"SU/KlzA30C77ll7uSUWlig==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"type\",\"title\",\"body\") VALUES ('EncryptedPost', '{\"p\":\"Mt2rhPxa3GG8TN0Ak1w61gvoWDA=\",\"h\":{\"iv\":\"H+SPzNA0edejjBku\",\"at\":\"SU/KlzA30C77ll7uSUWlig==\"}}', '{\"p\":\"nf2StiPuh2Xh37GtEkddTgI=\",\"h\":{\"iv\":\"/wLKLOmsp6geIR30\",\"at\":\"hDIZUC3AMzJQvi8hu5kiaA==\"}}'), ('EncryptedPost', '{\"p\":\"G7Pz0+seHzoywgsUCBZfh5WnpAw=\",\"h\":{\"iv\":\"cYXc0MyPfvU/07T4\",\"at\":\"tzH/3zJ1U/lvMGTL3jWmGw==\"}}', '{\"p\":\"dVzikGsZXjPUdPMMct+nJQ4=\",\"h\":{\"iv\":\"Twvxyub6eL2OJsgK\",\"at\":\"8l6J+G0VPyrA6qMGYT4bIw==\"}}'), ('EncryptedPost', '{\"p\":\"Xl8i/pXiAb4L11S/AAoKANZ3+OU=\",\"h\":{\"iv\":\"xriw6BzQQcuHBXca\",\"at\":\"QNWft5ogN71fM4X4n/h4MA==\"}}', '{\"p\":\"PTID+R2RCSsdbo7NtVJCZYY=\",\"h\":{\"iv\":\"RTUUpEWGeuTgNHfb\",\"at\":\"g3GpsOTXGPRgeW/vYl+K7Q==\"}}'), ('EncryptedPost', '{\"p\":\"bwTEBxEj3jeMl7c4rRckKe8+UiM=\",\"h\":{\"iv\":\"J+8Y0qRhB2Lnarit\",\"at\":\"oQ0BYf4aCttYW5TPgR8oaQ==\"}}', '{\"p\":\"KNhI59YdhAI1NUsh+sp+CKE=\",\"h\":{\"iv\":\"Aon+AS4ZrC5v9mVd\",\"at\":\"m7PaSoJYApkhc7ZWr1eOpw==\"}}'), ('EncryptedPost', '{\"p\":\"ozPn53rnw8qUN0m4+MHsZ0m7c7c=\",\"h\":{\"iv\":\"bFKix9XF5F1Vtd08\",\"at\":\"XhqQOJPKrEKzab9cATQarw==\"}}', '{\"p\":\"G7MCNAKxnmu1bVRRf6FSVMg=\",\"h\":{\"iv\":\"/vdWI5lK14hDcLcX\",\"at\":\"EcuRe3gnsU9te9GYUEjm2w==\"}}'), ('EncryptedPost', '{\"p\":\"VxR/Ar+pigM28iAYEwLbpISZnts=\",\"h\":{\"iv\":\"drvkciuZToY1WM1E\",\"at\":\"wx8E2tiSfdvHSJzHwVgD3Q==\"}}', '{\"p\":\"3jBZfiwLPnPodBDKFyFjfrE=\",\"h\":{\"iv\":\"5irtmOTRzEt3RbA7\",\"at\":\"0t+zWP/QWr63GO07ZyBPmg==\"}}'), ('EncryptedPost', '{\"p\":\"fXqXch0Eb3hXYYS1Nyx8TyxLxgY=\",\"h\":{\"iv\":\"xGhn4CyffqnqLyRK\",\"at\":\"D7spvGcs7t8YxP0oTZl+9w==\"}}', '{\"p\":\"8VDjOrT/6anAUD4pvnMj3wA=\",\"h\":{\"iv\":\"h7rhuxE6i/VZJpkE\",\"at\":\"vYYcYIZzS0S8iI6C+G1udg==\"}}'), ('EncryptedPost', '{\"p\":\"GpT+zND7PVbkxt4cwBCPfy8q5GE=\",\"h\":{\"iv\":\"iVJzJflyyHmtMOzG\",\"at\":\"Bl0cNXNvNJxCNMgdieBjUw==\"}}', '{\"p\":\"vQXxyQ1bP1UePYV+U/zUFo0=\",\"h\":{\"iv\":\"OPH1IyC4R3gbI7XL\",\"at\":\"BY1BqZeS5xkXo+dtEFuOtw==\"}}'), ('EncryptedPost', '{\"p\":\"U1X7gHixAr+LNFch0b2oRV5xOfQ=\",\"h\":{\"iv\":\"b1asjWd1SKDKmyj/\",\"at\":\"paT+dHLG3QmDZHjFav1MKg==\"}}', '{\"p\":\"xB+OrSZOJr52fF6pv5LfkCE=\",\"h\":{\"iv\":\"WVQMoCY6gEWrhYqs\",\"at\":\"4/bJOf/IcnxH8XKJBwD0Iw==\"}}'), ('EncryptedPost', '{\"p\":\"0I5FRB2uznZ0FZf6XBvPk+9rg9o=\",\"h\":{\"iv\":\"qRqUf0T++tTT2ehc\",\"at\":\"f2G60zMO5+uzeKpF5xfjZg==\"}}', '{\"p\":\"F2gFD2o6SUTGp3fWU/0HEMI=\",\"h\":{\"iv\":\"sZigcHm+vJfUzr9g\",\"at\":\"9NkX0Jf7Y3XIEjn9A6pMOg==\"}}') ON CONFLICT  DO NOTHING RETURNING \"id\"",
+              "name": "EncryptedPost Bulk Insert"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? ORDER BY \"posts\".\"id\" DESC LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                10
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"type\",\"title\",\"body\") VALUES ('EncryptedPost', '{\"p\":\"md+sE8HPCe8YQmf9n7ZelyjuVwc=\",\"h\":{\"iv\":\"hGB3wlektRAnIdqN\",\"at\":\"Kb5L13vV42x3a7mp1aRktA==\"}}', '{\"p\":\"CjOIFVwgjOiMq53XwtXf1aU=\",\"h\":{\"iv\":\"GNQfDxGYIYR14BQo\",\"at\":\"Emet/IwF6BzDGJoL2R/3zw==\"}}'), ('EncryptedPost', '{\"p\":\"5f1EIhwkNFAfgxAo3LNORCbQ8yA=\",\"h\":{\"iv\":\"JY5aKWlihMcUc5ax\",\"at\":\"GKO7UNtvYJF9VTT+mSxkkA==\"}}', '{\"p\":\"/gVAcKN4sDCcjIAQEGInvlQ=\",\"h\":{\"iv\":\"ffa3cJrvIki1OEb1\",\"at\":\"p2jTYc3afVVHTTBtLEVjcg==\"}}'), ('EncryptedPost', '{\"p\":\"B+xATQwrF/dIN5rPUdTKHsgUCuE=\",\"h\":{\"iv\":\"AoKrpKRQeLbVl+nT\",\"at\":\"q45RdIIswNtmo4IuvVUVTQ==\"}}', '{\"p\":\"oUp6+ggSxBbYKl6VaP7weeI=\",\"h\":{\"iv\":\"ITTa82GfF5RCcoL/\",\"at\":\"8x3R+U4UMPBB9chJVjU67g==\"}}'), ('EncryptedPost', '{\"p\":\"9DzSZTaWxK8l1NXCDbU8HWMVzE8=\",\"h\":{\"iv\":\"SqRvbxEs5UY6xMep\",\"at\":\"LBjDZOhTfc3I///33sFSwg==\"}}', '{\"p\":\"YK5cIPZnMUPjnvtvUnHILJg=\",\"h\":{\"iv\":\"tU8USony6Ta3T4sS\",\"at\":\"mBqO8HrxOkQFLl3lOv3sBQ==\"}}'), ('EncryptedPost', '{\"p\":\"I6uiqSz1JVPe6mjXBsPEhwcaUp4=\",\"h\":{\"iv\":\"JCQcr8u2lknF5mge\",\"at\":\"SHfqN7zFG4adT29SjViygw==\"}}', '{\"p\":\"w78BBpBQ59w6zxTsSCA0xPo=\",\"h\":{\"iv\":\"QuVKopIQKfRV6tT4\",\"at\":\"OzRlWjrhGcIBVVfZXnxiLg==\"}}'), ('EncryptedPost', '{\"p\":\"V+SIPouPduCIqSCdcuBtlqCM7sc=\",\"h\":{\"iv\":\"HkISkY0D8x9HYS8R\",\"at\":\"/KajC+Pld7iECEwb7wufyQ==\"}}', '{\"p\":\"LJEzRAlNNxziLqdb8Xeo0N0=\",\"h\":{\"iv\":\"OqyV5kKJKXj20Lg3\",\"at\":\"h26XZgDxlVrHq5/oJmsQOA==\"}}'), ('EncryptedPost', '{\"p\":\"sKnWoWlD0/e2JyMbxA9s+Zeu/po=\",\"h\":{\"iv\":\"lQgxdQn0CMcUMgWm\",\"at\":\"EQ6/vi60qCd+PvJpd87bKA==\"}}', '{\"p\":\"jVW4LSxHkaxzkOMMijweGiE=\",\"h\":{\"iv\":\"OFRMPoa0Xbq6XQqY\",\"at\":\"V2LHgjyeDFszQACOcS0HKA==\"}}'), ('EncryptedPost', '{\"p\":\"0zgrd7p///Ek4T5yoEPIsb2Gt7A=\",\"h\":{\"iv\":\"BgW/hMtAxn4Xs6TD\",\"at\":\"MKrH6tzpucZrs9HHk8grlg==\"}}', '{\"p\":\"F0a7gK6la0Pq52ilXM6kFG8=\",\"h\":{\"iv\":\"YzOc0twP/aTr3xds\",\"at\":\"vh/5AS0MEMzGmNoqvCaYKQ==\"}}'), ('EncryptedPost', '{\"p\":\"yEzktnxXmUvtf1gHwUXQyV0gK1w=\",\"h\":{\"iv\":\"cqc5Yiho2s//JBMY\",\"at\":\"Sq2PVtHdLGP9VScDMM+q8Q==\"}}', '{\"p\":\"q4+YUPnlu3wHvrxfXgYHWhQ=\",\"h\":{\"iv\":\"3XmbzNMShqCa35XM\",\"at\":\"H6J3bVnzJtERKnEPqDSiRQ==\"}}'), ('EncryptedPost', '{\"p\":\"fvHx7lw9KsXu89HMUrSVSPbNZtY=\",\"h\":{\"iv\":\"znt0feLRzJLWIqLy\",\"at\":\"wO4rMmmAxP4MqX9twyOfZA==\"}}', '{\"p\":\"4M+Rlmiqa1mNVv3s6ITnkFg=\",\"h\":{\"iv\":\"dT0qGWrG10JwvpCi\",\"at\":\"x70h7EiY61quEhcFj0c6Jw==\"}}') ON CONFLICT  DO NOTHING RETURNING \"id\"",
+              "name": "EncryptedPost Bulk Insert"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 21,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "{\"p\":\"Mt2rhPxa3GG8TN0Ak1w61gvoWDA=\",\"h\":{\"iv\":\"H+SPzNA0edejjBku\",\"at\":\"SU/KlzA30C77ll7uSUWlig==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "{\"p\":\"md+sE8HPCe8YQmf9n7ZelyjuVwc=\",\"h\":{\"iv\":\"hGB3wlektRAnIdqN\",\"at\":\"Kb5L13vV42x3a7mp1aRktA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? ORDER BY \"posts\".\"id\" DESC LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                10
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"type\",\"title\",\"body\") VALUES ('EncryptedPost', '{\"p\":\"ntcnX3vkgJUm88dMoJWCQjnQnqM=\",\"h\":{\"iv\":\"vOU5baANahsuzH9H\",\"at\":\"evwNPpJTfCijxBGV5PbaiA==\"}}', '{\"p\":\"+0pzaIXyWwfNR2y55Cj/wkY=\",\"h\":{\"iv\":\"ShYzSE1K7lP1MFnN\",\"at\":\"8MxXgDvmsEN4It4yyEE91g==\"}}'), ('EncryptedPost', '{\"p\":\"uB8mTIj1O9xdOb8+mY/qLz/Gz40=\",\"h\":{\"iv\":\"qZyAOof2HPwvFLj7\",\"at\":\"i1WTxumdKbZAR3nmu1zZ7Q==\"}}', '{\"p\":\"gJ7lrWmCWLSGTBWEoqb87h0=\",\"h\":{\"iv\":\"rUCQFIjg1ckGcmiD\",\"at\":\"xLJUGku3edl1i8Z8Q61M5A==\"}}'), ('EncryptedPost', '{\"p\":\"Cyw/aYnHFPw8kaBjLn8SiC/ghEU=\",\"h\":{\"iv\":\"C8DX7TPCGE0SDljq\",\"at\":\"3uuk4czo6H2BUWTxNfS+jg==\"}}', '{\"p\":\"rIfexcI+fpXkMpqeTasGViQ=\",\"h\":{\"iv\":\"DTdvdkPithJruC3f\",\"at\":\"tDzfzqA81UExxlNl7homyQ==\"}}'), ('EncryptedPost', '{\"p\":\"ApNr6uzy6R3AGUw9yBUzPrdghl4=\",\"h\":{\"iv\":\"eVpBwmm5OYgyjnYl\",\"at\":\"L30dWK1gBOrxvkO/NRO05g==\"}}', '{\"p\":\"TAaTqw8SGUcyOObmKl+8DdY=\",\"h\":{\"iv\":\"RJBvrYZbfuOsxDl4\",\"at\":\"5GfyBrjNk81Z8G0zKuXeWQ==\"}}'), ('EncryptedPost', '{\"p\":\"3Ua/7n94jIMYTIcHD6WOyx1Kc78=\",\"h\":{\"iv\":\"B+qx1QFv1eD6eVZV\",\"at\":\"c8AHRBC/hlynE/XIH7xJMw==\"}}', '{\"p\":\"JHPpGxQIfogFfijsSXx0nOM=\",\"h\":{\"iv\":\"PU7zUwa20l8xtRlQ\",\"at\":\"MNExVfKTtvJDl/Vb38Q7VQ==\"}}'), ('EncryptedPost', '{\"p\":\"q+Gk+MdnRovvfpOagr9uMWC7WCg=\",\"h\":{\"iv\":\"KVncbLuXRcFi+dgd\",\"at\":\"IrKG/qRZWZvzKJXnCrG+hQ==\"}}', '{\"p\":\"evKbxryCmb8LYn9h7ZvrH/8=\",\"h\":{\"iv\":\"CuJxsR3uaGs3R/mN\",\"at\":\"W1/HH3fVXNdSjLUAXLnPfw==\"}}'), ('EncryptedPost', '{\"p\":\"zkax5HwWaP4LZS5CqOj/Q5QPE2E=\",\"h\":{\"iv\":\"CLJtci6LDryfG40j\",\"at\":\"H+7JqAm7pJHW2TjT6Og9uQ==\"}}', '{\"p\":\"Xg+kpIUKH7i58mSG4UYRxT8=\",\"h\":{\"iv\":\"8I7frQMoBKZPWY+l\",\"at\":\"nTvOrc03vmotaeOUfJUX2g==\"}}'), ('EncryptedPost', '{\"p\":\"8lrGO3urgu6fpqPlKBWTGYpn61w=\",\"h\":{\"iv\":\"Fgj+NFSfSJxnqkSR\",\"at\":\"290PQe883oYjDoRaJ38OGA==\"}}', '{\"p\":\"pCEVjLhTNYhsO1g1lYSe3S0=\",\"h\":{\"iv\":\"OfuNuvbm0s4iZr6g\",\"at\":\"fs/HHG2W+iiGN9jsbf5YRA==\"}}'), ('EncryptedPost', '{\"p\":\"ZsnCpFw0MJTTK+kabsXQI1BValk=\",\"h\":{\"iv\":\"UbeiEDT9v0mXDmO2\",\"at\":\"f5Chdevl8Ac6o6EF74U9Fw==\"}}', '{\"p\":\"WcT7Hy4VxTkKxMHlR+9GYjI=\",\"h\":{\"iv\":\"bJdRJyA58JQTy9T6\",\"at\":\"ptPiQthXtUa/Fdxg5RDiXQ==\"}}'), ('EncryptedPost', '{\"p\":\"KHKye7glCOQF29JCrtDQrO91+ds=\",\"h\":{\"iv\":\"bMcLGA3JqBxobVzG\",\"at\":\"JX705GtEsty0J9q4TSCYfQ==\"}}', '{\"p\":\"ImEuqfuZ+k9Sn5T1gAx8tbM=\",\"h\":{\"iv\":\"IEpMLUeFxDpWTwxt\",\"at\":\"q9mLLn63OJSK5Gtw7BMnhQ==\"}}') ON CONFLICT  DO NOTHING RETURNING \"id\"",
+              "name": "EncryptedPost Bulk Insert"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 21,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "{\"p\":\"md+sE8HPCe8YQmf9n7ZelyjuVwc=\",\"h\":{\"iv\":\"hGB3wlektRAnIdqN\",\"at\":\"Kb5L13vV42x3a7mp1aRktA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 8,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "{\"p\":\"ntcnX3vkgJUm88dMoJWCQjnQnqM=\",\"h\":{\"iv\":\"vOU5baANahsuzH9H\",\"at\":\"evwNPpJTfCijxBGV5PbaiA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                11,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? ORDER BY \"posts\".\"id\" DESC LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                10
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 9,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "{\"p\":\"ntcnX3vkgJUm88dMoJWCQjnQnqM=\",\"h\":{\"iv\":\"vOU5baANahsuzH9H\",\"at\":\"evwNPpJTfCijxBGV5PbaiA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 10,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 11,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 12,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "{\"p\":\"md+sE8HPCe8YQmf9n7ZelyjuVwc=\",\"h\":{\"iv\":\"hGB3wlektRAnIdqN\",\"at\":\"Kb5L13vV42x3a7mp1aRktA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                21,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 13,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "{\"p\":\"md+sE8HPCe8YQmf9n7ZelyjuVwc=\",\"h\":{\"iv\":\"hGB3wlektRAnIdqN\",\"at\":\"Kb5L13vV42x3a7mp1aRktA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 14,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 15,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 16,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "{\"p\":\"Mt2rhPxa3GG8TN0Ak1w61gvoWDA=\",\"h\":{\"iv\":\"H+SPzNA0edejjBku\",\"at\":\"SU/KlzA30C77ll7uSUWlig==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 17,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "{\"p\":\"Mt2rhPxa3GG8TN0Ak1w61gvoWDA=\",\"h\":{\"iv\":\"H+SPzNA0edejjBku\",\"at\":\"SU/KlzA30C77ll7uSUWlig==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 18,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 19,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 20,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "{\"p\":\"ntcnX3vkgJUm88dMoJWCQjnQnqM=\",\"h\":{\"iv\":\"vOU5baANahsuzH9H\",\"at\":\"evwNPpJTfCijxBGV5PbaiA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 0 (thread 1)",
+                "Body 0 (thread 1)",
+                11
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 21,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "{\"p\":\"ntcnX3vkgJUm88dMoJWCQjnQnqM=\",\"h\":{\"iv\":\"vOU5baANahsuzH9H\",\"at\":\"evwNPpJTfCijxBGV5PbaiA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 22,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 23,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 0 (thread 2)",
+                "Body 0 (thread 2)",
+                21
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 0 (thread 0)",
+                "Body 0 (thread 0)",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 2)",
+          "value": "Article 0 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 24,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "{\"p\":\"uB8mTIj1O9xdOb8+mY/qLz/Gz40=\",\"h\":{\"iv\":\"qZyAOof2HPwvFLj7\",\"at\":\"i1WTxumdKbZAR3nmu1zZ7Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 25,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "{\"p\":\"uB8mTIj1O9xdOb8+mY/qLz/Gz40=\",\"h\":{\"iv\":\"qZyAOof2HPwvFLj7\",\"at\":\"i1WTxumdKbZAR3nmu1zZ7Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 26,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 27,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 28,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "{\"p\":\"uB8mTIj1O9xdOb8+mY/qLz/Gz40=\",\"h\":{\"iv\":\"qZyAOof2HPwvFLj7\",\"at\":\"i1WTxumdKbZAR3nmu1zZ7Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                22,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 29,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "{\"p\":\"uB8mTIj1O9xdOb8+mY/qLz/Gz40=\",\"h\":{\"iv\":\"qZyAOof2HPwvFLj7\",\"at\":\"i1WTxumdKbZAR3nmu1zZ7Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 30,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 31,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 1 (thread 2)",
+                "Body 1 (thread 2)",
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 2)",
+          "value": "Article 1 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 32,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "{\"p\":\"Cyw/aYnHFPw8kaBjLn8SiC/ghEU=\",\"h\":{\"iv\":\"C8DX7TPCGE0SDljq\",\"at\":\"3uuk4czo6H2BUWTxNfS+jg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 33,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "{\"p\":\"Cyw/aYnHFPw8kaBjLn8SiC/ghEU=\",\"h\":{\"iv\":\"C8DX7TPCGE0SDljq\",\"at\":\"3uuk4czo6H2BUWTxNfS+jg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 34,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 35,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 36,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "{\"p\":\"Cyw/aYnHFPw8kaBjLn8SiC/ghEU=\",\"h\":{\"iv\":\"C8DX7TPCGE0SDljq\",\"at\":\"3uuk4czo6H2BUWTxNfS+jg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                23,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 37,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "{\"p\":\"Cyw/aYnHFPw8kaBjLn8SiC/ghEU=\",\"h\":{\"iv\":\"C8DX7TPCGE0SDljq\",\"at\":\"3uuk4czo6H2BUWTxNfS+jg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 38,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 39,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 2 (thread 2)",
+                "Body 2 (thread 2)",
+                23
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 5,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 2)",
+          "value": "Article 2 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 40,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "{\"p\":\"ApNr6uzy6R3AGUw9yBUzPrdghl4=\",\"h\":{\"iv\":\"eVpBwmm5OYgyjnYl\",\"at\":\"L30dWK1gBOrxvkO/NRO05g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 41,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "{\"p\":\"ApNr6uzy6R3AGUw9yBUzPrdghl4=\",\"h\":{\"iv\":\"eVpBwmm5OYgyjnYl\",\"at\":\"L30dWK1gBOrxvkO/NRO05g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 42,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 43,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 44,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "{\"p\":\"ApNr6uzy6R3AGUw9yBUzPrdghl4=\",\"h\":{\"iv\":\"eVpBwmm5OYgyjnYl\",\"at\":\"L30dWK1gBOrxvkO/NRO05g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                24,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 45,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "{\"p\":\"ApNr6uzy6R3AGUw9yBUzPrdghl4=\",\"h\":{\"iv\":\"eVpBwmm5OYgyjnYl\",\"at\":\"L30dWK1gBOrxvkO/NRO05g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 46,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 47,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 3 (thread 2)",
+                "Body 3 (thread 2)",
+                24
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 2)",
+          "value": "Article 3 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 48,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "{\"p\":\"3Ua/7n94jIMYTIcHD6WOyx1Kc78=\",\"h\":{\"iv\":\"B+qx1QFv1eD6eVZV\",\"at\":\"c8AHRBC/hlynE/XIH7xJMw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 49,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "{\"p\":\"3Ua/7n94jIMYTIcHD6WOyx1Kc78=\",\"h\":{\"iv\":\"B+qx1QFv1eD6eVZV\",\"at\":\"c8AHRBC/hlynE/XIH7xJMw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 50,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 51,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 52,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "{\"p\":\"3Ua/7n94jIMYTIcHD6WOyx1Kc78=\",\"h\":{\"iv\":\"B+qx1QFv1eD6eVZV\",\"at\":\"c8AHRBC/hlynE/XIH7xJMw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                25,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 53,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "{\"p\":\"3Ua/7n94jIMYTIcHD6WOyx1Kc78=\",\"h\":{\"iv\":\"B+qx1QFv1eD6eVZV\",\"at\":\"c8AHRBC/hlynE/XIH7xJMw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 54,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 55,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 8,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 4 (thread 2)",
+                "Body 4 (thread 2)",
+                25
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 9,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 2)",
+          "value": "Article 4 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 56,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "{\"p\":\"q+Gk+MdnRovvfpOagr9uMWC7WCg=\",\"h\":{\"iv\":\"KVncbLuXRcFi+dgd\",\"at\":\"IrKG/qRZWZvzKJXnCrG+hQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 57,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "{\"p\":\"q+Gk+MdnRovvfpOagr9uMWC7WCg=\",\"h\":{\"iv\":\"KVncbLuXRcFi+dgd\",\"at\":\"IrKG/qRZWZvzKJXnCrG+hQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 58,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 59,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 60,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "{\"p\":\"q+Gk+MdnRovvfpOagr9uMWC7WCg=\",\"h\":{\"iv\":\"KVncbLuXRcFi+dgd\",\"at\":\"IrKG/qRZWZvzKJXnCrG+hQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                26,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 61,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "{\"p\":\"q+Gk+MdnRovvfpOagr9uMWC7WCg=\",\"h\":{\"iv\":\"KVncbLuXRcFi+dgd\",\"at\":\"IrKG/qRZWZvzKJXnCrG+hQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 62,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 63,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 10,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 5 (thread 2)",
+                "Body 5 (thread 2)",
+                26
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 11,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 2)",
+          "value": "Article 5 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 64,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "{\"p\":\"zkax5HwWaP4LZS5CqOj/Q5QPE2E=\",\"h\":{\"iv\":\"CLJtci6LDryfG40j\",\"at\":\"H+7JqAm7pJHW2TjT6Og9uQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 65,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "{\"p\":\"zkax5HwWaP4LZS5CqOj/Q5QPE2E=\",\"h\":{\"iv\":\"CLJtci6LDryfG40j\",\"at\":\"H+7JqAm7pJHW2TjT6Og9uQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 66,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 67,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 68,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "{\"p\":\"zkax5HwWaP4LZS5CqOj/Q5QPE2E=\",\"h\":{\"iv\":\"CLJtci6LDryfG40j\",\"at\":\"H+7JqAm7pJHW2TjT6Og9uQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                27,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 69,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "{\"p\":\"zkax5HwWaP4LZS5CqOj/Q5QPE2E=\",\"h\":{\"iv\":\"CLJtci6LDryfG40j\",\"at\":\"H+7JqAm7pJHW2TjT6Og9uQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 70,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 71,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 12,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 6 (thread 2)",
+                "Body 6 (thread 2)",
+                27
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 13,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 2)",
+          "value": "Article 6 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 72,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "{\"p\":\"8lrGO3urgu6fpqPlKBWTGYpn61w=\",\"h\":{\"iv\":\"Fgj+NFSfSJxnqkSR\",\"at\":\"290PQe883oYjDoRaJ38OGA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 73,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "{\"p\":\"8lrGO3urgu6fpqPlKBWTGYpn61w=\",\"h\":{\"iv\":\"Fgj+NFSfSJxnqkSR\",\"at\":\"290PQe883oYjDoRaJ38OGA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 74,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 75,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 76,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "{\"p\":\"8lrGO3urgu6fpqPlKBWTGYpn61w=\",\"h\":{\"iv\":\"Fgj+NFSfSJxnqkSR\",\"at\":\"290PQe883oYjDoRaJ38OGA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                28,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 77,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "{\"p\":\"8lrGO3urgu6fpqPlKBWTGYpn61w=\",\"h\":{\"iv\":\"Fgj+NFSfSJxnqkSR\",\"at\":\"290PQe883oYjDoRaJ38OGA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 78,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 79,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 14,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 7 (thread 2)",
+                "Body 7 (thread 2)",
+                28
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 15,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 2)",
+          "value": "Article 7 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 80,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "{\"p\":\"ZsnCpFw0MJTTK+kabsXQI1BValk=\",\"h\":{\"iv\":\"UbeiEDT9v0mXDmO2\",\"at\":\"f5Chdevl8Ac6o6EF74U9Fw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 81,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "{\"p\":\"ZsnCpFw0MJTTK+kabsXQI1BValk=\",\"h\":{\"iv\":\"UbeiEDT9v0mXDmO2\",\"at\":\"f5Chdevl8Ac6o6EF74U9Fw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 82,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 83,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 84,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "{\"p\":\"ZsnCpFw0MJTTK+kabsXQI1BValk=\",\"h\":{\"iv\":\"UbeiEDT9v0mXDmO2\",\"at\":\"f5Chdevl8Ac6o6EF74U9Fw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                29,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 85,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "{\"p\":\"ZsnCpFw0MJTTK+kabsXQI1BValk=\",\"h\":{\"iv\":\"UbeiEDT9v0mXDmO2\",\"at\":\"f5Chdevl8Ac6o6EF74U9Fw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 86,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 87,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 16,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 8 (thread 2)",
+                "Body 8 (thread 2)",
+                29
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 17,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 2)",
+          "value": "Article 8 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 88,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "{\"p\":\"KHKye7glCOQF29JCrtDQrO91+ds=\",\"h\":{\"iv\":\"bMcLGA3JqBxobVzG\",\"at\":\"JX705GtEsty0J9q4TSCYfQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 89,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "{\"p\":\"KHKye7glCOQF29JCrtDQrO91+ds=\",\"h\":{\"iv\":\"bMcLGA3JqBxobVzG\",\"at\":\"JX705GtEsty0J9q4TSCYfQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 90,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 91,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 92,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "{\"p\":\"KHKye7glCOQF29JCrtDQrO91+ds=\",\"h\":{\"iv\":\"bMcLGA3JqBxobVzG\",\"at\":\"JX705GtEsty0J9q4TSCYfQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                30,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 93,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "{\"p\":\"KHKye7glCOQF29JCrtDQrO91+ds=\",\"h\":{\"iv\":\"bMcLGA3JqBxobVzG\",\"at\":\"JX705GtEsty0J9q4TSCYfQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 94,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 95,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 18,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 9 (thread 2)",
+                "Body 9 (thread 2)",
+                30
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 19,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 2)",
+          "value": "Article 9 (thread 2)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 20,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 21,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 0)",
+          "value": "Article 0 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 96,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "{\"p\":\"G7Pz0+seHzoywgsUCBZfh5WnpAw=\",\"h\":{\"iv\":\"cYXc0MyPfvU/07T4\",\"at\":\"tzH/3zJ1U/lvMGTL3jWmGw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 97,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "{\"p\":\"G7Pz0+seHzoywgsUCBZfh5WnpAw=\",\"h\":{\"iv\":\"cYXc0MyPfvU/07T4\",\"at\":\"tzH/3zJ1U/lvMGTL3jWmGw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 98,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 99,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 100,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "{\"p\":\"G7Pz0+seHzoywgsUCBZfh5WnpAw=\",\"h\":{\"iv\":\"cYXc0MyPfvU/07T4\",\"at\":\"tzH/3zJ1U/lvMGTL3jWmGw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 101,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "{\"p\":\"G7Pz0+seHzoywgsUCBZfh5WnpAw=\",\"h\":{\"iv\":\"cYXc0MyPfvU/07T4\",\"at\":\"tzH/3zJ1U/lvMGTL3jWmGw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 102,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 103,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 22,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 1 (thread 0)",
+                "Body 1 (thread 0)",
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 23,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 0)",
+          "value": "Article 1 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 104,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "{\"p\":\"Xl8i/pXiAb4L11S/AAoKANZ3+OU=\",\"h\":{\"iv\":\"xriw6BzQQcuHBXca\",\"at\":\"QNWft5ogN71fM4X4n/h4MA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 105,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "{\"p\":\"Xl8i/pXiAb4L11S/AAoKANZ3+OU=\",\"h\":{\"iv\":\"xriw6BzQQcuHBXca\",\"at\":\"QNWft5ogN71fM4X4n/h4MA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 106,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 107,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 108,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "{\"p\":\"Xl8i/pXiAb4L11S/AAoKANZ3+OU=\",\"h\":{\"iv\":\"xriw6BzQQcuHBXca\",\"at\":\"QNWft5ogN71fM4X4n/h4MA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                3,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 109,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "{\"p\":\"Xl8i/pXiAb4L11S/AAoKANZ3+OU=\",\"h\":{\"iv\":\"xriw6BzQQcuHBXca\",\"at\":\"QNWft5ogN71fM4X4n/h4MA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 110,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 111,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 24,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 2 (thread 0)",
+                "Body 2 (thread 0)",
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 25,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 0)",
+          "value": "Article 2 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 112,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "{\"p\":\"bwTEBxEj3jeMl7c4rRckKe8+UiM=\",\"h\":{\"iv\":\"J+8Y0qRhB2Lnarit\",\"at\":\"oQ0BYf4aCttYW5TPgR8oaQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 113,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "{\"p\":\"bwTEBxEj3jeMl7c4rRckKe8+UiM=\",\"h\":{\"iv\":\"J+8Y0qRhB2Lnarit\",\"at\":\"oQ0BYf4aCttYW5TPgR8oaQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 114,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 115,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 116,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "{\"p\":\"bwTEBxEj3jeMl7c4rRckKe8+UiM=\",\"h\":{\"iv\":\"J+8Y0qRhB2Lnarit\",\"at\":\"oQ0BYf4aCttYW5TPgR8oaQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                4,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 117,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "{\"p\":\"bwTEBxEj3jeMl7c4rRckKe8+UiM=\",\"h\":{\"iv\":\"J+8Y0qRhB2Lnarit\",\"at\":\"oQ0BYf4aCttYW5TPgR8oaQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 118,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 119,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 26,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 3 (thread 0)",
+                "Body 3 (thread 0)",
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 27,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 0)",
+          "value": "Article 3 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 120,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "{\"p\":\"ozPn53rnw8qUN0m4+MHsZ0m7c7c=\",\"h\":{\"iv\":\"bFKix9XF5F1Vtd08\",\"at\":\"XhqQOJPKrEKzab9cATQarw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 121,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "{\"p\":\"ozPn53rnw8qUN0m4+MHsZ0m7c7c=\",\"h\":{\"iv\":\"bFKix9XF5F1Vtd08\",\"at\":\"XhqQOJPKrEKzab9cATQarw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 122,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 123,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 124,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "{\"p\":\"ozPn53rnw8qUN0m4+MHsZ0m7c7c=\",\"h\":{\"iv\":\"bFKix9XF5F1Vtd08\",\"at\":\"XhqQOJPKrEKzab9cATQarw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                5,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 125,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "{\"p\":\"ozPn53rnw8qUN0m4+MHsZ0m7c7c=\",\"h\":{\"iv\":\"bFKix9XF5F1Vtd08\",\"at\":\"XhqQOJPKrEKzab9cATQarw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 126,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 127,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 28,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 4 (thread 0)",
+                "Body 4 (thread 0)",
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 29,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 0)",
+          "value": "Article 4 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 128,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "{\"p\":\"VxR/Ar+pigM28iAYEwLbpISZnts=\",\"h\":{\"iv\":\"drvkciuZToY1WM1E\",\"at\":\"wx8E2tiSfdvHSJzHwVgD3Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 129,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "{\"p\":\"VxR/Ar+pigM28iAYEwLbpISZnts=\",\"h\":{\"iv\":\"drvkciuZToY1WM1E\",\"at\":\"wx8E2tiSfdvHSJzHwVgD3Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 130,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 131,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 132,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "{\"p\":\"VxR/Ar+pigM28iAYEwLbpISZnts=\",\"h\":{\"iv\":\"drvkciuZToY1WM1E\",\"at\":\"wx8E2tiSfdvHSJzHwVgD3Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                6,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 133,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "{\"p\":\"VxR/Ar+pigM28iAYEwLbpISZnts=\",\"h\":{\"iv\":\"drvkciuZToY1WM1E\",\"at\":\"wx8E2tiSfdvHSJzHwVgD3Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 134,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 135,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 30,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 5 (thread 0)",
+                "Body 5 (thread 0)",
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 31,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 0)",
+          "value": "Article 5 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 136,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "{\"p\":\"fXqXch0Eb3hXYYS1Nyx8TyxLxgY=\",\"h\":{\"iv\":\"xGhn4CyffqnqLyRK\",\"at\":\"D7spvGcs7t8YxP0oTZl+9w==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 137,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "{\"p\":\"fXqXch0Eb3hXYYS1Nyx8TyxLxgY=\",\"h\":{\"iv\":\"xGhn4CyffqnqLyRK\",\"at\":\"D7spvGcs7t8YxP0oTZl+9w==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 138,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 139,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 140,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "{\"p\":\"fXqXch0Eb3hXYYS1Nyx8TyxLxgY=\",\"h\":{\"iv\":\"xGhn4CyffqnqLyRK\",\"at\":\"D7spvGcs7t8YxP0oTZl+9w==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                7,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 141,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "{\"p\":\"fXqXch0Eb3hXYYS1Nyx8TyxLxgY=\",\"h\":{\"iv\":\"xGhn4CyffqnqLyRK\",\"at\":\"D7spvGcs7t8YxP0oTZl+9w==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 142,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 143,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 32,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 6 (thread 0)",
+                "Body 6 (thread 0)",
+                7
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 33,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 0)",
+          "value": "Article 6 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 144,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "{\"p\":\"GpT+zND7PVbkxt4cwBCPfy8q5GE=\",\"h\":{\"iv\":\"iVJzJflyyHmtMOzG\",\"at\":\"Bl0cNXNvNJxCNMgdieBjUw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 145,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "{\"p\":\"GpT+zND7PVbkxt4cwBCPfy8q5GE=\",\"h\":{\"iv\":\"iVJzJflyyHmtMOzG\",\"at\":\"Bl0cNXNvNJxCNMgdieBjUw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 146,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 147,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 148,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "{\"p\":\"GpT+zND7PVbkxt4cwBCPfy8q5GE=\",\"h\":{\"iv\":\"iVJzJflyyHmtMOzG\",\"at\":\"Bl0cNXNvNJxCNMgdieBjUw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                8,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 149,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "{\"p\":\"GpT+zND7PVbkxt4cwBCPfy8q5GE=\",\"h\":{\"iv\":\"iVJzJflyyHmtMOzG\",\"at\":\"Bl0cNXNvNJxCNMgdieBjUw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 150,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 151,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 34,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 7 (thread 0)",
+                "Body 7 (thread 0)",
+                8
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 35,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 0)",
+          "value": "Article 7 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 152,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "{\"p\":\"U1X7gHixAr+LNFch0b2oRV5xOfQ=\",\"h\":{\"iv\":\"b1asjWd1SKDKmyj/\",\"at\":\"paT+dHLG3QmDZHjFav1MKg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 153,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "{\"p\":\"U1X7gHixAr+LNFch0b2oRV5xOfQ=\",\"h\":{\"iv\":\"b1asjWd1SKDKmyj/\",\"at\":\"paT+dHLG3QmDZHjFav1MKg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 154,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 155,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 156,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "{\"p\":\"U1X7gHixAr+LNFch0b2oRV5xOfQ=\",\"h\":{\"iv\":\"b1asjWd1SKDKmyj/\",\"at\":\"paT+dHLG3QmDZHjFav1MKg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                9,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 157,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "{\"p\":\"U1X7gHixAr+LNFch0b2oRV5xOfQ=\",\"h\":{\"iv\":\"b1asjWd1SKDKmyj/\",\"at\":\"paT+dHLG3QmDZHjFav1MKg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 158,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 159,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 36,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 8 (thread 0)",
+                "Body 8 (thread 0)",
+                9
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 37,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 0)",
+          "value": "Article 8 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 160,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "{\"p\":\"0I5FRB2uznZ0FZf6XBvPk+9rg9o=\",\"h\":{\"iv\":\"qRqUf0T++tTT2ehc\",\"at\":\"f2G60zMO5+uzeKpF5xfjZg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 161,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "{\"p\":\"0I5FRB2uznZ0FZf6XBvPk+9rg9o=\",\"h\":{\"iv\":\"qRqUf0T++tTT2ehc\",\"at\":\"f2G60zMO5+uzeKpF5xfjZg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 162,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 163,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 164,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "{\"p\":\"0I5FRB2uznZ0FZf6XBvPk+9rg9o=\",\"h\":{\"iv\":\"qRqUf0T++tTT2ehc\",\"at\":\"f2G60zMO5+uzeKpF5xfjZg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                10,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 165,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "{\"p\":\"0I5FRB2uznZ0FZf6XBvPk+9rg9o=\",\"h\":{\"iv\":\"qRqUf0T++tTT2ehc\",\"at\":\"f2G60zMO5+uzeKpF5xfjZg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 166,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 167,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 38,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 9 (thread 0)",
+                "Body 9 (thread 0)",
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 39,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 0)",
+          "value": "Article 9 (thread 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 40,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 41,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 0 (thread 1)",
+          "value": "Article 0 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 168,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "{\"p\":\"5f1EIhwkNFAfgxAo3LNORCbQ8yA=\",\"h\":{\"iv\":\"JY5aKWlihMcUc5ax\",\"at\":\"GKO7UNtvYJF9VTT+mSxkkA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 169,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "{\"p\":\"5f1EIhwkNFAfgxAo3LNORCbQ8yA=\",\"h\":{\"iv\":\"JY5aKWlihMcUc5ax\",\"at\":\"GKO7UNtvYJF9VTT+mSxkkA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 170,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 171,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 172,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "{\"p\":\"5f1EIhwkNFAfgxAo3LNORCbQ8yA=\",\"h\":{\"iv\":\"JY5aKWlihMcUc5ax\",\"at\":\"GKO7UNtvYJF9VTT+mSxkkA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                12,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 173,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "{\"p\":\"5f1EIhwkNFAfgxAo3LNORCbQ8yA=\",\"h\":{\"iv\":\"JY5aKWlihMcUc5ax\",\"at\":\"GKO7UNtvYJF9VTT+mSxkkA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 174,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 175,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 42,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 1 (thread 1)",
+                "Body 1 (thread 1)",
+                12
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 43,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 1 (thread 1)",
+          "value": "Article 1 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 176,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "{\"p\":\"B+xATQwrF/dIN5rPUdTKHsgUCuE=\",\"h\":{\"iv\":\"AoKrpKRQeLbVl+nT\",\"at\":\"q45RdIIswNtmo4IuvVUVTQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 177,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "{\"p\":\"B+xATQwrF/dIN5rPUdTKHsgUCuE=\",\"h\":{\"iv\":\"AoKrpKRQeLbVl+nT\",\"at\":\"q45RdIIswNtmo4IuvVUVTQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 178,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 179,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 180,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "{\"p\":\"B+xATQwrF/dIN5rPUdTKHsgUCuE=\",\"h\":{\"iv\":\"AoKrpKRQeLbVl+nT\",\"at\":\"q45RdIIswNtmo4IuvVUVTQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                13,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 181,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "{\"p\":\"B+xATQwrF/dIN5rPUdTKHsgUCuE=\",\"h\":{\"iv\":\"AoKrpKRQeLbVl+nT\",\"at\":\"q45RdIIswNtmo4IuvVUVTQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 182,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 183,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 44,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 2 (thread 1)",
+                "Body 2 (thread 1)",
+                13
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 45,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 2 (thread 1)",
+          "value": "Article 2 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 184,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "{\"p\":\"9DzSZTaWxK8l1NXCDbU8HWMVzE8=\",\"h\":{\"iv\":\"SqRvbxEs5UY6xMep\",\"at\":\"LBjDZOhTfc3I///33sFSwg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 185,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "{\"p\":\"9DzSZTaWxK8l1NXCDbU8HWMVzE8=\",\"h\":{\"iv\":\"SqRvbxEs5UY6xMep\",\"at\":\"LBjDZOhTfc3I///33sFSwg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 186,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 187,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 188,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "{\"p\":\"9DzSZTaWxK8l1NXCDbU8HWMVzE8=\",\"h\":{\"iv\":\"SqRvbxEs5UY6xMep\",\"at\":\"LBjDZOhTfc3I///33sFSwg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                14,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 189,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "{\"p\":\"9DzSZTaWxK8l1NXCDbU8HWMVzE8=\",\"h\":{\"iv\":\"SqRvbxEs5UY6xMep\",\"at\":\"LBjDZOhTfc3I///33sFSwg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 190,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 191,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 46,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 3 (thread 1)",
+                "Body 3 (thread 1)",
+                14
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 47,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 3 (thread 1)",
+          "value": "Article 3 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 192,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "{\"p\":\"I6uiqSz1JVPe6mjXBsPEhwcaUp4=\",\"h\":{\"iv\":\"JCQcr8u2lknF5mge\",\"at\":\"SHfqN7zFG4adT29SjViygw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 193,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "{\"p\":\"I6uiqSz1JVPe6mjXBsPEhwcaUp4=\",\"h\":{\"iv\":\"JCQcr8u2lknF5mge\",\"at\":\"SHfqN7zFG4adT29SjViygw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 194,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 195,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 196,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "{\"p\":\"I6uiqSz1JVPe6mjXBsPEhwcaUp4=\",\"h\":{\"iv\":\"JCQcr8u2lknF5mge\",\"at\":\"SHfqN7zFG4adT29SjViygw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                15,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 197,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "{\"p\":\"I6uiqSz1JVPe6mjXBsPEhwcaUp4=\",\"h\":{\"iv\":\"JCQcr8u2lknF5mge\",\"at\":\"SHfqN7zFG4adT29SjViygw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 198,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 199,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 48,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 4 (thread 1)",
+                "Body 4 (thread 1)",
+                15
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 49,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 4 (thread 1)",
+          "value": "Article 4 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 200,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "{\"p\":\"V+SIPouPduCIqSCdcuBtlqCM7sc=\",\"h\":{\"iv\":\"HkISkY0D8x9HYS8R\",\"at\":\"/KajC+Pld7iECEwb7wufyQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 201,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "{\"p\":\"V+SIPouPduCIqSCdcuBtlqCM7sc=\",\"h\":{\"iv\":\"HkISkY0D8x9HYS8R\",\"at\":\"/KajC+Pld7iECEwb7wufyQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 202,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 203,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 204,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "{\"p\":\"V+SIPouPduCIqSCdcuBtlqCM7sc=\",\"h\":{\"iv\":\"HkISkY0D8x9HYS8R\",\"at\":\"/KajC+Pld7iECEwb7wufyQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                16,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 205,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "{\"p\":\"V+SIPouPduCIqSCdcuBtlqCM7sc=\",\"h\":{\"iv\":\"HkISkY0D8x9HYS8R\",\"at\":\"/KajC+Pld7iECEwb7wufyQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 206,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 207,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 50,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 5 (thread 1)",
+                "Body 5 (thread 1)",
+                16
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 51,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 5 (thread 1)",
+          "value": "Article 5 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 208,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "{\"p\":\"sKnWoWlD0/e2JyMbxA9s+Zeu/po=\",\"h\":{\"iv\":\"lQgxdQn0CMcUMgWm\",\"at\":\"EQ6/vi60qCd+PvJpd87bKA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 209,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "{\"p\":\"sKnWoWlD0/e2JyMbxA9s+Zeu/po=\",\"h\":{\"iv\":\"lQgxdQn0CMcUMgWm\",\"at\":\"EQ6/vi60qCd+PvJpd87bKA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 210,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 211,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 212,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "{\"p\":\"sKnWoWlD0/e2JyMbxA9s+Zeu/po=\",\"h\":{\"iv\":\"lQgxdQn0CMcUMgWm\",\"at\":\"EQ6/vi60qCd+PvJpd87bKA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                17,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 213,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "{\"p\":\"sKnWoWlD0/e2JyMbxA9s+Zeu/po=\",\"h\":{\"iv\":\"lQgxdQn0CMcUMgWm\",\"at\":\"EQ6/vi60qCd+PvJpd87bKA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 214,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 215,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 52,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 6 (thread 1)",
+                "Body 6 (thread 1)",
+                17
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 53,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 6 (thread 1)",
+          "value": "Article 6 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 216,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "{\"p\":\"0zgrd7p///Ek4T5yoEPIsb2Gt7A=\",\"h\":{\"iv\":\"BgW/hMtAxn4Xs6TD\",\"at\":\"MKrH6tzpucZrs9HHk8grlg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 217,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "{\"p\":\"0zgrd7p///Ek4T5yoEPIsb2Gt7A=\",\"h\":{\"iv\":\"BgW/hMtAxn4Xs6TD\",\"at\":\"MKrH6tzpucZrs9HHk8grlg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 218,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 219,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 220,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "{\"p\":\"0zgrd7p///Ek4T5yoEPIsb2Gt7A=\",\"h\":{\"iv\":\"BgW/hMtAxn4Xs6TD\",\"at\":\"MKrH6tzpucZrs9HHk8grlg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                18,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 221,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "{\"p\":\"0zgrd7p///Ek4T5yoEPIsb2Gt7A=\",\"h\":{\"iv\":\"BgW/hMtAxn4Xs6TD\",\"at\":\"MKrH6tzpucZrs9HHk8grlg==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 222,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 223,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 54,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 7 (thread 1)",
+                "Body 7 (thread 1)",
+                18
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 55,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 7 (thread 1)",
+          "value": "Article 7 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 224,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "{\"p\":\"yEzktnxXmUvtf1gHwUXQyV0gK1w=\",\"h\":{\"iv\":\"cqc5Yiho2s//JBMY\",\"at\":\"Sq2PVtHdLGP9VScDMM+q8Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 225,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "{\"p\":\"yEzktnxXmUvtf1gHwUXQyV0gK1w=\",\"h\":{\"iv\":\"cqc5Yiho2s//JBMY\",\"at\":\"Sq2PVtHdLGP9VScDMM+q8Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 226,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 227,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 228,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "{\"p\":\"yEzktnxXmUvtf1gHwUXQyV0gK1w=\",\"h\":{\"iv\":\"cqc5Yiho2s//JBMY\",\"at\":\"Sq2PVtHdLGP9VScDMM+q8Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                19,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 229,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "{\"p\":\"yEzktnxXmUvtf1gHwUXQyV0gK1w=\",\"h\":{\"iv\":\"cqc5Yiho2s//JBMY\",\"at\":\"Sq2PVtHdLGP9VScDMM+q8Q==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 230,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 231,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 56,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 8 (thread 1)",
+                "Body 8 (thread 1)",
+                19
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 57,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 8 (thread 1)",
+          "value": "Article 8 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 232,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "{\"p\":\"fvHx7lw9KsXu89HMUrSVSPbNZtY=\",\"h\":{\"iv\":\"znt0feLRzJLWIqLy\",\"at\":\"wO4rMmmAxP4MqX9twyOfZA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 233,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "{\"p\":\"fvHx7lw9KsXu89HMUrSVSPbNZtY=\",\"h\":{\"iv\":\"znt0feLRzJLWIqLy\",\"at\":\"wO4rMmmAxP4MqX9twyOfZA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 234,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 235,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 236,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "{\"p\":\"fvHx7lw9KsXu89HMUrSVSPbNZtY=\",\"h\":{\"iv\":\"znt0feLRzJLWIqLy\",\"at\":\"wO4rMmmAxP4MqX9twyOfZA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                20,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 237,
+          "kind": "refute_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "{\"p\":\"fvHx7lw9KsXu89HMUrSVSPbNZtY=\",\"h\":{\"iv\":\"znt0feLRzJLWIqLy\",\"at\":\"wO4rMmmAxP4MqX9twyOfZA==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 238,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 239,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 58,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ?, \"body\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "Article 9 (thread 1)",
+                "Body 9 (thread 1)",
+                20
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 59,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": "Article 9 (thread 1)",
+          "value": "Article 9 (thread 1)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

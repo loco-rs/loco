@@ -291,3 +291,30 @@ New corpus app `wherex` (6 steps WH01-WH06 + table): endless/beginless/exclusive
 New corpus app `ordersx` (6 steps OR01-OR06 + table): `nulls_first`/`nulls_last` both directions, several terms with directions, order by a joined table's column, `in_order_of` with a nil (filtered and `filter: false`), `reverse_order` (terms, NULL placement, no order = primary key, twice, keyless table = `IrreversibleOrderError`, keyless with an order), order by `lower`/`length`. SQLite and PostgreSQL: 0 differences, no Loco change.
 
 Not mirrored: Rails' `reverse_order` over a raw SQL fragment (`order("a DESC, b")`): Loco has no string order terms, every term is typed and reverses exactly. The error case is covered by the keyless table.
+
+## Queue 171: groupx (D2510)
+
+New corpus app `groupx` (6 steps GX01-GX06 + table): group/having over joined tables, `count` per group (`*`, a column, a left-joined column), sum/avg/min/max grouped by two columns, having with several aggregates and parameters, group by an expression, per-group `pluck`.
+
+Divergence found and fixed (PostgreSQL): `group(Arel.sql("year / 10"))` renders `year / 10` in Rails, but Loco bound the `10` as a parameter in the select list, `GROUP BY` and `ORDER BY` (`$1`, `$2`, `$3`), and PostgreSQL rejects a select-list expression that is not the grouped one (`column "books.year" must appear in the GROUP BY clause`). A grouped statement now writes the integer operands of arithmetic into the SQL (`render::select::statement` sets a `Sink` flag, `arith_inline`; `render/expr.rs` `arith_literal`). Ungrouped statements still bind, so no other pin changes. Test: `xf_group_expr.rs` (SQL text on both dialects, execution on PG). Re-blessed `select_seeded` / `select_insert_select` digests (random grouped trees).
+
+Not mine, seen on the merged tip: `shapes` H06 (SQLite, `tiny + 1` writes 32768 and reading it back fails `32768 does not fit i16`; Rails reads it) fails at the parent without this change as well; `bm_features inline_literals_per_dialect`, `d1934_change_column_null`, `v1_validations` (note blank), `xf_time_column` sqlite and `ui` fail without it too. The commerce row 40 EXPECTED_DIFF now passes (XPASS) and is removed.
+
+## Queue 172: selectx, extended (D2511)
+
+`selectx` grew SX07 (partial select: `attribute_names` includes the key as nil, `has_attribute?`, `MissingAttributeError` text `missing attribute 'pages' for Book`, `read_attribute` nil) and SX08 (`reselect`); 8 steps, 0 differences on SQLite and PG. Aliases, join select, annotate and optimizer_hints were SX01-SX06 (D2507).
+
+Two Rails cases are parked, both real differences, waiting for a coordinator ruling (probe on SQLite, Rails 8.1.4.1):
+1. `Book.includes(:author).select(:title)` raises `MissingAttributeError: missing attribute 'author_id' for Book` when the preload runs; with `select(:title, :author_id)` it works. Loco: `Query::with(..).select_partial(..)` compiles and drops the loads silently (a `Partial` holds no associations), so it returns rows without the error. Options: (a) `select_partial` only on a query with no loads (compile error), (b) raise `Error::MissingAttribute` at `all` when a belongs_to load's key is not selected.
+2. PostgreSQL `Book.distinct.order(:price).select(:label)` raises `StatementInvalid` (ORDER BY expressions must appear in the select list). Loco adds the order column as `alias_N` (D1416/ST `st_distinct_order.rs`, which is Rails' `columns_for_distinct`, used by Rails only for the eager-load/limit id query) and answers 7 rows. Rails wins: option is to keep `alias_N` only for the limited-ids path and let the database report the error here.
+
+## Queue 173: lockingx extended (D2512)
+
+`lockingx` (D2600, another unit) and `locks` (D1846) already cover lock clauses, SKIP LOCKED/NOWAIT, nested `with_lock`, `lock_version`/custom column, touch, stale update/delete labels. Added L06-L08: the `StaleObjectError` message text, `update_columns`/`update_all` against the locking column (no bump; a copy holding the old version still writes, then goes stale), and locking across `reload`. 0 differences on SQLite and PG after the fix below.
+
+Difference fixed: Loco's `Error::Stale` read `Item Id(4): attempted to update a stale object`; Rails' message is `Attempted to update a stale object: Item.` (`ActiveRecord::StaleObjectError`). The `Display` now uses Rails' text; the fields (`model`, `key`, `action`) are unchanged. Test `xf_stale_text.rs`.
+
+## Queue 172 / 197: rulings built (D2513, per coordinator D1947)
+
+1. `select_partial` exists only on a query with no loads (`Query<M, S, ()>`): `with(..).select_partial(..)` is a compile error (`tests/ui/xf_partial_with_loads.rs`). A `Partial` holds no associations, so Rails' preload (or its `MissingAttributeError` without the key) has nothing to return.
+2. Rails wins on PostgreSQL `distinct.order(:price).select(:label)`: the plain select renderer no longer adds the order column as `alias_N`; the statement goes as written and PostgreSQL's error comes back. The limited-ids select of an eager load (`render::limited_ids`) keeps the `alias_N` columns. `st_distinct_order.rs` re-pinned (SQLite rows, PG error); selectx SX09 pins it; seeded select digests re-blessed.
