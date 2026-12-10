@@ -299,8 +299,8 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
         .await?;
     assert_eq!(rows.len(), 2);
     let seen = take(log);
-    assert_eq!(writes(&seen), 2, "{seen:?}");
-    assert_eq!(controls(&seen).len(), 2, "{seen:?}");
+    // Rows of one shape are one statement (D1838); the chunked run is `chunks_at_the_bind_limit`.
+    assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
     assert_eq!(Part::filter(Part::code.eq("u1")).one(db).await?.hits, 5);
     Ok(())
 }
