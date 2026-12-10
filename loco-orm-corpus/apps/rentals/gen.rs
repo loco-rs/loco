@@ -280,7 +280,17 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
         .execute(&mut *tx).await?;
     }
     // (id, listing, guest, check_in, check_out, nights, rate, deposit (15%), status)
-    type Booking = (i64, i64, i64, &'static str, &'static str, i64, &'static str, &'static str, &'static str);
+    type Booking = (
+        i64,
+        i64,
+        i64,
+        &'static str,
+        &'static str,
+        i64,
+        &'static str,
+        &'static str,
+        &'static str,
+    );
     let bookings: [Booking; 11] = [
         (
             1,

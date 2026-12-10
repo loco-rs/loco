@@ -146,7 +146,7 @@ async fn m02(db: &Db) -> Value {
         .unwrap()
         .iter()
         .map(|a| match a {
-            AnyArtwork::Artwork(r) => class(Some(r.kind)),
+            AnyArtwork::Artwork(r) => class(r.kind),
             AnyArtwork::Painting(r) => class(Some(r.kind)),
             AnyArtwork::Sculpture(r) => class(Some(r.kind)),
         })
