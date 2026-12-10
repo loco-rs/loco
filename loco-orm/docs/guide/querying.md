@@ -9315,9 +9315,11 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 
 A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
 
-A bracketed IPv6 host keeps its colons (`postgres://[::1]:5432/db`, with or without a port). A scheme may contain `-`, `+` and `.` (`postgres-extended://` is read as a scheme, then refused as an unknown adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
+A bracketed IPv6 host (`postgres://[::1]:5432/db`, with or without a port) is read as host `::1`, brackets dropped. A hyphenated scheme is read as a scheme, then refused as an unknown adapter named with underscores (`postgres-extended://` is the `postgres_extended` adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
 
 A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters::new().alias("postgres-extended", Dialect::Postgres);` then `DatabaseUrl::parse_with(url, &adapters)?` reads `postgres-extended://…` as PostgreSQL (`DatabaseUrl::parse` uses an empty registry).
+
+An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().env_url("production", "postgres://prod/app")?`. Such an entry is already the whole answer: a `DATABASE_URL` passed to `resolve` is not laid over it, whereas over an `env(..)` entry it is. `configs.resolve_all("production", found.as_deref())?` returns every environment's settings with `DATABASE_URL` applied to the current one only, so another environment (including a `url:` one) is never trampled.
 
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 

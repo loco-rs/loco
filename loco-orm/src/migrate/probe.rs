@@ -13,11 +13,22 @@ use std::sync::{Arc, Mutex};
 
 use super::names::TableNames;
 
-/// The columns and indexes of one table, as read from the connection.
+/// One foreign key, as far as a probe can ask about it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct FkState {
+    pub name: Option<String>,
+    pub to_table: String,
+    pub columns: Vec<String>,
+}
+
+/// The columns, indexes, foreign keys and check constraints of one table, as read from
+/// the connection.
 #[derive(Clone, Debug, Default)]
 pub(super) struct TableState {
     pub columns: BTreeSet<String>,
     pub indexes: Vec<Vec<String>>,
+    pub foreign_keys: Vec<FkState>,
+    pub checks: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -73,6 +84,22 @@ impl Probe {
         self.with_table(table, |t| t.map(|t| t.columns.clone()))
     }
 
+    /// The real (affixed) name of `table`.
+    pub(super) fn real(&self, table: &str) -> String {
+        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state.names.table(table)
+    }
+
+    /// The live foreign keys of `table`.
+    pub(super) fn foreign_keys(&self, table: &str) -> Option<Vec<FkState>> {
+        self.with_table(table, |t| t.map(|t| t.foreign_keys.clone()))
+    }
+
+    /// The live check constraint names of `table`.
+    pub(super) fn checks(&self, table: &str) -> Option<Vec<String>> {
+        self.with_table(table, |t| t.map(|t| t.checks.clone()))
+    }
+
     /// The live indexes of `table`, as their column lists.
     pub(super) fn indexes(&self, table: &str) -> Option<Vec<Vec<String>>> {
         self.with_table(table, |t| t.map(|t| t.indexes.clone()))
@@ -122,6 +149,8 @@ fn step_effect(
                 *state = Some(TableState {
                     columns: def.columns.iter().map(|c| c.name.clone()).collect(),
                     indexes: indexes.iter().map(|i| i.columns.clone()).collect(),
+                    foreign_keys: def.foreign_keys.iter().map(fk_state).collect(),
+                    checks: def.checks.iter().map(|c| c.name.clone()).collect(),
                 });
             }
         }
@@ -142,6 +171,7 @@ fn step_effect(
             if let Some(s) = state {
                 s.columns.remove(name);
                 s.indexes.retain(|columns| !columns.contains(name));
+                s.foreign_keys.retain(|k| !k.columns.contains(name));
             }
         }
         D::RenameColumn { table: t, from, to } if t == table => {
@@ -168,11 +198,46 @@ fn step_effect(
                 }
             }
         }
+        D::AddForeignKey(f) if f.table == table => {
+            if let Some(s) = state {
+                s.foreign_keys.push(fk_state(f));
+            }
+        }
+        D::RemoveForeignKey(f) if f.table == table => {
+            if let Some(s) = state {
+                let at = s.foreign_keys.iter().position(|k| {
+                    (!f.name.is_empty() && k.name.as_deref() == Some(f.name.as_str()))
+                        || (k.to_table == f.ref_table
+                            && (f.columns.is_empty() || k.columns == f.columns))
+                });
+                if let Some(at) = at {
+                    s.foreign_keys.remove(at);
+                }
+            }
+        }
+        D::AddCheck { table: t, check } if t == table => {
+            if let Some(s) = state {
+                s.checks.push(check.name.clone());
+            }
+        }
+        D::RemoveCheck { table: t, check } if t == table => {
+            if let Some(s) = state {
+                s.checks.retain(|n| *n != check.name);
+            }
+        }
         D::Bulk { ops, .. } => {
             for inner in ops {
                 step_effect(table, seed, before, inner, state);
             }
         }
         _ => {}
+    }
+}
+
+fn fk_state(f: &crate::ast::ddl::ForeignKeyDef) -> FkState {
+    FkState {
+        name: (!f.name.is_empty()).then(|| f.name.clone()),
+        to_table: f.ref_table.clone(),
+        columns: f.columns.clone(),
     }
 }

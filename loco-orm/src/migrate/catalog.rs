@@ -1054,6 +1054,16 @@ impl Catalog {
         if let Some(table) = rebuild_table {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
+            // A column the replayed schema does not know: nothing to rebuild around, so
+            // let the database answer, with `DROP COLUMN` (a typed "no such column" when
+            // it is not there, a plain drop when something outside the migrations
+            // added it).
+            if let DdlOp::RemoveColumn { name, .. } = op
+                && before.column(name).is_none()
+            {
+                self.apply(op);
+                return Ok(vec![op.clone()]);
+            }
             self.apply(op);
             return self.rebuild(&table, &before);
         }
