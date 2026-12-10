@@ -112,6 +112,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
+        "normalizes": ({"N09"}, {"users": ["tax_id"]}),  # D1118: HKDF vs PBKDF2, the raw ciphertext differs by design
         # D1904: defaults F01-F08 let the database fill a random token and the clock; those two columns differ by run.
         "defaults": ({f"F{n:02d}" for n in range(1, 9)}, {"items": ["token", "stamped_at"]}),
         # D1910: Rails writes a Date given to a datetime column as the bare date text; loco-orm writes midnight.

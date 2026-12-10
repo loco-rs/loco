@@ -394,5 +394,14 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 547 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#547-createorfindby-and-a-failed-validation-xe-d1893) | writes |
 | 548 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#548-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
 | 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
-| 551 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#551-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
-| 552 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#552-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
+
+| 551 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#551-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
+
+| 552 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#552-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
+
+| 553 | [Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)](callbacks-and-validations.md#553-commit-callback-order-run_after_transaction_callbacks_in_order_defined-xb-d2108) | callbacks-and-validations |
+| 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
+
+| 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
+| 557 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#557-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |

@@ -740,6 +740,7 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
         .await
         .unwrap()
         .unwrap()
+        .into_model()
         .delete(&tx)
         .await
         .unwrap();

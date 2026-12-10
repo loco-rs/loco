@@ -156,7 +156,7 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
         .await
         .unwrap();
     let part = ShipPart::find(part.id, &tx).await.unwrap();
-    let kids: Vec<Trinket> = part
+    let kids = part
         .related(ShipPart::trinkets)
         .order_by(Trinket::id)
         .all(&tx)

@@ -118,6 +118,8 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 # Ok(()) }
 ```
 
+As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).
@@ -185,7 +187,7 @@ pub struct Plain { /* .. */ }
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column.
+more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` (§165) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1472,6 +1474,14 @@ assert!(!Company::has_attribute("nope"));
 # Ok(()) }
 ```
 
+An alias is the column under a second name: `Topic::heading` in a condition, `order_by`, `group_by`, `select`
+or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.heading("x")` on
+`Topic::new()` and on `topic.change()` sets `title`, and an alias in a `Serializable` `only` names the column.
+A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
+Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
+`errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
+Corpus app `aliases` (D1897); `tests/xj_trial.rs`.
+
 `Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
 subselect or a self-join can name its own table.
 
@@ -1766,3 +1776,24 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 ## 545. The password reset token (XB, D2107)
 
 Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 554. A text enum whose key is not its stored text: `#[label]` (XI, D2801)
+
+Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
+is the key `EnumLabels` answers with (`label()`, `from_label`, `LABELS`, the mapping `Post.tags`). A variant without `#[label]` keeps the stored text as its key.
+
+```rust,ignore
+#[db_enum]
+pub enum Tag {
+    #[stored("r")] #[label("red")]  Red,
+    #[stored("b")] #[label("blue")] Blue,
+}
+Tag::from_label("red");   // Some(Tag::Red)
+Tag::Red.as_db();         // "r": what the column holds (`DbEnum`)
+Item::filter(Item::tag.eq(Tag::Red))   // WHERE tag = 'r'
+```
+
+An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
+`blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
+`loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
+`default:`, `validate:` and `scopes: false` against ActiveRecord.

@@ -11,7 +11,7 @@
 use std::fmt::Write as _;
 
 use super::reflect::{
-    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbVirtualTable,
+    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbView, DbVirtualTable,
     Reflect as _,
 };
 use crate::ast::Statement;
@@ -224,6 +224,9 @@ pub struct SchemaDump {
     /// SQLite virtual tables (written as `create_virtual_table`).
     pub virtual_tables: Vec<DbVirtualTable>,
     pub tables: Vec<DbTable>,
+    /// Views and PostgreSQL materialized views, written after the tables
+    /// (`create_view`, `create_materialized_view`).
+    pub views: Vec<DbView>,
 }
 
 impl Db {
@@ -242,6 +245,7 @@ impl Db {
                 .into_iter()
                 .filter(|t| !options.ignored(&t.name))
                 .collect(),
+            views: schema.view_definitions().await?,
         };
         // Names are dumped without the prefix and suffix; tables sort by their dumped name.
         for table in &mut dump.tables {
@@ -272,6 +276,29 @@ impl Db {
             }
         }
         Ok(dump)
+    }
+
+    /// `REFRESH MATERIALIZED VIEW [CONCURRENTLY] <the model's view>` (PostgreSQL). A materialized view
+    /// keeps the rows it was created or last refreshed with, so a model over one reads stale rows
+    /// until this runs. `concurrently` keeps the view readable meanwhile and needs a unique index on
+    /// it. SQLite has no materialized views: `Error::Unsupported`.
+    pub async fn refresh_materialized_view<M: crate::model::Model>(
+        &self,
+        concurrently: bool,
+    ) -> Result<()> {
+        if self.dialect() != Dialect::Postgres {
+            return Err(crate::error::Error::Unsupported {
+                feature: "refresh_materialized_view",
+                dialect: self.dialect(),
+            });
+        }
+        let sql = format!(
+            "REFRESH MATERIALIZED VIEW {}{}",
+            if concurrently { "CONCURRENTLY " } else { "" },
+            crate::render::ddl::quote(M::TABLE)
+        );
+        crate::raw::execute(&sql).run(self).await?;
+        Ok(())
     }
 
     /// The `schema_migrations` versions as the statement that restores them, newest
@@ -1078,6 +1105,20 @@ impl SchemaDump {
             for fk in &table.foreign_keys {
                 let _ = writeln!(out, "    {}", render_foreign_key(fk));
             }
+        }
+        // Views read tables, so they come last (a materialized view is PostgreSQL's).
+        for view in &self.views {
+            let method = if view.materialized {
+                "create_materialized_view"
+            } else {
+                "create_view"
+            };
+            let _ = writeln!(
+                out,
+                "    s.{method}({}, {});",
+                rust_str(&view.name),
+                rust_str(&view.sql)
+            );
         }
         // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
         while out.ends_with("\n\n") {

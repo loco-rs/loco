@@ -299,7 +299,7 @@ async fn battery(
         .create(ex)
         .await?;
     let badge = ann.related(Owner::badge).first(ex).await?;
-    assert_eq!(badge.map(|b| b.label), Some("gold".to_owned()));
+    assert_eq!(badge.map(|b| b.label.clone()), Some("gold".to_owned()));
     assert!(bob.related(Owner::badge).first(ex).await?.is_none());
 
     // rel.self_ref: a model joined to itself under an alias, and the has_many side.

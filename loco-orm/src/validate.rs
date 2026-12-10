@@ -560,6 +560,17 @@ impl<T: PartialEq> Members<T> for Vec<T> {
         self.contains(value)
     }
 }
+// Rails' `in: %w[draft live]`: a list of string literals checks a `String` column.
+impl<const N: usize> Members<String> for [&str; N] {
+    fn has(&self, value: &String) -> bool {
+        self.iter().any(|m| m == value)
+    }
+}
+impl Members<String> for [&str] {
+    fn has(&self, value: &String) -> bool {
+        self.iter().any(|m| m == value)
+    }
+}
 impl<T: PartialOrd> Members<T> for std::ops::RangeInclusive<T> {
     fn has(&self, value: &T) -> bool {
         self.contains(value)
@@ -888,5 +899,29 @@ impl crate::error::ValidationErrors {
         context: Option<crate::validate::ContextName>,
     ) {
         children.__check(self, context);
+    }
+}
+
+/// The attempted value as text for `%{value}` (Rails' `generate_message` passes `value:` for every
+/// rule): `Display` where the type has it, nothing otherwise. Probed by autoref, so a column type
+/// without `Display` costs nothing.
+#[doc(hidden)]
+pub struct Probe<'a, T>(pub Option<&'a T>);
+#[doc(hidden)]
+pub trait ShowDisplay {
+    fn shown(&self) -> String;
+}
+impl<T: std::fmt::Display> ShowDisplay for Probe<'_, T> {
+    fn shown(&self) -> String {
+        self.0.map(ToString::to_string).unwrap_or_default()
+    }
+}
+#[doc(hidden)]
+pub trait ShowNothing {
+    fn shown(&self) -> String;
+}
+impl<T> ShowNothing for &Probe<'_, T> {
+    fn shown(&self) -> String {
+        String::new()
     }
 }
