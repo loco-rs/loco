@@ -1,4 +1,4 @@
-# scopesx2 (D1941)
+# scopesx2 (D2601)
 
 Scopes beyond `scopes` (D1855): a default scope that orders (`order(:position)`), scopes with default
 arguments, a scope that returns nil (Rails falls back to `all`), scope chaining through an association and
