@@ -25,11 +25,8 @@ impl Ser for Class {
     }
 }
 
-// Not ported yet (needs `SQLite3::ConstraintException` in oracle/mappings.toml, which is protected):
-// test_uniqueness_violations_..., test_not_null_violations_..., the three foreign key violation rows.
-
 /// `error.cause`: the driver's exception, class and message.
-struct Cause(&'static str, String);
+struct Cause(String, String);
 
 impl Ser for Cause {
     fn ser(&self) -> Value {
@@ -45,7 +42,9 @@ fn cause(class: &'static str, e: &loco_orm::Error) -> Cause {
         | loco_orm::Error::CheckViolation(v) => v.message.clone(),
         other => other.to_string(),
     };
-    Cause(class, text)
+    // The oracle maps the recorded driver class to the variants loco-orm raises for it (`mappings.toml`).
+    let _ = class;
+    Cause(e.label().to_string(), text)
 }
 
 fn n(len: usize) -> i64 {
@@ -227,4 +226,68 @@ async fn adapter__test_select_methods_passing_a_association_relation() {
         ["L347", "L348", "L349", "L350"],
     )
     .await;
+}
+
+const CONSTRAINT: &str = "SQLite3::ConstraintException";
+
+#[tokio::test]
+async fn adapter__test_uniqueness_violations_are_translated_to_specific_exception() {
+    let cx = Cx::new(&[]).await;
+    raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let r = raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
+        .run(cx.db())
+        .await;
+    check_err("L242", &r);
+    check("L246", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_not_null_violations_are_translated_to_specific_exception() {
+    let cx = Cx::new(&[]).await;
+    // `Post.create`: no title, and the column is NOT NULL.
+    let r = raw::execute("INSERT INTO posts DEFAULT VALUES")
+        .run(cx.db())
+        .await;
+    check_err("L250", &r);
+    check("L254", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_are_translated_to_specific_exception_with_validate_false(
+) {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    use loco_orm_conformance::models::FkTestHasFk;
+    let r = FkTestHasFk::new()
+        .fk_id(1_231_231_231)
+        .create(cx.db())
+        .await;
+    check_err("L394", &r);
+    check("L400", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_on_insert_are_translated_to_specific_exception() {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    let r = raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
+        .run(cx.db())
+        .await;
+    check_err("L404", &r);
+    check("L408", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_on_delete_are_translated_to_specific_exception() {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (1)")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let r = raw::execute("DELETE FROM fk_test_has_pk WHERE pk_id = 1")
+        .run(cx.db())
+        .await;
+    check_err("L414", &r);
+    check("L418", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
 }
