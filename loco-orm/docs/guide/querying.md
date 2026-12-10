@@ -14350,3 +14350,31 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 504. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
+
+Rails stores the base class name in a polymorphic type column, so `book.reviews` (`Book < Media < Product`, with
+`has_many :reviews, as: :reviewable` on `Product`) asks for `reviewable_type = 'Product'`. A subtype that declares
+the same relation names its base in `sti(.., base = Product)`; the `#[morph_to]` field lists only `Product`.
+
+```rust,ignore
+#[model(table = "products", sti(column = kind))]
+#[has_many(reviews: Review, as = reviewable)]
+pub struct Product { /* .. */ }
+
+#[model(table = "products", sti(column = kind, kinds = [Kind::Book], base = Product))]
+#[has_many(reviews: Review, as = reviewable)]
+pub struct Book { /* .. */ }
+
+#[model]
+pub struct Review {
+    pub id: Id<Review>,
+    #[morph_to(Product, Department)]
+    pub reviewable: ReviewReviewable,
+}
+
+book.related(Book::reviews).all(db).await?;   // WHERE reviewable_type = 'Product' AND reviewable_id = ?
+Book::query().with(Book::reviews).all(db).await?;
+```
+
+`tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.

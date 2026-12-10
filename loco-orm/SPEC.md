@@ -3624,3 +3624,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
 - RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.
 - D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.
+- D1836 (XE): `sti(column = kind, kinds = [..], base = Base)` on a subtype lets `has_many(.., as = field)` / `has_one(.., as = ..)` read the polymorphic rows of its base (Rails `polymorphic_name` is the base class name); `tests/xe_sti_morph_has_many.rs`, guide §504.

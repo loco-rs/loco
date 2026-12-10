@@ -507,6 +507,7 @@ async fn f11(db: &Db) -> Value {
     let n = Store::filter(Store::franchise_id.eq(2))
         .change()
         .city("Aurora")
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -515,6 +516,7 @@ async fn f11(db: &Db) -> Value {
         .unwrap()
         .change()
         .name("Bazaar")
+        .no_touch()
         .update(db)
         .await
         .unwrap();

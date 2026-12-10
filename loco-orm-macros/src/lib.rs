@@ -431,6 +431,10 @@ struct StiArgs {
     kinds: Vec<Expr>,
     /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
     within: Vec<syn::Path>,
+    /// `base = Product`: the root of the hierarchy, whose name a polymorphic reference to this
+    /// subtype stores (Rails `polymorphic_name` is the `base_class` name, so `book.reviews`
+    /// asks for `reviewable_type = 'Product'`).
+    base: Option<syn::Path>,
     /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
     /// discriminator (Rails' `inheritance_column` default, D455).
     default: Option<Expr>,
@@ -441,9 +445,16 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let mut column = None;
     let mut kinds = Vec::new();
     let mut within = Vec::new();
+    let mut base = None;
     let mut default = None;
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("base") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`base = Product`"));
+                };
+                base = Some(path.path.clone());
+            }
             Meta::NameValue(pair) if pair.path.is_ident("default") => {
                 default = Some(pair.value.clone());
             }
@@ -497,6 +508,7 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
                 column,
                 kinds,
                 within,
+                base,
                 default,
             })
         }
@@ -3502,6 +3514,7 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    sti_base: Option<syn::Path>,
     sti_default: Option<Expr>,
     filter: Option<Vec<Expr>>,
     extras: Extras,
@@ -3586,6 +3599,7 @@ impl<'a> Generator<'a> {
                 .as_ref()
                 .map(|s| s.within.clone())
                 .unwrap_or_default(),
+            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
@@ -6389,6 +6403,11 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::OptionalOne)
                         };
+                        // A subtype's polymorphic name is its base's (Rails `polymorphic_name`).
+                        let morph_owner = match &self.sti_base {
+                            Some(base) => quote!(#base),
+                            None => quote!(#model),
+                        };
                         if let Some(field) = &relation.morph_as {
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
@@ -6402,7 +6421,7 @@ impl<'a> Generator<'a> {
                                     );
                                     checks.push(quote! {
                                         const _: () = ::core::assert!(
-                                            #p::same_str(#p::#getter::<#model, _>(<#target>::#field), #text),
+                                            #p::same_str(#p::#getter::<#morph_owner, _>(<#target>::#field), #text),
                                             #message
                                         );
                                     });
@@ -6420,7 +6439,7 @@ impl<'a> Generator<'a> {
                             quote! {
                                 {
                                     #nullifies
-                                    ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                                    ::std::vec![#p::morph_hop::<#morph_owner, _>(<#target>::#field)]
                                 }
                             }
                         } else {

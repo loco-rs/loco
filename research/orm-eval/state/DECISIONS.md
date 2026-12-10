@@ -2247,6 +2247,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1822 | coord | encryptor decrypt-non-string and encrypt-custom-class → compile-fail (AH probes); string attribute names: build, not n/a | decisions/D1822.md |
 | D1823 | coord | fixtures test_nil_raises → compile-fail (be_fixture_nil_label); composite fixture accessor: build, drop probe | decisions/D1823.md |
 | D1824 | coord | sqlite3 test_connection_no_db, test_bad_timeout → compile-fail (BE probes) | decisions/D1824.md |
+| D1836 | XE | corpus sweep of 20 apps (0 diffs) and three new apps (franchise, catalog, workflow); `sti(.., base = B)` for has_many as on an STI subtype | decisions/D1836.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
@@ -2508,3 +2509,7 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D792 | IN | PG index opclass: builder, render, reflect, dump | decisions/D792.md |
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
+
+## D1836
+
+XE: corpus differential sweep. The 20 apps analytics..messaging had 0 differences on SQLite and PostgreSQL (state/corpus-sweep-xe.md). New apps written to hit what they do not: `franchise` (composite keys, query_constraints; 18 steps, 0 diffs), `catalog` (3-level STI, polymorphic belongs_to / has_many as / has_many through, counters, touch chains; 18 steps, 0 diffs). Loco fix: `has_many(.., as = field)` on an STI subtype now works with `sti(column = kind, kinds = [..], base = Product)`; the polymorphic name stored is the base class name, as Rails `polymorphic_name` (`book.reviews` asks `reviewable_type = 'Product'`). Test `tests/xe_sti_morph_has_many.rs` (both dialects). Not changed, reported: Loco's `change().col(v).update_all(db)` stamps `updated_at` unless `.no_touch()` (guide section 178), while Rails `update_all` never does. ActiveRecord 8.1.4.1 limits left out of the corpus: `counter_cache` on a belongs_to over a composite key emits `WHERE ()`, and `where(pk => [])` over a composite key emits `WHERE ()`; `insert_all` / `upsert_all` stamp with the database clock (insert_all.rb:221).
