@@ -179,6 +179,13 @@ pub struct DbColumn {
 }
 
 impl DbColumn {
+    /// Rails `column.sql_type`: the declared type without the array suffix
+    /// (`character varying(255)` for a `varchar(255)[]`; [`array`](Self::array) says it is one).
+    #[must_use]
+    pub fn rails_sql_type(&self) -> &str {
+        self.sql_type.strip_suffix("[]").unwrap_or(&self.sql_type)
+    }
+
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
     /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
     #[must_use]
@@ -887,6 +894,14 @@ impl<E: Executor> SchemaReader<'_, E> {
                         .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || draws_sequence;
                 c.serial = serial && identity.is_empty();
+                // A composite type has no cast type of its own: Rails warns and treats the column
+                // as a string (`unknown OID 5653508: failed to recognize type of 'address'`).
+                if let Some(oid) = r.get_i64(11)? {
+                    tracing::warn!(
+                        "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
+                        c.name
+                    );
+                }
                 let kind = st(r, 6)?;
                 if !kind.is_empty() {
                     c.generated = Some(default.unwrap_or_default());

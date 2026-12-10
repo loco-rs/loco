@@ -172,7 +172,7 @@ area = "querying"
 ruby = "test_each_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:batch-order"]
 
@@ -183,7 +183,7 @@ area = "querying"
 ruby = "test_in_batches_without_block_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:batch-order"]
 
@@ -820,7 +820,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_start_missing_items"
 class = "EachTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:cursor-arity"]
 
@@ -831,7 +831,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_finish_missing_items"
 class = "EachTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:cursor-arity"]
 

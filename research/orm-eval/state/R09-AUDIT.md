@@ -1,0 +1,104 @@
+# R09 audit (XM, first pass)
+
+`na(R09)` = Ruby object protocol. First pass by test name (keyword heuristic, not yet read test by test): rows whose name suggests something a Rust user can see (`rust`), rows that are plainly Ruby-only (`ruby`), the rest (`unsure`).
+
+Totals: rust 109, ruby 129, unsure 271.
+
+| file | rust | ruby | unsure |
+|---|---|---|---|
+| tasks/database_tasks_test | 1 | 0 | 38 |
+| attribute_methods_test | 6 | 25 | 1 |
+| base_test | 5 | 12 | 10 |
+| relations_test | 13 | 5 | 8 |
+| autosave_association_test | 0 | 0 | 24 |
+| core_test | 20 | 3 | 1 |
+| nested_attributes_test | 3 | 3 | 15 |
+| transactions_test | 6 | 3 | 10 |
+| type/type_map_test | 0 | 1 | 17 |
+| yaml_serialization_test | 0 | 10 | 7 |
+| relation/mutation_test | 14 | 0 | 1 |
+| type/adapter_specific_registry_test | 0 | 1 | 10 |
+| associations_test | 2 | 6 | 2 |
+| enum_test | 8 | 1 | 1 |
+| scoping/named_scoping_test | 1 | 4 | 3 |
+| associations/has_many_associations_test | 0 | 3 | 4 |
+| coders/yaml_column_test | 0 | 5 | 2 |
+| dirty_test | 1 | 1 | 5 |
+| finder_respond_to_test | 0 | 7 | 0 |
+| persistence_test | 0 | 0 | 7 |
+| adapters/postgresql/postgresql_rake_test | 0 | 0 | 6 |
+| attributes_test | 1 | 0 | 5 |
+| calculations_test | 2 | 0 | 4 |
+| marshal_serialization_test | 0 | 4 | 2 |
+| message_pack_test | 0 | 0 | 6 |
+| primary_keys_test | 0 | 0 | 6 |
+| quoting_test | 2 | 0 | 4 |
+| batches_test | 4 | 0 | 1 |
+| cache_key_test | 1 | 0 | 4 |
+| dup_test | 1 | 0 | 4 |
+| finder_test | 2 | 0 | 3 |
+| migration/command_recorder_test | 0 | 1 | 4 |
+| store_test | 0 | 4 | 1 |
+| associations/has_and_belongs_to_many_associations_test | 0 | 2 | 2 |
+| associations/has_one_associations_test | 0 | 4 | 0 |
+| clone_test | 1 | 0 | 3 |
+| json_shared_test_cases | 1 | 1 | 2 |
+| migration_test | 0 | 2 | 2 |
+| relation/delegation_test | 0 | 2 | 2 |
+| serialized_attribute_test | 2 | 0 | 2 |
+| transaction_callbacks_test | 0 | 2 | 2 |
+| adapters/postgresql/hstore_test | 0 | 1 | 2 |
+| aggregations_test | 2 | 0 | 1 |
+| associations/belongs_to_associations_test | 0 | 3 | 0 |
+| associations/extension_test | 0 | 2 | 1 |
+| asynchronous_queries_test | 0 | 0 | 3 |
+| relation_test | 0 | 1 | 2 |
+| adapter_test | 1 | 1 | 0 |
+| adapters/postgresql/array_test | 2 | 0 | 0 |
+| adapters/postgresql/bytea_test | 0 | 0 | 2 |
+| adapters/sqlite3/sqlite3_adapter_test | 0 | 2 | 0 |
+| associations/eager_test | 0 | 0 | 2 |
+| associations/has_many_through_associations_test | 0 | 2 | 0 |
+| associations/has_one_through_associations_test | 0 | 2 | 0 |
+| encryption/encryptable_record_test | 2 | 0 | 0 |
+| query_cache_test | 0 | 0 | 2 |
+| reflection_test | 0 | 0 | 2 |
+| scoping/relation_scoping_test | 0 | 0 | 2 |
+| transaction_isolation_test | 0 | 0 | 2 |
+| adapters/postgresql/transaction_test | 0 | 0 | 1 |
+| adapters/sqlite3/sqlite_rake_test | 0 | 0 | 1 |
+| associations/bidirectional_destroy_dependencies_test | 0 | 0 | 1 |
+| associations/inner_join_association_test | 0 | 0 | 1 |
+| associations/inverse_associations_test | 0 | 0 | 1 |
+| associations/join_model_test | 0 | 1 | 0 |
+| attribute_methods/time_zone_converter_test | 1 | 0 | 0 |
+| connection_adapters/connection_swapping_nested_test | 0 | 0 | 1 |
+| encryption/cipher/aes256_gcm_test | 1 | 0 | 0 |
+| errors_test | 0 | 0 | 1 |
+| filter_attributes_test | 0 | 1 | 0 |
+| inheritance_test | 0 | 0 | 1 |
+| insert_all_test | 0 | 0 | 1 |
+| invalid_connection_test | 1 | 0 | 0 |
+| json_serialization_test | 0 | 0 | 1 |
+| locking_test | 0 | 1 | 0 |
+| migration/change_table_test | 1 | 0 | 0 |
+| modules_test | 0 | 0 | 1 |
+| multi_db_migrator_test | 0 | 0 | 1 |
+| relation/where_test | 0 | 0 | 1 |
+| relation/with_test | 0 | 0 | 1 |
+| reload_models_test | 0 | 0 | 1 |
+| scoping/default_scoping_test | 1 | 0 | 0 |
+| secure_password_test | 0 | 0 | 1 |
+| validations/absence_validation_test | 0 | 0 | 1 |
+| validations/presence_validation_test | 0 | 0 | 1 |
+| validations/uniqueness_validation_test | 0 | 0 | 1 |
+
+## What a first build needs (found while sampling core_test / attribute_methods_test)
+
+- **Rails-shaped `inspect`** (core_test 12 rows, attribute_methods_test 5, associations_test 2, relations_test 8): a `Model::inspect()` writing `#<Topic id: 1, title: "The First Topic", .., written_on: "2003-07-16 14:28:11.223300000 +0000", last_read: "2004-04-15", important: nil, ..>` in column order, Ruby literals (String#inspect escapes, `nil`, `true`, floats, BigDecimal `0.1e1`), `[FILTERED]` for filtered columns, plus `attribute_for_inspect` (strings cut at 50 chars with `...`, arrays cut at 10). `loco_orm::filter::attribute_for_inspect` today is the Rust `Debug` text, not Rails'. The traces hold the exact strings (`oracle/traces/sqlite/core_test.json`). Rows whose expected text holds a `created_at` of the recording run need `check_match`-style handling or a clock-fixed fixture.
+- **Equality / hashing**: `==` exists (D403); Ruby `hash` integers (`test_records_without_an_id_have_unique_hashes`, `..different_classes..`, composite-pk `hash` rows) are Ruby object protocol and stay R09.
+- **Stay R09** (Ruby-only): `respond_to?`, `method_missing`, `Marshal`/YAML/Psych round trips, `object_id`, generated-module names, `proxy_association`/stubbing, `*_respects_access_control`, `connection_removed_from_pool_*` thread cases, MessagePack/type-map registries.
+
+## Claimed / done (XM)
+
+- DONE D3213: `core_test` inspect_instance, with_attributes_for_inspect_all, full_inspect, inspect_new_instance (4). Next in XM's queue: the other `core_test` inspect / pretty_print rows, `attribute_methods_test` attribute_for_inspect (5), `relations_test` inspect rows, `associations_test` inspect rows.

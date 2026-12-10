@@ -279,8 +279,8 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
+decision = "D3021"
 tags = ["spec:12:instrumentation-names"]
 
 [[test]]
@@ -290,8 +290,8 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
+decision = "D3021"
 tags = ["spec:12:instrumentation-names"]
 
 [[test]]
@@ -301,8 +301,8 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
+decision = "D3021"
 tags = ["spec:12:instrumentation-names"]
 
 [[test]]
@@ -334,8 +334,8 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
+decision = "D3021"
 tags = ["spec:12:instrumentation-names"]
 
 [[test]]
@@ -356,8 +356,8 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
+decision = "D3021"
 tags = ["spec:12:instrumentation-names"]
 
 [[test]]
@@ -710,7 +710,7 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
 
@@ -765,7 +765,7 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
 

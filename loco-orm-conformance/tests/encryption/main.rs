@@ -10,8 +10,18 @@
     clippy::panic
 )]
 
+mod api;
 mod cipher;
 mod common;
+mod contexts;
+mod fixtures;
 mod keys;
+mod leftovers;
+mod misc;
+mod models;
 mod providers;
+mod queries;
+mod record;
+mod schemes;
 mod serializers;
+mod uniqueness;

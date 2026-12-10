@@ -71,9 +71,115 @@ pub struct CachedColumn {
     pub primary_key: bool,
 }
 
+/// Which transaction event a [`DynamicCallbacks`] entry runs after.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallbackPhase {
+    /// `set_callback(:commit, :after, ..)`.
+    AfterCommit,
+    /// `set_callback(:rollback, :after, ..)`.
+    AfterRollback,
+}
+
+/// One named callback of the runtime registry.
+#[derive(Clone)]
+struct DynamicEntry {
+    model: std::any::TypeId,
+    phase: CallbackPhase,
+    name: String,
+    on: Option<crate::error::Op>,
+    active: bool,
+    run: Arc<dyn Fn(&dyn std::any::Any, crate::error::Op) + Send + Sync>,
+}
+
+/// A callback an entry of the registry resolved for one write: its `on:` filter and the closure.
+pub(crate) type DynamicRun = (
+    Option<crate::error::Op>,
+    Arc<dyn Fn(&dyn std::any::Any, crate::error::Op) + Send + Sync>,
+);
+
+/// Rails' mutable callback chains (`set_callback`, `skip_callback`) for the commit and rollback events, per
+/// pool and layered over the static [`Callbacks`](crate::Callbacks). Empty until a callback is set, and then a
+/// write asks it once, not once per callback (`any`).
+#[derive(Default)]
+pub struct DynamicCallbacks {
+    any: std::sync::atomic::AtomicBool,
+    entries: std::sync::Mutex<Vec<DynamicEntry>>,
+}
+
+impl DynamicCallbacks {
+    fn entries(&self) -> std::sync::MutexGuard<'_, Vec<DynamicEntry>> {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn any(&self) -> bool {
+        self.any.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// `set_callback(.., name, on: ..)`: add the callback last in the chain, or turn a skipped one of that name
+    /// back on (a repeated name replaces the earlier entry, as Rails does).
+    pub(crate) fn set(
+        &self,
+        model: std::any::TypeId,
+        phase: CallbackPhase,
+        name: &str,
+        on: Option<crate::error::Op>,
+        run: Arc<dyn Fn(&dyn std::any::Any, crate::error::Op) + Send + Sync>,
+    ) {
+        let mut entries = self.entries();
+        entries.retain(|e| !(e.model == model && e.phase == phase && e.name == name));
+        entries.push(DynamicEntry {
+            model,
+            phase,
+            name: name.to_owned(),
+            on,
+            active: true,
+            run,
+        });
+        self.any.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// `skip_callback(.., name)`: the callback stays in the chain but does not run.
+    pub(crate) fn skip(&self, model: std::any::TypeId, phase: CallbackPhase, name: &str) {
+        for e in self.entries().iter_mut() {
+            if e.model == model && e.phase == phase && e.name == name {
+                e.active = false;
+            }
+        }
+    }
+
+    /// `reset_callbacks`: forget every entry.
+    pub(crate) fn clear(&self) {
+        self.entries().clear();
+        self.any.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The active callbacks of one model and phase, in the order they will run.
+    pub(crate) fn resolve(
+        &self,
+        model: std::any::TypeId,
+        phase: CallbackPhase,
+        in_order: bool,
+    ) -> Vec<DynamicRun> {
+        let mut out: Vec<DynamicRun> = self
+            .entries()
+            .iter()
+            .filter(|e| e.model == model && e.phase == phase && e.active)
+            .map(|e| (e.on, e.run.clone()))
+            .collect();
+        if !in_order {
+            out.reverse();
+        }
+        out
+    }
+}
+
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
+    /// Runtime-set callbacks (`set_callback` / `skip_callback`).
+    pub dynamic: DynamicCallbacks,
     list: RwLock<Vec<Hook>>,
     /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
     /// callbacks registered through `add_with_cached`, so plain hooks never count them.
@@ -938,6 +1044,10 @@ impl StatementEvent<'_> {
             K::Count => "Count",
             K::Pluck => "Pluck",
             K::Create => "Create",
+            K::Insert => "Insert",
+            K::BulkInsert => "Bulk Insert",
+            K::Upsert => "Upsert",
+            K::BulkUpsert => "Bulk Upsert",
             K::Update => "Update",
             K::Destroy => "Destroy",
             K::UpdateAll => "Update All",

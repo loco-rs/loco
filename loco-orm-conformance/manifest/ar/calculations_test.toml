@@ -2169,8 +2169,8 @@ area = "querying"
 ruby = "test_minimum_and_maximum_on_tz_aware_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2520"
 tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]

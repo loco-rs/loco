@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_raises_a_TypeError_when_trying_to_deserialize_other_data_types"
 class = "ActiveRecord::Encryption::MessagePackMessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "compile-fail"
 
 [[test]]
 id = "encryption__message_pack_message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_raises_ForbiddenClass_when_trying_to_serialize_other_data_types"
 class = "ActiveRecord::Encryption::MessagePackMessageSerializerTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D1815"
 tags = ["d1815:was:deferred(encryption)"]
 

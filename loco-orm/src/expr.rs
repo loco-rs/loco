@@ -1267,6 +1267,18 @@ pub trait Compare: IntoExpr {
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         let node = match (range.start_bound(), range.end_bound()) {
             (Bound::Unbounded, Bound::Unbounded) => Node::Const(true),
+            // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
+            (Bound::Included(lo), Bound::Included(hi))
+                if infinite_bind(&lo.clone().into_bind())
+                    && infinite_bind(&hi.clone().into_bind()) =>
+            {
+                // `attribute.not_in([])`, which Arel writes `1=1`.
+                Node::In {
+                    expr: Box::new(expr),
+                    list: Vec::new(),
+                    negated: true,
+                }
+            }
             (Bound::Included(lo), Bound::Included(hi)) => Node::Between {
                 expr: Box::new(expr),
                 low: Box::new(bind(lo)),
@@ -2181,6 +2193,29 @@ impl<X: IntoExpr> RawKey for X where X::Type: KeyType {}
 #[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
     Expr::from_node(Node::Bind(value.to_bind()))
+}
+
+/// A raw SQL fragment as a select-list expression (Rails `select("title AS custom_title")`): the text is written as given,
+/// and `T` is the Rust type the caller says the column reads as. Not checked, and a read that carries it is not retryable.
+#[must_use]
+pub fn raw_expr<T: SqlType>(text: &str) -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Fragment {
+        text: text.to_owned(),
+        binds: Vec::new(),
+        retryable: false,
+    })
+}
+
+/// A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)`
+/// when `status` is a column of a joined table): written as the name alone, so the database resolves it. A read
+/// that carries it stays retryable, as Rails' `Arel.sql(quoted_name, retryable: true)`.
+#[must_use]
+pub fn unqualified_column<T: SqlType>(name: &str) -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Fragment {
+        text: name.to_owned(),
+        binds: Vec::new(),
+        retryable: true,
+    })
 }
 
 /// A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the
@@ -3436,4 +3471,15 @@ pub(crate) fn where_attribute<M: Model>(
             .collect(),
         negated: false,
     }))
+}
+
+/// Whether a bound is Ruby's `infinite?`: a float infinity, or `infinity` / `-infinity` in a date column.
+fn infinite_bind(bind: &crate::types::Bind) -> bool {
+    use crate::types::Bind;
+    match bind {
+        Bind::F64(v) => v.is_infinite(),
+        Bind::F32(v) => v.is_infinite(),
+        Bind::Pg(_, held) => matches!(held.message(), "infinity" | "-infinity"),
+        _ => false,
+    }
 }

@@ -384,13 +384,21 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
 
 /// Execute the statements of a bulk write; more than one on a pool run in a transaction of
 /// its own (D87, D157).
-pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Result<u64> {
-    async fn go<X: Executor>(asts: Vec<InsertAst>, db: &X) -> Result<u64> {
+pub(crate) async fn run_asts<E: Executor>(
+    asts: Vec<InsertAst>,
+    db: &E,
+    label: (&'static str, crate::ast::StatementKind),
+) -> Result<u64> {
+    async fn go<X: Executor>(
+        asts: Vec<InsertAst>,
+        db: &X,
+        label: (&'static str, crate::ast::StatementKind),
+    ) -> Result<u64> {
         let dialect = db.dialect();
         let mut n = 0;
         for ast in asts {
             n += db
-                .__execute(crate::render::insert_owned(ast, dialect)?)
+                .__execute(crate::render::insert_owned(ast, dialect)?.labelled(label.0, label.1))
                 .await?;
         }
         Ok(n)
@@ -398,10 +406,10 @@ pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Resul
     match db.__bulk_pool() {
         // The transaction body may run again on a retry, so it renders from a copy.
         Some(pool) if asts.len() > 1 => {
-            pool.transaction(async |tx| go(asts.clone(), tx).await)
+            pool.transaction(async |tx| go(asts.clone(), tx, label).await)
                 .await
         }
-        _ => go(asts, db).await,
+        _ => go(asts, db, label).await,
     }
 }
 
@@ -409,6 +417,7 @@ pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Resul
 pub(crate) async fn fetch_asts<E, T>(
     asts: Vec<InsertAst>,
     db: &E,
+    label: (&'static str, crate::ast::StatementKind),
     decode: impl Fn(&crate::driver::Row) -> Result<T> + Copy,
 ) -> Result<Vec<T>>
 where
@@ -417,12 +426,16 @@ where
     async fn go<X: Executor, T>(
         asts: &[InsertAst],
         db: &X,
+        label: (&'static str, crate::ast::StatementKind),
         decode: impl Fn(&crate::driver::Row) -> Result<T>,
     ) -> Result<Vec<T>> {
         let dialect = db.dialect();
         let mut out = Vec::with_capacity(asts.iter().map(|ast| ast.rows.len()).sum());
         for ast in asts {
-            for row in db.__fetch(crate::render::insert(ast, dialect)?).await? {
+            for row in db
+                .__fetch(crate::render::insert(ast, dialect)?.labelled(label.0, label.1))
+                .await?
+            {
                 out.push(decode(&row)?);
             }
         }
@@ -430,10 +443,10 @@ where
     }
     match db.__bulk_pool() {
         Some(pool) if asts.len() > 1 => {
-            pool.transaction(async |tx| go(&asts, tx, decode).await)
+            pool.transaction(async |tx| go(&asts, tx, label, decode).await)
                 .await
         }
-        _ => go(&asts, db, decode).await,
+        _ => go(&asts, db, label, decode).await,
     }
 }
 
@@ -1685,7 +1698,7 @@ async fn settle_deleted<M: Model, E: Executor>(
     pending: callbacks::Staged<M>,
     deferred: bool,
 ) -> Result<()> {
-    if !M::HOOKED {
+    if !M::HOOKED && !db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return Ok(());
     }
     if !deferred {
@@ -1714,7 +1727,8 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     pending: callbacks::Staged<M>,
     kids: &mut K,
 ) -> Result<()> {
-    if !M::HOOKED {
+    // A model with no static callbacks still has the runtime ones (`Db::set_callback`).
+    if !M::HOOKED && !db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return Ok(());
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
@@ -1736,6 +1750,15 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     record.__after_write_in(op, &AsPrimary::over(db)).await
 }
 
+/// Run the runtime callbacks that apply to this write (`on:` filter), after the static ones.
+fn run_dynamic<M: Model>(list: &[crate::exec::DynamicRun], record: &M, op: Op) {
+    for (on, run) in list {
+        if on.is_none_or(|wanted| wanted == op) {
+            run(record, op);
+        }
+    }
+}
+
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
 /// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
@@ -1743,10 +1766,34 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     let (committed, undone) = (shared.clone(), shared.clone());
     let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
     let in_order = db.__hooks().is_none_or(|h| h.commit_in_order());
+    // Runtime callbacks (`set_callback`): asked once per write, and only when any was ever set.
+    let (on_commit_dyn, on_rollback_dyn) = match db.__hooks() {
+        Some(h) if h.dynamic.any() => (
+            h.dynamic.resolve(
+                std::any::TypeId::of::<M>(),
+                crate::exec::CallbackPhase::AfterCommit,
+                in_order,
+            ),
+            h.dynamic.resolve(
+                std::any::TypeId::of::<M>(),
+                crate::exec::CallbackPhase::AfterRollback,
+                in_order,
+            ),
+        ),
+        _ => (Vec::new(), Vec::new()),
+    };
     let mut deferred = Deferred::new(
         op,
-        move |op| committed.__after_commit(op, in_order),
-        move |op| undone.__after_rollback(op, in_order),
+        move |op| {
+            committed.__after_commit(op, in_order)?;
+            run_dynamic(&on_commit_dyn, &*committed, op);
+            Ok(())
+        },
+        move |op| {
+            let result = undone.__after_rollback(op, in_order);
+            run_dynamic(&on_rollback_dyn, &*undone, op);
+            result
+        },
     );
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
@@ -1964,6 +2011,7 @@ pub struct InsertMany<M> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     ignore_conflicts: bool,
     record_timestamps: Option<bool>,
+    single: bool,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -1986,8 +2034,25 @@ impl<M: Writable> InsertMany<M> {
                 .collect(),
             ignore_conflicts: false,
             record_timestamps: None,
+            single: false,
             _model: PhantomData,
         }
+    }
+
+    /// Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert`
+    /// in logs and events instead of `Book Bulk Insert`. Nothing else changes.
+    pub const fn single(mut self) -> Self {
+        self.single = true;
+        self
+    }
+
+    fn label(&self) -> (&'static str, crate::ast::StatementKind) {
+        let kind = if self.single {
+            crate::ast::StatementKind::Insert
+        } else {
+            crate::ast::StatementKind::BulkInsert
+        };
+        (M::NAME, kind)
     }
 
     /// Rails' `record_timestamps:` option: stamp (or do not stamp) the managed timestamps
@@ -2037,8 +2102,9 @@ impl<M: Writable> InsertMany<M> {
         E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
+        let label = self.label();
         let asts = self.statements(db.now(), bind_limit(dialect), &[])?;
-        run_asts(asts, db).await
+        run_asts(asts, db, label).await
     }
 
     /// Insert the rows and return them as the database stored them, in input order
@@ -2052,8 +2118,9 @@ impl<M: Writable> InsertMany<M> {
     {
         let dialect = db.dialect();
         let columns = column_names::<M>();
+        let label = self.label();
         let asts = self.statements(db.now(), bind_limit(dialect), &columns)?;
-        fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
+        fetch_asts(asts, db, label, |row| M::__from_row(row, 0)).await
     }
 }
 
@@ -2072,11 +2139,12 @@ impl<M: Writable> InsertMany<M> {
         let dialect = db.dialect();
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        let label = self.label();
         let mut asts = self.statements(db.now(), bind_limit(dialect), &[])?;
         for ast in &mut asts {
             ast.returning_exprs.clone_from(&nodes);
         }
-        fetch_asts(asts, db, |row| P::decode(row, &mut 0)).await
+        fetch_asts(asts, db, label, |row| P::decode(row, &mut 0)).await
     }
 }
 
@@ -2092,10 +2160,13 @@ impl<M: Writable + Keyed> InsertMany<M> {
         E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
+        let label = self.label();
         let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
-        fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
-            Some(key) => Ok(key),
-            None => Err(Error::not_found(M::NAME)),
+        fetch_asts(asts, db, label, |row| {
+            match <M::Key as SqlType>::decode(row, 0)? {
+                Some(key) => Ok(key),
+                None => Err(Error::not_found(M::NAME)),
+            }
         })
         .await
     }
@@ -3728,7 +3799,7 @@ where
     touch_inner::<M, E>(record, named, time, db).await
 }
 
-async fn touch_inner<M, E>(
+pub(crate) async fn touch_inner<M, E>(
     record: &M,
     named: Vec<&'static str>,
     time: Option<Timestamp>,
