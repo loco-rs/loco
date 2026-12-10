@@ -608,6 +608,11 @@ pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
 }
 
 /// Something statements can be run on. Sealed.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not something statements can run on",
+    label = "not an executor",
+    note = "pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)"
+)]
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.
     fn dialect(&self) -> Dialect;

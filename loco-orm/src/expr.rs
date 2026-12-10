@@ -181,6 +181,12 @@ impl<S> Not for Cond<S> {
 
 /// Something accepted where a condition over scope `S` is expected.
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a condition over `{S}`",
+    label = "not a condition",
+    note = "a condition is built from a column constant: `Post::title.eq(\"x\")`, `Post::views.gt(5)`, combined with `&`, `|` and `!` (Rails `where(\"title = 'x'\")` has no text form)",
+    note = "for SQL you must write by hand, `raw::condition(..)` is the explicit way"
+)]
 pub trait IntoCond<S, I> {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;

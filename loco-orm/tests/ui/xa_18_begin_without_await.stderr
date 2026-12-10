@@ -1,11 +1,13 @@
-error[E0277]: the trait bound `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>: loco_orm::Executor` is not satisfied
+error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>` is not something statements can run on
  --> tests/ui/xa_18_begin_without_await.rs:7:27
   |
 7 |     let _ = Post::find(1, &tx).await;
-  |             ----------    ^^^ the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  |             ----------    ^^^ not an executor
   |             |
   |             required by a bound introduced by this call
   |
+  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
   = help: the following other types implement trait `loco_orm::Executor`:
             Cached<'_, E>
             Connection
@@ -22,12 +24,14 @@ note: required by a bound in `loco_orm::Keyed::find`
   |     fn find<E: Executor>(
   |                ^^^^^^^^ required by this bound in `Keyed::find`
 
-error[E0277]: the trait bound `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>: loco_orm::Executor` is not satisfied
+error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>` is not something statements can run on
  --> tests/ui/xa_18_begin_without_await.rs:7:13
   |
 7 |     let _ = Post::find(1, &tx).await;
-  |             ^^^^^^^^^^^^^^^^^^ the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  |             ^^^^^^^^^^^^^^^^^^ not an executor
   |
+  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
   = help: the following other types implement trait `loco_orm::Executor`:
             Cached<'_, E>
             Connection
@@ -44,12 +48,14 @@ note: required by a bound in `loco_orm::Keyed::find`
   |     fn find<E: Executor>(
   |                ^^^^^^^^ required by this bound in `Keyed::find`
 
-error[E0277]: the trait bound `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>: loco_orm::Executor` is not satisfied
+error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>` is not something statements can run on
  --> tests/ui/xa_18_begin_without_await.rs:7:32
   |
 7 |     let _ = Post::find(1, &tx).await;
-  |                                ^^^^^ the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  |                                ^^^^^ not an executor
   |
+  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
   = help: the following other types implement trait `loco_orm::Executor`:
             Cached<'_, E>
             Connection

@@ -1681,6 +1681,12 @@ pub trait ThroughScope: Relation {
 }
 
 /// A relation constant such as `Post::comments`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a relation",
+    label = "not a relation constant",
+    note = "name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)",
+    note = "relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`"
+)]
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.
     type Source: Model;

@@ -23,6 +23,7 @@ compile_error!("loco-orm needs at least one of the features `sqlite` and `postgr
 extern crate self as loco_orm;
 
 mod ast;
+pub mod hints;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
@@ -204,6 +205,7 @@ pub mod prelude {
         RowCompare as _, Text as _,
     };
     pub use crate::integration::{CacheKey as _, ToParam as _};
+    pub use crate::hints::{QueryMethods as _, RailsMethods as _};
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{

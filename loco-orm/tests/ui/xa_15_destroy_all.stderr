@@ -1,10 +1,20 @@
-error[E0599]: no associated function or constant named `destroy_all` found for struct `Post` in the current scope
- --> tests/ui/xa_15_destroy_all.rs:6:19
+error[E0277]: `destroy_all` is not a method of the model
+ --> tests/ui/xa_15_destroy_all.rs:6:13
   |
 6 |     let _ = Post::destroy_all(db).await;
-  |                   ^^^^^^^^^^^ associated function or constant not found in `Post`
+  |             ^^^^ no such method
   |
- ::: tests/ui/support/models.rs
+help: the trait `loco_orm::hints::NoDestroyAll` is not implemented for `Post`
+ --> tests/ui/support/models.rs
   |
   | pub struct Post {
-  | --------------- associated function or constant `destroy_all` not found for this struct
+  | ^^^^^^^^^^^^^^^
+  = note: write `Post::query().delete_all(db).await?` for one `DELETE` (Rails `Post.delete_all`); `Post::filter(..).delete_all(db)` narrows it
+note: required by a bound in `loco_orm::hints::RailsMethods::destroy_all`
+ --> src/hints.rs
+  |
+  |     fn destroy_all<A>(_db: A) -> Ready<Result<()>>
+  |        ----------- required by a bound in this associated function
+  |     where
+  |         Self: NoDestroyAll,
+  |               ^^^^^^^^^^^^ required by this bound in `RailsMethods::destroy_all`

@@ -1,16 +1,20 @@
-error[E0599]: no method named `save` found for struct `Post` in the current scope
+error[E0277]: a record has no `save`: it is a value, and a change is a statement
  --> tests/ui/xa_09_save_after_assign.rs:8:18
   |
 8 |     let _ = post.save(db).await;
-  |                  ^^^^
+  |                  ^^^^ no such method
   |
- ::: tests/ui/support/models.rs
+help: the trait `loco_orm::hints::NoSave` is not implemented for `Post`
+ --> tests/ui/support/models.rs
   |
   | pub struct Post {
-  | --------------- method `save` not found for this struct
+  | ^^^^^^^^^^^^^^^
+  = note: write `post.change().title("x").update(db).await?` (Rails `post.title = "x"; post.save`); `Post::new().title("x").create(db).await?` makes a new row
+note: required by a bound in `loco_orm::hints::RailsMethods::save`
+ --> src/hints.rs
   |
-help: there is a method `unsaved` with a similar name
-  |
-8 -     let _ = post.save(db).await;
-8 +     let _ = post.unsaved(db).await;
-  |
+  |     fn save<A>(self, _db: A) -> Ready<Result<()>>
+  |        ---- required by a bound in this associated function
+  |     where
+  |         Self: NoSave,
+  |               ^^^^^^ required by this bound in `RailsMethods::save`

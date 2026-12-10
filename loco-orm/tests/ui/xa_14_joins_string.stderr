@@ -1,9 +1,12 @@
-error[E0277]: the trait bound `&str: Relation` is not satisfied
+error[E0277]: `&str` is not a relation
  --> tests/ui/xa_14_joins_string.rs:6:27
   |
 6 |     let _ = Post::query().join("users");
-  |                           ^^^^ the trait `Relation` is not implemented for `&str`
+  |                           ^^^^ not a relation constant
   |
+  = help: the trait `Relation` is not implemented for `&str`
+  = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+  = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
   = help: the following other types implement trait `Relation`:
             comment::author
             comment::post
