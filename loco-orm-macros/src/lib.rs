@@ -1024,6 +1024,8 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
+    presence: bool,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
@@ -1162,6 +1164,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        presence: false,
         required: None,
         optional: false,
         default: None,
@@ -1364,7 +1367,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
                 decl.dependent = Some(how);
             }
-            "autosave" | "validate" => {
+            "autosave" | "validate" | "presence" => {
                 let flag = match &value {
                     Expr::Lit(syn::ExprLit {
                         lit: syn::Lit::Bool(flag),
@@ -1379,6 +1382,8 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 };
                 if name == "autosave" {
                     decl.autosave = Some(flag);
+                } else if name == "presence" {
+                    decl.presence = flag;
                 } else {
                     decl.validate = Some(flag);
                 }
@@ -3792,7 +3797,7 @@ impl<'a> Generator<'a> {
             .chain(self.transients.iter())
             .any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
-            || self.relations.iter().any(|r| r.required.is_some())
+            || self.relations.iter().any(|r| r.required.is_some() || r.presence)
             || self
                 .fields
                 .iter()
@@ -5163,8 +5168,15 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let present: Vec<String> = self
+                .relations
+                .iter()
+                .filter(|r| r.presence)
+                .map(|r| r.name.to_string())
+                .collect();
             quote! {
                 const VALIDATED: bool = true;
+                const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
@@ -6770,8 +6782,10 @@ impl<'a> Generator<'a> {
                 Some(expr) => quote!(::core::option::Option::Some((#expr) as usize)),
                 None => quote!(::core::option::Option::None),
             };
+            let presence_flag = relation.presence;
             let (size_min, size_max) = match &relation.size {
                 Some((min, max)) => (size_bound(min), size_bound(max)),
+                None if presence_flag => (quote!(::core::option::Option::Some(1usize)), size_bound(&None)),
                 None => (size_bound(&None), size_bound(&None)),
             };
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
@@ -6845,6 +6859,7 @@ impl<'a> Generator<'a> {
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     const SIZE_MIN: ::core::option::Option<usize> = #size_min;
                     const SIZE_MAX: ::core::option::Option<usize> = #size_max;
+                    const PRESENCE: bool = #presence_flag;
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };

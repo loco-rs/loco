@@ -125,7 +125,7 @@ pub struct Member {
 }
 
 #[model]
-#[has_many(players: Player, validate)]
+#[has_many(players: Player, presence)]
 pub struct Team {
     pub id: Id<Team>,
     pub name: String,

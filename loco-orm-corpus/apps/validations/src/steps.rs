@@ -243,8 +243,7 @@ async fn vl14(db: &Db) -> Value {
     let no_org = outcome(&Member::new().name("m").org_id(None).create(db).await);
     let bad_org = outcome(&Member::new().name("m").org_id(Some(Id::<Org>::new(999))).create(db).await);
     let ok = outcome(&Member::new().name("m").org_id(Some(Id::<Org>::new(1))).create(db).await);
-    // TEAM-PENDING: presence of a has_many has no Loco spelling yet.
-    let no_players = Value::Null;
+    let no_players = outcome(&Team::new().name("empty").validate_with(db).await);
     let _ = (Player::query(), Org::query());
     json!({"no_org": no_org, "missing_org": bad_org, "ok": ok, "team_without_players": no_players})
 }

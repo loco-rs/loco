@@ -8,6 +8,7 @@
 use loco_orm::error::ValidationErrors;
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::Graph;
 
 #[model(table = "xfv_things")]
 pub struct Thing {
@@ -43,16 +44,36 @@ pub struct Pet {
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+/// `validates :players, presence: true`.
+#[model(table = "xfv_teams")]
+#[has_many(players: Player, presence)]
+pub struct Team {
+    pub id: Id<Team>,
+    pub name: String,
+}
+
+#[model(table = "xfv_players")]
+#[belongs_to(team: Team)]
+pub struct Player {
+    pub id: Id<Player>,
+    pub team_id: Id<Team>,
+    pub name: String,
+}
+
+const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE xfv_things (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, age INTEGER, exact INTEGER NOT NULL, odd_one INTEGER NOT NULL, even_one INTEGER NOT NULL, ratio REAL, tag TEXT NOT NULL)",
     "CREATE TABLE xfv_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE xfv_pets (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT NOT NULL)",
+    "CREATE TABLE xfv_teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE xfv_players (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL, name TEXT NOT NULL)",
 ];
-const POSTGRES_DDL: [&str; 4] = [
-    "DROP TABLE IF EXISTS xfv_things, xfv_owners, xfv_pets",
+const POSTGRES_DDL: [&str; 6] = [
+    "DROP TABLE IF EXISTS xfv_things, xfv_owners, xfv_pets, xfv_teams, xfv_players",
     "CREATE TABLE xfv_things (id bigserial PRIMARY KEY, code text NOT NULL, age integer, exact integer NOT NULL, odd_one integer NOT NULL, even_one integer NOT NULL, ratio double precision, tag text NOT NULL)",
     "CREATE TABLE xfv_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
     "CREATE TABLE xfv_pets (id bigserial PRIMARY KEY, owner_id bigint, name text NOT NULL)",
+    "CREATE TABLE xfv_teams (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE xfv_players (id bigserial PRIMARY KEY, team_id bigint NOT NULL, name text NOT NULL)",
 ];
 
 fn kinds(e: &ValidationErrors) -> Vec<(String, String)> {
@@ -131,6 +152,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         }
     }
     Pet::new().owner_id(Some(owner.id)).name("p").create(db).await?;
+    // `validates :players, presence: true`: a new team on its own is `blank`; with a player attached it is saved.
+    match Team::new().name("empty").create(db).await {
+        Err(Error::Validation(e)) => {
+            assert_eq!(kinds(&e), [("players".to_owned(), "blank".to_owned())]);
+            assert_eq!(e.full_messages(), ["Players can't be blank"]);
+        }
+        other => panic!("expected a validation error, got {other:?}"),
+    }
+    assert!(Graph::create(Team::new().name("empty")).validate().is_err());
+    let team = Graph::create(Team::new().name("full"))
+        .has_many(Team::players, Player::new().name("zed"))
+        .save(db)
+        .await?;
+    assert_eq!(Player::filter(Player::team_id.eq(team.id)).count(db).await?, 1);
     Ok(())
 }
 

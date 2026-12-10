@@ -142,8 +142,9 @@ STEPS["VL13"] = lambda do
 end
 
 STEPS["VL14"] = lambda do
+  t = Team.new(name: "empty")
   m = ->(org_id) { Member.new(name: "m", org_id: org_id).then { |r| outcome_of(r, r.save) } }
-  { no_org: m.call(nil), missing_org: m.call(999), ok: m.call(1), team_without_players: nil }
+  { no_org: m.call(nil), missing_org: m.call(999), ok: m.call(1), team_without_players: outcome_of(t, t.valid?) }
 end
 
 STEPS["VL15"] = lambda do

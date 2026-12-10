@@ -197,6 +197,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const VALIDATED: bool = false;
 
+    /// The `has_many .. presence` relations (Rails `validates :players, presence: true`): a new owner with none
+    /// attached is `blank` (D1850).
+    #[doc(hidden)]
+    const PRESENT_RELATIONS: &'static [&'static str] = &[];
+
     /// The `#[validate(..)]` rules over what a write sets (SPEC §6.9).
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
@@ -960,7 +965,12 @@ pub struct Draft<'a, M: Model> {
     contexts: u64,
     /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
     full: bool,
+    /// A graph is writing this record with its children attached: `has_many .. presence` is the graph's check.
+    attached: bool,
 }
+
+/// The bit of a context mask a graph sets on its owner's create: children are attached (D1850).
+pub(crate) const ATTACHED_BIT: u64 = 1 << 63;
 
 pub(crate) enum DraftSlot<'a> {
     Create(&'a mut Vec<(&'static str, Bind)>),
@@ -974,13 +984,20 @@ impl<'a, M: Model> Draft<'a, M> {
             record: None,
             contexts: 0,
             full: false,
+            attached: false,
         }
     }
 
     /// Check the rules of these contexts instead of the write's own.
     pub(crate) const fn in_contexts(mut self, contexts: u64) -> Self {
-        self.contexts = contexts;
+        self.attached = contexts & ATTACHED_BIT != 0;
+        self.contexts = contexts & !ATTACHED_BIT;
         self
+    }
+
+    /// Whether a graph attached the children (so `has_many .. presence` is not a plain create's failure).
+    pub(crate) const fn __attached(&self) -> bool {
+        self.attached
     }
 
     /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
@@ -1059,6 +1076,7 @@ impl<'a, M: Model> Draft<'a, M> {
             record: Some(record),
             contexts: 0,
             full: false,
+            attached: false,
         }
     }
 

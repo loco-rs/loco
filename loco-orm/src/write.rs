@@ -636,6 +636,13 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         chain.validate_all(draft, op, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
+    // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
+    // `Team.create(name: ..)` fails `validates :players, presence: true`); a graph attaches them first.
+    if draft.record().is_none() && !draft.__attached() {
+        for name in M::PRESENT_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Blank);
+        }
+    }
     if errors.is_empty() {
         Ok(())
     } else {
