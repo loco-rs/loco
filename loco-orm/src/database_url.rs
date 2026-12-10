@@ -257,7 +257,7 @@ impl Adapters {
 /// found, as a value, to `resolve`.
 #[derive(Clone, Debug, Default)]
 pub struct DatabaseConfigs {
-    envs: Vec<(String, DatabaseUrl)>,
+    envs: Vec<(String, DatabaseUrl, bool)>,
 }
 
 impl DatabaseConfigs {
@@ -270,9 +270,45 @@ impl DatabaseConfigs {
     /// The settings of environment `name`, replacing an earlier entry of that name.
     #[must_use]
     pub fn env(mut self, name: &str, config: DatabaseUrl) -> Self {
-        self.envs.retain(|(n, _)| n != name);
-        self.envs.push((name.to_owned(), config));
+        self.envs.retain(|(n, ..)| n != name);
+        self.envs.push((name.to_owned(), config, false));
         self
+    }
+
+    /// The settings of environment `name` given as a URL (Rails `url:` sub-key, or a string
+    /// entry). Such an entry is already the whole answer: the `DATABASE_URL` the caller
+    /// found is not laid over it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `url` does not parse.
+    pub fn env_url(mut self, name: &str, url: &str) -> Result<Self> {
+        let config = DatabaseUrl::parse(url)?;
+        self.envs.retain(|(n, ..)| n != name);
+        self.envs.push((name.to_owned(), config, true));
+        Ok(self)
+    }
+
+    /// Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s
+    /// alone: the other environments keep what they were given.
+    ///
+    /// # Errors
+    /// As [`DatabaseConfigs::resolve`].
+    pub fn resolve_all(
+        &self,
+        current: &str,
+        url: Option<&str>,
+    ) -> Result<Vec<(String, DatabaseUrl)>> {
+        let mut out: Vec<(String, DatabaseUrl)> = self
+            .envs
+            .iter()
+            .map(|(n, c, _)| (n.clone(), c.clone()))
+            .collect();
+        if url.is_some() && !out.iter().any(|(n, _)| n == current) {
+            out.push((current.to_owned(), self.resolve(current, url)?));
+        } else if let Some(entry) = out.iter_mut().find(|(n, _)| n == current) {
+            entry.1 = self.resolve(current, url)?;
+        }
+        Ok(out)
     }
 
     /// The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or
@@ -285,8 +321,14 @@ impl DatabaseConfigs {
         let base = self
             .envs
             .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, c)| c.clone());
+            .find(|(n, ..)| n == name)
+            .map(|(_, c, from_url)| (c.clone(), *from_url));
+        // An entry that came from a `url:` sub-key beats `DATABASE_URL`.
+        let (base, url) = match base {
+            Some((c, true)) => (Some(c), None),
+            Some((c, false)) => (Some(c), url),
+            None => (None, url),
+        };
         match (base, url) {
             // `DATABASE_URL=foo`: no scheme but an entry to merge into, so it names the database
             // (Rails `test_resolver_with_database_uri_containing_only_database_name`).

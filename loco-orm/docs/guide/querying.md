@@ -9319,6 +9319,8 @@ A bracketed IPv6 host (`postgres://[::1]:5432/db`, with or without a port) is re
 
 A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters::new().alias("postgres-extended", Dialect::Postgres);` then `DatabaseUrl::parse_with(url, &adapters)?` reads `postgres-extended://…` as PostgreSQL (`DatabaseUrl::parse` uses an empty registry).
 
+An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().env_url("production", "postgres://prod/app")?`. Such an entry is already the whole answer: a `DATABASE_URL` passed to `resolve` is not laid over it, whereas over an `env(..)` entry it is. `configs.resolve_all("production", found.as_deref())?` returns every environment's settings with `DATABASE_URL` applied to the current one only, so another environment (including a `url:` one) is never trampled.
+
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
