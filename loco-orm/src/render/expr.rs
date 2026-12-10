@@ -1243,11 +1243,13 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         };
         match D::DIALECT {
             Dialect::Sqlite => {
-                out.push("CAST((julianday(");
+                out.push("CAST(ROUND((julianday(");
                 expr::<D, S>(later, out)?;
                 out.push(") - julianday(");
                 expr::<D, S>(earlier, out)?;
-                out.push(")) * 86400 AS INTEGER)");
+                // Round to the millisecond first: a julian day is a double with ~40 microseconds of
+                // resolution, so a whole 5 seconds comes out as 4.99996 and truncates to 4.
+                out.push(")) * 86400000.0) / 1000 AS INTEGER)");
             }
             Dialect::Postgres => {
                 out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
@@ -1330,6 +1332,11 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::LagBy => ("LAG", false, 3),
+        Func::LeadBy => ("LEAD", false, 3),
+        Func::FirstValue => ("FIRST_VALUE", false, 1),
+        Func::LastValue => ("LAST_VALUE", false, 1),
+        Func::Ntile => ("NTILE", false, 1),
         Func::Pg(name) => {
             if D::DIALECT != Dialect::Postgres {
                 return Err(unsupported("PostgreSQL functions", D::DIALECT));
