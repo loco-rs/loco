@@ -655,10 +655,13 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
 
-`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
-whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
-when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
-one session, and are `Unsupported` on SQLite.
+`conn.advisory_lock(key)` takes a session-level advisory lock without waiting and returns
+whether this connection now holds it (Rails `get_advisory_lock`, `pg_try_advisory_lock`); `conn.advisory_lock_wait(key)`
+waits while another session holds it (`pg_advisory_lock`; wrap it in `tokio::time::timeout` to bound the wait);
+`conn.release_advisory_lock(key)` releases it and returns `false` when it was not held. All take a pinned
+`Connection` (`db.acquire().await?`), because the lock belongs to one session, and are `Unsupported` on SQLite.
+(`raw::try_advisory_lock` and `raw::advisory_unlock` do not exist; the typed expressions are `pg::try_advisory_lock`
+and `pg::advisory_unlock`.) Corpus app `concurrency` (D1900).
 Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 
 ## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
@@ -1332,6 +1335,70 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 517. Building a small tracker: the pieces a Rails developer reaches for first (XJ, D1842)
+
+A bug tracker (projects, issues, comments, labels, assignees) written from this guide alone is
+`loco-orm-corpus/apps/trial_xj`, mirrored line by line in ActiveRecord. This page is the shortlist of
+what that app needed, in the order a Rails developer asks for it.
+
+| Rails | Loco | Where |
+|---|---|---|
+| `belongs_to :project, counter_cache: true` | `#[belongs_to(project: Project, counter_cache = issues_count)]` on the child, bare `#[has_many(issues: Issue, counter_cache)]` on the parent | basics §2.2 |
+| `enum :state, {..}` | `#[db_enum(text)]` (stored as `snake_case`: `InProgress` is `"in_progress"`), a `CHECK` from `t.enum_text(..)` | basics §2.2, §17 of this chapter |
+| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `assignee_id(None)` unassigns | associations §2.1 |
+| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
+| `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
+| `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
+| `.page(2).per(20)` (kaminari) | `.order_by(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
+| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all(db)`; the default also stamps `updated_at` | basics §5.3 |
+| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update(db)` | associations §2.7 |
+| `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |
+
+State transitions are plain methods on the model (fat model, thin controller). The table of allowed moves
+is a `match`; an illegal move is a `ValidationErrors` with a base error, so callers handle it exactly
+like a failed `create`. A helper that writes one model takes `&impl Writes<Model>` and runs on the pool
+or in a transaction alike; `db.now()` is the clock `created_at` uses.
+
+```rust,no_run
+# fn main() {}
+use loco_orm::prelude::*;
+use loco_orm::error::ValidationErrors;
+
+#[db_enum(text)]
+pub enum Stage { Open, InProgress, Closed }
+
+#[model(table = "t517_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    pub stage: Stage,
+    pub closed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Ticket {
+    /// open -> in_progress -> closed, and closed -> open; `closed_at` follows the stage.
+    pub async fn advance(&self, to: Stage, db: &impl Writes<Ticket>) -> Result<Ticket> {
+        let allowed = matches!(
+            (self.stage, to),
+            (Stage::Open, Stage::InProgress) | (Stage::InProgress, Stage::Closed) | (Stage::Closed, Stage::Open)
+        );
+        if !allowed {
+            let mut errors = ValidationErrors::new();
+            errors.add_base("ticket", "cannot change stage like that");
+            return Err(Error::Validation(errors));
+        }
+        let closed_at = (to == Stage::Closed).then(|| db.now());
+        self.change().stage(to).closed_at(closed_at).update(db).await
+    }
+}
+```
+
+Things that cost the trial time, now in the text above or fixed: a field called `key` collides with a
+model verb (`#[column(name = "key")]` on a field named otherwise); a soft `delete` keeps habtm join rows so
+`restore` returns the labels; a bulk soft `delete_all` moves no counter cache (§115); `#[model(..)]`
+errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_order`.
 
 ## 512. Editing an array column (ST, D1420)
 

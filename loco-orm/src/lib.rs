@@ -119,8 +119,9 @@ pub use exec::{
     DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction,
     InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites,
     Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing,
-    StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
-    TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
@@ -266,21 +267,21 @@ pub mod __private {
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
-        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
-        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
-        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
-        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub,
-        MorphTarget, MorphVariant, MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne,
-        PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo,
-        SameSet, Seeded, SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed,
-        ViaNone, With, WithCount,
+        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column,
+        morph_source_hop, morph_type_column, owner_only_last, same_str, scope_last, scope_link,
+        through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName,
+        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
+        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
+        Load, LoadSet, LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe,
+        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
+        OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There,
+        ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
     pub use crate::model::{bind_is_blank, secure_token, SecureToken};
-    pub use crate::model::{related_of, related_through_of, related_unscoped_of};
+    pub use crate::model::{related_of, related_through_of, related_unscoped_of, NPlusOneRecord};
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,

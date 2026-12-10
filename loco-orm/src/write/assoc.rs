@@ -32,14 +32,13 @@ pub trait PartialRow<M: Model>: Sized {
     /// The columns the relation's first link reads must be set; one that is not reaches nothing.
     /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
     /// database holds for the values.
-    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where
         R: Relation<Source = M>,
     {
         use crate::load::Cardinality;
-        R::Card::rows_in::<R>(crate::query::related_query_of_values::<R>(
-            &self.__partial(),
-        ))
+        // No record is in hand, so there is no owner for an inverse to seed.
+        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
     }
 
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
@@ -507,6 +506,15 @@ where
 }
 
 /// `DELETE FROM table WHERE key = ?`: no hooks, no dependents (Rails `delete`).
+/// The rows of `ids` in the order given, a repeated id giving its row again (Rails
+/// `collection_singular_ids=` maps every id to its record: `ids.map { |id| records[id] }`);
+/// `NotFound` when one is missing.
+async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result<Vec<M>> {
+    let found = M::find_many(ids.clone(), db).await?;
+    let by_key: std::collections::HashMap<M::Key, M> = found.into_iter().map(|r| (r.key(), r)).collect();
+    Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
+}
+
 async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
     let ast = DeleteAst {
         table: M::TABLE,
@@ -3171,7 +3179,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
         self.replace_in(&rows, db).await
     }
 
@@ -3269,7 +3277,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows =
+            rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
         self.replace(&rows, db).await
     }
 

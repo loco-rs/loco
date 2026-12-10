@@ -114,10 +114,11 @@ fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>
 }
 
 /// `Error::Stale` for a record whose locked write matched no row.
-fn stale<M: Keyed>(record: &M) -> Error {
+fn stale<M: Keyed>(record: &M, action: &'static str) -> Error {
     Error::Stale {
         model: M::NAME,
         key: format!("{:?}", record.key()),
+        action,
     }
 }
 
@@ -1596,13 +1597,18 @@ where
     }
 }
 
-/// A deleted record takes its `has_and_belongs_to_many` join rows with it.
+/// A deleted record takes its `has_and_belongs_to_many` join rows with it. A soft delete is
+/// an `UPDATE` (Rails would not touch the join table either), so the rows stay and `restore`
+/// gives the record its associations back; `force_delete` takes them.
 #[doc(hidden)]
-pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E) -> Result<()>
+pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E, force: bool) -> Result<()>
 where
     R: crate::load::Habtm,
     E: Executor,
 {
+    if !force && <R::Source as Model>::SOFT_DELETE.is_some() {
+        return Ok(());
+    }
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
@@ -2704,7 +2710,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .iter()
                 .any(|c| c.name == lock && c.logical == LogicalType::BigInt)
         {
-            return Err(stale(&record));
+            return Err(stale(&record, "update"));
         }
         if M::NORMALIZES {
             for (name, node) in &mut sets {
@@ -2802,7 +2808,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
-            None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
+            None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
             _ => decode_returned::<M>(&rows)?,
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
@@ -3423,13 +3429,13 @@ async fn delete_body<M: Keyed, E: Executor>(
             if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
                 chain.unwind_destroy(staged);
             }
-            return Err(stale(record));
+            return Err(stale(record, "destroy"));
         }
     }
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        if let Err(error) = Box::pin(record.__dependents(db)).await {
+        if let Err(error) = Box::pin(record.__dependents(db, force)).await {
             if let Some(chain) = M::__chain() {
                 chain.unwind_destroy(&mut pending);
                 if let Some((_, staged)) = marker.as_mut() {
@@ -3481,7 +3487,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     };
     let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
-        0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
+        0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
             // A force delete of a row already marked: its counters moved down at the soft delete.
@@ -3668,7 +3674,7 @@ where
         .__fetch(crate::render::update(&ast, db.dialect())?)
         .await?;
     let stored = match rows.first() {
-        None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
+        None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
     if M::TOUCHES {

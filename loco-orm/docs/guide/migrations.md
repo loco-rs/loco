@@ -510,7 +510,18 @@ table rebuild copies the values as they are.
 `s.create_enum("mood", ["happy", "sad"])` creates a PostgreSQL enum type (on SQLite
 it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
 and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
-`s.drop_view(name, sql)`.
+`s.drop_view(name, sql)`: redefine a view with a `drop_view` of the old SQL followed by a
+`create_view` of the new. A model over a view is `#[model(view, table = "..")]` with a `#[key]`
+(`PublishedBook::find` works, `new`, `change` and `delete` do not compile).
+
+`s.create_materialized_view(name, sql)` and `s.drop_materialized_view(name, sql)` are PostgreSQL
+only (left out on SQLite, which has none; give SQLite a plain `create_view` in an
+`s.on(Dialect::Sqlite, ..)` branch). A materialized view holds the rows of the last refresh:
+`db.refresh_materialized_view::<Model>(false).await?` is `REFRESH MATERIALIZED VIEW` (`true`
+adds `CONCURRENTLY`, which needs a unique index) and is `Error::Unsupported` on SQLite. As in
+Rails, `db.schema().views()` and `view_exists` count a materialized view as a view, and the
+schema dump writes every view after the tables (`s.create_view(..)`, `s.create_materialized_view(..)`)
+as `SchemaDump::views`; the stored query is the database's own text of it (PostgreSQL rewrites it).
 
 ### 3.10 Execute SQL
 

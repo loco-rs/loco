@@ -294,6 +294,42 @@ name = "fleet"
 path = "apps/fleet/src/main.rs"
 
 [[bin]]
+name = "trial_xj"
+path = "apps/trial_xj/src/main.rs"
+
+[[bin]]
+name = "inheritance"
+path = "apps/inheritance/src/main.rs"
+
+[[bin]]
+name = "views"
+path = "apps/views/src/main.rs"
+
+[[bin]]
+name = "normalizes"
+path = "apps/normalizes/src/main.rs"
+
+[[bin]]
+name = "aliases"
+path = "apps/aliases/src/main.rs"
+
+[[bin]]
+name = "concurrency"
+path = "apps/concurrency/src/main.rs"
+
+[[bin]]
+name = "nplusone"
+path = "apps/nplusone/src/main.rs"
+
+[[bin]]
+name = "inverses"
+path = "apps/inverses/src/main.rs"
+
+[[bin]]
+name = "hasone"
+path = "apps/hasone/src/main.rs"
+
+[[bin]]
 name = "txn"
 path = "apps/txn/src/main.rs"
 
@@ -568,6 +604,14 @@ path = "apps/multidb/src/main.rs"
 [[bin]]
 name = "arrayjson"
 path = "apps/arrayjson/src/main.rs"
+
+[[bin]]
+name = "habtmx2"
+path = "apps/habtmx2/src/main.rs"
+
+[[bin]]
+name = "countersx2"
+path = "apps/countersx2/src/main.rs"
 
 [[bin]]
 name = "dbdefaults"

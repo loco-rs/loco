@@ -43,7 +43,7 @@ pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
     CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
-    StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
@@ -1690,6 +1690,24 @@ impl Db {
     /// `Warn` without a backtrace.
     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
         self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
+    /// read on a strict row `Error::StrictLoading`; `Log` runs it and reports it to
+    /// [`on_strict_loading_violation`](Self::on_strict_loading_violation) instead.
+    pub fn set_action_on_strict_loading_violation(&self, action: StrictLoadingAction) {
+        self.inner
+            .hooks
+            .set_strict_log(action == StrictLoadingAction::Log);
+    }
+
+    /// Call `hook` for every lazy read on a strict row that ran because the action is `Log`
+    /// (Rails `strict_loading_violation.active_record`: `owner`, `reflection`).
+    pub fn on_strict_loading_violation<F>(&self, hook: F)
+    where
+        F: Fn(&StrictLoadingEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_strict(Arc::new(hook));
     }
 
     /// `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
@@ -3958,4 +3976,33 @@ mod jitter_tests {
         // above 1 clamps to 1: never shorter than zero
         assert!((0..50).all(|_| jittered(age, 9.0) <= age));
     }
+}
+
+/// What a lazy association read on a strict-loading row does (Rails
+/// `ActiveRecord.action_on_strict_loading_violation`): fail with `Error::StrictLoading`
+/// (`:raise`, the default) or run and be reported (`:log`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StrictLoadingAction {
+    /// Fail with `Error::StrictLoading`.
+    #[default]
+    Raise,
+    /// Run the read and report it to `Db::on_strict_loading_violation`.
+    Log,
+}
+
+/// The select to render for a query that may carry a strict-loading violation: under
+/// `StrictLoadingAction::Log` the violation is reported and dropped, so the read runs.
+pub(crate) fn strict_checked<'a, E: Executor>(
+    ast: &'a crate::ast::SelectAst,
+    db: &E,
+) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
+    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks()) {
+        if hooks.strict_log() {
+            hooks.strict_violated(owner, association);
+            let mut quiet = ast.clone();
+            quiet.strict_violation = None;
+            return std::borrow::Cow::Owned(quiet);
+        }
+    }
+    std::borrow::Cow::Borrowed(ast)
 }
