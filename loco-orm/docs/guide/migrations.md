@@ -343,9 +343,9 @@ table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index
 with so the inverse can put them back) and the three column changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
-`.backfill(value)`). `t.remove_if_exists(name)` does nothing when the column is absent, and a column
-added in the block with `.if_not_exists()` (`t.string("slug").null().if_not_exists();`) is skipped when it is
-already there. Removing a column that does not exist is an error on PostgreSQL (the database's own "no such column"); SQLite rebuilds the table and drops nothing, as Rails does. Each call is recorded as its own operation, in order
+`.backfill(value)`). `t.remove_if_exists(name)` does nothing when the column is absent. A column added in the block has no
+`if_not_exists` (Rails raises `ArgumentError` for it inside `change_table`); write the conditional, as Rails
+suggests: `if !t.column_exists("slug") { t.string("slug").null(); }`. Removing a column that does not exist is an error on PostgreSQL (the database's own "no such column"); SQLite rebuilds the table and drops nothing, as Rails does. Each call is recorded as its own operation, in order
 (`s.operations()` lists them):
 
 ```rust

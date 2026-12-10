@@ -1685,13 +1685,15 @@ pub trait Record: Keyed {
         Changes::for_record(self.clone()).into()
     }
 
-    /// Delete this row. Borrows the record, so its `id` is still readable afterwards.
-    fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing
+    /// to it or destroying it again raises there and does not compile here (D1830; read `id`
+    /// first if you need it, or clone).
+    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_record::<Self, E>(self, db).await }
+        async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and

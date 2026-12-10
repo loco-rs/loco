@@ -87,8 +87,14 @@ fn guarded(s: &mut Schema) {
     s.change_table("posts", |t| {
         t.remove_if_exists("nope");
         t.remove_if_exists("title");
-        t.string("slug").null().if_not_exists();
-        t.string("title2").null().if_not_exists();
+        // Rails rejects `if_not_exists:` inside `change_table` (ArgumentError, D1830); the
+        // conditional form is `t.column_exists?`.
+        if !t.column_exists("slug") {
+            t.string("slug").null();
+        }
+        if !t.column_exists("title2") {
+            t.string("title2").null();
+        }
     });
 }
 

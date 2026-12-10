@@ -785,8 +785,13 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 }
 
 /// An index name, in the schema of its table when the table is `schema.table`: an index
-/// lives next to its table, which a bare name does not find outside the search path.
+/// lives next to its table, which a bare name does not find outside the search path. A name
+/// that already carries its schema (`test_schema.things_Index`, as Rails accepts) is quoted
+/// part by part instead (D1830).
 fn index_ref(table: &str, name: &str) -> String {
+    if let Some((schema, bare)) = name.split_once('.') {
+        return format!("{}.{}", quote(schema), quote(bare));
+    }
     match table.split_once('.') {
         Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
         None => quote(name),

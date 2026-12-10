@@ -234,8 +234,6 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
-    /// `if_not_exists`: skip the add when the column is already there (`change_table`).
-    skip_if_present: bool,
     errors: Vec<String>,
 }
 
@@ -369,7 +367,6 @@ impl ColumnBuilder {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
-            skip_if_present: false,
             errors: Vec::new(),
         }
     }
@@ -378,13 +375,6 @@ impl ColumnBuilder {
         let mut column = Self::new(name, ColType::Text);
         column.typed = false;
         column
-    }
-
-    /// `if_not_exists: true` on a `change_table` column: does nothing when the column is
-    /// already there (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
-    pub const fn if_not_exists(&mut self) -> &mut Self {
-        self.skip_if_present = true;
-        self
     }
 
     fn set_type(&mut self, ty: ColType) -> &mut Self {
@@ -2359,9 +2349,8 @@ impl TableBuilder {
                     exclusion_op(&self.exclusions[*i], *add, *by_name)
                 }
                 TableItem::Column(i) => {
-                    let skip = self.columns[*i].skip_if_present;
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, skip)
+                    add_column_op(table, column, index, false)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
