@@ -6735,10 +6735,13 @@ impl<'a> Generator<'a> {
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
                             // An STI subtype reads the reference by the base class name, as Rails'
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            // The reference may name the base or the subtype itself (its stored name is
+                            // the base's either way), so the kind is left to inference.
                             let hop = match self.sti_within.first() {
-                                Some(base) => {
-                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
-                                }
+                                Some(base) => quote!({
+                                    use #p::MorphProbeSub as _;
+                                    #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
+                                }),
                                 None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
                             };
                             quote! {
@@ -7822,8 +7825,8 @@ impl<'a> Generator<'a> {
             impl #ident {
                 /// The reference of every row of a `related` read is `record`.
                 #[must_use]
-                pub const fn seeded(self, record: #record_enum) -> #seeded_ident {
-                    #seeded_ident(record)
+                pub const fn seeded(self, __record: #record_enum) -> #seeded_ident {
+                    #seeded_ident(__record)
                 }
             }
 
@@ -10174,13 +10177,6 @@ impl<'a> Generator<'a> {
                     pub fn keep_version(self) -> Self {
                         Self(self.0.keep_version())
                     }
-
-                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
-                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
-                    #[must_use]
-                    pub fn touch(self) -> Self {
-                        Self(self.0.touch())
-                    }
                 }
             }
         });
@@ -10234,6 +10230,15 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn no_touch(self) -> Self {
                         Self(self.0.__no_touch())
+                    }
+                }
+
+                impl #changes<#p::ManyRows> {
+                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
+                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+                    #[must_use]
+                    pub fn touch(self) -> Self {
+                        Self(self.0.touch())
                     }
                 }
             }

@@ -1088,7 +1088,11 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+            // A `#[transient]` attribute has no column and no stored value: only what the write
+            // sets (D2102).
+            return self.bind_of(name).cloned();
+        };
         let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
         match &self.slot {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1601,7 +1605,8 @@ pub trait Column: Copy + Send + Sync + 'static {
 
 impl<C: Column> crate::error::ErrorKey for C {
     fn error_key(self) -> &'static str {
-        C::NAME
+        // A `#[transient]` attribute is filed under its own name (`nickname`, not `~nickname`).
+        C::NAME.strip_prefix('~').unwrap_or(C::NAME)
     }
 }
 

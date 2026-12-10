@@ -287,7 +287,10 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     assert_eq!(doc.lock_version, 0);
     let mut other = Doc::find(doc.id, db).await?;
 
-    // The write checks and bumps the version.
+    // The write checks and bumps the version. The clock has moved since the create, so the
+    // stamp is a change and is written; with the clock still at the create's instant Rails (and
+    // Loco since D1885) leave `updated_at` out of the SET, as it is unchanged.
+    clock.set(1);
     let log = record(db);
     let first = doc.change().name("spec v2").update(db).await?;
     assert_eq!((first.name.as_str(), first.lock_version), ("spec v2", 1));

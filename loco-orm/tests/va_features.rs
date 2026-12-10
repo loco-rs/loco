@@ -186,8 +186,7 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .skip_validation()
         .create(db)
         .await?;
-    // An update validates the whole merged record (D1850, Rails `valid?` on update): the stored
-    // bad `note` fails a changeset that only touches `shop`, as `valid()` does.
+    // An update validates the whole merged record (D1850), so the changeset sees the stored `note`.
     assert!(bad.clone().change().shop("s").validate().is_err());
     let errors = bad.valid().unwrap_err();
     assert_eq!(
