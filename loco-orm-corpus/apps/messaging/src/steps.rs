@@ -689,21 +689,6 @@ async fn try_send(
     .await
 }
 
-async fn user_id(db: &Db, handle: &str) -> Uuid {
-    User::filter(User::handle.eq(handle))
-        .one(db)
-        .await
-        .unwrap()
-        .id
-}
-
-async fn conv_by_title(db: &Db, title: &str) -> Conversation {
-    Conversation::filter(Conversation::title.eq(title))
-        .one(db)
-        .await
-        .unwrap()
-}
-
 /// M17 send_message.
 async fn m17(db: &Db) -> Value {
     let h = handles(db).await;

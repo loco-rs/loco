@@ -23,12 +23,12 @@ import sys
 # call each other; `query` builds them and ranks above all. `render` and `driver` sit below `exec`.
 RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
         "expr": 6, "scope": 6, "write": 6, "upsert": 6, "raw": 6, "model": 6, "load": 6, "query": 6,
-        "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6,
+        "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6, "locale": 6,
         "query_logs": 5, "statement_cache": 6, "integration": 6, "password": 6,
         "present": 6, "filter": 6, "serialized": 6, "coded": 6, "serializable": 6,
         "pg_value": 1, "pg_func": 6, "fixtures": 6, "structure": 6,
         "pool_settings": 6, "database_url": 6, "integrity": 6, "constraints": 6,
-        "crypto": 6, "encryption": 6, "encryption_case": 6}  # D399: coded text columns and trimmed JSON (D396 modules) sit with the API layer; D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
+        "crypto": 6, "encryption": 6, "encryption_case": 6, "encryption_context": 6, "key_provider": 6, "msgpack": 6}  # D399: coded text columns and trimmed JSON (D396 modules) sit with the API layer; D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
 # driver's `Row` through the re-export `crate::driver::Row` (D63.6).
@@ -40,7 +40,7 @@ EXTERNAL = [  # (regex, modules where allowed)
     (re.compile(r"\bsea_query\b(?!_)"), set()),
     (re.compile(r"\bsqlx\b"), {"driver"}),
     (re.compile(r"\b(loco_rs|axum)\b"), set()),
-    (re.compile(r"\btask_local!"), set()),
+    (re.compile(r"\btask_local!"), {"encryption_context", "locale"}),  # D1039: I18n.with_locale scope
 ]
 
 

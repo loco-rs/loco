@@ -2,9 +2,9 @@
 //! `clinic schema <pg-url>` migrates only (PG tier); `clinic run <db> [C01 ..]` prints one
 //! `{"step","value"}` line per step.
 
+mod faults;
 #[path = "../gen.rs"]
 mod r#gen;
-mod faults;
 mod schema;
 mod steps;
 

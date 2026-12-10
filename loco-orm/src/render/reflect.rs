@@ -48,6 +48,8 @@ pub enum Reflect {
     VirtualTables,
     /// PostgreSQL only: `(type, labels[])`.
     Enums,
+    /// PostgreSQL only: `(schema)` of every user-visible schema.
+    Schemas,
     /// `(version)` of every applied migration, newest first.
     Versions,
     /// One row (`1`) when the named table exists. Bind: the table.
@@ -57,9 +59,9 @@ pub enum Reflect {
     /// PostgreSQL only: one row when the table exists in the named schema. Binds: the schema,
     /// then the table.
     HasTableIn,
-    /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
+    /// PostgreSQL only: `(foreign_table)` in the current schema, by name.
     ForeignTables,
-    /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
+    /// PostgreSQL only: one row when the named foreign table exists. Bind: the name.
     HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
@@ -83,14 +85,19 @@ macro_rules! pg_columns {
             a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
             a.attgenerated::text, col_description(c.oid, a.attnum)::text, \
             EXISTS (SELECT 1 FROM pg_index ix WHERE ix.indrelid = a.attrelid \
-                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)) \
+                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)), \
+            CASE WHEN a.attcollation <> ty.typcollation \
+                 THEN (SELECT co.collname::text FROM pg_collation co WHERE co.oid = a.attcollation) \
+            END \
      FROM pg_attribute a \
      JOIN pg_class c ON c.oid = a.attrelid \
+     JOIN pg_type ty ON ty.oid = a.atttypid \
      JOIN pg_namespace n ON n.oid = c.relnamespace \
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-     WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
+     WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+       AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
        AND a.attnum > 0 AND NOT a.attisdropped \
-       AND ($1::text IS NULL OR c.relname = $1::text)"
+       AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text))"
     };
 }
 
@@ -109,8 +116,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         Reflect::Tables => {
             "SELECT c.relname::text, obj_description(c.oid, 'pg_class')::text \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') \
-               AND ($1::text IS NULL OR c.relname = $1::text) \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND c.relkind IN ('r', 'p') \
+               AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY c.relname"
         }
         Reflect::Views => {
@@ -128,6 +135,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                          ELSE n.nspname::text || '.' || e.extname::text END \
              FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace \
              WHERE e.extname <> 'plpgsql' ORDER BY e.extname, n.nspname"
+        }
+        Reflect::Schemas => {
+            "SELECT nspname::text FROM pg_namespace \
+             WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY nspname"
         }
         Reflect::Enums => {
             "SELECT t.typname::text, \
@@ -152,8 +163,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_am am ON am.oid = i.relam \
-             WHERE n.nspname = current_schema() AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
                AND NOT EXISTS (SELECT 1 FROM pg_constraint con \
                                WHERE con.conindid = ix.indexrelid AND con.contype IN ('u', 'x')) \
              ORDER BY t.relname, i.relname"
@@ -176,8 +187,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class rt ON rt.oid = con.confrelid \
              JOIN pg_namespace rn ON rn.oid = rt.relnamespace \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'f' AND n.nspname = current_schema() \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE con.contype = 'f' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Checks => {
@@ -186,8 +197,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'c' AND n.nspname = current_schema() \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE con.contype = 'c' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Uniques => {
@@ -200,8 +211,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_index ix ON ix.indexrelid = con.conindid \
-             WHERE con.contype = 'u' AND n.nspname = current_schema() \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE con.contype = 'u' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Exclusions => {
@@ -210,8 +221,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'x' AND n.nspname = current_schema() \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE con.contype = 'x' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::PrimaryKeys => {
@@ -221,16 +232,18 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                           ORDER BY k.ord) \
              FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'p' AND n.nspname = current_schema() \
-               AND ($1::text IS NULL OR t.relname = $1::text) \
+             WHERE con.contype = 'p' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname"
         }
         Reflect::Versions => {
             "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
         }
         Reflect::HasTable => {
-            "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() \
-             AND table_type = 'BASE TABLE' AND table_name = $1::text"
+            "SELECT 1 FROM information_schema.tables \
+             WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+             AND table_type = 'BASE TABLE' \
+             AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
         }
         Reflect::ForeignTables => {
             "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
@@ -241,33 +254,26 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
         }
         Reflect::HasView => {
-            "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
-             AND table_name = $1::text"
+            "SELECT 1 FROM information_schema.views \
+             WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+             AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
         }
         Reflect::HasTableIn => {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
              AND table_type = 'BASE TABLE' AND table_name = $2::text"
         }
-        Reflect::ForeignTables => {
-            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
-        }
-        Reflect::HasForeignTable => {
-            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
-        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE n.nspname = current_schema() AND t.relname = $1::text \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) \
              AND NOT ix.indisprimary AND i.relname = $2::text"
         }
         Reflect::HasIndexOn => {
             "SELECT 1 FROM pg_index ix \
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE n.nspname = current_schema() AND t.relname = $1::text \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) \
              AND NOT ix.indisprimary AND ix.indnkeyatts > 0 \
              AND (SELECT string_agg(replace(pg_get_indexdef(ix.indexrelid, k.n::int, true), '\"', ''), ',' \
                          ORDER BY k.n) FROM generate_series(1, ix.indnkeyatts::int) AS k(n)) = $2::text \
@@ -344,10 +350,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
         Reflect::HasTableIn
-        | Reflect::ForeignTables
-        | Reflect::HasForeignTable
         | Reflect::Extensions
         | Reflect::Enums
+        | Reflect::Schemas
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
     })
@@ -413,6 +418,7 @@ mod tests {
             Reflect::Uniques,
             Reflect::Exclusions,
             Reflect::Enums,
+            Reflect::Schemas,
             Reflect::Extensions,
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");

@@ -18,6 +18,25 @@ use crate::model::{Column, Model};
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
 
+/// A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PkSequence {
+    /// The key column.
+    pub column: String,
+    /// The sequence's schema.
+    pub schema: String,
+    /// The sequence's name.
+    pub name: String,
+}
+
+impl PkSequence {
+    /// `"schema"."name"`, ready for `nextval` / `setval`.
+    #[must_use]
+    pub fn qualified(&self) -> String {
+        crate::render::ddl::quote_table(&format!("{}.{}", self.schema, self.name))
+    }
+}
+
 /// A column's type, as the database reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DbColumnType {
@@ -141,6 +160,8 @@ pub struct DbColumn {
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
     pub comment: Option<String>,
+    /// The column's collation when it is not the type's default (`"C"`, `NOCASE`, `en_US`).
+    pub collation: Option<String>,
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
@@ -433,12 +454,23 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect,
             });
         };
+        // A pre-quoted name (`schema."t.u"`) reaches the catalog as `schema.t.u`: the
+        // statements split on the first `.`.
+        let first = binds.first().copied().flatten().filter(|b| b.contains('"'));
+        let normalized = first.map(|b| match crate::render::ddl::split_table_name(b) {
+            (Some(schema), table) => format!("{schema}.{table}"),
+            (None, table) => table,
+        });
         self.exec
             .__fetch(Statement {
                 sql: text_sql.into(),
                 binds: binds
                     .iter()
-                    .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
+                    .enumerate()
+                    .map(|(i, b)| match (i, &normalized) {
+                        (0, Some(n)) => text(n),
+                        _ => b.map_or(Bind::Null(LogicalType::Text), text),
+                    })
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
@@ -569,6 +601,19 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(out)
     }
 
+    /// Every schema except `pg_*` and `information_schema` (PostgreSQL; empty elsewhere),
+    /// Rails' `schema_names`.
+    pub async fn schema_names(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::Schemas, &[])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
+    }
+
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
     /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {
@@ -582,12 +627,80 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
+    /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
+    /// sequence its default draws from, found through the column default (`nextval(..)`), so an
+    /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
+    /// `table` may be schema-qualified (`schema.table`).
+    pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "sequences",
+                dialect: self.exec.dialect(),
+            });
+        }
+        let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
+             FROM pg_index i \
+             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
+             JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+             JOIN pg_class sc ON sc.oid = (regexp_match(pg_get_expr(d.adbin, d.adrelid), \
+                  'nextval\\(''(.*)''::regclass\\)'))[1]::regclass \
+             JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
+             WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
+        Ok(crate::raw::query::<(String, String, String)>(sql)
+            .bind(crate::render::ddl::quote_table(table))
+            .first(self.exec)
+            .await?
+            .map(|(column, schema, name)| PkSequence {
+                column,
+                schema,
+                name,
+            }))
+    }
+
+    /// Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
+    /// next default key is `value + 1`. Nothing happens for a table with no key sequence.
+    pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
+                .bind(seq.qualified())
+                .bind(value)
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table)` (PostgreSQL): `setval` the key's sequence so the next
+    /// default key is `MAX(key) + increment`, or the sequence's minimum for an empty table.
+    pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            let sql = format!(
+                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+                crate::render::ddl::quote(&seq.column),
+                crate::render::ddl::quote_table(table),
+            );
+            crate::raw::query::<(Option<i64>,)>(&sql)
+                .bind(seq.qualified())
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
+    }
+
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.
     pub async fn extension_enabled(&self, name: &str) -> Result<bool> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(name == "plpgsql" || self.extensions().await?.iter().any(|e| e == name))
+        // A schema-qualified entry (`other_schema.hstore`) answers to its bare name too.
+        Ok(name == "plpgsql"
+            || self
+                .extensions()
+                .await?
+                .iter()
+                .any(|e| e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
@@ -639,10 +752,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                 t.exclusions.push(e);
             }
         }
+        // One read for every table's key order, composite or not, so the statement count
+        // does not depend on what else the database holds.
+        let mut keys = self.load_primary_keys(filter).await?;
         let mut tables: Vec<DbTable> = tables.into_values().collect();
         for t in &mut tables {
             if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
-                t.key_order = self.primary_key(&t.name).await?;
+                t.key_order = keys.remove(&t.name).unwrap_or_default();
             }
         }
         Ok(tables)
@@ -685,6 +801,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.default_sql = default.clone();
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
+                c.collation = r.get_string(9)?;
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
@@ -711,6 +828,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_string(4)?.as_deref(),
                 );
                 c.default_sql = r.get_string(4)?;
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
                     && r.get_i64(7)?.unwrap_or(0) == 1
@@ -723,6 +843,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }
@@ -746,12 +869,27 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The primary key's columns in key order; empty for a table or view without one.
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
-        let mut out = Vec::new();
-        for r in self.rows(Read::PrimaryKeys, &[Some(table)]).await? {
+        Ok(self
+            .load_primary_keys(Some(table))
+            .await?
+            .remove(table)
+            .unwrap_or_default())
+    }
+
+    /// Each table's primary-key columns in key order: one statement for all (or the one named).
+    async fn load_primary_keys(
+        &self,
+        table: Option<&str>,
+    ) -> Result<BTreeMap<String, Vec<String>>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for r in self.rows(Read::PrimaryKeys, &[table]).await? {
+            let name = st(&r, 0)?;
             if self.postgres() {
-                out.extend(r.get_array_string(1)?.unwrap_or_default());
+                out.entry(name)
+                    .or_default()
+                    .extend(r.get_array_string(1)?.unwrap_or_default());
             } else {
-                out.push(st(&r, 1)?);
+                out.entry(name).or_default().push(st(&r, 1)?);
             }
         }
         Ok(out)
@@ -1545,7 +1683,7 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
-/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
 /// give a SQLite column the range of its declared type.
 fn is_type_check(expr: &str) -> bool {
     let e = expr.trim();
@@ -1553,6 +1691,9 @@ fn is_type_check(expr: &str) -> bool {
         return rest
             .split_once(") <= ")
             .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    if let Some(rest) = e.strip_prefix("typeof(") {
+        return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
@@ -1660,6 +1801,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "bytea" | "blob" | "binary" | "varbinary" => {
             (DbColumnType::Blob, args.first().copied(), None, None)
         }
+        "interval" => (DbColumnType::Other, None, args.first().copied(), None),
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
@@ -1678,6 +1820,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         primary_key: false,
         auto_increment: false,
         comment: None,
+        collation: None,
         generated: None,
         generated_virtual: false,
         identity: false,
@@ -1686,9 +1829,59 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
     }
 }
 
+/// The `COLLATE` of one column in a SQLite `CREATE TABLE` text (the pragmas do not report
+/// it). The column list is split at top-level commas, so `decimal(6, 2)` stays whole.
+fn sqlite_collation(create: &str, column: &str) -> Option<String> {
+    let open = create.find('(')?;
+    let body = &create[open + 1..];
+    let (mut depth, mut start, mut quote) = (0i32, 0usize, None::<char>);
+    let mut parts = Vec::new();
+    for (at, ch) in body.char_indices() {
+        match (quote, ch) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'' | '`') => quote = Some(ch),
+            (None, '(') => depth += 1,
+            (None, ')') if depth == 0 => {
+                parts.push(&body[start..at]);
+                break;
+            }
+            (None, ')') => depth -= 1,
+            (None, ',') if depth == 0 => {
+                parts.push(&body[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    for part in parts {
+        let def = part.trim();
+        let name_end = match def.chars().next()? {
+            q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
+            '[' => def.find(']')? + 1,
+            _ => def.find(char::is_whitespace).unwrap_or(def.len()),
+        };
+        let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
+        if !name.eq_ignore_ascii_case(column) {
+            continue;
+        }
+        let rest = &def[name_end..];
+        let upper = rest.to_ascii_uppercase();
+        let at = upper.find("COLLATE")? + "COLLATE".len();
+        let word: String = rest[at..]
+            .trim_start()
+            .trim_start_matches(['"', '`', '\''])
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        return (!word.is_empty()).then_some(word);
+    }
+    None
+}
+
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).
 fn hex_text(h: &str) -> Option<String> {
-    if h.is_empty() || h.len() % 2 != 0 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if h.is_empty() || !h.len().is_multiple_of(2) || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let bytes: Vec<u8> = (0..h.len())
@@ -1711,12 +1904,11 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
         s = inner.trim();
     }
     let mut cast_free = s;
-    if let Some(at) = s.rfind("::") {
-        if !s[at..].contains('\'') && s.starts_with('\'') {
-            cast_free = &s[..at];
-        } else if !s[at..].contains('\'') && !s.contains('(') {
-            cast_free = &s[..at];
-        }
+    if let Some(at) = s.rfind("::")
+        && !s[at..].contains('\'')
+        && (s.starts_with('\'') || !s.contains('('))
+    {
+        cast_free = &s[..at];
     }
     let s = cast_free.trim();
     if s.eq_ignore_ascii_case("null") {

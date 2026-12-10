@@ -4,7 +4,6 @@
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
-use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
@@ -15,12 +14,7 @@ use loco_orm_conformance::ar::rr::{
 };
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 fn size(text: &Option<String>) -> usize {
     text.as_ref().map_or(0, String::len)
@@ -630,7 +624,7 @@ async fn readonly__test_has_many_find_readonly() {
     // `assert_not_empty post.comments`
     let (rows, sql) = capture(comments().all(&tx)).await;
     check_relation_sql("L99", &sql);
-    let rows = rows.unwrap();
+    let _rows = rows.unwrap();
     // `assert post.comments.readonly(true).all?(&:readonly?)`
     let frozen = comments().readonly().all(&tx).await.unwrap();
     check("L102", &frozen.iter().all(ReadonlyP::readonly_p));

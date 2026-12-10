@@ -12,7 +12,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
-use crate::driver::{self, JournalMode, PoolConfig, Row, Synchronous};
+use crate::driver::{self, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
@@ -26,7 +26,9 @@ pub use explain::{
 };
 mod instrument;
 mod log;
+pub(crate) use log::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
+pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
@@ -115,6 +117,26 @@ impl From<bool> for SessionValue {
     }
 }
 
+/// `age` shortened by a random share of up to `fraction` of itself.
+fn jittered(age: Duration, fraction: f64) -> Duration {
+    let fraction = if fraction.is_finite() {
+        fraction.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if fraction == 0.0 {
+        return age;
+    }
+    let bits = u64::from_le_bytes(
+        uuid::Uuid::new_v4().as_bytes()[..8]
+            .try_into()
+            .unwrap_or([0; 8]),
+    );
+    #[allow(clippy::cast_precision_loss)]
+    let unit = (bits >> 11) as f64 / (1u64 << 53) as f64;
+    age.mul_f64(1.0 - fraction * unit)
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -128,6 +150,9 @@ pub struct ConnectOptions {
     statement_timeout: Option<Option<Duration>>,
     default_isolation: Option<Isolation>,
     test_before_acquire: bool,
+    keepalive_interval: Option<Duration>,
+    preconnect: bool,
+    max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
@@ -140,6 +165,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
+    replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
@@ -160,6 +186,9 @@ impl ConnectOptions {
             statement_timeout: None,
             default_isolation: None,
             test_before_acquire: false,
+            keepalive_interval: None,
+            preconnect: false,
+            max_age_jitter: 0.0,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -172,6 +201,7 @@ impl ConnectOptions {
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
+            replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
             query_logs: None,
@@ -294,6 +324,32 @@ impl ConnectOptions {
         self
     }
 
+    /// Ping every idle connection each `every` and close the dead ones, on a task that ends
+    /// with the pool (Rails `keepalive` with `reaping_frequency`). A connection a firewall
+    /// dropped is replaced before a statement meets it. `None` (default): no timer.
+    #[must_use]
+    pub const fn keepalive_interval(mut self, every: Option<Duration>) -> Self {
+        self.keepalive_interval = every;
+        self
+    }
+
+    /// Open `min_connections` while connecting, so the first checkouts find them ready
+    /// (Rails `preconnect: true`). Default off: the pool opens connections on demand.
+    #[must_use]
+    pub const fn preconnect(mut self, on: bool) -> Self {
+        self.preconnect = on;
+        self
+    }
+
+    /// Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
+    /// drawn once per pool, so pools started together do not retire their connections in
+    /// the same instant (Rails `max_age` jitter). Default `0`: no jitter.
+    #[must_use]
+    pub const fn max_age_jitter(mut self, fraction: f64) -> Self {
+        self.max_age_jitter = fraction;
+        self
+    }
+
     /// SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
     /// are left alone. `Error::Unsupported` on PostgreSQL. WAL is unsafe on a network
     /// filesystem (it needs shared memory), and the `-wal` / `-shm` files are part of the
@@ -323,6 +379,23 @@ impl ConnectOptions {
     pub fn session_variable(mut self, name: impl Into<String>, value: SessionValue) -> Self {
         if let Some(rhs) = value.set_rhs() {
             self.session_variables.push((name.into(), rhs));
+        }
+        self
+    }
+
+    /// The schemas a PostgreSQL connection resolves unqualified names in (Rails'
+    /// `schema_search_path:` database option): `SET search_path TO "a", "b"` on every new
+    /// connection. Each name is quoted, so `"$user"` is the literal user schema. An empty
+    /// list is ignored (Rails' `nil`). `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub fn schema_search_path(mut self, schemas: &[&str]) -> Self {
+        if !schemas.is_empty() {
+            let rhs = schemas
+                .iter()
+                .map(|s| crate::render::ddl::quote(s))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.session_variables.push(("search_path".to_owned(), rhs));
         }
         self
     }
@@ -391,6 +464,20 @@ impl ConnectOptions {
         self
     }
 
+    /// Rails `prepared_statements: false` (`true`, the default, keeps the cache): `false` is
+    /// `statement_cache_capacity(0)`, so every statement is sent unprepared-and-forgotten and
+    /// the statement registry stays empty. `true` restores the default capacity of 100 when the
+    /// cache was off.
+    #[must_use]
+    pub const fn prepared_statements(mut self, on: bool) -> Self {
+        if !on {
+            self.statement_cache_capacity = 0;
+        } else if self.statement_cache_capacity == 0 {
+            self.statement_cache_capacity = 100;
+        }
+        self
+    }
+
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
     /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
     /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
@@ -449,6 +536,14 @@ impl ConnectOptions {
         self
     }
 
+    /// Size of the replica pool (Rails per-role `max_connections`); the replica shares the
+    /// primary's other pool settings. Default: the primary's `max_connections`.
+    #[must_use]
+    pub const fn replica_max_connections(mut self, n: u32) -> Self {
+        self.replica_max_connections = Some(n);
+        self
+    }
+
     /// Replace the clock.
     pub fn clock(mut self, clock: impl Clock) -> Self {
         self.clock = Arc::new(clock);
@@ -487,6 +582,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
+    /// Run a statement that returns rows and hand them over one at a time. A pool keeps a
+    /// connection for the cursor; a transaction has one connection, so its rows are read first.
+    #[doc(hidden)]
+    fn __stream(&self, statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move { Ok(RowCursor::buffered(self.__fetch(statement).await?)) }
+    }
     /// Run a statement that returns at most one row and hand that row back.
     #[doc(hidden)]
     fn __fetch_first(
@@ -869,12 +970,13 @@ fn percent_decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16)
+        {
+            out.push(byte);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -907,13 +1009,15 @@ struct DbInner {
     replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
-    shared_cache: bool,
     hooks: Arc<Hooks>,
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    shared_cache: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
+    /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
+    waiting: std::sync::atomic::AtomicUsize,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -946,6 +1050,22 @@ pub struct Db {
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
+/// One caller counted as waiting for a connection while it lives.
+struct Waiting<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl<'a> Waiting<'a> {
+    fn enter(counter: &'a std::sync::atomic::AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Self(counter)
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 /// Pool counters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolStatus {
@@ -953,6 +1073,9 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+    /// Callers blocked in `Db::acquire` or a transaction's `BEGIN`, waiting for a free
+    /// connection (Rails `stat[:waiting]`). A plain autocommit statement is not counted.
+    pub waiting: usize,
 }
 
 impl PoolStatus {
@@ -1043,11 +1166,11 @@ impl Db {
                 if std::path::Path::new(path).exists() {
                     return Ok(false);
                 }
-                if let Some(parent) = std::path::Path::new(path).parent() {
-                    if !parent.as_os_str().is_empty() {
-                        std::fs::create_dir_all(parent)
-                            .map_err(|e| Error::Configuration(e.to_string()))?;
-                    }
+                if let Some(parent) = std::path::Path::new(path).parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| Error::Configuration(e.to_string()))?;
                 }
                 let db = Self::connect(url).await?;
                 db.close().await;
@@ -1156,8 +1279,25 @@ impl Db {
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
         };
+        if let Some(age) = config.max_lifetime {
+            config.max_lifetime = Some(jittered(age, options.max_age_jitter));
+        }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
+        if options.preconnect {
+            pool.prepopulate(config.min_connections).await?;
+        }
+        if let Some(every) = options.keepalive_interval {
+            let pool = pool.share();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(every);
+                tick.tick().await;
+                while !pool.is_closed() {
+                    tick.tick().await;
+                    pool.ping_idle().await;
+                }
+            });
+        }
         let replica = match options.replica_url {
             Some(url) => {
                 if driver::dialect_of(&url)? != dialect {
@@ -1166,6 +1306,10 @@ impl Db {
                     ));
                 }
                 config.url = url;
+                if let Some(n) = options.replica_max_connections {
+                    config.max_connections = n;
+                    config.min_connections = config.min_connections.min(n);
+                }
                 Some(driver::Pool::connect(&config).await?)
             }
             None => None,
@@ -1185,10 +1329,11 @@ impl Db {
                 replica,
                 clock: options.clock,
                 dialect,
-                shared_cache: config.shared_cache,
                 hooks,
                 concurrent,
-                min_connections: config.min_connections,
+                shared_cache: options.shared_cache,
+                min_connections: options.min_connections,
+                waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1202,12 +1347,6 @@ impl Db {
     pub fn raw_connection(&self) -> RawConnection<'_, Self> {
         self.inner.eager_transactions.store(true, Ordering::Relaxed);
         RawConnection { on: self }
-    }
-
-    /// Whether the SQLite pool runs in shared-cache mode (Rails `shared_cache?`).
-    #[must_use]
-    pub fn shared_cache(&self) -> bool {
-        self.inner.shared_cache
     }
 
     /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
@@ -1224,6 +1363,12 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
+    }
+
+    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// The dialect.
@@ -1356,9 +1501,23 @@ impl Db {
         Replica { db: self.clone() }
     }
 
+    /// Rails `connected_to(role:)`: an executor bound to a role. `Role::Writing` is the
+    /// primary; `Role::Reading` is the replica pool (the primary when no `replica_url` was
+    /// given) and refuses every write, as a `connected_to(role: :reading)` block does.
+    #[must_use]
+    pub fn connected_to(&self, role: Role) -> RoleDb {
+        RoleDb {
+            db: self.clone(),
+            role,
+        }
+    }
+
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
-        let conn = self.inner.pool.acquire().await?;
+        let conn = {
+            let _wait = Waiting::enter(&self.inner.waiting);
+            self.inner.pool.acquire().await?
+        };
         Ok(Connection {
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
@@ -1447,7 +1606,10 @@ impl Db {
             lazy,
             inner.shared_cache,
         )?;
-        let tx = inner.pool.begin_pending().await?;
+        let tx = {
+            let _wait = Waiting::enter(&inner.waiting);
+            inner.pool.begin_pending().await?
+        };
         let eager = !plan.lazy;
         let tx = Transaction {
             core: TxCore {
@@ -1604,6 +1766,13 @@ impl Db {
         self.inner.pool.clear_copy_types();
     }
 
+    /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
+    /// statements it sends (`false` after `ConnectOptions::prepared_statements(false)`).
+    #[must_use]
+    pub fn prepared_statements_enabled(&self) -> bool {
+        self.inner.hooks.prepares_statements()
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.
@@ -1626,7 +1795,22 @@ impl Db {
     #[must_use]
     pub fn pool_status(&self) -> PoolStatus {
         let (size, idle) = self.inner.pool.status();
-        PoolStatus { size, idle }
+        PoolStatus {
+            size,
+            idle,
+            waiting: self.inner.waiting.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
+    #[must_use]
+    pub fn replica_pool_status(&self) -> Option<PoolStatus> {
+        let (size, idle) = self.inner.replica.as_ref()?.status();
+        Some(PoolStatus {
+            size,
+            idle,
+            waiting: 0,
+        })
     }
 
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
@@ -1748,6 +1932,18 @@ impl Executor for Db {
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
     }
+    fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move {
+            if self.default_isolation.is_some() && writes(&statement.sql) {
+                return Ok(RowCursor::buffered(self.__fetch(statement).await?));
+            }
+            self.inner.hooks.report(&statement.reports)?;
+            self.inner
+                .hooks
+                .tag(&mut statement, self.query_context.as_deref());
+            self.inner.pool.stream(statement).await
+        }
+    }
     fn __pool(&self) -> Option<&Db> {
         Some(self)
     }
@@ -1796,9 +1992,91 @@ impl Executor for Replica {
             instrument::fetched(traced, pool.fetch(statement).await)
         }
     }
+    fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move {
+            let inner = &self.db.inner;
+            inner.hooks.report(&statement.reports)?;
+            inner
+                .hooks
+                .tag(&mut statement, self.db.query_context.as_deref());
+            inner
+                .replica
+                .as_ref()
+                .unwrap_or(&inner.pool)
+                .stream(statement)
+                .await
+        }
+    }
     fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         // Nothing that changes rows is sent through a replica.
         async move { Err(Error::ReadOnly) }
+    }
+}
+
+/// A database role (Rails `connected_to(role:)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Role {
+    /// The primary: reads and writes.
+    Writing,
+    /// The replica: reads only.
+    Reading,
+}
+
+/// An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
+/// typed write needs the plain `Db`; a statement that changes rows sent through the
+/// `Reading` role is `Error::ReadOnly`.
+#[derive(Clone)]
+pub struct RoleDb {
+    db: Db,
+    role: Role,
+}
+
+impl RoleDb {
+    /// The role this executor is bound to.
+    #[must_use]
+    pub const fn role(&self) -> Role {
+        self.role
+    }
+}
+
+impl sealed::Sealed for RoleDb {}
+impl Executor for RoleDb {
+    fn dialect(&self) -> Dialect {
+        self.db.inner.dialect
+    }
+    fn now(&self) -> Timestamp {
+        self.db.now()
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.db.inner.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.db.inner.hooks.instantiated(model, count);
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.db.inner.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.db.inner.hooks.verify_target(key);
+    }
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.db.inner.hooks)
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move {
+            match self.role {
+                Role::Writing => self.db.__fetch(statement).await,
+                Role::Reading => self.db.replica().__fetch(statement).await,
+            }
+        }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move {
+            match self.role {
+                Role::Writing => self.db.__execute(statement).await,
+                Role::Reading => Err(Error::ReadOnly),
+            }
+        }
     }
 }
 
@@ -2357,7 +2635,12 @@ impl TxCore {
         Some(mine)
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    pub(crate) async fn savepoint<F, T, Er>(
+        &self,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -2382,34 +2665,7 @@ impl TxCore {
         }
     }
 
-    async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        depth: u32,
-        joinable: bool,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.savepoint(
-            async |sp: &Savepoint<'_>| {
-                let locked = crate::query::Query::<M>::new()
-                    .for_update()
-                    .find(record.key(), sp)
-                    .await?;
-                f(sp, locked).await
-            },
-            depth,
-            joinable,
-        )
-        .await
-    }
-
-    /// The options a nested block may carry (see [`Transaction::transaction_with`]).
-    fn check_nested(&self, options: &TxOptions) -> Result<()> {
+    pub(crate) fn check_nested(&self, options: &TxOptions) -> Result<()> {
         if let Some(level) = options.requested_isolation()
             && Some(level) != self.plan.isolation
         {
@@ -2450,7 +2706,7 @@ impl TxCore {
 /// An open transaction. Used through `&Transaction`; statements issued concurrently
 /// are serialised in the order they are polled.
 pub struct Transaction<'a> {
-    core: TxCore,
+    pub(crate) core: TxCore,
     _db: PhantomData<&'a Db>,
 }
 
@@ -2501,26 +2757,6 @@ impl Transaction<'_> {
     #[must_use]
     pub fn is_joinable(&self) -> bool {
         self.core.joinable && !self.core.fixture.load(Ordering::Relaxed)
-    }
-
-    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
-    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, 1, options.is_joinable(), f)
-            .await
     }
 
     /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
@@ -2917,7 +3153,7 @@ impl Primary for Transaction<'_> {}
 
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
-    core: &'a TxCore,
+    pub(crate) core: &'a TxCore,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -2929,7 +3165,7 @@ pub struct Savepoint<'a> {
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
-    depth: u32,
+    pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
     rollback_only: AtomicBool,
@@ -2975,24 +3211,6 @@ impl Savepoint<'_> {
     #[must_use]
     pub const fn is_joinable(&self) -> bool {
         self.joinable
-    }
-
-    /// [`Transaction::with_lock`] one level in.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, self.depth + 1, options.is_joinable(), f)
-            .await
     }
 
     /// The isolation level of the transaction this savepoint is in (a savepoint has none of
@@ -3168,15 +3386,14 @@ pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommi
     for block in blocks {
         let waiting = std::sync::Arc::clone(&waiting);
         block.queue_after_commit(Box::new(move || {
-            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1 {
-                if let Some(f) = waiting
+            if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1
+                && let Some(f) = waiting
                     .1
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take()
-                {
-                    f();
-                }
+            {
+                f();
             }
         }));
     }

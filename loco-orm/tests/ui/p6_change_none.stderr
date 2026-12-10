@@ -1,19 +1,19 @@
-error[E0277]: column `post::title` is `String` and NOT NULL; it cannot take `Option<String>`
+error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
  --> tests/ui/p6_change_none.rs:5:27
   |
 5 |     let _ = post.change().title(None::<String>);
-  |                           ^^^^^ expected a `String` value or expression, not an `Option`
+  |                           ^^^^^ expected a `std::string::String` value or expression, not an `Option`
   |
-  = help: the trait `loco_orm::expr::Present<post::title, String>` is not implemented for `Option<String>`
+  = help: the trait `loco_orm::expr::Present<post::title, std::string::String>` is not implemented for `Option<std::string::String>`
   = help: the following other types implement trait `loco_orm::expr::Present<X, T>`:
-            `&String` implements `loco_orm::expr::Present<X, T>`
             `&[&str]` implements `loco_orm::expr::Present<X, Y>`
             `&[T]` implements `loco_orm::expr::Present<X, Y>`
             `&[u8]` implements `loco_orm::expr::Present<X, T>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Present<X, T>`
+            `&std::string::String` implements `loco_orm::expr::Present<X, T>`
             `&str` implements `loco_orm::expr::Present<X, T>`
             `AsText<U>` implements `loco_orm::expr::Present<X, AsText<U>>`
-            `Coded<C>` implements `loco_orm::expr::Present<X, T>`
+            `BitString` implements `loco_orm::expr::Present<X, Y>`
           and $N others
 note: required by a bound in `PostChanges::<T>::title`
  --> tests/ui/support/models.rs

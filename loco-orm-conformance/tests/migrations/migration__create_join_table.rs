@@ -7,7 +7,6 @@
 //! `column_options:` are `Schema::join_table(a, b).table_name(..).columns(|c| ..)`,
 //! then `.create(..)` / `.drop(..)`; `drop_join_table` is `Schema::drop_join_table`.
 use loco_orm_conformance::mig::{self, Mig, Sym};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `connection.columns(table).map(&:name).sort`.

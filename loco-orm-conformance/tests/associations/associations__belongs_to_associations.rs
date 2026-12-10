@@ -3,8 +3,8 @@
 //! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
 //! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
-use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhMember, AhStrComment, AhStrCommentRaw};
+use crate::common::relation;
+use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
 use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
@@ -652,7 +652,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
         .await
         .unwrap();
     check("L663", &reply.parent_id.map(|p| *p.get()));
-    check("L664", &*topic2.id.get());
+    check("L664", topic2.id.get());
     check("L666", &replies_count(topic.id, &tx).await);
     check("L667", &replies_count(topic2.id, &tx).await);
 }
@@ -1354,7 +1354,7 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
 ) {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
-    let book = CrBook::new()
+    let _book = CrBook::new()
         .author_id(Id::new(1))
         .id(2)
         .title("The Well-Grounded Rubyist")
@@ -1373,16 +1373,16 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
     check("L415", &found);
     check(
         "L416",
-        &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)],
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
     );
     let chapter = chapter.assoc(CrChapter::book).clear(&tx).await.unwrap();
     let chapter = chapter.reload(&tx).await.unwrap();
     check(
         "L420",
-        &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)],
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
     );
     check("L421", &chapter.book_id);
-    check("L422", &i64::from(*chapter.author_id.get()));
+    check("L422", chapter.author_id.get());
 }
 
 #[tokio::test]
@@ -1524,7 +1524,7 @@ async fn associations__belongs_to_associations__test_attributes_are_being_set_wh
 async fn associations__belongs_to_associations__test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause(
 ) {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     // `Account.where(credit_limit: [50, 60]).new`: an array is no default for the new row.
     let new_account =
         Account::filter(Account::credit_limit.in_list([50, 60])).build(Account::new());
@@ -1583,11 +1583,11 @@ async fn associations__belongs_to_associations__test_async_load_belongs_to() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
         {
-            if let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+            list.push(event.is_async());
         }
     });
     let mut loading = client.related(Client::firm).load_async(db);
@@ -1647,4 +1647,108 @@ async fn associations__belongs_to_associations__test_clearing_an_association_cle
         "L1331",
         &author.related(MpAuthor::post).first(&tx).await.unwrap(),
     );
+}
+
+/// `stale_target?` is the association proxy's own state; the typed form of the claim is that a
+/// read after the key moved answers the new owner (no proxy to go stale), and the "stale"
+/// predicate is the loaded key no longer matching the record's current key.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
+{
+    use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx).await.unwrap();
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    let current = |c: &EgClient, f: &Option<EgFirm>| f.as_ref().map(|f| f.id) == c.client_of;
+    check("L1294", &current(&client, &firm));
+    check("L1295", &current(&client, &with_condition));
+    check("L1296", &firm);
+    check("L1297", &with_condition);
+    let another = Id::<EgFirm>::new(4);
+    let client = client
+        .change()
+        .client_of(another)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L1301", &!current(&client, &firm));
+    check("L1302", &!current(&client, &with_condition));
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1303", &firm);
+    check("L1304", &with_condition);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_id_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1351", &held.is_some());
+    check("L1352", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::AhMember(Id::<AhMember>::new(2)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1356",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1357", &sponsor_after.sponsorable());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_type_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::eg::EgFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1366", &held.is_some());
+    check("L1367", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::EgFirm(Id::<EgFirm>::new(1)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1371",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1372", &sponsor_after.sponsorable());
 }

@@ -496,7 +496,8 @@ fn outers() -> Vec<Outer> {
     bin!(bor, BitOr);
     bin!(shl, ShiftLeft);
     bin!(shr, ShiftRight);
-    let like = |negated| -> (fn(Node) -> Node, fn(Node) -> Node) {
+    type Pair = (fn(Node) -> Node, fn(Node) -> Node);
+    let like = |negated| -> Pair {
         if negated {
             (
                 |n| Node::Like {
@@ -1065,7 +1066,7 @@ fn seconds_between_is_pinned_per_dialect() {
     assert_eq!(
         where_of(Dialect::Sqlite, node.clone()).as_deref(),
         Some(
-            r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#
+            r#"CAST(ROUND((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400000.0) / 1000 AS INTEGER)"#
         )
     );
     assert_eq!(

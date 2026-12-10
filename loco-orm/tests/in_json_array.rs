@@ -1,0 +1,51 @@
+//! Unit IN (D774): a `json[]` / `jsonb[]` column as `Vec<Json<T>>`. PostgreSQL only (SQLite has
+//! no arrays: reading or binding one is `Unsupported`). Run with `ORM_PG_URL`.
+//! `docs/guide/querying.md` (§236).
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use serde_json::{json, Value};
+
+#[model(table = "in_ja_items")]
+pub struct Item {
+    pub id: Id<Item>,
+    pub objects: Option<Vec<Json<Value>>>,
+}
+
+async fn round_trip(db: &Db, element: &str) -> Result<()> {
+    raw::execute("DROP TABLE IF EXISTS in_ja_items")
+        .run(db)
+        .await?;
+    raw::execute(&format!(
+        "CREATE TABLE in_ja_items (id bigserial PRIMARY KEY, objects {element}[])"
+    ))
+    .run(db)
+    .await?;
+    let docs = vec![Json(json!({"foo": "bar"})), Json(json!([1, "two", null]))];
+    let item = Item::new().objects(Some(docs.clone())).create(db).await?;
+    let found = Item::find(item.id, db).await?;
+    assert_eq!(found.objects, Some(docs.clone()));
+    // A document with quotes and backslashes survives; NULL stays `None`.
+    let tricky = vec![Json(json!({"q": "a \"b\" \\ c"}))];
+    let updated = found
+        .change()
+        .objects(Some(tricky.clone()))
+        .update(db)
+        .await?;
+    assert_eq!(Item::find(updated.id, db).await?.objects, Some(tricky));
+    let empty = Item::new().create(db).await?;
+    assert!(Item::find(empty.id, db).await?.objects.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn json_array_round_trips_on_postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    round_trip(&db, "jsonb").await.unwrap();
+    round_trip(&db, "json").await.unwrap();
+}

@@ -763,7 +763,8 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_include"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_count_with_include_should_alias_join_table"

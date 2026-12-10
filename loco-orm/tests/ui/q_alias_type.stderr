@@ -6,7 +6,7 @@ error[E0271]: type mismatch resolving `<votes as Column>::Type == String`
   |                                              |
   |                                              required by a bound introduced by this call
   |
-note: expected this to be `String`
+note: expected this to be `std::string::String`
  --> tests/ui/support/models.rs
   |
   |     pub votes: i32,

@@ -360,6 +360,39 @@ pub fn begin(id: &str, dialect: Dialect) {
     });
 }
 
+/// Serve the rest of this test from the trace Rails recorded in another class: a module test
+/// that Rails runs in several classes (`TestAutosaveAssociationOn…`) is recorded once per class
+/// on the same line, and the base class serves the row by default. `class_part` is a substring
+/// of the wanted class name; later `check` calls read that class's assertions from occurrence 0.
+///
+/// # Panics
+/// When no test on the row's line is recorded in a class containing `class_part`.
+pub fn use_class(class_part: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: use_class({class_part:?}) outside a test"));
+    let line = row(&st.id).line;
+    let doc = trace_file(&st.file);
+    let picked = doc["tests"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .find(|t| {
+            t["line"].as_u64() == Some(line)
+                && t["class"].as_str().is_some_and(|c| c.contains(class_part))
+        })
+        .cloned()
+        .unwrap_or_else(|| {
+            panic!(
+                "oracle: `{}`: no trace test on line {line} in a class containing {class_part:?}",
+                st.id
+            )
+        });
+    st.trace = picked;
+    st.seen.clear();
+}
+
 /// The dialect of the test in progress, if one is.
 #[must_use]
 pub fn current_dialect() -> Option<Dialect> {
@@ -832,10 +865,10 @@ fn mask_later_rows(v: &mut Value, path: &str) {
         return;
     };
     for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
-            if cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
         }
     }
 }
@@ -869,10 +902,10 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
         return;
     };
     for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
-            if cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
         }
     }
 }
@@ -889,7 +922,7 @@ fn mask_date_sibling(v: &mut Value, path: &str) {
     let Some(name) = at.strip_suffix("_at") else {
         return;
     };
-    let ptr = head.replace('.', "/").replace('[', "/").replace(']', "");
+    let ptr = head.replace(['.', '['], "/").replace(']', "");
     let Some(row) = v.pointer_mut(&ptr).and_then(Value::as_object_mut) else {
         return;
     };
@@ -899,10 +932,10 @@ fn mask_date_sibling(v: &mut Value, path: &str) {
         .and_then(|t| t.get(..10))
         .map(str::to_owned);
     let on = format!("{name}_on");
-    if let (Some(day), Some(cell)) = (day, row.get_mut(&on)) {
-        if cell.as_str() == Some(day.as_str()) {
-            *cell = json!({ "__masked": true });
-        }
+    if let (Some(day), Some(cell)) = (day, row.get_mut(&on))
+        && cell.as_str() == Some(day.as_str())
+    {
+        *cell = json!({ "__masked": true });
     }
 }
 

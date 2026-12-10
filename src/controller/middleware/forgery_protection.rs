@@ -446,7 +446,6 @@ mod token {
     impl<S: Send + Sync> FromRequestParts<S> for CsrfToken {
         type Rejection = Error;
 
-        #[allow(clippy::unused_async_trait_impl)]
         async fn from_request_parts(
             parts: &mut Parts,
             _state: &S,

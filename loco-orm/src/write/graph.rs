@@ -299,10 +299,7 @@ pub(super) fn after_remove<R: Relation>(
 /// Whether `__persist` of an attached record with this mode writes it (a new record always,
 /// a stored one when the mode saves stored records).
 const fn writes(stored: bool, mode_: u8) -> bool {
-    match (stored, mode_) {
-        (_, MODE_OFF) | (true, MODE_NEW) => false,
-        _ => true,
-    }
+    !matches!((stored, mode_), (_, MODE_OFF) | (true, MODE_NEW))
 }
 
 /// Something that can be attached to a graph as a record of `T`: a create shape, a nested
@@ -646,7 +643,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self,
         _field: F,
         parent: G,
-    ) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)>
+    ) -> Linked<M, BelongsMorph<F, G::Child, T>, K>
     where
         F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
         T: Keyed + Writable,
@@ -666,7 +663,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         _first: R1,
         _second: R2,
         parent: G,
-    ) -> Graph<M, (BelongsBoth<R1, R2, G::Child>, K)>
+    ) -> Linked<M, BelongsBoth<R1, R2, G::Child>, K>
     where
         R1: Parent<Source = M>,
         R2: Parent<Source = M, Target = R1::Target>,
@@ -710,10 +707,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             if let Err(own) = validate_new_rules::<M>(values) {
                 errors.nest_flat(&own);
             }
-        } else if let Root::Existing(changes) = &self.root {
-            if let Err(own) = changes.validate_rules() {
-                errors.nest_flat(&own);
-            }
+        } else if let Root::Existing(changes) = &self.root
+            && let Err(own) = changes.validate_rules()
+        {
+            errors.nest_flat(&own);
         }
         self.kids
             .__validate(&mut errors, self.indexed, &mut Vec::new());
@@ -777,7 +774,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Take back a record that was attached as a create shape and not saved yet (Rails
     /// `post.people.delete(built)`): the first one attached under `relation` with exactly the
     /// columns of `shape` leaves the graph. Answers the graph unchanged when none matches.
-    #[must_use]
     pub fn detach<R: Relation, N: PartialRow<R::Target>>(mut self, _relation: R, shape: N) -> Self {
         let shape = shape.__partial();
         self.kids.__detach(R::NAME, &shape);
@@ -807,10 +803,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// [`belongs_to`](Self::belongs_to) that the save will insert first (D434).
     #[must_use]
     pub fn association_changed<R: Relation<Source = M>>(&self, relation: R) -> bool {
-        if let Root::Existing(changes) = &self.root {
-            if changes.association_changed(relation) {
-                return true;
-            }
+        if let Root::Existing(changes) = &self.root
+            && changes.association_changed(relation)
+        {
+            return true;
         }
         self.kids.__link_pending(R::NAME)
     }
@@ -865,6 +861,22 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 marked: t.marked,
                 _row: PhantomData,
             })
+            .collect()
+    }
+
+    /// The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
+    /// `company.contract_ids` on a record that is not saved, after `company.contract_ids = [..]`):
+    /// empty when none were set. Nothing is read from the database (D1350).
+    #[must_use]
+    pub fn ids<R: Relation<Source = M>>(&self, _relation: R) -> Vec<<R::Target as Keyed>::Key>
+    where
+        R::Target: Keyed,
+    {
+        let mut binds = Vec::new();
+        self.kids.__ids(R::NAME, &mut binds);
+        binds
+            .iter()
+            .filter_map(<<R::Target as Keyed>::Key as SqlType>::from_bind)
             .collect()
     }
 
@@ -1083,10 +1095,10 @@ where
         if self.marked {
             // A draft marked for destruction is never written; a stored one is deleted
             // where the relation destroys (`autosave`).
-            if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_) {
-                if let Some(record) = changes.__record() {
-                    delete_record::<M, E>(record, db).await?;
-                }
+            if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_)
+                && let Some(record) = changes.__record()
+            {
+                delete_record::<M, E>(record, db).await?;
             }
             return Ok(None);
         }
@@ -1268,6 +1280,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
+    #[doc(hidden)]
+    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
     /// The parents saved by `belongs_to` attachments (D205).
     #[doc(hidden)]
     fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
@@ -1457,6 +1472,11 @@ where
         self.0.__targets(name, out);
     }
 
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
+        self.1.__ids(name, out);
+        self.0.__ids(name, out);
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         self.0.__detach(name, shape) || self.1.__detach(name, shape)
     }
@@ -1522,6 +1542,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// See [`Kids::__ids`].
+    #[doc(hidden)]
+    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
     /// The owner is new: run the add callbacks now, as Rails does at `build` (D209).
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1622,11 +1645,12 @@ fn file_child<R: Relation>(
 ) {
     // The owner gives a has_many / has_one child its foreign key when it saves it, so the
     // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
-    if R::KIND != "belongs_to" && !R::THROUGH {
-        if let Some(hop) = R::hops().first() {
-            for column in hop.to_cols() {
-                own.forgive(column, &ErrorKind::Blank);
-            }
+    if R::KIND != "belongs_to"
+        && !R::THROUGH
+        && let Some(hop) = R::hops().first()
+    {
+        for column in hop.to_cols() {
+            own.forgive(column, &ErrorKind::Blank);
         }
     }
     if own.is_empty() {
@@ -1947,7 +1971,11 @@ where
         if parent.__marked() {
             // Rails nulls the key and destroys the parent in the same save.
             if mode::<R>() == Mode::On {
-                values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
+                values.extend(
+                    hop.source_cols()
+                        .into_iter()
+                        .map(|c| (c, null_bind::<M>(c))),
+                );
             }
             self.destroy_after = Some(parent);
             return Ok(());
@@ -2472,6 +2500,12 @@ where
         }
     }
 
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
+        if name == R::NAME {
+            out.extend(self.ids.iter().flatten().map(SqlType::to_bind));
+        }
+    }
+
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
 
     async fn __before<E: Executor>(
@@ -2555,3 +2589,6 @@ impl<'a, R: Relation> NestedError<'a, R> {
         self.inner
     }
 }
+
+/// A [`Graph`] of `M` with the link `A` prepended to its chain `K`.
+pub type Linked<M, A, K> = Graph<M, (A, K)>;

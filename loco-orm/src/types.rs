@@ -60,6 +60,14 @@ pub enum Element {
     Double,
     Text,
     Uuid,
+    /// `timestamp[]`.
+    NaiveDateTime,
+    /// `timestamptz[]`.
+    Timestamp,
+    /// `numeric[]`.
+    Decimal,
+    /// `jsonb[]` (a `json[]` column reads and takes the same values).
+    Json,
 }
 
 /// A value sent to the database with a statement.
@@ -275,11 +283,43 @@ pub fn truncate_micros(t: Timestamp) -> Timestamp {
     t.with_nanosecond(truncated).unwrap_or(t)
 }
 
+/// How an `Encrypted<S>` column is encrypted, read off its scheme.
+#[derive(Clone, Copy, Debug)]
+pub struct EncryptedColumn {
+    /// `deterministic: true`: equal plaintexts store equal ciphertexts, so the column is queryable.
+    pub deterministic: bool,
+    /// `downcase: true`: the plaintext is lower-cased before it is sealed.
+    pub downcase: bool,
+    /// Reads the plaintext of a stored value (the current scheme, then each previous one).
+    #[doc(hidden)]
+    pub open: fn(&str) -> Option<String>,
+    /// Every text the plaintext may be stored as (current and previous schemes, clear text when
+    /// supported): what a uniqueness check compares against.
+    #[doc(hidden)]
+    pub stored_forms: fn(&str) -> Vec<String>,
+}
+
+impl PartialEq for EncryptedColumn {
+    fn eq(&self, other: &Self) -> bool {
+        self.deterministic == other.deterministic && self.downcase == other.downcase
+    }
+}
+
+impl Eq for EncryptedColumn {}
+
 /// A Rust type that maps to one SQL type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a column type",
+    note = "column types are the integers, `f32`/`f64`, `bool`, `String`, `Vec<u8>`, `Uuid`, `Decimal`, the date and time types, `Json`, enums from `db_enum!`, and `Option<T>` of those",
+    note = "guide: basics §1 (column types); a `&str` is accepted only where a bind is expected"
+)]
 pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
     #[doc(hidden)]
     const LOGICAL: LogicalType;
+    /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
+    #[doc(hidden)]
+    const ENCRYPTION: Option<EncryptedColumn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -289,6 +329,30 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
+}
+
+/// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be bound as a parameter",
+    note = "bind a column type (`i64`, `String`, `bool`, `Uuid`, ..) or a `&str`; for a `String` field of a record pass `&record.name` or `record.name.clone()`",
+    note = "guide: querying §20 (finding by SQL)"
+)]
+pub trait IntoBind {
+    /// The bind for this value.
+    #[doc(hidden)]
+    fn into_bind(self) -> Bind;
+}
+
+impl<T: SqlType> IntoBind for T {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+impl IntoBind for &str {
+    fn into_bind(self) -> Bind {
+        Bind::Text(self.to_owned())
+    }
 }
 
 macro_rules! simple_sql_type {
@@ -404,7 +468,7 @@ impl SqlType for i128 {
 }
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
-/// `f64`, `String` and `Uuid`.
+/// `f64`, `String`, `Uuid`, `NaiveDateTime`, `Timestamp`, `Decimal` and `Json<T>` (`jsonb[]`).
 #[diagnostic::on_unimplemented(
     message = "`Vec<{Self}>` is not a column type",
     note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
@@ -432,6 +496,24 @@ macro_rules! array_item {
     };
 }
 
+impl<T> ArrayItem for Json<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const ELEMENT: Element = Element::Json;
+    fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
+        match row.get_array_json(index)? {
+            None => Ok(None),
+            Some(values) => values
+                .into_iter()
+                .map(|v| serde_json::from_value(v).map(Self))
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(Some)
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+}
+
 array_item! {
     bool, Bool, get_array_bool;
     i16, SmallInt, get_array_i16;
@@ -440,6 +522,9 @@ array_item! {
     f64, Double, get_array_f64;
     String, Text, get_array_string;
     Uuid, Uuid, get_array_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp;
+    Decimal, Decimal, get_array_decimal;
 }
 
 /// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and
@@ -725,6 +810,67 @@ where
     }
 }
 
+/// A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
+/// shape `T`) is `value: None`, and the text stays in `raw` (`payload` is `nil`,
+/// `payload_before_type_cast` is the text), where [`Json`] fails the load. Writing it back
+/// replaces the text (`update(payload: ..)`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct LenientJson<T> {
+    /// The document, or `None` when the stored text did not decode.
+    pub value: Option<T>,
+    /// The stored text, as read.
+    pub raw: String,
+}
+
+impl<T: Serialize> LenientJson<T> {
+    /// A document to store.
+    pub fn new(value: T) -> Self {
+        let raw = serde_json::to_string(&value).unwrap_or_default();
+        Self {
+            value: Some(value),
+            raw,
+        }
+    }
+}
+
+impl<T> SqlType for LenientJson<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        match &self.value {
+            Some(v) => match serde_json::to_value(v) {
+                Ok(value) => Bind::Json(value),
+                Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            },
+            None => Bind::Null(LogicalType::Json),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        // The text first (SQLite stores JSON as text, so invalid text can be there); a typed
+        // `json` / `jsonb` column cannot hold invalid JSON and reads through the JSON decoder.
+        let raw = match row.get_string(index) {
+            Ok(None) => return Ok(None),
+            Ok(Some(text)) => text,
+            Err(_) => match row.get_json(index)? {
+                None => return Ok(None),
+                Some(doc) => doc.to_string(),
+            },
+        };
+        let value = serde_json::from_str(&raw).ok();
+        Ok(Some(Self { value, raw }))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(value) => serde_json::from_value(value.clone())
+                .ok()
+                .map(|v: T| Self::new(v)),
+            _ => None,
+        }
+    }
+}
+
 /// An enum stored as text (`#[db_enum]`).
 pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     /// The stored text of every variant, in declaration order.
@@ -937,7 +1083,7 @@ pub fn pad_char<const N: u32>(value: String) -> String {
         value
     } else {
         let mut out = value;
-        out.extend(std::iter::repeat(' ').take(width - have));
+        out.extend(std::iter::repeat_n(' ', width - have));
         out
     }
 }
@@ -1046,7 +1192,6 @@ pub struct Attr<T: AttributeType>(pub T::Value);
 
 impl<T: AttributeType> Attr<T> {
     /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
-    #[must_use]
     pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
         Ok(T::cast(input.into())?.map(Self))
     }
@@ -1244,6 +1389,193 @@ impl AttributeType for FloatAttr {
     }
     fn serialize(value: &f64) -> f64 {
         *value
+    }
+}
+
+/// Parse a uuid the way PostgreSQL does: 32 hex digits, a hyphen allowed after any group of four,
+/// optionally wrapped in one pair of braces, any case. Anything else is `None`
+/// (Rails `OID::Uuid::ACCEPTABLE_UUID`, which treats a blank or invalid string as nil).
+#[must_use]
+pub fn parse_uuid_lenient(text: &str) -> Option<Uuid> {
+    let t = text.trim();
+    let inner = match (t.strip_prefix('{'), t.ends_with('}')) {
+        (Some(rest), true) => rest.strip_suffix('}')?,
+        (None, false) => t,
+        _ => return None,
+    };
+    let mut hex = String::with_capacity(32);
+    let mut after_hyphen = false;
+    for c in inner.chars() {
+        if c == '-' {
+            // A hyphen follows a complete group of four digits, and never another hyphen.
+            if hex.is_empty() || hex.len() % 4 != 0 || after_hyphen {
+                return None;
+            }
+            after_hyphen = true;
+        } else if c.is_ascii_hexdigit() {
+            hex.push(c.to_ascii_lowercase());
+            after_hyphen = false;
+        } else {
+            return None;
+        }
+    }
+    if after_hyphen {
+        return None;
+    }
+    if hex.len() != 32 {
+        return None;
+    }
+    Uuid::parse_str(&hex).ok()
+}
+
+/// `attribute :x, :uuid` over a `uuid` column: a blank or invalid string casts to nil, and the
+/// formats PostgreSQL accepts (`{..}`, hyphens anywhere between groups of four, upper case, none)
+/// all cast to the same value (`ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Uuid`).
+pub struct UuidAttr;
+
+impl AttributeType for UuidAttr {
+    type Value = Uuid;
+    type Db = Uuid;
+    fn cast(input: AttributeInput) -> Result<Option<Uuid>> {
+        Ok(match input {
+            AttributeInput::Text(t) => parse_uuid_lenient(&t),
+            AttributeInput::Bytes(b) => Uuid::from_slice(&b).ok(),
+            _ => None,
+        })
+    }
+    fn deserialize(db: Uuid) -> Uuid {
+        db
+    }
+    fn serialize(value: &Uuid) -> Uuid {
+        *value
+    }
+}
+
+/// Split a PostgreSQL array literal (`{1,2,"a b",NULL}`) into its leaf elements, in order; a
+/// `NULL` leaf is `None`. Nested braces (a multi-dimensional literal) are flattened.
+/// Not an array literal (no braces, unbalanced, trailing text) is `None`.
+#[must_use]
+pub fn parse_pg_array_literal(text: &str) -> Option<Vec<Option<String>>> {
+    let t = text.trim();
+    // An explicit-bounds prefix (`[1:2]={..}`) is dropped.
+    let t = if t.starts_with('[') {
+        t.split_once('=')?.1
+    } else {
+        t
+    };
+    if !t.starts_with('{') || !t.ends_with('}') {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut depth = 0_usize;
+    let mut chars = t.chars().peekable();
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut has_item = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '{' if depth == 0 || !has_item => depth += 1,
+            '}' => {
+                if has_item || quoted {
+                    out.push(finish_item(&mut cur, &mut quoted));
+                    has_item = false;
+                }
+                depth = depth.checked_sub(1)?;
+                if depth == 0 && chars.peek().is_some() {
+                    return None;
+                }
+            }
+            ',' => {
+                if has_item || quoted {
+                    out.push(finish_item(&mut cur, &mut quoted));
+                    has_item = false;
+                }
+            }
+            '"' => {
+                quoted = true;
+                has_item = true;
+                loop {
+                    match chars.next()? {
+                        '\\' => cur.push(chars.next()?),
+                        '"' => break,
+                        c => cur.push(c),
+                    }
+                }
+            }
+            c if c.is_whitespace() && !has_item => {}
+            c => {
+                has_item = true;
+                cur.push(c);
+            }
+        }
+    }
+    (depth == 0).then_some(out)
+}
+
+fn finish_item(cur: &mut String, quoted: &mut bool) -> Option<String> {
+    let text = std::mem::take(cur);
+    let was_quoted = std::mem::take(quoted);
+    if was_quoted {
+        Some(text)
+    } else {
+        let t = text.trim().to_owned();
+        if t.eq_ignore_ascii_case("null") {
+            None
+        } else {
+            Some(t)
+        }
+    }
+}
+
+/// `attribute :x, :array of T`: a PostgreSQL array column whose elements are cast by `T`. A string
+/// is read as an array literal (`"{1,2,3}"`; blank, or not a literal, is `[]`); a JSON array
+/// takes its elements; every element goes through `T::cast`, and one that casts to nil
+/// (or is `NULL`) is left out, since the model's arrays hold no nulls.
+pub struct ArrayAttr<T>(std::marker::PhantomData<T>);
+
+impl<T> AttributeType for ArrayAttr<T>
+where
+    T: AttributeType,
+    T::Db: ArrayItem,
+{
+    type Value = Vec<T::Value>;
+    type Db = Vec<T::Db>;
+    fn cast(input: AttributeInput) -> Result<Option<Self::Value>> {
+        let items: Vec<AttributeInput> = match input {
+            AttributeInput::Nil => return Ok(None),
+            AttributeInput::Text(t) => parse_pg_array_literal(&t)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|e| e.map_or(AttributeInput::Nil, AttributeInput::Text))
+                .collect(),
+            AttributeInput::Json(serde_json::Value::Array(a)) => a
+                .into_iter()
+                .map(|v| match v {
+                    serde_json::Value::Null => AttributeInput::Nil,
+                    serde_json::Value::Bool(b) => AttributeInput::Bool(b),
+                    serde_json::Value::Number(n) => n.as_i64().map_or_else(
+                        || AttributeInput::Float(n.as_f64().unwrap_or(0.0)),
+                        AttributeInput::Int,
+                    ),
+                    serde_json::Value::String(s) => AttributeInput::Text(s),
+                    other => AttributeInput::Json(other),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mut out = Vec::with_capacity(items.len());
+        for item in items {
+            if let Some(v) = T::cast(item)? {
+                out.push(v);
+            }
+        }
+        Ok(Some(out))
+    }
+    fn deserialize(db: Self::Db) -> Self::Value {
+        db.into_iter().map(T::deserialize).collect()
+    }
+    fn serialize(value: &Self::Value) -> Self::Db {
+        value.iter().map(T::serialize).collect()
     }
 }
 

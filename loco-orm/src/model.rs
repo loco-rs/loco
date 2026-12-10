@@ -5,12 +5,12 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
 
-use crate::ast::Node;
+use crate::ast::{BinOp, Node};
 use crate::driver::Row;
 pub use crate::error::Op;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
-use crate::expr::IntoCond;
+use crate::expr::{Cond, IntoCond};
 use crate::load::{LoadSet, Relation};
 use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
@@ -39,7 +39,11 @@ pub struct ColumnInfo {
     pub readonly: bool,
     /// The database computes the column (`#[column(generated)]`): no insert or update names it.
     pub generated: bool,
+    /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
+    pub encryption: Option<EncryptedColumn>,
 }
+
+pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -100,6 +104,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {
         None
+    }
+
+    /// Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
+    /// (its own list, else the process-wide default; a typed pattern or proc has no name and is left out).
+    #[must_use]
+    fn filter_attributes() -> Vec<String> {
+        crate::filter::names_for::<Self>()
     }
 
     /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
@@ -559,6 +570,34 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
 
+    /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
+    /// [`DynColumn`].
+    #[must_use]
+    fn column_named(name: &str) -> Option<DynColumn<Self>> {
+        DynColumn::named(name)
+    }
+
+    /// The names of the encrypted columns (Rails `encrypted_attributes`).
+    #[must_use]
+    fn encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some())
+            .map(|c| c.name)
+            .collect()
+    }
+
+    /// The names of the deterministically encrypted columns (Rails
+    /// `deterministic_encrypted_attributes`).
+    #[must_use]
+    fn deterministic_encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some_and(|e| e.deterministic))
+            .map(|c| c.name)
+            .collect()
+    }
+
     /// A query over every row, with the model's default scope (D109).
     #[must_use]
     fn query() -> Query<Self, Self, Self::DefaultLoads> {
@@ -577,6 +616,75 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         C: IntoCond<Self, I>,
     {
         Self::query().filter(condition)
+    }
+
+    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
+    fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().join(relation)
+    }
+
+    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
+    fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().left_join(relation)
+    }
+
+    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
+    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self, Self>
+    where
+        G: crate::query::Projection<Self, I>,
+    {
+        Self::query().group_by(keys)
+    }
+
+    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
+    fn sum<X, I, E>(
+        expr: X,
+        db: &E,
+    ) -> impl Future<Output = Result<Option<<X::Type as crate::expr::Summable>::Sum>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().sum(expr, db).await }
+    }
+
+    /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
+    fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().minimum(expr, db).await }
+    }
+
+    /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
+    fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().maximum(expr, db).await }
+    }
+
+    /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
+    fn average<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<f64>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().average(expr, db).await }
     }
 
     /// A query that matches nothing and sends no SQL.
@@ -843,7 +951,7 @@ impl<'a, M: Model> Draft<'a, M> {
                         .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
                     !stored
                         .as_ref()
-                        .is_some_and(|s| crate::write::same_bind(s, bind))
+                        .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
                 }
                 Some(_) => true,
             },
@@ -984,7 +1092,7 @@ impl Error {
 pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
-// TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
+// A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -1482,7 +1590,8 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record.
+    /// Start a changeset for this record. Takes the record by value: `update` returns the
+    /// new one, so read any field you still need from the old record first (or `clone()` it).
     fn change(self) -> Self::Changes<OneRow>
     where
         Self: Writable,
@@ -1490,7 +1599,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
@@ -1852,4 +1961,151 @@ pub struct DelegatedInfo {
     pub foreign_type: &'static str,
     /// The column holding the delegate's key (Rails `foreign_key`).
     pub foreign_key: &'static str,
+}
+
+impl crate::exec::Transaction<'_> {
+    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
+    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
+    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+    }
+}
+
+impl crate::exec::Savepoint<'_> {
+    /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(self.core, record, self.depth + 1, options.is_joinable(), f).await
+    }
+}
+
+async fn lock_in<M, F, T, Er>(
+    core: &crate::exec::TxCore,
+    record: &M,
+    depth: u32,
+    joinable: bool,
+    f: F,
+) -> std::result::Result<T, Er>
+where
+    M: Keyed + Send + Sync,
+    F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+    Er: From<Error>,
+{
+    core.savepoint(
+        async |sp: &crate::exec::Savepoint<'_>| {
+            let locked = Query::<M>::new()
+                .for_update()
+                .find(record.key(), sp)
+                .await?;
+            f(sp, locked).await
+        },
+        depth,
+        joinable,
+    )
+    .await
+}
+
+// ---- A column looked up by name at run time (D981) ----
+//
+// Rails `find_by("name" => ..)`: the one string-keyed door into the typed query API. An encrypted
+// column is compared with every form the value may be stored in (current scheme, previous schemes,
+// clear text), as Rails' `ExtendedDeterministicQueries`.
+
+/// One column of `M`, found by its name.
+pub struct DynColumn<M: Model> {
+    info: &'static ColumnInfo,
+    _model: std::marker::PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for DynColumn<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M: Model> Copy for DynColumn<M> {}
+
+impl<M: Model> std::fmt::Debug for DynColumn<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "DynColumn({}.{})", M::TABLE, self.info.name)
+    }
+}
+
+impl<M: Model> DynColumn<M> {
+    /// The column named `name` (its database name or its field name), or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        M::COLUMNS
+            .iter()
+            .find(|c| c.name == name || c.field == name)
+            .map(|info| Self {
+                info,
+                _model: std::marker::PhantomData,
+            })
+    }
+
+    /// The column's database name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.info.name
+    }
+
+    /// What is known about the column.
+    #[must_use]
+    pub fn info(&self) -> &'static ColumnInfo {
+        self.info
+    }
+
+    /// `column = value` for a text value, as `find_by("name" => "Dune")` writes it.
+    #[must_use]
+    pub fn eq_text(self, value: &str) -> Cond<M> {
+        self.eq(value.to_owned())
+    }
+
+    /// `column = value`. On an encrypted column `value` is the plaintext and the condition matches
+    /// every stored form of it.
+    #[must_use]
+    pub fn eq<V: SqlType>(self, value: V) -> Cond<M> {
+        let column = Node::column(M::TABLE, self.info.name);
+        let bind = value.to_bind();
+        if let (Some(encrypted), Bind::Text(plain)) = (self.info.encryption, &bind) {
+            let mut forms = (encrypted.stored_forms)(plain);
+            return match forms.len() {
+                0 => Cond::never(),
+                1 => Cond::from_node(
+                    column.binary(BinOp::Eq, Node::Bind(Bind::Text(forms.remove(0)))),
+                ),
+                _ => Cond::from_node(Node::In {
+                    expr: Box::new(column),
+                    list: forms
+                        .into_iter()
+                        .map(|t| Node::Bind(Bind::Text(t)))
+                        .collect(),
+                    negated: false,
+                }),
+            };
+        }
+        Cond::from_node(column.binary(BinOp::Eq, Node::Bind(bind)))
+    }
 }

@@ -9,7 +9,7 @@
 //! `association-scope`. Rails' `setup` creates a dummy `Person` and `Reader` to force column
 //! loads; loco-orm has no column cache, so a port creates them only where a recorded new id
 //! depends on them.
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
@@ -24,9 +24,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::t1::hmt::{
     Author, AuthorFavorite, Book, Categorization, Category, Owner, Person, Post,
 };
-use loco_orm_conformance::ar::assoc::t4::Category as T4Category;
 use loco_orm_conformance::ar::assoc::w1::*;
-use loco_orm_conformance::ar::cr::CrAuthor2;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -164,6 +162,24 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     check(
         "L587",
         &(S1Job::query().count(&tx).await.unwrap() - jobs_before),
+    );
+}
+
+/// `Person.find(1).posts_with_comments_sorted_by_comment_id.find_by_title(..)`: the dynamic finder is
+/// a typed `find_by` on the ordered, joined through association (D575).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_dynamic_find_should_respect_association_include(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = k::Person::find(1, &tx).await.unwrap();
+    check(
+        "L886",
+        &person
+            .related(k::Person::posts_with_comments_sorted_by_comment_id)
+            .find_by(k::Post::title.eq("Welcome to the weblog"), &tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -1166,7 +1182,7 @@ async fn associations__has_many_through_associations__test_replace_association_w
     let person = WPerson::find(2, &tx).await.unwrap();
     let before = post.related(WPost::people).count(&tx).await.unwrap();
     post.assoc(WPost::people)
-        .replace(&[person.clone()], &tx)
+        .replace(std::slice::from_ref(&person), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
@@ -1224,7 +1240,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
 }
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    use crate::common::gap;
+
     use loco_orm_conformance::ar::assoc::t3::Developer;
     use loco_orm_conformance::prelude::*;
 

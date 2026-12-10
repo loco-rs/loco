@@ -318,6 +318,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
 async fn apply_shapes(
     tx: &mut sqlx::SqliteConnection,
     shapes: &[String],
+    scale: i64,
 ) -> Result<(), sqlx::Error> {
     let on = |id: &str| shapes.iter().any(|s| s == id);
     if on("S.null.heavy") {
@@ -380,6 +381,57 @@ async fn apply_shapes(
     }
     if on("S.dec.precision") {
         sqlx::query("UPDATE bookings SET price = CASE id % 2 WHEN 0 THEN '0.00' ELSE '99999999.99' END WHERE id >= 1000 AND id % 9 = 0").execute(&mut *tx).await?;
+    }
+    if on("S.time.dst") || on("S.time.range") || on("S.time.offset") {
+        // bookings 100..: instants around the Berlin DST transitions, the year
+        // boundary and fractional-offset edges (UTC storage, date-only local_date)
+        let at = [
+            (
+                "2024-10-27 00:30:00.000000",
+                "2024-10-27 01:30:00.000000",
+                "2024-10-27",
+            ),
+            (
+                "2024-10-27 01:00:00.000000",
+                "2024-10-27 02:00:00.000000",
+                "2024-10-27",
+            ),
+            (
+                "2025-03-30 00:30:00.000000",
+                "2025-03-30 01:30:00.000000",
+                "2025-03-30",
+            ),
+            (
+                "2025-03-30 01:00:00.000000",
+                "2025-03-30 02:00:00.000000",
+                "2025-03-30",
+            ),
+            (
+                "1999-12-31 23:30:00.000000",
+                "2000-01-01 00:30:00.000000",
+                "2000-01-01",
+            ),
+            (
+                "2038-01-19 03:14:07.000000",
+                "2038-01-19 04:14:07.000000",
+                "2038-01-19",
+            ),
+            (
+                "2025-06-15 12:00:00.000001",
+                "2025-06-15 13:00:00.000001",
+                "2025-06-15",
+            ),
+        ];
+        for (i, (st, en, ld)) in at.iter().enumerate() {
+            sqlx::query("INSERT INTO bookings (id, resource_id, service_id, customer_id, series_id, starts_at, ends_at, local_date, status, hold_expires_at, cancelled_at, price, notes, external_calendar_id, lock_version, created_at, updated_at) VALUES (?, (SELECT MIN(id) FROM resources), (SELECT MIN(id) FROM services), (SELECT MIN(id) FROM customers), NULL, ?, ?, ?, 'confirmed', NULL, NULL, '10.00', NULL, NULL, 0, '2020-01-01 00:00:00.000000', '2020-01-01 00:00:00.000000')")
+                .bind(100 + i as i64).bind(st).bind(en).bind(ld).execute(&mut *tx).await?;
+        }
+    }
+    if on("S.rows.large_1e6") {
+        // up to 1e6 booking_slots (composite key) hung on one generated booking
+        let n = (100_000i64 * scale).min(1_000_000);
+        sqlx::query("WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i < ?) INSERT INTO booking_slots (resource_id, slot_start, booking_id) SELECT (SELECT MAX(id) FROM resources), strftime('%Y-%m-%d %H:%M:%S', '2100-01-01', '+' || (i*15) || ' minutes') || '.000000', (SELECT MIN(id) FROM bookings WHERE id >= 1000) FROM c")
+            .bind(n - 1).execute(&mut *tx).await?;
     }
     if on("S.rows.empty") {
         sqlx::query("DELETE FROM waitlist_entries")
@@ -477,8 +529,7 @@ pub async fn seed_with(
         })
         .collect();
     let gen_svc_locs = [1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6];
-    let mut sid = 100;
-    for k in 0..(11 * scale) as usize {
+    for (k, sid) in (0..(11 * scale) as usize).zip(100..) {
         let loc = gen_svc_locs[k % 11];
         let dur = 15 * rng.range(1, 12) as i32;
         let buf = if rng.pct(30) { 15 } else { 0 };
@@ -495,7 +546,6 @@ pub async fn seed_with(
             buf,
             price,
         });
-        sid += 1;
     }
     for s in &services {
         sqlx::query("INSERT INTO services (id, location_id, name, duration_minutes, buffer_minutes, price, active) VALUES (?,?,?,?,?,?,1)")
@@ -612,20 +662,21 @@ pub async fn seed_with(
 
     // ---- series (anchors first)
     let wd_ny = 1i16;
-    let series_rows: Vec<(
+    type SeriesRow<'a> = (
         i64,
-        &str,
+        &'a str,
         i64,
         i64,
         i64,
-        &str,
+        &'a str,
         i16,
         Option<i16>,
         Option<i16>,
         NaiveTime,
         NaiveDate,
         NaiveDate,
-    )> = vec![
+    );
+    let series_rows: Vec<SeriesRow> = vec![
         (
             1,
             "anchor-weekly-ny",
@@ -1203,7 +1254,7 @@ pub async fn seed_with(
             }
         }
     }
-    apply_shapes(&mut tx, shapes).await?;
+    apply_shapes(&mut tx, shapes, scale).await?;
     tx.commit().await?;
     Ok(())
 }

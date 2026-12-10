@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
+use loco_orm::{InTransaction, Primary};
 
 use crate::schema::{Account, Currency, Entry, Hold, Journal, Period};
 
@@ -21,6 +22,15 @@ pub enum PostError {
 impl From<Error> for PostError {
     fn from(e: Error) -> Self {
         PostError::Db(e)
+    }
+}
+
+impl loco_orm::AsDbError for PostError {
+    fn as_db_error(&self) -> Option<&Error> {
+        match self {
+            PostError::Db(e) => Some(e),
+            PostError::Validation(_) => None,
+        }
     }
 }
 
@@ -49,8 +59,8 @@ fn display(kind: &str, v: Decimal) -> Decimal {
 
 /// Post `legs` (account code, signed amount) to `book`. `Ok(created = false)` when the
 /// `external_ref` already exists (nothing written).
-pub async fn post(
-    tx: &Transaction<'_>,
+pub async fn post<E: Primary + InTransaction>(
+    tx: &E,
     book: i64,
     external_ref: Option<&str>,
     effective: Date,
@@ -58,16 +68,15 @@ pub async fn post(
     legs: &[(&str, Decimal)],
     reverses: Option<i64>,
 ) -> std::result::Result<Posted, PostError> {
-    if let Some(r) = external_ref {
-        if let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
+    if let Some(r) = external_ref
+        && let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
             .first(tx)
             .await?
-        {
-            return Ok(Posted {
-                journal_id: *j.id.get(),
-                created: false,
-            });
-        }
+    {
+        return Ok(Posted {
+            journal_id: *j.id.get(),
+            created: false,
+        });
     }
     let mut accts: BTreeMap<String, Account> = BTreeMap::new();
     for (code, _) in legs {

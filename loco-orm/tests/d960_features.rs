@@ -721,5 +721,10 @@ async fn hstore_round_trip_and_operators() -> Result<()> {
             .await?,
         1
     );
+    // Leave the shared database as found: the schema-dump tests expect no extensions.
+    raw::execute("DROP TABLE d960_stores").run(&db).await?;
+    raw::execute("DROP EXTENSION IF EXISTS hstore")
+        .run(&db)
+        .await?;
     Ok(())
 }

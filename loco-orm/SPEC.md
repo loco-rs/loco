@@ -645,7 +645,9 @@ without `group_by`, which is sent because it returns one row (D68.25)); `not_in_
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
-Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394).
+Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
+
+Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. Equality between two integer widths and integer-left × decimal-right still take `cast`.
 
 ### 3.3 Conditions
 
@@ -1038,8 +1040,7 @@ select as one value, `(SELECT …)`: an expression of the selected type, always
 nullable (no row is NULL), with scope `()`, so it is an operand, a projection entry or
 a `set` value in any query: `Item::filter(Item::price.gt(mug_price.scalar()))`. It
 takes a select of exactly one expression (anything else has no `scalar`), and it
-reads nothing from the enclosing query: the correlated form stays planned (deferred:
-scalar-subquery). More than one row is the database's error on PostgreSQL; SQLite
+reads nothing from the enclosing query: the correlated form is `correlate::<Outer>()` (querying guide §3). More than one row is the database's error on PostgreSQL; SQLite
 takes the first. The free function `select(exprs)` (D79) is a statement with no
 `FROM`: its expressions have scope `()`, so they are values, `exists(..)` conditions
 and scalar subqueries, never a table's columns: `select(exists(q)).one(db)` is
@@ -3027,6 +3028,8 @@ in `render/reflect.rs`, one statement per kind that takes an optional table filt
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
 unique and exclusion constraints are. `structure.sql` is not produced.
 
+Round trip (RF, D978, guide §310): the dump of a table holding every column type, loaded into an empty database, dumps to the same text on SQLite and PostgreSQL (`tests/rf_reflect_roundtrip.rs`); `xml`, `tsvector`, `oid`, `citext` dump as typed columns.
+
 ### 10.10 Database tasks
 
 `DatabaseTasks::new(db_dir)` holds what Rails' `db:*` tasks do, with `ENV` as arguments and the
@@ -3103,7 +3106,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
 | `belongs_to :order, foreign_key: [:shop_id, :order_id]` (and `has_many` / `has_one` over a composite key, `primary_key: [..]`) | `#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]`, `#[has_many(items: Item, foreign_key = (shop_id, order_id))]`; `join`, `with`, `eager_load`, `exists`, `related`, `assoc(..)` writers | shipped (D206) | arity and component types are compile-time checked; a `through` writer over a composite link is `Unsupported` |
 | `query_constraints :blog_id, :id`; a composite key with a NULL component | `#[model(query_constraints = (blog_id, id))]`; `key = (shop_id, id)` with `shop_id: Option<i32>` | shipped (D251) | a constraint or key column may be nullable (`IS NULL`); `find` and relations still read the key; Rails' derived foreign key (and its "more than 2 attributes" error) is spelled `foreign_key = (..)` and is a compile-time arity check |
-| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243) | a column both links name is set once; `dependent = nullify` and re-pointing a singular through over a composite hop are `Unsupported` |
+| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243, D1314) | a column both links name is set once; `dependent = nullify` nulls every non-shared column of the link to the target and a singular `set` updates the join row by all of them (querying.md §350) |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
@@ -3132,7 +3135,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
 | — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
@@ -3146,7 +3149,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
 | `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
-| `cursorPaginate` | `.keyset(&ks)` | planned (deferred: keyset-pagination) |  |
+| `cursorPaginate` | `.keyset(&ks)` | shipped | `Query::keyset(&ks)` (query/keyset.rs) |  |
 | `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | shipped | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
 | `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | shipped | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
 | `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | shipped | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
@@ -3555,6 +3558,8 @@ Refusing writes (ST, D1000, guide section "PostgreSQL value types"): `db.prevent
 Connection URLs as values (ST, D1001, guide §173): `DatabaseUrl::parse` (adapter enum, percent-decoding, sqlite path forms, `user`/`password`/`dbname` query keys), `.over(base)` merge, `DatabaseConfigs::resolve(env, url)` with the URL passed as a value.
 Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails defaults; nil/false/0/-1 meanings; `pool` alias; Ambiguous-configuration errors), `max_threads()`, `max_queue()`, `apply(ConnectOptions)`.
 PostgreSQL value types (RF, D960, guide §172): `loco_orm::pg` holds `PgRange<T>`, `Hstore`, the geometric types, `Money`, `Inet`/`Cidr`/`MacAddr` and `Infinitable<T>` as column types, with typed operators (`RangeOps`, `HstoreOps`, `GeometricOps`, `NetOps`) and `t.int4range(..)`-style migration columns; every one is `Error::Unsupported` on SQLite.
+hstore arrays, citext and bit strings (BE, D1030, guide §182): `HstoreArray` (`hstore[]`), `Citext` and `BitString` (`bit(n)` / `bit varying(n)`, bound as `varbit`) are `loco_orm::pg` column types with `t.hstore_array`, `t.citext`, `t.bit(name, n)`, `t.bit_varying(name, n)` migration columns; `Unsupported` on SQLite.
+Pool counters and keepalive (BE, D1031/D1033, guide §183): `PoolStatus::waiting` counts callers blocked in `acquire`/transaction `BEGIN`; `ConnectOptions::keepalive_interval` runs a timer pinging idle connections and closing dead ones (`PoolSettings` `keepalive` sets it); flush and prepopulate are `Db::flush_idle` and `Db::prepopulate` (D1050).
 SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure::{dump,load,purge}` with ignore tables/schemas, `charset()`/`collation()`; `ConnectOptions::read_only`, parent-directory creation, `Db::database_exists`.
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
@@ -3577,5 +3582,16 @@ Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgr
 hstore keys and edits (RF, D969): `has_all_keys`, `has_any_key`, `merge`, `without_key` on hstore columns, `Hstore` helpers; update_all edits keys in place (PG only, SQLite `Unsupported`).
 SQLite connection settings (RF, D970): shared cache, read uncommitted and strict strings are PY's D666/D668 (merged); `tests/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
 PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
+tsvector, domains and advisory locks (HP, D1151–D1153, guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`; Rails manifest rows untouched (D960).
 Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
+Protected mode (RF, D979): `protecting_encrypted_data` refuses writes that set an encrypted column (Validation) and `encrypt`/`decrypt` (Configuration).
+Encrypted unique (RF, D979): unique validation on a deterministic encrypted column matches current, previous-scheme and clear-text stored forms (`IN` over `EncryptedColumn::stored_forms`).
+Custom codecs (RF, D979): `TextCodec` (`Scheme::codec`, `previous_codecs`, `FIXED`) and `ContentCodec` replace the content encryptor; `Encrypted::previous_scheme_count`.
+Encryption row ports (RF, D979): `tests/enc_rows_*.rs` name one test per manifest id; impossible-by-type rows are in `tests/enc_rows_*.impossible.txt`.
+Encryption compile_fail rows (RF, D980): seven impossible-by-type rows are `tests/ui/encryption__*.rs` probes with recorded diagnostics.
+Encrypted string attribute names (RF, D981): `Model::column_named(name)` returns a `DynColumn` whose `eq`/`eq_text` apply deterministic encryption.
+Encryption declaration listeners (RF, D981): `on_encrypted_attribute_declared` fires once per encrypted column when first registered.
+Encrypted dump/load (RF, D981): `Encrypted<S>` serializes its ciphertext and deserializes by decrypting.
+Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
+Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.

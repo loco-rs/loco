@@ -1,0 +1,304 @@
+//! KPI 12 preload coverage (D929): nested, filtered and counted preloads, with soft-deleted,
+//! missing (null) and empty (zero-row) inputs, in the contexts that matter for connection
+//! handling. SQLite always; PostgreSQL when `ORM_PG_URL` is set.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions};
+
+#[model(table = "kp_shops")]
+#[has_many(items: Item)]
+#[has_one(card: Card)]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub owner: String,
+    pub name: String,
+}
+
+#[model(table = "kp_items")]
+#[belongs_to(shop: Shop)]
+#[has_many(notes: Note)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub name: String,
+    pub price: i64,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+
+#[model(table = "kp_notes")]
+#[belongs_to(item: Item)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub item_id: Id<Item>,
+    pub body: String,
+}
+
+#[model(table = "kp_cards")]
+#[belongs_to(shop: Shop)]
+pub struct Card {
+    pub id: Id<Card>,
+    pub shop_id: Id<Shop>,
+    pub label: String,
+}
+
+fn ddl(sqlite: bool) -> Vec<String> {
+    let (pk, int, text, ts) = if sqlite {
+        (
+            "INTEGER PRIMARY KEY AUTOINCREMENT",
+            "INTEGER",
+            "TEXT",
+            "TEXT",
+        )
+    } else {
+        ("bigserial PRIMARY KEY", "bigint", "text", "timestamptz")
+    };
+    vec![
+        format!("CREATE TABLE kp_shops (id {pk}, owner {text} NOT NULL, name {text} NOT NULL)"),
+        format!("CREATE TABLE kp_items (id {pk}, shop_id {int} NOT NULL REFERENCES kp_shops(id), name {text} NOT NULL, price {int} NOT NULL, deleted_at {ts})"),
+        format!("CREATE TABLE kp_notes (id {pk}, item_id {int} NOT NULL REFERENCES kp_items(id), body {text} NOT NULL)"),
+        format!("CREATE TABLE kp_cards (id {pk}, shop_id {int} NOT NULL REFERENCES kp_shops(id), label {text} NOT NULL)"),
+    ]
+}
+
+trait Pre: Writes<Shop> + Writes<Item> + Writes<Note> + Writes<Card> + Executor {}
+impl<E> Pre for E where E: Writes<Shop> + Writes<Item> + Writes<Note> + Writes<Card> + Executor {}
+
+fn names<'a>(it: impl IntoIterator<Item = &'a Item>) -> Vec<&'a str> {
+    it.into_iter().map(|i| i.name.as_str()).collect()
+}
+
+/// Nested, filtered and counted preloads over fanout, soft-deleted, null and zero-row inputs.
+async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
+    let mine = || {
+        Shop::query()
+            .filter(Shop::owner.eq(owner))
+            .order_by(Shop::id)
+    };
+
+    let s1 = Shop::new().owner(owner).name("s1").create(ex).await?;
+    let s2 = Shop::new().owner(owner).name("s2").create(ex).await?; // no items, no card
+    let s3 = Shop::new().owner(owner).name("s3").create(ex).await?;
+    let mut ids = Vec::new();
+    for (n, p) in [("a", 30), ("b", 20), ("c", 10)] {
+        ids.push(
+            Item::new()
+                .shop_id(s1.id)
+                .name(n)
+                .price(p)
+                .create(ex)
+                .await?,
+        );
+    }
+    let d = Item::new()
+        .shop_id(s3.id)
+        .name("d")
+        .price(5)
+        .create(ex)
+        .await?;
+    for (i, body) in [(0, "n1"), (0, "n2"), (1, "n3")] {
+        Note::new().item_id(ids[i].id).body(body).create(ex).await?;
+    }
+    Card::new().shop_id(s1.id).label("gold").create(ex).await?;
+    // preload.with soft: `c` is soft-deleted
+    ids[2].clone().delete(ex).await?;
+
+    // preload.with (list, null, rows): s1 two live items, s2 none, s3 one; the card is null on s2
+    let shops = mine()
+        .with(Shop::items.order_by(Item::name))
+        .with(Shop::card)
+        .all(ex)
+        .await?;
+    assert_eq!(names(shops[0].items()), ["a", "b"]);
+    assert!(shops[1].items().is_empty());
+    assert_eq!(names(shops[2].items()), ["d"]);
+    assert_eq!(shops[0].card().map(|c| c.label.as_str()), Some("gold"));
+    assert!(shops[1].card().is_none());
+
+    // preload.with soft: with_deleted and only_deleted
+    let shops = mine()
+        .with(Shop::items.with_deleted().order_by(Item::name))
+        .all(ex)
+        .await?;
+    assert_eq!(names(shops[0].items()), ["a", "b", "c"]);
+    let shops = mine().with(Shop::items.only_deleted()).all(ex).await?;
+    assert_eq!(names(shops[0].items()), ["c"]);
+    assert!(shops[2].items().is_empty());
+
+    // preload.nested (fanout, rows): notes under items under shops
+    let shops = mine()
+        .with(
+            Shop::items
+                .order_by(Item::name)
+                .with(Item::notes.order_by(Note::id)),
+        )
+        .all(ex)
+        .await?;
+    let notes = |i: usize| -> Vec<&str> {
+        shops[0].items()[i]
+            .notes()
+            .iter()
+            .map(|n| n.body.as_str())
+            .collect()
+    };
+    assert_eq!(notes(0), ["n1", "n2"]);
+    assert_eq!(notes(1), ["n3"]);
+    assert!(shops[2].items()[0].notes().is_empty());
+
+    // preload.filtered (tree, sort): a condition and an order on the relation
+    let shops = mine()
+        .with(
+            Shop::items
+                .filter(Item::price.gt(15))
+                .order_by(Item::price.desc()),
+        )
+        .all(ex)
+        .await?;
+    assert_eq!(names(shops[0].items()), ["a", "b"]);
+    assert!(shops[2].items().is_empty());
+    let shops = mine()
+        .with(Shop::items.filter(Item::price.lt(25)).order_by(Item::price))
+        .all(ex)
+        .await?;
+    assert_eq!(names(shops[0].items()), ["b"]);
+    assert_eq!(names(shops[2].items()), ["d"]);
+
+    // preload.filtered (page): the preload follows the page of parents
+    let page = mine()
+        .limit(2)
+        .with(Shop::items.order_by(Item::name))
+        .all(ex)
+        .await?;
+    assert_eq!(page.len(), 2);
+    assert_eq!(names(page[0].items()), ["a", "b"]);
+
+    // preload.count (fanout, soft, rows): related count per parent, live rows only
+    assert_eq!(
+        mine()
+            .filter(Shop::items.related_count().eq(2))
+            .ids(ex)
+            .await?,
+        [s1.id]
+    );
+    assert_eq!(
+        mine()
+            .filter(Shop::items.related_count().eq(0))
+            .ids(ex)
+            .await?,
+        [s2.id]
+    );
+    assert_eq!(
+        mine()
+            .filter(Shop::items.related_count().eq(1))
+            .ids(ex)
+            .await?,
+        [s3.id]
+    );
+    let _ = d;
+    Ok(())
+}
+
+async fn each_db(
+    name: &str,
+    opts: impl Fn(ConnectOptions) -> ConnectOptions,
+) -> Vec<(&'static str, Db)> {
+    let mut out = Vec::new();
+    let dir = std::env::temp_dir().join(format!("kpi12p_{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&dir);
+    let url = format!("sqlite://{}?mode=rwc", dir.display());
+    let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+        .await
+        .unwrap();
+    for s in ddl(true) {
+        raw::execute(&s).run(&db).await.unwrap();
+    }
+    out.push(("sqlite", db));
+    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+        let admin = Db::connect(&pg_url).await.unwrap();
+        let schema = format!("kp_{name}");
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
+            .run(&admin)
+            .await
+            .unwrap();
+        raw::execute(&format!("CREATE SCHEMA {schema}"))
+            .run(&admin)
+            .await
+            .unwrap();
+        let o = opts(
+            ConnectOptions::new(&pg_url)
+                .session_variable("search_path", loco_orm::SessionValue::Text(schema)),
+        );
+        let db = Db::connect_with(o).await.unwrap();
+        for s in ddl(false) {
+            raw::execute(&s).run(&db).await.unwrap();
+        }
+        out.push(("postgres", db));
+    }
+    out
+}
+
+macro_rules! nest {
+    ($ex:expr, $owner:expr;) => { battery($ex, $owner).await };
+    ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
+        $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
+    };
+}
+
+#[tokio::test]
+async fn pre_pool() {
+    for (d, db) in each_db("pool", |o| o).await {
+        battery(&db, d).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pre_tx() {
+    for (d, db) in each_db("tx", |o| o).await {
+        nest!(&db, d; t).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pre_savepoint_d1() {
+    for (d, db) in each_db("sp1", |o| o).await {
+        nest!(&db, &format!("{d}t"); t s1).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pre_savepoint_d2() {
+    for (d, db) in each_db("sp2", |o| o).await {
+        nest!(&db, &format!("{d}2"); t s1 s2).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pre_savepoint_d5() {
+    for (d, db) in each_db("sp5", |o| o).await {
+        nest!(&db, &format!("{d}5"); t s1 s2 s3 s4 s5).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pre_pool_size_1() {
+    for (d, db) in each_db("p1", |o| o.max_connections(1)).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, &format!("{d}t"); t s1).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn pre_rt_current_thread() {
+    for (d, db) in each_db("rtc", |o| o).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, &format!("{d}t"); t s1).unwrap();
+    }
+}

@@ -58,6 +58,7 @@ impl Schema {
             return Some(Op {
                 steps: Vec::new(),
                 inverse: None,
+                data: Vec::new(),
                 ..bad.clone()
             });
         }
@@ -74,6 +75,11 @@ impl Schema {
             inverse,
             irreversible: false,
             only: None,
+            data: up
+                .iter()
+                .chain(down)
+                .flat_map(|op| op.data.clone())
+                .collect(),
         })
     }
 

@@ -588,26 +588,18 @@ pub async fn s37(db: &Db) -> Value {
         Post::filter(Post::id.in_query(Like::filter(Like::user_id.eq(two)).select(Like::post_id)))
             .change().likes_count(Post::likes_count - 1).updated_at(Post::updated_at)
             .update_all(&tx).await?;
-        // Replies of user 2 (not tombstoned) per parent.
-        let mut replies: BTreeMap<i64, i64> = BTreeMap::new();
-        for p in Post::filter(Post::author_id.eq(two) & Post::deleted_at.is_null() & Post::reply_to_id.is_not_null())
-            .select(Post::reply_to_id).all(&tx).await?
-        {
-            if let Some(p) = p { *replies.entry(*p.get()).or_default() += 1; }
-        }
-        for (p, n) in replies {
-            Post::counters([pid(p)]).add(Post::replies_count, -n).update(&tx).await?;
-        }
-        // Reposts of user 2 per original.
-        let mut reposts: BTreeMap<i64, i64> = BTreeMap::new();
-        for p in Post::filter(Post::author_id.eq(two) & Post::repost_of_id.is_not_null())
-            .select(Post::repost_of_id).all(&tx).await?
-        {
-            if let Some(p) = p { *reposts.entry(*p.get()).or_default() += 1; }
-        }
-        for (p, n) in reposts {
-            Post::counters([pid(p)]).add(Post::reposts_count, -n).update(&tx).await?;
-        }
+        // Replies and reposts by user 2 per parent/original: correlated self-counts (D929).
+        let replies = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::reply_to_id).eq(Post::id) & Child::col(Post::author_id).eq(two) & Child::col(Post::deleted_at).is_null())
+            .scalar(count());
+        let reposts = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::repost_of_id).eq(Post::id) & Child::col(Post::author_id).eq(two))
+            .scalar(count());
+        Post::query().all_rows().change()
+            .replies_count(Post::replies_count - cast::<i32, _>(coalesce(replies, 0i64)))
+            .reposts_count(Post::reposts_count - cast::<i32, _>(coalesce(reposts, 0i64)))
+            .updated_at(Post::updated_at)
+            .update_all(&tx).await?;
         // Hashtag uses and the author counts below are correlated COUNTs (D947).
         let twos = || Post::filter(Post::author_id.eq(two)).select(Post::id);
         let uses = PostHashtag::query().correlate::<Hashtag>()
@@ -869,10 +861,9 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         if let Some(u) = User::filter(lower(User::username).eq(n.clone()))
             .first(e)
             .await?
+            && u.id != p.author_id
         {
-            if u.id != p.author_id {
-                keep.push(u.id);
-            }
+            keep.push(u.id);
         }
     }
     let old: Vec<Id<User>> = Mention::filter(Mention::post_id.eq(p.id))

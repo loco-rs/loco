@@ -300,14 +300,48 @@ fn pg(
     }
 }
 
-/// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
-pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
-    seed_with(url, seed, scale, &[]).await
-}
-
 /// SPEC 5.3 shapes, applied to generated rows (id >= 1000) before the counters are recomputed.
 /// Unknown ids are ignored; S.tree.self_ref_50, S.blob.edge 1 MiB, S.rows.large_1e5,
 /// S.str.large_1mb and S.time.* are not applied here.
+async fn apply_shapes_big(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Error> {
+    let on = |id: &str| shapes.iter().any(|x| x == id);
+    if on("S.time.dst") || on("S.time.precision") {
+        // publish_at inside the Berlin autumn overlap and spring gap, with micro fractions
+        let at = [
+            "2024-10-27 00:30:00.000000",
+            "2024-10-27 01:00:00.000000",
+            "2024-10-27 01:30:00.000001",
+            "2025-03-30 00:59:59.999999",
+            "2025-03-30 01:00:00.000000",
+            "2025-03-30 01:30:00.000001",
+            "2025-06-15 12:00:00.000001",
+            "2038-01-19 03:14:07.123456",
+        ];
+        for (i, t) in at.iter().enumerate() {
+            q("UPDATE posts SET publish_at = ? WHERE id = ?")
+                .bind(*t)
+                .bind(1000 + i as i64)
+                .execute(&mut s.c)
+                .await?;
+        }
+    }
+    if on("S.str.large_1mb") || on("S.rows.large_1e5") {
+        // dedicated page 200 on site 1 so the base steps keep their view of the anchors
+        let p = pg(200, 1, None, "bulk-versions", "Bulk versions", "draft");
+        s.page(&p).await?;
+        if on("S.str.large_1mb") {
+            q("INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) VALUES (4999999, 200, 1, 'large', replace(hex(zeroblob(524288)), '0', 'a'), 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000')")
+                .execute(&mut s.c).await?;
+        }
+        if on("S.rows.large_1e5") {
+            q("WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM c WHERE i < 100001) INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) SELECT 5000000 + i, 200, i, 'bulk', 'body ' || i, 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000' FROM c")
+                .execute(&mut s.c).await?;
+        }
+    }
+    // S.tree.self_ref_50 is part of the base seed (pages 100..=149, depth 50).
+    Ok(())
+}
+
 async fn apply_shapes(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Error> {
     let on = |id: &str| shapes.iter().any(|x| x == id);
     let c = &mut s.c;
@@ -972,7 +1006,8 @@ pub async fn seed_with(
 
     // --- comments (anchors, shapes) ---------------------------------------------------------------
     let c0 = day(2024, 10, 1);
-    let anchors_c: [(i64, &str, i64, Option<i64>, &str, i64); 9] = [
+    type AnchorComment<'a> = (i64, &'a str, i64, Option<i64>, &'a str, i64);
+    let anchors_c: [AnchorComment; 9] = [
         (1, "Post", 1, None, "Reader A", 1),
         (2, "Post", 1, Some(1), "Reader B", 1),
         (3, "Post", 1, Some(2), "Reader A", 1),
@@ -1418,7 +1453,7 @@ pub async fn seed_with(
     let atts_base = 1000i64;
     let n_att = 500i64;
     for i in 0..6000i64 {
-        let id = 1000 + i;
+        let _id = 1000 + i;
         // Zipf-ish: index = floor(len * u^3)
         let u = rng.below(1_000_000) as f64 / 1_000_000.0;
         let (tag, site) = tag_ids[((tag_ids.len() as f64) * u * u * u) as usize];
@@ -1503,6 +1538,7 @@ pub async fn seed_with(
         .await?;
     }
 
+    apply_shapes_big(&mut s, shapes).await?;
     apply_shapes(&mut s, shapes).await?;
 
     // --- counters (inv06, inv07) ----------------------------------------------------------------------------

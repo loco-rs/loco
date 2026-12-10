@@ -3704,6 +3704,7 @@ impl<'a> Generator<'a> {
                             primary_key: #is_key,
                             readonly: #readonly_col,
                             generated: #generated_col,
+                            encryption: <#ty as #p::SqlType>::ENCRYPTION,
                         }
                     });
                     let trimmed = field.char_len.is_some();
@@ -3778,6 +3779,7 @@ impl<'a> Generator<'a> {
                                 primary_key: false,
                                 readonly: false,
                                 generated: false,
+                                encryption: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3795,6 +3797,7 @@ impl<'a> Generator<'a> {
                                     primary_key: false,
                                     readonly: false,
                                     generated: false,
+                                    encryption: ::core::option::Option::None,
                                 }
                             });
                         }
@@ -5120,12 +5123,31 @@ impl<'a> Generator<'a> {
             .map(|f| f.column.as_str())
             .collect();
         let filters = self.filter.as_ref().map(|list| {
+            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults, D1253).
+            let pushes = list.iter().map(|item| match item {
+                Expr::Range(range)
+                    if range.start.is_none()
+                        && range.end.is_some()
+                        && matches!(range.limits, syn::RangeLimits::HalfOpen(_)) =>
+                {
+                    let end = range.end.as_ref();
+                    quote!(__list.extend(#end);)
+                }
+                other => quote!(__list.push(#other);),
+            });
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
                     static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
                         ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(
-                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
+                        __FILTERS
+                            .get_or_init(|| {
+                                let mut __list: ::std::vec::Vec<#p::AttrFilter> =
+                                    ::std::vec::Vec::new();
+                                #(#pushes)*
+                                __list
+                            })
+                            .as_slice(),
                     )
                 }
             }
@@ -5135,10 +5157,13 @@ impl<'a> Generator<'a> {
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
-            let mut val = quote!(());
-            for name in self.default_load.iter().rev() {
+            // Empty list: an empty body already evaluates to `()`, and a literal
+            // `()` tail expression trips `clippy::unused_unit` in every model.
+            let mut val = quote!();
+            for (i, name) in self.default_load.iter().rev().enumerate() {
+                let rest = if i == 0 { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
-                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
             (ty, val)
         };
@@ -5231,14 +5256,14 @@ impl<'a> Generator<'a> {
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
         } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -5251,7 +5276,7 @@ impl<'a> Generator<'a> {
                 impl #p::Joined for #model {
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
-                        column: &'static str,
+                        columns: &[&'static str],
                         how: ::core::option::Option<#p::Dependent>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -5260,8 +5285,7 @@ impl<'a> Generator<'a> {
 
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
-                        column: &'static str,
-                        value: #p::Bind,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
                         #retarget
@@ -5329,6 +5353,7 @@ impl<'a> Generator<'a> {
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
 
+                #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
                     #default_loads_val
                 }
@@ -5805,6 +5830,7 @@ impl<'a> Generator<'a> {
                     }
                 };
                 if relation.kind == RelationKind::BelongsTo {
+                    let mut return_composite_belongs = None;
                     let mut columns = Vec::new();
                     let mut nullable = false;
                     for fk in &fks {
@@ -5817,29 +5843,81 @@ impl<'a> Generator<'a> {
                         nullable |= field.nullable;
                         columns.push(field.column.clone());
                     }
-                    if relation.primary_key.is_some() {
-                        return Err(Error::new(
-                            name.span(),
-                            "`primary_key` over a composite foreign key is not built: the link follows the target's key",
+                    if let Some(pk) = &relation.primary_key {
+                        // The target side is named, not its key: `primary_key = (a, b)` are
+                        // columns of the target, matched in order with the foreign-key fields.
+                        let mut pks = vec![pk.clone()];
+                        pks.extend(relation.primary_key_rest.iter().cloned());
+                        if pks.len() != n {
+                            return Err(Error::new(
+                                pk.span(),
+                                "`primary_key` and `foreign_key` name a different number of fields",
+                            ));
+                        }
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let types: Vec<_> = fks
+                            .iter()
+                            .map(|fk| {
+                                let f = self.fields.iter().find(|f| &f.ident == fk).unwrap();
+                                f.ty.clone()
+                            })
+                            .collect();
+                        let first = &columns[0];
+                        let to_first = pks[0].unraw().to_string();
+                        let rest = columns[1..].iter().zip(&pks[1..]).map(|(c, t)| {
+                            let t = t.unraw().to_string();
+                            quote!((#c, #t))
+                        });
+                        let parts = fks
+                            .iter()
+                            .zip(&types)
+                            .map(|(f, ty)| quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?));
+                        let key_ty = quote!(#p::CompositeKey<(#(#types,)*)>);
+                        return_composite_belongs = Some((
+                            card,
+                            key_ty,
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: #to_first,
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         ));
                     }
-                    checks.push(arity(
-                        "the target",
-                        quote!(<#target as #p::Keyed>::KEY_COLUMNS),
-                    ));
-                    let card = if nullable {
-                        quote!(#p::OptionalOne)
+                    if let Some(done) = return_composite_belongs.take() {
+                        done
                     } else {
-                        quote!(#p::One)
-                    };
-                    let rest = columns[1..].iter().enumerate().map(|(i, c)| {
-                        let i = i + 1;
-                        quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
-                    });
-                    let first = &columns[0];
-                    // One typed read per foreign-key field: the target's key component is the
-                    // type asked for, so a field that cannot hold it is named, with both types.
-                    let parts = fks.iter().enumerate().map(|(i, fk)| {
+                        checks.push(arity(
+                            "the target",
+                            quote!(<#target as #p::Keyed>::KEY_COLUMNS),
+                        ));
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let rest = columns[1..].iter().enumerate().map(|(i, c)| {
+                            let i = i + 1;
+                            quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
+                        });
+                        let first = &columns[0];
+                        // One typed read per foreign-key field: the target's key component is the
+                        // type asked for, so a field that cannot hold it is named, with both types.
+                        let parts = fks.iter().enumerate().map(|(i, fk)| {
                         let message = format!(
                             "`belongs_to({relation_name}: ..)`: foreign key column `{fk}` is `{{Self}}`, \
                              but component {i} of the key of the target is `{{__T}}`"
@@ -5862,26 +5940,27 @@ impl<'a> Generator<'a> {
                             #read
                         }}
                     });
-                    (
-                        card,
-                        quote!(<#target as #p::Keyed>::Key),
-                        quote! {
-                            ::std::vec![#p::Hop {
-                                from_table: <#model as #p::Model>::TABLE,
-                                key: ::core::option::Option::None,
-                                from_col: #first,
-                                to_table: <#target as #p::Model>::TABLE,
-                                to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
-                                extra: ::core::option::Option::None,
-                                scope: #p::default_hop_scope::<#target>(),
-                                rest: {
-                                    const REST: &[(&str, &str)] = &[#(#rest),*];
-                                    REST
-                                },
-                            }]
-                        },
-                        quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
-                    )
+                        (
+                            card,
+                            quote!(<#target as #p::Keyed>::Key),
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
+                        )
+                    }
                 } else {
                     let card = if relation.kind == RelationKind::HasMany {
                         quote!(#p::Many)
@@ -9528,6 +9607,12 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl<L: #p::LoadSet<#model>> ::core::borrow::Borrow<#model> for #loaded<L> {
+                fn borrow(&self) -> &#model {
+                    &self.model
+                }
+            }
+
             const _: () = {
                 use #p::serde::ser::SerializeMap as _;
 
@@ -9575,6 +9660,13 @@ impl<'a> Generator<'a> {
                 /// The record without its loaded relations.
                 pub fn into_model(self) -> #model {
                     self.model
+                }
+
+                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
+                /// the accessor returns it).
+                pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
+                    (self.model, self.values)
                 }
 
                 #(#accessors)*
@@ -9636,6 +9728,7 @@ impl<'a> Generator<'a> {
                     #(#record_variants,)*
                 }
 
+                #[allow(unused_imports, reason = "a re-export for the caller: a binary that never names the nested or loaded form leaves it unused")]
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*

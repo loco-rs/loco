@@ -97,6 +97,22 @@ pub struct BmcJsonDataType {
 }
 crate::ser_model!(BmcJsonDataType);
 
+/// The same table with `payload` read leniently (`LenientJson`): stored text that is not JSON is
+/// `nil` with the text kept, as in Rails.
+#[model(table = "json_data_type")]
+pub struct BmcLenientJsonData {
+    pub id: Id<BmcLenientJsonData>,
+    #[column(default)]
+    pub payload: Option<LenientJson<serde_json::Value>>,
+}
+
+/// The PostgreSQL table's `objects` column alone (`json[]` / `jsonb[]`).
+#[model(table = "json_data_type")]
+pub struct BmcJsonArrayData {
+    pub id: Id<BmcJsonArrayData>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
+}
+
 /// `JSONSharedTestCases::MySettings`: the coder class of `serialize :settings`, typed.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BmcMySettings(pub std::collections::BTreeMap<String, String>);
@@ -108,7 +124,7 @@ pub struct BmcTypedJsonData {
     pub settings: Option<Json<BmcMySettings>>,
 }
 
-/// The PostgreSQL table also has `objects` (`json[]` in Rails; a plain `jsonb` here, since loco-orm has no array column of JSON); Rails' record carries it as an attribute.
+/// The PostgreSQL table also has `objects` (`json[]` / `jsonb[]`, a `Vec<Json<_>>` here); Rails' record carries it as an attribute.
 #[model(table = "json_data_type")]
 pub struct BmcJsonDataTypePg {
     pub id: Id<BmcJsonDataTypePg>,
@@ -117,6 +133,6 @@ pub struct BmcJsonDataTypePg {
     #[column(default)]
     pub with_defaults: Option<Json<serde_json::Value>>,
     pub settings: Option<Json<serde_json::Value>>,
-    pub objects: Option<Json<serde_json::Value>>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
 }
 crate::ser_model!(BmcJsonDataTypePg);

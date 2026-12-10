@@ -421,7 +421,7 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
         .related(Author::notes)
         .all(db)
         .await?;
-    assert_eq!(by_key, [note.clone()]);
+    assert_eq!(by_key, std::slice::from_ref(&note));
     let none = Author::new().related(Author::notes).all(db).await?;
     assert_eq!(none, Vec::<Note>::new());
     let wrote = Author::query().count(db).await?;

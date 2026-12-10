@@ -96,9 +96,12 @@ where
 /// Witness: the one table of a one-column group is in scope (`GROUP BY CUBE ((a))`, D566).
 pub struct One<I>(PhantomData<fn() -> I>);
 /// Witness: all three tables of a three-column group are in scope (D566).
-pub struct Three<I, J, K>(PhantomData<fn() -> (I, J, K)>);
+pub struct Three<I, J, K>(PhantomData<Of<(I, J, K)>>);
 /// Witness: all four tables of a four-column group are in scope (D566).
-pub struct Four<I, J, K, L>(PhantomData<fn() -> (I, J, K, L)>);
+pub struct Four<I, J, K, L>(PhantomData<Of<(I, J, K, L)>>);
+
+/// A type-level witness that owns no value of `T`.
+type Of<T> = fn() -> T;
 
 #[diagnostic::do_not_recommend]
 impl<S, X, I> Within<S, One<I>> for (X,)

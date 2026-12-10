@@ -372,6 +372,13 @@ pub enum DdlOp {
         from: String,
         to: IndexDef,
     },
+    /// `Catalog::resolve`, never recorded: a derived check or foreign key name follows a
+    /// renamed table or column. PostgreSQL `RENAME CONSTRAINT`; SQLite rebuilds instead.
+    RenameConstraint {
+        table: String,
+        from: String,
+        to: String,
+    },
     /// `rename_index(table, from, to)` as recorded; `Catalog::resolve` turns it into
     /// [`DdlOp::RenameIndex`] with the index definition the table has (D239).
     RenameIndexTo {
@@ -423,6 +430,14 @@ pub enum DdlOp {
     DropType {
         name: String,
     },
+    /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
+    CreateDomain {
+        name: String,
+        base: ColType,
+    },
+    DropDomain {
+        name: String,
+    },
     AddEnumValue {
         name: String,
         value: String,
@@ -436,15 +451,19 @@ pub enum DdlOp {
         name: String,
         cascade: bool,
     },
-    /// `CREATE SCHEMA` (PostgreSQL only).
+    /// `CREATE SCHEMA [IF NOT EXISTS]` (PostgreSQL only); `force` first drops it
+    /// (`DROP SCHEMA IF EXISTS .. CASCADE`). `force` and `if_not_exists` are exclusive.
     CreateSchema {
         name: String,
+        if_not_exists: bool,
+        force: bool,
     },
-    /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
+    /// `DROP SCHEMA [IF EXISTS] .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
+        if_exists: bool,
     },
-    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL only).
+    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL only).
     RenameSchema {
         from: String,
         to: String,
@@ -478,6 +497,10 @@ pub enum DdlOp {
         name: String,
     },
     Execute(String),
+    /// A Rust data step (`Schema::run`); `id` names it in the owning `Op`. It renders no SQL.
+    Data {
+        id: u64,
+    },
     /// SQLite: create `<table>__new`, copy, drop, rename, recreate indexes.
     Rebuild {
         def: TableDef,

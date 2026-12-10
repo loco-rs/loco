@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/messages.rs b/loco-orm/src/messages.rs
+index c0cfd5bb3..0f53cd274 100644
+--- a/loco-orm/src/messages.rs
++++ b/loco-orm/src/messages.rs
+@@ -427,7 +427,7 @@ impl Messages {
+                 // An error on the owner's own base, a name nothing is registered for, and a nested
+                 // base nothing is registered for read as `full_messages` has them.
+                 if name == "base"
+-                    || (nested.is_none() && label.is_none())
++                    || (nested.is_none() && label.is_some())
+                     || (nested == Some("base") && label.is_none() && format.is_none())
+                 {
+                     return default;

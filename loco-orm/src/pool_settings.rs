@@ -32,6 +32,8 @@ pub struct PoolSettings {
     pub threads: Option<u32>,
     /// Least threads (`min_threads`). Default 0.
     pub min_threads: u32,
+    /// Open `min_connections` while connecting (`preconnect: true`). Default false.
+    pub preconnect: bool,
 }
 
 fn bad(message: String) -> Error {
@@ -65,12 +67,12 @@ impl PoolSettings {
         let get = |key: &str| pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| *v);
         let pool = get("pool");
         let max = get("max_connections");
-        if let (Some(Some(p)), Some(Some(m))) = (pool, max) {
-            if count("pool", p)? != count("max_connections", m)? {
-                return Err(bad(format!(
+        if let (Some(Some(p)), Some(Some(m))) = (pool, max)
+            && count("pool", p)? != count("max_connections", m)?
+        {
+            return Err(bad(format!(
                     "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
                 )));
-            }
         }
         if pool.is_some() && get("min_connections").is_some() {
             return Err(bad(
@@ -132,7 +134,9 @@ impl PoolSettings {
             None => 0,
             Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
         };
+        let preconnect = matches!(get("preconnect").flatten(), Some("true" | "1"));
         Ok(Self {
+            preconnect,
             threads,
             min_threads,
             max_connections,
@@ -159,20 +163,23 @@ impl PoolSettings {
     }
 
     /// Copy the settings onto `options`. An unlimited `max_connections` leaves the options'
-    /// own limit; a `keepalive` turns on `test_before_acquire` (the driver has no timer-based
-    /// keepalive, so an idle connection is validated when it is next handed out).
+    /// own limit; a `keepalive` turns on `test_before_acquire` and a timer that pings idle
+    /// connections each `reaping_frequency` (`keepalive` when that is unset).
     #[must_use]
     pub fn apply(&self, options: ConnectOptions) -> ConnectOptions {
         let mut options = options
             .min_connections(self.min_connections)
             .acquire_timeout(self.checkout_timeout)
             .idle_timeout(self.idle_timeout)
-            .max_lifetime(self.max_age);
+            .max_lifetime(self.max_age)
+            .preconnect(self.preconnect);
         if let Some(max) = self.max_connections {
             options = options.max_connections(max);
         }
-        if self.keepalive.is_some() {
-            options = options.test_before_acquire(true);
+        if let Some(keepalive) = self.keepalive {
+            options = options
+                .keepalive_interval(Some(self.reaping_frequency.unwrap_or(keepalive)))
+                .test_before_acquire(true);
         }
         options
     }

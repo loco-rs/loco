@@ -842,13 +842,6 @@ async fn transactions__test_transaction_isolation_read_committed() {
     check("L1739", &salary(db).await);
 }
 
-/// A row whose Rails test needs an engine feature loco-orm lacks: the port stops on both
-/// dialects and the report records the gap (`GAPS-PP.md`).
-fn gap(slug: &str) -> bool {
-    use loco_orm_conformance::oracle::{known_gap, Dialect};
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 // `add_cancelling_before_{destroy,validation,save}_with_db_side_effect_to_topic` defines a
 // `before_*` callback that runs `Book.create` and then `throw :abort`: the extra `Book` is
 // rolled back with the cancelled write (D395: the hook gets the write's executor).
