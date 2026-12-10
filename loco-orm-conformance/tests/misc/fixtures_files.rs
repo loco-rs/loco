@@ -83,7 +83,11 @@ async fn fixtures__test_yaml_file_with_invalid_column() {
         .unwrap();
     let loaded = fx.load(&tx).await;
     check_err("L558", &loaded);
-    check("L562", &loaded.as_ref().err().map(ToString::to_string));
+    let message = match loaded {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
+    check("L562", &message);
 }
 
 #[tokio::test]

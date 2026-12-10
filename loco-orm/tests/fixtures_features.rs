@@ -257,15 +257,18 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let e = fx.get::<Author, _>("nobody", &tx).await.unwrap_err();
     assert!(e.to_string().contains("nobody"), "{e}");
     drop(tx);
-    let bad = |yaml: &str| Fixtures::new().table::<Author>(yaml).unwrap();
     for (yaml, needle) in [
         ("x:\n  nope: 1", "has no columns named \"nope\""),
         ("x:\n  name: n\n  active: maybe\n  score: 1\n", "active"),
-        ("x:\n  name: <%= 1 %>\n  active: true\n  score: 1\n", "ERB"),
+        ("x:\n  name: <%= Time.now %>\n  active: true\n  score: 1\n", "ERB"),
         ("x:\n  name: ~\n  active: true\n  score: 1\n", "NOT NULL"),
     ] {
         let tx = db.begin().await?;
-        let e = bad(yaml).load(&tx).await.unwrap_err();
+        // An unknown ERB expression is refused when the table is added, the rest at load.
+        let e = match Fixtures::new().table::<Author>(yaml) {
+            Err(e) => e,
+            Ok(fx) => fx.load(&tx).await.unwrap_err(),
+        };
         assert!(e.to_string().contains(needle), "{needle}: {e}");
     }
     assert!(Fixtures::new().table::<Author>("- not a map").is_err());
