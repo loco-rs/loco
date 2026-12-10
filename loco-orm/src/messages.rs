@@ -433,7 +433,8 @@ impl Messages {
     pub fn translate<M: Model>(&self, errors: &ValidationErrors) -> ValidationErrors {
         let mut out = ValidationErrors::new();
         for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
-            let text = self.rendered(M::NAME, name, kind, message, explicit, errors.shown_at(at));
+            let value = errors.attempt_text(at);
+            let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
             out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out
@@ -472,7 +473,7 @@ impl Messages {
     ) -> ValidationErrors {
         let mut out = ValidationErrors::new();
         for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
-            let value = value_of(name).or_else(|| errors.shown_at(at).map(str::to_owned));
+            let value = value_of(name).or_else(|| errors.attempt_text(at));
             let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
             out.push_entry(name.to_owned(), kind.clone(), text);
         }
@@ -593,7 +594,8 @@ impl Messages {
         errors: &ValidationErrors,
     ) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (name, kind, message, explicit) in errors.details_flagged() {
+        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
+            let value = errors.attempt_text(at);
             let nested = name
                 .strip_prefix(R::NAME)
                 .and_then(|rest| rest.split_once('.'))
@@ -605,7 +607,7 @@ impl Messages {
                 Some(column) => (<R::Target as Model>::NAME, column),
                 None => (<R::Source as Model>::NAME, name),
             };
-            let text = self.rendered(model, column, kind, message, explicit, None);
+            let text = self.rendered(model, column, kind, message, explicit, value.as_deref());
             out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out
