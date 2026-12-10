@@ -255,7 +255,11 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
     let started = std::time::Instant::now();
     // The first connection opens now, so a bad URL or an unreadable file fails here.
     match pool.checkout().await {
-        Ok(first) => drop(first),
+        Ok(mut first) => {
+            if config.lazy && !in_memory {
+                first.discard();
+            }
+        }
         Err(e) => {
             return Err(super::with_wait(
                 e,
@@ -264,8 +268,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
             ));
         }
     }
-    // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
-    pool.prepopulate().await.ok();
+    if config.lazy {
+        pool.set_activated(false);
+    } else {
+        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+        pool.prepopulate().await.ok();
+    }
     // Rails' `Reaper`: every `reaping_frequency` (default the least of 20 s, `idle_timeout`, `max_age`).
     let every = [
         Some(Duration::from_secs(20)),

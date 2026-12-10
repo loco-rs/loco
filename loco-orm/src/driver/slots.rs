@@ -383,6 +383,10 @@ impl<C: SlotConn> SlotPool<C> {
         lock(&self.inner.state).activated
     }
 
+    pub(crate) fn set_activated(&self, on: bool) {
+        lock(&self.inner.state).activated = on;
+    }
+
     /// Every slot, leased or not (Rails `pool.connections`).
     pub(crate) fn slots(&self) -> Vec<SlotInfo> {
         let state = lock(&self.inner.state);
