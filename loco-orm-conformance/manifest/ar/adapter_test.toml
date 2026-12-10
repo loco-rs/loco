@@ -622,7 +622,8 @@ area = "adapters"
 ruby = "test_queries_containing_SQL_functions_do_not_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2212"
 
 [[test]]
 id = "adapter__test_transaction_restores_after_remote_disconnection"
