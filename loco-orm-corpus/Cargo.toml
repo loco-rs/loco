@@ -407,3 +407,7 @@ path = "apps/callbackscope/src/main.rs"
 [[bin]]
 name = "schemacache"
 path = "apps/schemacache/src/main.rs"
+
+[[bin]]
+name = "querymethods"
+path = "apps/querymethods/src/main.rs"
