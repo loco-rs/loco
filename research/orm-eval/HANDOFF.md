@@ -106,7 +106,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BE | 1fa511823 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b) | D1985-D1990, D2030-D2031 |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
-| AH | c01866016 (pg schema rows, ah_pg_schema.rs; SR takes BE ddl.rs on overlap; AH D1990 renumbered to D2050) | |
+| AH | b384c3c69 (stack: c01866016; D2050 pg schema rows, D2051 quoting audit + in_quoting assertion fix; SR takes BE ddl.rs on overlap) | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
@@ -136,7 +136,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
-| AH | inverse_associations L611/L619 (inverse-on-related-find), then postgresql quoting_test 11 | D2050-D2059 |
+| AH | deferred(pool-config) 51 except connection_pool_test (BK) | D2052-D2059 |
 | QR, CO | flake sweeps | |
 | CB | KPI8 | |
 | MG | on_unimplemented guide pointers | |
