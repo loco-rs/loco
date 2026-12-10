@@ -4209,7 +4209,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::RenameIndexTo { table, from, to } => {
+        DdlOp::RenameConstraint { table, from, to } | DdlOp::RenameIndexTo { table, from, to } => {
             check_name(table, errors);
             check_ident(from, errors);
             check_ident(to, errors);

@@ -2,6 +2,7 @@
 //! SQLite needs it to rebuild a table (§10.6): the new table is the old definition
 //! with the change applied, and the old definition is only known from the migrations.
 
+use super::schema::fk_name;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::ddl::{
@@ -377,7 +378,19 @@ impl Catalog {
                         }
                     }
                     for fk in &mut table.def.foreign_keys {
+                        let derived = fk.name == fk_name(from, &fk.columns);
                         to.clone_into(&mut fk.table);
+                        if derived {
+                            fk.name = fk_name(to, &fk.columns);
+                        }
+                    }
+                    // A derived check name (`ck_<table>_<name>`) follows the table too,
+                    // as the derived index names do.
+                    let old = format!("ck_{from}_");
+                    for check in &mut table.def.checks {
+                        if let Some(rest) = check.name.strip_prefix(&old) {
+                            check.name = crate::render::ddl::short_name(&format!("ck_{to}_{rest}"));
+                        }
                     }
                     self.tables.insert(to.clone(), table);
                 }
@@ -430,7 +443,12 @@ impl Catalog {
                     }
                     rename_in(&mut t.def.primary_key, from, to);
                     for fk in &mut t.def.foreign_keys {
+                        let derived =
+                            fk.columns.contains(from) && fk.name == fk_name(&fk.table, &fk.columns);
                         rename_in(&mut fk.columns, from, to);
+                        if derived {
+                            fk.name = fk_name(&fk.table, &fk.columns);
+                        }
                     }
                     for unique in &mut t.uniques {
                         rename_in(&mut unique.columns, from, to);
@@ -576,6 +594,8 @@ impl Catalog {
                     self.apply(op);
                 }
             }
+            // The state was renamed with the table or column that moved it.
+            DdlOp::RenameConstraint { .. } => {}
             DdlOp::AddCheck { table, check } => {
                 if let Some(t) = self.table_mut(table) {
                     t.def.checks.push(check.clone());
@@ -697,20 +717,55 @@ impl Catalog {
             DdlOp::RenameTable { from, to } => Some((to.clone(), self.index_names(from))),
             _ => None,
         };
+        let constraints = match op {
+            DdlOp::RenameColumn { table, .. } => self.constraint_names(table),
+            DdlOp::RenameTable { from, .. } => self.constraint_names(from),
+            _ => Vec::new(),
+        };
         let mut out = self.resolve_checked(op, dialect)?;
-        if let Some((table, before)) = renamed
-            && let Some(t) = self.tables.get(&table)
-        {
-            for (from, to) in before.iter().zip(&t.indexes) {
-                if *from != to.name {
-                    out.push(DdlOp::RenameIndex {
-                        from: from.clone(),
-                        to: to.clone(),
-                    });
+        if let Some((table, before)) = renamed {
+            let moved: Vec<(String, String)> = constraints
+                .into_iter()
+                .zip(self.constraint_names(&table))
+                .filter(|(a, b)| a != b)
+                .collect();
+            if dialect == Dialect::Sqlite && !moved.is_empty() {
+                // SQLite keeps the names in the table's own SQL: rebuild it.
+                let def = self.known(&table)?.def.clone();
+                out.extend(self.rebuild(&table, &def)?);
+            } else {
+                out.extend(moved.into_iter().map(|(from, to)| DdlOp::RenameConstraint {
+                    table: table.clone(),
+                    from,
+                    to,
+                }));
+            }
+            if !out.iter().any(|o| matches!(o, DdlOp::Rebuild { .. }))
+                && let Some(t) = self.tables.get(&table)
+            {
+                for (from, to) in before.iter().zip(&t.indexes) {
+                    if *from != to.name {
+                        out.push(DdlOp::RenameIndex {
+                            from: from.clone(),
+                            to: to.clone(),
+                        });
+                    }
                 }
             }
         }
         Ok(out)
+    }
+
+    /// The names of a table's checks and foreign keys, in their order.
+    fn constraint_names(&self, table: &str) -> Vec<String> {
+        self.tables.get(table).map_or_else(Vec::new, |t| {
+            t.def
+                .checks
+                .iter()
+                .map(|c| c.name.clone())
+                .chain(t.def.foreign_keys.iter().map(|f| f.name.clone()))
+                .collect()
+        })
     }
 
     fn index_names(&self, table: &str) -> Vec<String> {

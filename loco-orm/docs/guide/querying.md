@@ -8062,3 +8062,24 @@ Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHI
 does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
 and raises `Configuration` otherwise, which both dialects do alike.
 Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
+
+## 302. Schema-migration differential generator (ST, D1404)
+
+`tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
+PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
+NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
+`change_column` int -> string with a default; `change_null`; `change_default`; add / remove index
+(unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
+the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
+normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
+must equal a model kept by the test, then `down(1)` must give back the previous schema and data
+(minus what the step destroyed) and `up()` the new ones again.
+
+```rust,ignore
+Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"))
+// down(1) -> schema and rows as before; up() -> as after
+```
+
+Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
+the same way), so the generator only removes such a column from an empty table.
+Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.

@@ -4,6 +4,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1406 | ST | Derived check and foreign key names follow rename_table / rename_column (new resolve-only DdlOp::RenameConstraint; SQLite rebuilds) | decisions/D1406.md |
+| D1405 | ST | PostgreSQL change_column drops the old default before the type change (rollback of int<->string with a default failed) | decisions/D1405.md |
+| D1404 | ST | KPI 14 schema-migration rounds: random create/drop/rename/add/remove/change/index/FK/check steps with data and rollback after each, SQLite vs PG; 5 seeds x 1500, 0 mismatches after 2 root fixes | decisions/D1404.md |
 | D1403 | ST | KPI 14 bulk-write rounds: update/delete/insert/upsert/counters/touch over joins and subqueries; 5 seeds x 1500, 0 mismatches | decisions/D1403.md |
 | D1402 | ST | KPI 14 relation-chain rounds: subqueries, includes, distinct+count, pluck/pick; 3 seeds x 1500, 0 mismatches | decisions/D1402.md |
 | D1401 | ST | KPI 10 stability: extension cleanup in PG tests, 3x3 runs 0 flaky, 3 deterministic failures fixed | decisions/D1401.md |
