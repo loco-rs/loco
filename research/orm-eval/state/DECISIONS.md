@@ -2010,3 +2010,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D956 | SA | Maturity round: clinic schedule app (C01-C16, 0 diffs SQLite+PG); SQLite `extract` renders strftime (was invalid EXTRACT); cw_extract now runs both dialects | decisions/D956.md |
 | D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
 | D957 | SA | KPI 15 fault injection on clinic: kill mid-transaction, failed commit, pool timeout; invariants hold on SQLite+PG; no defect found (`clinic faults`) | decisions/D957.md |
+| D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
