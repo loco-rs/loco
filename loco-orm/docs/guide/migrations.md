@@ -365,10 +365,10 @@ takes the column's definition so it can be put back), `s.rename_column`,
 **Asking the live schema.** `t.column_exists("c")` and `t.index_exists(["a", "b"])` (and
 `s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also
-see the block's own earlier `column`, `remove`, `rename`, `index` and `remove_index`.
+see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references` and `morph` (and their removals).
 They answer `false` where there is no database (`Migrator::plan`, `recorded`, catalog
-replay), a table created by the same migration is not yet live, and `timestamps` /
-`references` are not overlaid. The body is recorded twice (once to learn which tables it
+replay), a table created by the same migration is not yet live, and `s.column_exists` does not see
+earlier operations of the same migration. The body is recorded twice (once to learn which tables it
 asks about), so keep it free of side effects.
 
 ```rust

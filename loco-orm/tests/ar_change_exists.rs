@@ -123,3 +123,53 @@ async fn without_a_database_probes_answer_false() {
         "{plan:?}"
     );
 }
+
+fn overlay(s: &mut Schema) {
+    s.create_table("things", |t| {
+        t.id();
+    });
+    s.change_table("things", |t| {
+        note("created_at before", t.column_exists("created_at"));
+        t.timestamps();
+        note("created_at after timestamps", t.column_exists("created_at"));
+        note("updated_at after timestamps", t.column_exists("updated_at"));
+        t.remove_timestamps();
+        note("created_at after remove", t.column_exists("created_at"));
+        t.references("owner_id", "owners");
+        note("owner column", t.column_exists("owner_id"));
+        note("owner index", t.index_exists("owner_id"));
+        t.remove_reference("owner_id", "owners");
+        note("owner column after remove", t.column_exists("owner_id"));
+        note("owner index after remove", t.index_exists("owner_id"));
+        t.morph("subject");
+        note("morph type", t.column_exists("subject_type"));
+        note("morph id", t.column_exists("subject_id"));
+        t.remove_morph("subject");
+        note("morph type after remove", t.column_exists("subject_type"));
+    });
+}
+
+#[tokio::test]
+async fn a_block_sees_its_own_timestamps_references_and_morphs() {
+    answers();
+    let db = common::sqlite().await;
+    Migrator::new(&db, two(F(base), F(overlay)))
+        .plan(Direction::Up, Dialect::Sqlite)
+        .unwrap();
+    let seen = answers();
+    for (what, want) in [
+        ("created_at before", false),
+        ("created_at after timestamps", true),
+        ("updated_at after timestamps", true),
+        ("created_at after remove", false),
+        ("owner column", true),
+        ("owner index", true),
+        ("owner column after remove", false),
+        ("owner index after remove", false),
+        ("morph type", true),
+        ("morph id", true),
+        ("morph type after remove", false),
+    ] {
+        assert_eq!(seen[what], want, "{what}: {seen:?}");
+    }
+}

@@ -1512,7 +1512,7 @@ impl TableBuilder {
     /// `change_table` only: Rails `t.column_exists?(column)`. The live schema read before
     /// the migration runs (D2011), as this block has changed it so far: columns added,
     /// removed or renamed above this call count, as they do in Rails where each runs at
-    /// once. Columns added through `timestamps` or `references` do not.
+    /// once; so do `timestamps`, `references` and `morph` (and their removals).
     #[must_use]
     pub fn column_exists(&self, column: &str) -> bool {
         let mut set = self.probe.columns(&self.name).unwrap_or_default();
@@ -1520,6 +1520,32 @@ impl TableBuilder {
             match item {
                 TableItem::Column(i) => {
                     set.insert(self.columns[*i].def.name.clone());
+                }
+                TableItem::Timestamps(i) => {
+                    let t = &self.timestamps[*i];
+                    set.insert(t.created.def.name.clone());
+                    set.insert(t.updated.def.name.clone());
+                }
+                TableItem::RemoveTimestamps(i) => {
+                    let t = &self.timestamps[*i];
+                    set.remove(&t.created.def.name);
+                    set.remove(&t.updated.def.name);
+                }
+                TableItem::Reference(i) => {
+                    set.insert(self.references[*i].column.def.name.clone());
+                }
+                TableItem::RemoveReference(i) => {
+                    set.remove(&self.references[*i].column.def.name);
+                }
+                TableItem::Morph(i) => {
+                    let m = &self.morphs[*i];
+                    set.insert(m.kind.def.name.clone());
+                    set.insert(m.id.def.name.clone());
+                }
+                TableItem::RemoveMorph(i) => {
+                    let m = &self.morphs[*i];
+                    set.remove(&m.kind.def.name);
+                    set.remove(&m.id.def.name);
                 }
                 TableItem::Remove(name) => {
                     set.remove(name);
@@ -1547,6 +1573,13 @@ impl TableBuilder {
                 TableItem::RemoveIndex(i) => {
                     let gone = &self.indexes[*i].def.columns;
                     list.retain(|columns| columns != gone);
+                }
+                TableItem::Reference(i) if self.references[*i].index => {
+                    list.push(vec![self.references[*i].column.def.name.clone()]);
+                }
+                TableItem::RemoveReference(i) => {
+                    let gone = vec![self.references[*i].column.def.name.clone()];
+                    list.retain(|columns| *columns != gone);
                 }
                 _ => {}
             }
