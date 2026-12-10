@@ -28,6 +28,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("M14", |db, _| Box::pin(step(db, 14))),
     ("M15", |db, _| Box::pin(step(db, 15))),
     ("M16", |db, _| Box::pin(redo(db))),
+    ("M17", |db, _| Box::pin(reload(db))),
 ];
 
 fn migrator(db: &Db) -> Migrator<'_> {
@@ -50,6 +51,67 @@ fn migrator(db: &Db) -> Migrator<'_> {
             .add(14, "m14_comments", M14)
             .add(15, "m15_drop_and_rename", M15),
     )
+}
+
+/// The schema as the dump renders it, after all fifteen migrations.
+pub async fn dump_text(db: &Db) -> String {
+    migrator(db).up().await.expect("migrate");
+    db.dump_schema(&loco_orm::migrate::DumpOptions::new())
+        .await
+        .expect("dump")
+        .render()
+}
+
+struct Load(bool);
+impl Change for Load {
+    fn change(&self, s: &mut Schema) {
+        if self.0 {
+            crate::dump_pg::schema(s);
+        } else {
+            crate::dump_sqlite::schema(s);
+        }
+    }
+}
+
+/// Dump the schema, empty the database, load the dump, read the schema again.
+async fn reload(db: &Db) -> Value {
+    let pg = db.dialect() == loco_orm::Dialect::Postgres;
+    let current = db
+        .dump_schema(&loco_orm::migrate::DumpOptions::new())
+        .await
+        .expect("dump")
+        .render();
+    let committed = if pg {
+        include_str!("dump_pg.rs")
+    } else {
+        include_str!("dump_sqlite.rs")
+    };
+    assert_eq!(
+        current, committed,
+        "the dump changed: regenerate src/dump_{{sqlite,pg}}.rs with `migrations dump <url>`"
+    );
+    let tables = lines(db, if pg {
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT IN ('schema_migrations', 'ar_internal_metadata')"
+    } else {
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations', 'ar_internal_metadata')"
+    }).await;
+    if !pg {
+        raw::execute("PRAGMA foreign_keys = OFF").run(db).await.expect("pragma");
+    }
+    for t in tables {
+        raw::execute(&format!("DROP TABLE \"{t}\"{}", if pg { " CASCADE" } else { "" }))
+            .run(db)
+            .await
+            .expect("drop");
+    }
+    if !pg {
+        raw::execute("PRAGMA foreign_keys = ON").run(db).await.expect("pragma");
+    }
+    Migrator::new(db, Migrations::new().add(100, "load_dump", Load(pg)))
+        .up()
+        .await
+        .expect("load the dump");
+    introspect(db).await
 }
 
 async fn step(db: &Db, n: i64) -> Value {

@@ -4,6 +4,8 @@
 
 #[path = "../gen.rs"]
 mod r#gen;
+mod dump_pg;
+mod dump_sqlite;
 mod steps;
 
 #[tokio::main]
@@ -29,6 +31,13 @@ async fn main() {
                 .expect("connect");
             drop(db);
             r#gen::seed(&url, 1, 1).await.expect("seed");
+        }
+        "dump" => {
+            // The schema after migrations 1..15, as the dump renders it (`src/dump_{sqlite,pg}.rs` hold the output).
+            let db = loco_orm::prelude::Db::connect(&format!("{url}?mode=rwc"))
+                .await
+                .expect("connect");
+            print!("{}", steps::dump_text(&db).await);
         }
         "run" => {
             let db = loco_orm::prelude::Db::connect_with(

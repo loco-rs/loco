@@ -1,6 +1,7 @@
 # Migrations, ActiveRecord side (D1854). `ruby run.rb <db> [R01 ..]` prints one
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
+require "stringio"
 require "json"
 require "time"
 require "bigdecimal"
@@ -214,6 +215,17 @@ STEPS["M16"] = lambda do
   down = introspect
   M14.new.migrate(:up)
   { down: down, up: introspect }
+end
+
+# Dump the schema (schema.rb), empty the database, load the dump, read the schema again.
+STEPS["M17"] = lambda do
+  io = StringIO.new
+  ActiveRecord::SchemaDumper.dump(ActiveRecord::Base.connection_pool, io)
+  conn.execute("PRAGMA foreign_keys = OFF") unless IS_PG
+  (conn.tables - %w[schema_migrations ar_internal_metadata]).each { |t| conn.drop_table(t, force: :cascade) }
+  conn.execute("PRAGMA foreign_keys = ON") unless IS_PG
+  eval(io.string) # rubocop:disable Security/Eval
+  introspect
 end
 
 wanted = STEPS.keys if wanted.empty?
