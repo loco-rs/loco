@@ -8525,6 +8525,6 @@ Three things to know when the column text must equal Rails':
 
 - `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
 - `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
-- Names ending `-sis` pluralize as `-ses` (`Diagnosis` reads `diagnoses`), as in Rails.
+- Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
 Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.

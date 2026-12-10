@@ -10,6 +10,10 @@
     clippy::needless_pass_by_value
 )]
 
+mod inflector;
+#[cfg(test)]
+mod inflector_cases;
+
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
@@ -114,89 +118,16 @@ fn rel_hash(name: &str) -> u64 {
     })
 }
 
-/// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
-/// looks for on the join model when `source` is not written, the relation's name, singular
-/// (`tags` reads `tag`).
+/// Active Support's `singularize` (D1119), whole-string as Rails applies it: the name a
+/// `has_many … through` looks for on the join model when `source` is not written, the
+/// relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
-    // Rails' `-sis`/`-xis` words (`diagnoses` reads `diagnosis`, `axes` reads `axis`).
-    for stem in SIS_STEMS {
-        if name.strip_suffix("ses").is_some_and(|r| sis_stem(r, stem)) {
-            return format!("{}sis", name.strip_suffix("ses").unwrap_or(name));
-        }
-    }
-    if let Some(stem) = name.strip_suffix("ies") {
-        format!("{stem}y")
-    } else if let Some(stem) = name.strip_suffix("ses") {
-        format!("{stem}s")
-    } else if let Some(stem) = name.strip_suffix('s') {
-        stem.to_owned()
-    } else {
-        name.to_owned()
-    }
+    inflector::singularize(name)
 }
 
-/// The stems of Rails' `-sis` -> `-ses` inflections (`diagnosis`/`diagnoses`, `analysis`, `basis`).
-const SIS_STEMS: [&str; 7] = [
-    "analy", "ba", "diagno", "parenthe", "progno", "synop", "the",
-];
-
-/// Whether `root` is `stem`, or a longer word ending in a stem of four or more letters (`databases` is
-/// not `basis`).
-fn sis_stem(root: &str, stem: &str) -> bool {
-    root == stem || (stem.len() > 3 && root.ends_with(stem))
-}
-
+/// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
 fn pluralize(snake: &str) -> String {
-    let (head, last) = snake
-        .rfind('_')
-        .map_or(("", snake), |at| (&snake[..=at], &snake[at + 1..]));
-    let irregular = [
-        ("person", "people"),
-        ("man", "men"),
-        ("woman", "women"),
-        ("child", "children"),
-        ("mouse", "mice"),
-        ("sheep", "sheep"),
-        ("fish", "fish"),
-        ("series", "series"),
-        ("species", "species"),
-    ];
-    for (singular, plural) in irregular {
-        if last == singular {
-            return format!("{head}{plural}");
-        }
-    }
-    for stem in SIS_STEMS {
-        if last.strip_suffix("sis").is_some_and(|r| sis_stem(r, stem)) {
-            return format!("{head}{}ses", last.strip_suffix("sis").unwrap_or(last));
-        }
-    }
-    let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
-    let chars: Vec<char> = last.chars().collect();
-    let n = chars.len();
-    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
-    // `s` is left alone (`Smarts` -> `smarts`).
-    let already_plural = last.ends_with('s')
-        && !(last.ends_with("ss")
-            || last.ends_with("alias")
-            || last.ends_with("status")
-            || last == "bus"
-            || last.ends_with("_bus"));
-    let plural = if already_plural {
-        last.to_owned()
-    } else if last.ends_with('s')
-        || last.ends_with('x')
-        || last.ends_with('z')
-        || last.ends_with("ch")
-        || last.ends_with("sh")
-    {
-        format!("{last}es")
-    } else if n >= 2 && chars[n - 1] == 'y' && !vowel(chars[n - 2]) {
-        format!("{}ies", &last[..last.len() - 1])
-    } else {
-        format!("{last}s")
-    };
-    format!("{head}{plural}")
+    inflector::pluralize(snake)
 }
 
 fn type_text(ty: &Type) -> String {
@@ -10345,5 +10276,25 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
+    }
+
+    #[test]
+    fn singular_follows_the_rails_inflector() {
+        for (plural, one) in [
+            ("tags", "tag"),
+            ("categories", "category"),
+            ("courses", "course"),
+            ("houses", "house"),
+            ("responses", "response"),
+            ("addresses", "address"),
+            ("boxes", "box"),
+            ("branches", "branch"),
+            ("statuses", "status"),
+            ("aliases", "alias"),
+            ("buses", "bus"),
+            ("sheep", "sheep"),
+        ] {
+            assert_eq!(singular(plural), one, "{plural}");
+        }
     }
 }
