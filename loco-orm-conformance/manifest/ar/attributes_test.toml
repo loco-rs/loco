@@ -53,6 +53,7 @@ ruby = "test_.type_for_attribute_supports_attribute_aliases"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R11)"
+decision = "D2619"
 
 [[test]]
 id = "attributes__test_overloaded_properties_with_limit"

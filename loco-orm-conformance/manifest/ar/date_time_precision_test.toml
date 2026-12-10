@@ -107,7 +107,7 @@ area = "attributes"
 ruby = "test_writing_a_blank_attribute"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -117,7 +117,7 @@ area = "attributes"
 ruby = "test_writing_a_date_attribute"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
