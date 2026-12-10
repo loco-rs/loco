@@ -460,6 +460,13 @@ no_arrays! {
     get_array_opt_json -> Vec<Option<serde_json::Value>>;
 }
 
+pub(super) const fn get_array_dims(
+    _row: &SqliteRow,
+    _index: usize,
+) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
+    Err(NO_ARRAYS)
+}
+
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),

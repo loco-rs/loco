@@ -511,6 +511,47 @@ pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes.to_vec()))
 }
 
+/// An array of any dimension in PostgreSQL's binary format: the length of each dimension and the
+/// elements, flattened row-major, each its raw bytes (`None` for NULL). sqlx decodes one
+/// dimension only.
+pub(super) fn get_array_dims(
+    row: &PgRow,
+    index: usize,
+) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
+    let Some(bytes) = get_raw(row, index)? else {
+        return Ok(None);
+    };
+    let bad = || fail(index, "malformed array value");
+    let int = |at: usize| -> Result<i32> {
+        bytes
+            .get(at..at + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(i32::from_be_bytes)
+            .ok_or_else(bad)
+    };
+    let ndim = usize::try_from(int(0)?).map_err(|_| bad())?;
+    let mut at = 12;
+    let mut dims = Vec::with_capacity(ndim);
+    for _ in 0..ndim {
+        dims.push(usize::try_from(int(at)?).map_err(|_| bad())?);
+        at += 8;
+    }
+    let total: usize = dims.iter().product();
+    let mut elements = Vec::with_capacity(total);
+    for _ in 0..if ndim == 0 { 0 } else { total } {
+        let len = int(at)?;
+        at += 4;
+        if len < 0 {
+            elements.push(None);
+        } else {
+            let len = usize::try_from(len).map_err(|_| bad())?;
+            elements.push(Some(bytes.get(at..at + len).ok_or_else(bad)?.to_vec()));
+            at += len;
+        }
+    }
+    Ok(Some((dims, elements)))
+}
+
 pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
     match row.try_get::<Option<serde_json::Value>, _>(index) {
         Ok(value) => Ok(value),

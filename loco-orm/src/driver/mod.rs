@@ -1116,6 +1116,22 @@ getters! {
 }
 
 impl Row {
+    /// An array of any dimension: each dimension's length and the elements row-major as raw
+    /// binary values (`None` for NULL). PostgreSQL only.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn get_array_dims(
+        &self,
+        index: usize,
+    ) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_dims(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_dims(row, index),
+        }
+    }
+
     /// The value at `index` as a [`Bind`] of the type the column holds: a key read without a
     /// model (`disable_joins`, D231). `None` for NULL.
     pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {

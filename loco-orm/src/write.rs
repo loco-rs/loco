@@ -655,6 +655,12 @@ pub async fn unique_taken<M: Model, E: Executor>(
                 BinOp::Eq,
                 Node::Func(crate::ast::Func::Lower, vec![Node::Bind(bind)]),
             ),
+            // A text array compares as `text[]` (no `varchar[] = text[]` operator).
+            bind @ Bind::Array(crate::types::Element::Text, _) => Node::Cast(
+                Box::new(column),
+                crate::types::LogicalType::Array(crate::types::Element::Text),
+            )
+            .binary(BinOp::Eq, Node::Bind(bind)),
             bind => column.binary(BinOp::Eq, Node::Bind(bind)),
         }
     };

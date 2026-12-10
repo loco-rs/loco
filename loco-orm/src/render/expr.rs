@@ -733,28 +733,6 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char(')');
             Ok(())
         }
-        // PostgreSQL has no `varchar[] = text[]` operator, and a text array binds as
-        // `text[]`: compare through a `text[]` cast of the column (Rails `where(tags: [..])`
-        // on a `varchar[]` column).
-        Node::Binary(left, op @ (BinOp::Eq | BinOp::Ne), right)
-            if dialect == Dialect::Postgres
-                && matches!(
-                    &**right,
-                    Node::Bind(Bind::Array(crate::types::Element::Text, _))
-                ) =>
-        {
-            binary(
-                out,
-                bin_op(*op),
-                (Prec::Atom, |o: &mut S| {
-                    o.push("CAST(");
-                    expr::<D, S>(left, o)?;
-                    o.push(" AS text[])");
-                    Ok(())
-                }),
-                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
-            )
-        }
         Node::Binary(left, op, right) => binary(
             out,
             bin_op(*op),
@@ -1149,6 +1127,11 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 LogicalType::Integer => "INTEGER",
                 LogicalType::Double => "DOUBLE PRECISION",
                 LogicalType::Text => "TEXT",
+                // PostgreSQL only: a text array, so a `varchar[]` column compares with a bound
+                // `text[]` (there is no `varchar[] = text[]` operator).
+                LogicalType::Array(crate::types::Element::Text) if dialect == Dialect::Postgres => {
+                    "text[]"
+                }
                 // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
                 // significant digits), and the decode reads it back as its shortest decimal form.
                 LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
