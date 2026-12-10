@@ -2025,3 +2025,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
+| D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |

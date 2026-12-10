@@ -87,10 +87,10 @@ async fn serves(db: &Db) {
 /// Two connections held by open transactions, sixteen tasks ask for one: each gets
 /// `PoolTimeout` (retryable) within the acquire timeout, none hangs, none panics, nothing
 /// they tried is applied; the holders end and the pool serves again, sixteen at a time.
-async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str) {
+async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders: u32) {
     let db = Db::connect_with(
         ConnectOptions::new(url)
-            .max_connections(2)
+            .max_connections(holders)
             .min_connections(0)
             .acquire_timeout(Duration::from_millis(300)),
     )
@@ -102,8 +102,15 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str) {
         .run(&hold_a)
         .await
         .unwrap();
-    let hold_b = db.begin().await.unwrap();
-    raw::execute("SELECT 1").run(&hold_b).await.unwrap();
+    // SQLite has one writer: a second open transaction would wait for the first one's lock, so
+    // its pool is of one connection and one holder; PostgreSQL holds two.
+    let hold_b = if holders > 1 {
+        let b = db.begin().await.unwrap();
+        raw::execute("SELECT 1").run(&b).await.unwrap();
+        Some(b)
+    } else {
+        None
+    };
 
     let started = Instant::now();
     let waiters: Vec<_> = (0..16)
@@ -125,10 +132,16 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str) {
         assert!(err.is_retryable());
         assert!(!err.outcome_unknown());
     }
-    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
 
     hold_a.commit().await.unwrap();
-    hold_b.rollback().await.unwrap();
+    if let Some(b) = hold_b {
+        b.rollback().await.unwrap();
+    }
     assert_eq!(value(&db, table_name, 1).await, Some(1));
 
     // Recovered: sixteen tasks now share two connections and all land, queueing for them.
@@ -154,7 +167,9 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str) {
                         .await;
                     match r {
                         Ok(()) => return,
-                        Err(e) if e.is_retryable() => tokio::time::sleep(Duration::from_millis(5)).await,
+                        Err(e) if e.is_retryable() => {
+                            tokio::time::sleep(Duration::from_millis(5)).await
+                        }
                         Err(e) => panic!("{e:?}"),
                     }
                 }
@@ -177,14 +192,14 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sqlite_sixteen_tasks_on_an_exhausted_pool() {
     let (url, path) = sqlite_url("pool16");
-    sixteen_tasks_on_an_exhausted_pool(&url, "kfs_pool16").await;
+    sixteen_tasks_on_an_exhausted_pool(&url, "kfs_pool16", 1).await;
     std::fs::remove_file(path).ok();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn postgres_sixteen_tasks_on_an_exhausted_pool() {
     let Some(url) = pg_url() else { return };
-    sixteen_tasks_on_an_exhausted_pool(&url, "kfs_pool16").await;
+    sixteen_tasks_on_an_exhausted_pool(&url, "kfs_pool16", 2).await;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -224,7 +239,11 @@ async fn sqlite_a_held_write_lock_is_a_typed_lock_timeout_and_the_retry_lands() 
         .unwrap_err();
     assert!(matches!(err, Error::LockTimeout), "{err:?}");
     assert!(err.is_retryable());
-    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
 
     // The holder's uncommitted write is invisible to a reader, who is not blocked either.
     assert_eq!(value(&db, "kfs_lock", 1).await, Some(0));
@@ -300,8 +319,8 @@ async fn postgres_failure_mid_transaction_applies_nothing() {
 // SQLite: a cancelled transaction future.
 // ---------------------------------------------------------------------------------------
 
-/// A transaction future dropped at every await point of its body (polled k times, then
-/// dropped) on a one-connection pool: nothing it wrote survives, and the connection is back
+/// A transaction future dropped at a growing series of points in its body (a timeout of
+/// k * 150us) on a one-connection pool: nothing it wrote survives, and the connection is back
 /// (the next block would hang on a one-connection pool if it were not).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
@@ -316,42 +335,30 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
     table(&db, "kfs_cancel", &[(1, 0)]).await;
     let started = Instant::now();
     let mut completed = false;
-    for k in 0..40u32 {
-        let mut body = Box::pin(db.transaction::<_, _, Error>(async |tx| {
-            raw::execute("UPDATE kfs_cancel SET n = n + 1 WHERE id = 1")
-                .run(tx)
-                .await?;
-            raw::execute("INSERT OR IGNORE INTO kfs_cancel VALUES (1001, 1)")
-                .run(tx)
-                .await?;
-            raw::execute("SELECT 1").run(tx).await?;
-            Ok(())
-        }));
-        let mut polls = 0u32;
-        let finished = std::future::poll_fn(|cx| {
-            use std::future::Future;
-            if polls >= k {
-                return std::task::Poll::Ready(false);
-            }
-            polls += 1;
-            match body.as_mut().poll(cx) {
-                std::task::Poll::Ready(r) => {
-                    r.unwrap();
-                    std::task::Poll::Ready(true)
-                }
-                std::task::Poll::Pending => {
-                    cx.waker().wake_by_ref();
-                    std::task::Poll::Pending
-                }
-            }
-        })
-        .await;
-        drop(body);
+    // Drop the block after k * 150us: the points fall between and inside its statements.
+    for k in 0..80u32 {
+        let finished = tokio::time::timeout(
+            Duration::from_micros(u64::from(k) * 150),
+            db.transaction::<_, _, Error>(async |tx| {
+                raw::execute("UPDATE kfs_cancel SET n = n + 1 WHERE id = 1")
+                    .run(tx)
+                    .await?;
+                raw::execute("INSERT OR IGNORE INTO kfs_cancel VALUES (1001, 1)")
+                    .run(tx)
+                    .await?;
+                raw::execute("SELECT 1").run(tx).await?;
+                Ok(())
+            }),
+        )
+        .await
+        .map(|r| r.unwrap())
+        .is_ok();
         completed |= finished;
         assert!(started.elapsed() < Duration::from_secs(30));
         let n = value(&db, "kfs_cancel", 1).await.unwrap();
         let rows = count(&db, "kfs_cancel").await;
         if finished {
+            assert_eq!((n, rows), (1, 2), "a finished block applied wrongly");
             raw::execute("UPDATE kfs_cancel SET n = 0 WHERE id = 1")
                 .run(&db)
                 .await
@@ -361,12 +368,19 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
                 .await
                 .unwrap();
         } else {
-            assert_eq!((n, rows), (0, 1), "poll point {k}: a cancelled block applied");
+            assert_eq!(
+                (n, rows),
+                (0, 1),
+                "drop point {k}: a cancelled block applied"
+            );
         }
     }
-    assert!(completed, "no poll count let the block finish");
+    assert!(completed, "no drop point let the block finish");
     serves(&db).await;
-    raw::execute("DROP TABLE kfs_cancel").run(&db).await.unwrap();
+    raw::execute("DROP TABLE kfs_cancel")
+        .run(&db)
+        .await
+        .unwrap();
     db.close().await;
     std::fs::remove_file(path).ok();
 }
@@ -479,6 +493,9 @@ async fn postgres_closed_pool_is_typed() {
     // The rolled-back update left the row as it was.
     let db = Db::connect_with(ConnectOptions::new(&url)).await.unwrap();
     assert_eq!(value(&db, "kfs_closed", 1).await, Some(0));
-    raw::execute("DROP TABLE kfs_closed").run(&db).await.unwrap();
+    raw::execute("DROP TABLE kfs_closed")
+        .run(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
