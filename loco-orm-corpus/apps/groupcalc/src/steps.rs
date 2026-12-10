@@ -2,6 +2,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::AtomicBool;
 
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
@@ -9,6 +10,8 @@ use serde_json::{json, Value};
 
 use crate::schema::{Customer, Order, Rep};
 
+/// Unused: every step runs on both dialects. `main` records the dialect here.
+pub static PG: AtomicBool = AtomicBool::new(false);
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
 pub const ALL: &[(&str, Step)] = &[
@@ -36,9 +39,10 @@ async fn w01(db: &Db) -> Value {
 
 /// W02 having with aggregates: customers with more than one order and over 20000 cents.
 async fn w02(db: &Db) -> Value {
-    let rows: Vec<(Id<Customer>, i64, i64)> = Order::query()
+    let rows: Vec<(Id<Customer>, i64, Option<i64>)> = Order::query()
         .group_by(Order::customer_id)
-        .having(sum(Order::amount_cents).gt(20000).and(count().gt(1)))
+        .having(sum(Order::amount_cents).gt(20000))
+        .having(count().gt(1))
         .select((Order::customer_id, count(), sum(Order::amount_cents)))
         .order_by(Order::customer_id.asc())
         .all(db)
@@ -91,7 +95,7 @@ async fn w04(db: &Db) -> Value {
 
 /// W05 group, then order by an aggregate.
 async fn w05(db: &Db) -> Value {
-    let rows: Vec<(Id<Customer>, i64)> = Order::query()
+    let rows: Vec<(Id<Customer>, Option<i64>)> = Order::query()
         .group_by(Order::customer_id)
         .select((Order::customer_id, sum(Order::amount_cents)))
         .order_by((sum(Order::amount_cents).desc(), Order::customer_id.asc()))
@@ -120,7 +124,7 @@ async fn w06(db: &Db) -> Value {
         .count(db)
         .await
         .unwrap();
-    let per_rep: Vec<(String, i64, i64)> = Rep::query()
+    let per_rep: Vec<(String, i64, Option<i64>)> = Rep::query()
         .join(Rep::orders)
         .group_by(Rep::name)
         .select((Rep::name, count(), sum(Order::amount_cents)))
@@ -133,7 +137,7 @@ async fn w06(db: &Db) -> Value {
 
 /// W07 plucking grouped aggregates.
 async fn w07(db: &Db) -> Value {
-    let rows: Vec<(String, i64, i32, i32)> = Order::query()
+    let rows: Vec<(String, i64, Option<i32>, Option<i32>)> = Order::query()
         .group_by(Order::status)
         .select((
             Order::status,
@@ -150,7 +154,7 @@ async fn w07(db: &Db) -> Value {
 
 /// W08 grouped aggregates over a join with a filter.
 async fn w08(db: &Db) -> Value {
-    let rows: Vec<(String, i64, i32)> = Order::query()
+    let rows: Vec<(String, i64, Option<i32>)> = Order::query()
         .join(Order::customer)
         .filter(Customer::tier.eq("gold"))
         .group_by(Order::channel)
