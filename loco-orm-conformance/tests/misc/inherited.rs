@@ -3,9 +3,9 @@
 //! from the shared parent default (`filter_attributes = [..Base::defaults("car")]`).
 use loco_orm::filter::AttrFilter;
 use loco_orm::prelude::*;
-use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check;
+use loco_orm_conformance::prelude::*;
 
 /// `Device.inherited` / `Vehicle.inherited`: `[:secret_attribute, :"<kind>_key"]`.
 trait Inherited {

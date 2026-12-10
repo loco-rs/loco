@@ -21,14 +21,15 @@ async fn adapter__test_disable_referential_integrity() {
     let cx = Cx::isolated(&["fk_test_has_pk"]).await;
     let db = cx.db();
     // `insert_into_fk_test_has_fk` (fk_id 0), then `DELETE FROM fk_test_has_fk`, all in the block.
-    let outcome: Result<Vec<i64>, loco_orm::Error> = disable_referential_integrity(db, async || {
-        raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
-            .run(db)
-            .await?;
-        raw::execute("DELETE FROM fk_test_has_fk").run(db).await?;
-        Ok(Vec::new())
-    })
-    .await;
+    let outcome: Result<Vec<i64>, loco_orm::Error> =
+        disable_referential_integrity(db, async || {
+            raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
+                .run(db)
+                .await?;
+            raw::execute("DELETE FROM fk_test_has_fk").run(db).await?;
+            Ok(Vec::new())
+        })
+        .await;
     check("L422", &outcome.unwrap());
 }
 

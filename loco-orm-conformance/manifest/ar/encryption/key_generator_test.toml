@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_generate_random_key_generates_random_keys_with_a_custom_length"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_generate_random_key_generates_random_keys_with_a_custom_length"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_derive_keys_using_the_configured_digest_algorithm"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_derive_keys_using_the_configured_digest_algorithm"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_generator__test_derive_key_derives_a_key_with_a_custom_length"
@@ -65,4 +65,4 @@ area = "encryption"
 ruby = "test_derive_key_derives_a_key_with_a_custom_length"
 class = "ActiveRecord::Encryption::KeyGeneratorTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"

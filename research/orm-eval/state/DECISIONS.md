@@ -6,6 +6,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 |---|---|---|
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1950 | coord | set XC's 23 sqlite3_adapter_test.rb ports to port (sqlite); id_value becomes generic for the 24th | decisions/D1950.md |
+| D1949 | coord | map Rails encryption errors (Decryption, Encryption, EncryptedContentIntegrity, Configuration) in mappings.toml for XB's encryption ports | decisions/D1949.md |
+| D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -20,6 +23,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
 | D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
 | D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
+| D1948 | Second recorder (XJ) for its own PG value-type files; checksum regenerated, never hand-merged | coordinator |
 | D1947 | selectx: partial select with loads is a compile error; distinct+order on PG fails as in Rails | coordinator |
 | D1946 | Create through a skipping around stays a halt: no M before INSERT (Rust-forced) | coordinator |
 | D1945 | Recording Rails traces unparked (owner); XK is the single recorder; pool grows to XA-XN | coordinator |
@@ -27,6 +31,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3001 | XK | adapters, fixtures, encryption added to IN_SCOPE (+2195 rows; KPI 2 sqlite 97.9% -> 96.1% until ports land) | decisions/D3001.md |
 | D3002 | XK | Fixture and connection-pool traces recorded on SQLite (5 files, 379 tests) for XN | decisions/D3002.md |
 | D3003 | XK | Encryption traces recorded (29 files, SQLite+PG) for XM | decisions/D3003.md |
+| D3004 | XK | tests/adapters binary; sqlite3 quoting 6 rows ported against traces | decisions/D3004.md |
+| D3005 | XK | adapters/postgresql/quoting_test: 10 rows ported against the PG trace | decisions/D3005.md |
+| D3006 | XK | adapters/postgresql/numbers_test: 4 rows ported against the PG trace | decisions/D3006.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2666,6 +2673,9 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
 | D2118 | XB | serializex2 corpus app (8 steps, 0 diffs): `Coded<C>` writes NULL for the coder default | decisions/D2118.md |
 | D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |
+| D2119 | XB | encryption conformance ports, group 1 (keys, key generator, message, properties, cipher, encryptors; 41 rows -> port) | decisions/D2119.md |
 | D2209 | XC | nestedattrsx2 corpus app (8 steps, 0 diffs): has_one replace, allow_destroy on has_one, _destroy with reject_if, several index_errors, limit counts attributes, nested saves in a failing transaction; no Loco defect | decisions/D2209.md |
 | D2210 | XC | dependentx2 corpus app (8 steps, 0 diffs): a has_one dependent delete/nullify writes only when a row exists | decisions/D2210.md |
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
+| D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
+| D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |

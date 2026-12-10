@@ -164,7 +164,22 @@ def pg_conn(url, dbname=None):
         sys.exit('corpus_diff --pg needs: pip install "psycopg[binary]"')
     if dbname:
         url = re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
-    return psycopg.connect(url, autocommit=True)
+    conn = psycopg.connect(url, autocommit=True)
+    # PostgreSQL `infinity` / `-infinity` have no Python date: keep their text (datetimex).
+    from psycopg.types.datetime import DateLoader, TimestampLoader, TimestamptzLoader
+
+    def lenient(base):
+        class Lenient(base):
+            def load(self, data):
+                try:
+                    return super().load(data)
+                except Exception:
+                    return bytes(data).decode()
+        return Lenient
+
+    for oid, base in (("date", DateLoader), ("timestamp", TimestampLoader), ("timestamptz", TimestamptzLoader)):
+        conn.adapters.register_loader(oid, lenient(base))
+    return conn
 
 
 def pg_url(url, dbname):
@@ -280,7 +295,8 @@ EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key deri
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "pg: D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
-                 ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes"}
+                 ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes",
+                 ("jsonx2", "X01"): "D2701: a Loco model's attribute order is its struct's field order (Rails reads the table's column order); declare fields in table order, as `generate model` does"}
 PG_RUN = False
 
 
