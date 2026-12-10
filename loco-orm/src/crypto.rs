@@ -232,12 +232,15 @@ impl JsonSerializer {
             headers.insert(k.clone(), Self::header(v));
         }
         let mut out = serde_json::Map::new();
-        if let Some(p) = &message.payload {
-            out.insert("p".into(), B64.encode(p).into());
-        }
-        if !headers.is_empty() {
-            out.insert("h".into(), headers.into());
-        }
+        // Rails `message_to_json`: `p` and `h` are always present (`p` is null without a payload).
+        out.insert(
+            "p".into(),
+            message
+                .payload
+                .as_ref()
+                .map_or(serde_json::Value::Null, |p| B64.encode(p).into()),
+        );
+        out.insert("h".into(), headers.into());
         out.into()
     }
 
@@ -262,8 +265,9 @@ impl JsonSerializer {
     fn parse(v: &serde_json::Value, depth: usize) -> Res<Message> {
         let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
         let obj = v.as_object().ok_or_else(|| bad("not a message object"))?;
-        if obj.keys().any(|k| k != "p" && k != "h") {
-            return Err(bad("not a message object"));
+        // Rails `validate_message_data_format`: a hash must have the `p` key; other keys are ignored.
+        if !obj.contains_key("p") {
+            return Err(bad("Invalid data format: hash without payload"));
         }
         let payload = match obj.get("p") {
             None | Some(serde_json::Value::Null) => None,
