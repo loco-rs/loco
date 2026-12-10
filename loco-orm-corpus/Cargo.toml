@@ -750,6 +750,18 @@ name = "pgfeaturesx"
 path = "apps/pgfeaturesx/src/main.rs"
 
 [[bin]]
+name = "joinsx2"
+path = "apps/joinsx2/src/main.rs"
+
+[[bin]]
+name = "polymorphicx3"
+path = "apps/polymorphicx3/src/main.rs"
+
+[[bin]]
+name = "callbacksorderx"
+path = "apps/callbacksorderx/src/main.rs"
+
+[[bin]]
 name = "transactionsx3"
 path = "apps/transactionsx3/src/main.rs"
 

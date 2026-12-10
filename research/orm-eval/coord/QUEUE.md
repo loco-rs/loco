@@ -205,7 +205,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 - D1879 (coordinator): MessageVerifier wire format (signed_id / generates_token_for / has_secure_token envelopes): Rails' base64-JSON message + HMAC-SHA1/configurable digest vs Loco's HMAC-SHA256 over JSON. Flagged by XA (D1868). Byte-compatible tokens would let a Loco app verify tokens a Rails app signed; it invalidates existing Loco tokens.
 171. [DONE XF D2510] Corpus app "groupx": group/having with aggregates on joined tables, count over group (hash result ordering), sum/average/minimum/maximum with group by several columns, having with bind params, group by an expression, pluck over a grouped relation.
 172. [DONE XF D2511, D1947 follow-up] Corpus app "selectx": select with aliases read back as attributes, select + includes interplay, missing-attribute error text (ActiveModel::MissingAttributeError) on partial selects, distinct + order on non-selected column (PG error), reselect, annotate/optimizer_hints rendering.
-173. [ASSIGNED XF] Corpus app "lockingx": lock(true)/lock("FOR UPDATE NOWAIT")/with_lock, optimistic locking StaleObjectError text, lock_version on update_columns/touch/destroy, locking across reload (PG and SQLite rendering).
+173. [DONE XF D2512] Corpus app "lockingx": lock(true)/lock("FOR UPDATE NOWAIT")/with_lock, optimistic locking StaleObjectError text, lock_version on update_columns/touch/destroy, locking across reload (PG and SQLite rendering).
 174. [DONE XB D2111, dc916f5d4] Corpus app "nplusonex": strict_loading on a record, relation and association (strict_loading!, strict_loading_by_default, mode: :n_plus_one_only), StrictLoadingViolationError text, violation logging (action_on_strict_loading_violation: :log).
 175. [DONE XB D2112, 21662b236] Corpus app "scopesx2": default_scope with a block and all_queries: true, scope returning nil (falls back to all), scopes chained across associations, unscoped with a block, scope on a has_many through, merge of two scopes with conflicting where.
 176. [DONE XB D2113, 21662b236] Corpus app "storex": store/store_accessor on JSON and text columns with prefix/suffix, dirty tracking of store keys (saved_change_to_x?), stored_attributes, store with a coder.
@@ -223,4 +223,10 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 198. [ASSIGNED XC] Oracle-checked ports for adapter_test.rb (29 rows) and sqlite3/sqlite3_adapter_test.rb (24 rows) against XK's recordings (D3000).
 199. [ASSIGNED XN] Oracle-checked ports for postgresql/array_test.rb (31), postgresql/bytea_test.rb (10) and postgresql/postgresql_adapter_test.rb (17), after the PG failure groups.
 200. [ASSIGNED XK] Oracle-checked ports for the remaining adapter files: postgresql/uuid_test.rb, the quoting tests, and every adapter file not in 198/199.
+
+## Deferred Rails tests (status = deferred(...)): build the feature, port the rows, flip them to port
+201. [ASSIGNED XJ] PG value types: deferred(pg-range) 47, pg-infinity 12, pg-network 9, pg-money 7, pg-interval 6, pg-citext 6 (about 87 rows).
+202. [ASSIGNED XE] Database tooling: deferred(prevent-writes) 41, sqlite-config 31, database-tasks 29, structure-dump 24, database-url 11 (about 136 rows), after 155.
+203. [ASSIGNED XG] Schema DDL: deferred(pg-schema-qualified) 21, change-table 18, generated-columns 17, pg-schema-ddl 11, pg-foreign-table 10, pg-extensions 9, db-error-classes 9, collation 8, pg-serial 6, pg-enum-ddl 6 (about 115 rows), after 194.
+204. [ASSIGNED XM] Every remaining small deferred group not covered by 201-203, encryption, oracle-trace, fixtures or pool-config (about 60 rows: list them with grep '^status = "deferred(' over loco-orm-conformance/manifest). Build, port, flip to port.
 

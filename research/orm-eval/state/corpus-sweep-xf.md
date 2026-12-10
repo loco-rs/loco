@@ -307,3 +307,9 @@ Not mine, seen on the merged tip: `shapes` H06 (SQLite, `tiny + 1` writes 32768 
 Two Rails cases are parked, both real differences, waiting for a coordinator ruling (probe on SQLite, Rails 8.1.4.1):
 1. `Book.includes(:author).select(:title)` raises `MissingAttributeError: missing attribute 'author_id' for Book` when the preload runs; with `select(:title, :author_id)` it works. Loco: `Query::with(..).select_partial(..)` compiles and drops the loads silently (a `Partial` holds no associations), so it returns rows without the error. Options: (a) `select_partial` only on a query with no loads (compile error), (b) raise `Error::MissingAttribute` at `all` when a belongs_to load's key is not selected.
 2. PostgreSQL `Book.distinct.order(:price).select(:label)` raises `StatementInvalid` (ORDER BY expressions must appear in the select list). Loco adds the order column as `alias_N` (D1416/ST `st_distinct_order.rs`, which is Rails' `columns_for_distinct`, used by Rails only for the eager-load/limit id query) and answers 7 rows. Rails wins: option is to keep `alias_N` only for the limited-ids path and let the database report the error here.
+
+## Queue 173: lockingx extended (D2512)
+
+`lockingx` (D2600, another unit) and `locks` (D1846) already cover lock clauses, SKIP LOCKED/NOWAIT, nested `with_lock`, `lock_version`/custom column, touch, stale update/delete labels. Added L06-L08: the `StaleObjectError` message text, `update_columns`/`update_all` against the locking column (no bump; a copy holding the old version still writes, then goes stale), and locking across `reload`. 0 differences on SQLite and PG after the fix below.
+
+Difference fixed: Loco's `Error::Stale` read `Item Id(4): attempted to update a stale object`; Rails' message is `Attempted to update a stale object: Item.` (`ActiveRecord::StaleObjectError`). The `Display` now uses Rails' text; the fields (`model`, `key`, `action`) are unchanged. Test `xf_stale_text.rs`.
