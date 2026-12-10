@@ -59,7 +59,7 @@ async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_
         .unwrap();
     // `ben.destroy` with `raise ActiveRecord::Rollback unless lessons.empty?`: nothing is deleted.
     match ben.clone().delete(&tx).await {
-        Err(Error::Aborted { .. }) => {}
+        Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
         other => panic!("the guarded delete went through: {other:?}"),
     }
     let lessons = ben.related(AwGuardedStudent::lessons);

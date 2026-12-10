@@ -252,11 +252,15 @@ pub(crate) fn saved_of_insert<M: Model>(names: &[&'static str], stored: M) -> Sa
         M::COLUMNS
             .iter()
             .zip(now)
-            .filter(|(c, _)| {
-                c.primary_key
-                    || names.contains(&c.name)
-                    || M::CREATED_AT.contains(&c.name)
-                    || M::UPDATED_AT.contains(&c.name)
+            .filter(|(c, bind)| {
+                // A lock column that starts at 0 is no change (Rails' lock type reads NULL as 0).
+                let zero_lock =
+                    M::LOCK_VERSION == Some(c.name) && matches!(bind, Bind::I32(0) | Bind::I64(0));
+                !zero_lock
+                    && (c.primary_key
+                        || names.contains(&c.name)
+                        || M::CREATED_AT.contains(&c.name)
+                        || M::UPDATED_AT.contains(&c.name))
             })
             .map(|(c, bind)| (c.name, Some(bind))),
     );
@@ -851,8 +855,17 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         let (skip, contexts) = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
-        let keys: std::collections::BTreeSet<&'static str> =
-            row.iter().map(|(name, _)| *name).collect();
+        // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
+        // it (`DEFAULT`), whatever the other rows name, so the key is not compared.
+        let keys: std::collections::BTreeSet<&'static str> = row
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| {
+                !M::COLUMNS
+                    .iter()
+                    .any(|c| c.name == *name && c.primary_key && c.has_default)
+            })
+            .collect();
         match &first {
             None => first = Some(keys),
             Some(expected) if *expected != keys => {
