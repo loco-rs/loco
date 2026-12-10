@@ -41,7 +41,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 29. [CLAIMED XG 15:15, D1867] Corpus app "shards": connected_to(shard:), horizontal sharding config, shard swapping with roles, prohibit_shard_swapping.
 30. [CLAIMED XA 15:17, D1868] Corpus app "tokens": has_secure_password (+ authenticate_by), has_secure_token, signed_id/find_signed, generates_token_for/find_by_token_for with expiry and invalidation on attribute change.
 31. [CLAIMED XF 15:17, D1869] Corpus app "habtm": has_and_belongs_to_many (join table naming, <<, delete, clear, ids=, uniq), has_many :through with source/source_type, through-of-through writes and errors.
-32. Corpus app "querycache": query cache within a block/request (hit counts, invalidation on write, uncached), schema cache load/dump, ignored_columns, attr_readonly, readonly records.
+32. [CLAIMED XG 15:19, D1870] Corpus app "querycache": query cache within a block/request (hit counts, invalidation on write, uncached), schema cache load/dump, ignored_columns, attr_readonly, readonly records.
 33. Corpus app "querylogs": QueryLogs tags (application/controller/action/job + custom), prepend vs append, SQL comment format; annotate/optimizer_hints on relations.
 34. Corpus app "polymorphic": polymorphic belongs_to (type column, preload across types, where(assoc: record), inverse_of), has_many as:, has_one as:, delegated_type queries.
 
