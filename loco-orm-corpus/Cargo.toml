@@ -170,3 +170,7 @@ path = "apps/fleet/src/main.rs"
 [[bin]]
 name = "txn"
 path = "apps/txn/src/main.rs"
+
+[[bin]]
+name = "shards"
+path = "apps/shards/src/main.rs"
