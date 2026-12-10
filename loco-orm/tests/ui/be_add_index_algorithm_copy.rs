@@ -7,3 +7,4 @@ fn up(s: &mut Schema) {
 }
 
 fn main() {}
+// probe-expects: E0599
