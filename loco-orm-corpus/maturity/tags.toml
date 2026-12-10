@@ -1378,3 +1378,59 @@ test = "kpi12_apps::app_social"
 D = ["sqlite", "postgres"]
 C = ["pool"]
 A = ["social"]
+
+# ---- KPI 12 pairs F x S: one feature sweep per value shape (kpi12_fs)
+[[tag]]
+test = "kpi12_fs::fs_int_bounds"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["int.bounds"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_dec_precision"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["dec.precision"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_str_case"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["str.case"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "find.first", "find.last", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_str_quoting"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["str.quoting"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_str_empty_ws"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["str.empty_ws"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_uni_astral"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["uni.astral"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_uni_normalization"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["uni.normalization"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_uni_bidi_invisible"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["uni.bidi_invisible"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
+[[tag]]
+test = "kpi12_fs::fs_time_precision"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+S = ["time.precision"]
+F = ["write.create", "find.by", "filter.eq", "filter.ne", "filter.lt", "filter.lte", "filter.gt", "filter.gte", "filter.between", "filter.in", "filter.not_in", "order.by", "select.columns", "agg.min", "agg.max", "write.update", "write.update_all", "bulk.insert_many", "find.or_create"]
