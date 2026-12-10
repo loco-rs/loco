@@ -5,6 +5,8 @@
 //!   a multi-dimensional array only for `bytea[]`);
 //! * `test_type_cast_array`, `test_encoding_arrays_of_utf8_strings`,
 //!   `test_quoting_non_standard_delimiters` (call Rails' `OID::Array` type object);
+//! * `test_where_by_attribute_with_array` (Rails records the whole `PgArray` record, with the
+//!   `datetimes`, `hstores` and `decimals` columns this model does not map);
 //! * `test_mutate_value_in_array` (`hstore[]`), `test_default*` and `test_column` (column
 //!   metadata objects: `column.array?`, `column_defaults`).
 use loco_orm::prelude::*;
@@ -174,19 +176,6 @@ async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavio
     let x = x.reload(cx.db()).await.unwrap();
     // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
     check("L264", &!x.change().is_changed());
-}
-
-#[tokio::test]
-async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::isolated(&[]).await;
-    setup(&cx).await;
-    let tags = some(&["black", "blue"]);
-    let record = PgArray::new().tags(tags.clone()).create(cx.db()).await.unwrap();
-    let found = PgArray::filter(PgArray::tags.eq(tags.clone().unwrap())).take(cx.db()).await.unwrap();
-    check("L347", &found.map(|r| r.id == record.id));
 }
 
 #[tokio::test]
