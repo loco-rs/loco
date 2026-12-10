@@ -174,3 +174,36 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
         );
     }
 }
+
+/// Rails restores `id`, `new_record?` and `destroyed?` of a record created or destroyed in a rolled-back
+/// transaction. Loco's answer is the types (D1885): the value cannot leave the closure unless it is returned
+/// or captured, and when it does it is only a value: the row is gone. Returning an `Item` from a closure that
+/// then errors loses it with the `Err`; one captured by the caller names no row after the rollback.
+#[tokio::test]
+async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
+    for db in dbs("xf_lifecycle_escape").await {
+        schema(&db).await;
+        let mut escaped: Option<Item> = None;
+        let outcome: Result<Item, loco_orm::Error> = db
+            .transaction(async |tx| {
+                let made = Item::new().title("ghost").views(1).create(tx).await?;
+                escaped = Some(made.clone());
+                // The closure ends in an error after producing an `Item`: the commit never happens.
+                let _kept = made;
+                Err(loco_orm::Error::not_found("Item"))
+            })
+            .await;
+        assert!(outcome.is_err(), "the Err replaces the Item the closure made");
+        let ghost = escaped.expect("captured inside the closure");
+        assert!(Item::find(ghost.id, &db).await.is_err(), "no row after the rollback");
+        assert!(ghost.reload(&db).await.is_err(), "the escaped value reloads to NotFound");
+        assert_eq!(Item::query().count(&db).await.unwrap(), 0);
+
+        // A delete inside a rolled-back transaction: the row is back.
+        let stays = Item::new().title("stays").views(1).create(&db).await.unwrap();
+        let tx = db.begin().await.unwrap();
+        stays.delete(&tx).await.unwrap();
+        tx.rollback().await.unwrap();
+        assert!(Item::find(stays.id, &db).await.is_ok());
+    }
+}

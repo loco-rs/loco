@@ -165,6 +165,24 @@ STEPS["LC12"] = lambda do
   { items: Item.order(:id).map { |i| row(i) }, notes: Note.order(:id).map { |n| [n.id, n.item_id, n.body] } }
 end
 
+STEPS["LC13"] = lambda do
+  i = Item.new(title: "state")
+  born = { new_record: i.new_record?, persisted: i.persisted? }
+  i.save!
+  saved = { new_record: i.new_record?, persisted: i.persisted?, previously_new_record: i.previously_new_record? }
+  i.destroy
+  destroyed = { destroyed: i.destroyed?, frozen: i.frozen?, persisted: i.persisted?, previously_persisted: i.previously_persisted? }
+  ghost = nil
+  Item.transaction do
+    ghost = Item.create!(title: "g2")
+    raise ActiveRecord::Rollback
+  end
+  rolled_back = { new_record: ghost.new_record?, persisted: ghost.persisted?, id_nil: ghost.id.nil?, destroyed: ghost.destroyed? }
+  take
+  take_log
+  { born: born, saved: saved, destroyed: destroyed, rolled_back: rolled_back }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 

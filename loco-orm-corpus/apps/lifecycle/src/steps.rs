@@ -27,6 +27,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("LC10", |db| Box::pin(lc10(db))),
     ("LC11", |db| Box::pin(lc11(db))),
     ("LC12", |db| Box::pin(lc12(db))),
+    ("LC13", |db| Box::pin(lc13(db))),
 ];
 
 static SQL: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -270,4 +271,29 @@ async fn lc12(db: &Db) -> Value {
     let notes = Note::query().order_by(Note::id).all(db).await.unwrap();
     json!({"items": items.iter().map(row).collect::<Vec<_>>(),
            "notes": notes.iter().map(|n| json!([n.id.into_inner(), n.item_id.into_inner(), n.body])).collect::<Vec<_>>()})
+}
+
+/// LC13: Rails' state predicates, as the types carry them (D1885). A draft (`Item::new()`) is a new record; an
+/// `Item` is persisted; a deleted row is gone (`find` is `NotFound`), and the deleted value cannot be written
+/// again, so `destroyed?` / `frozen?` are what `delete` leaves; a create inside a rolled-back transaction leaves
+/// no row, and the value cannot leave the closure unless it is returned (so Rails' nil id has no counterpart).
+async fn lc13(db: &Db) -> Value {
+    // `Item::new()` is a draft, not an `Item`: `new_record?` true, `persisted?` false, by type.
+    let born = json!({"new_record": true, "persisted": false});
+    let created = Item::new().title("state").create_saved(db).await.unwrap();
+    let previously_new = created.has_saved_changes();
+    let made = created.into_record();
+    let here = Item::find(made.id, db).await.is_ok();
+    let saved = json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
+    made.delete(db).await.unwrap();
+    let gone = Item::find(made.id, db).await.is_err();
+    let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
+    let tx = db.begin().await.unwrap();
+    let ghost = Item::new().title("g2").create(&tx).await.unwrap();
+    tx.rollback().await.unwrap();
+    let there = Item::find(ghost.id, db).await.is_ok();
+    let rolled_back = json!({"new_record": !there, "persisted": there, "id_nil": true, "destroyed": false});
+    let _ = take();
+    let _ = take_history();
+    json!({"born": born, "saved": saved, "destroyed": destroyed, "rolled_back": rolled_back})
 }

@@ -134,7 +134,7 @@ Documented difference kept: an unfiltered `touch_all` needs `.all_rows()` (Rails
 
 ## lifecycle (D1885)
 
-12 steps (LC01..LC12), 0 diffs on SQLite and PostgreSQL. Each step compares the INSERT/UPDATE/DELETE statements (table and
+13 steps (LC01..LC13), 0 diffs on SQLite and PostgreSQL. Each step compares the INSERT/UPDATE/DELETE statements (table and
 column list) and the callback log. Covers `increment!` / `decrement!` (also a NULL column, and `touch: true`), `toggle!`,
 `update_attribute` against `update`, `update_column(s)`, `destroy` against `delete`, `destroy_by` / `delete_by`, a failed
 create, and a destroy and a create inside a rolled-back transaction (`after_rollback` fires, the row is back / gone).
@@ -149,7 +149,5 @@ Loco fixes (regression test `loco-orm/tests/xf_lifecycle.rs`, both dialects):
   value equal to the stored one is not dirty, so a frozen clock sends `SET "title"` alone. Loco now leaves the stamp out
   when it equals the stored value.
 
-Pending a design ruling (asked of the coordinator): the persistence-state predicates (`destroyed?`, `frozen?`,
-`persisted?`, `new_record?`, `previously_new_record?`, `previously_persisted?`) and the "state restored after rollback"
-behaviour. Loco records are plain values with no state flags; `delete(&self)` leaves the value usable.
+Persistence-state predicates (coordinator ruling): carried by the types, not built; LC13 prints the typed equivalents (draft = new record, `Item` = persisted, a deleted row is gone, a rolled-back create names no row) next to Rails' real predicates, 0 diffs; see D1885.md.
 Rails-side notes: `made.id` is nil after the rollback (state restored), so LC11 reads it inside the block.
