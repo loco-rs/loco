@@ -1,0 +1,278 @@
+{
+  "file": "test/cases/test_fixtures_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@116",
+      "class": null,
+      "name": "test_run_successfully",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 13,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@148",
+      "class": null,
+      "name": "test_run_successfully",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 17,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@180",
+      "class": null,
+      "name": "test_run_successfully",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 17,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@212",
+      "class": null,
+      "name": "test_run_successfully",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 13,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@53",
+      "class": null,
+      "name": "test_run_successfully",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 11,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_doesnt_rely_on_active_support_test_case_specific_methods",
+      "class": "TestFixturesTest",
+      "name": "test_doesnt_rely_on_active_support_test_case_specific_methods",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 0,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_inclusion_runs_active_record_fixtures_load_hook",
+      "class": "TestFixturesTest",
+      "name": "test_inclusion_runs_active_record_fixtures_load_hook",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "test/fixtures"
+          ],
+          "expected": "test/fixtures",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "test/fixtures"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles",
+      "class": "TestFixturesTest",
+      "name": "test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PoolConfig"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PoolConfig"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "automatic_reconnect",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "connected?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_transactional_tests_per_db_default_disabled",
+      "class": "TestFixturesTest",
+      "name": "test_transactional_tests_per_db_default_disabled",
+      "line": 196,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_transactional_tests_per_db_default_enabled",
+      "class": "TestFixturesTest",
+      "name": "test_transactional_tests_per_db_default_enabled",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_transactional_tests_per_db_explicitly_disabled",
+      "class": "TestFixturesTest",
+      "name": "test_transactional_tests_per_db_explicitly_disabled",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_transactional_tests_per_db_explicitly_enabled",
+      "class": "TestFixturesTest",
+      "name": "test_transactional_tests_per_db_explicitly_enabled",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [],
+      "trailing_statements": 0,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_use_transactional_tests_can_be_overridden",
+      "class": "TestFixturesTest",
+      "name": "test_use_transactional_tests_can_be_overridden",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foobar",
+          "value": "foobar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_use_transactional_tests_defaults_to_true",
+      "class": "TestFixturesTest",
+      "name": "test_use_transactional_tests_defaults_to_true",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

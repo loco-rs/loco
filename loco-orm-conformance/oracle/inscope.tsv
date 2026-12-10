@@ -320,3 +320,5 @@ adapters	test/cases/shard_keys_test.rb
 adapters	test/cases/shard_selector_test.rb
 adapters	test/cases/test_databases_test.rb
 adapters	test/cases/unconnected_test.rb
+fixtures	test/cases/assertions/query_assertions_test.rb
+fixtures	test/cases/test_fixtures_test.rb
