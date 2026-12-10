@@ -808,7 +808,7 @@ A destroy queues its own `after_commit` / `after_rollback` before the ones of th
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
 `tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
 
-## 545. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)
+## 551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)
 
 The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per locale (`Locales` holds them and the fallback
 chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and

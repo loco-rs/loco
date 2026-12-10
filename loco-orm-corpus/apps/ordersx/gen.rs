@@ -7,7 +7,10 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut tx = c.begin().await?;
     for (id, name) in [(1i64, "ann"), (2, "bob"), (3, "Cy")] {
         sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)")
-            .bind(id).bind(name).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     // (id, author, title, year, label)
     let books: [(i64, i64, &str, Option<i64>, Option<&str>); 8] = [
@@ -22,11 +25,19 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     ];
     for (id, author, title, year, label) in books {
         sqlx::query("INSERT INTO books (id, author_id, title, year, label) VALUES (?,?,?,?,?)")
-            .bind(id).bind(author).bind(title).bind(year).bind(label)
-            .execute(&mut *tx).await?;
+            .bind(id)
+            .bind(author)
+            .bind(title)
+            .bind(year)
+            .bind(label)
+            .execute(&mut *tx)
+            .await?;
     }
     for name in ["x", "y"] {
-        sqlx::query("INSERT INTO logs (name) VALUES (?)").bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO logs (name) VALUES (?)")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

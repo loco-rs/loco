@@ -7,7 +7,10 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut tx = c.begin().await?;
     for (id, name) in [(1i64, "ann"), (2, "bob")] {
         sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)")
-            .bind(id).bind(name).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     // (id, author, title, year, status, label)
     let books: [(i64, i64, &str, Option<i64>, &str, Option<&str>); 9] = [
@@ -22,18 +25,34 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
         (9, 2, "iota", Some(2010), "archived", None),
     ];
     for (id, author, title, year, status, label) in books {
-        sqlx::query("INSERT INTO books (id, author_id, title, year, status, label) VALUES (?,?,?,?,?,?)")
-            .bind(id).bind(author).bind(title).bind(year).bind(status).bind(label)
-            .execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO books (id, author_id, title, year, status, label) VALUES (?,?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(author)
+        .bind(title)
+        .bind(year)
+        .bind(status)
+        .bind(label)
+        .execute(&mut *tx)
+        .await?;
     }
     // reviews: books 2 (twice), 3, 6; loans: books 3 (twice), 5, 6.
     for (id, book, rating) in [(1i64, 2i64, 5i64), (2, 2, 4), (3, 3, 3), (4, 6, 5)] {
         sqlx::query("INSERT INTO reviews (id, book_id, rating) VALUES (?,?,?)")
-            .bind(id).bind(book).bind(rating).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(book)
+            .bind(rating)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, book, member) in [(1i64, 3i64, "m1"), (2, 3, "m2"), (3, 5, "m1"), (4, 6, "m3")] {
         sqlx::query("INSERT INTO loans (id, book_id, member) VALUES (?,?,?)")
-            .bind(id).bind(book).bind(member).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(book)
+            .bind(member)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

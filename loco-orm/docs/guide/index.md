@@ -397,4 +397,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 548 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#548-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
 | 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
 
-| 545 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#545-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
+| 551 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#551-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
