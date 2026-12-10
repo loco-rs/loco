@@ -3084,8 +3084,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         ));
     }
     let timestamp_name = name == "created_at" || name == "updated_at";
-    let implicit =
-        !unmanaged && declared.is_none() && timestamp_name && !nullable && is_timestamp(&ty);
+    // `created_at` / `updated_at` are managed whether the column is NOT NULL or nullable (Rails allows a NULL stamp: D2505).
+    let implicit = !unmanaged && declared.is_none() && timestamp_name && is_timestamp(&ty);
     let stamp = declared.or_else(|| {
         implicit.then(|| {
             if name == "created_at" {
