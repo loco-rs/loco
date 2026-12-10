@@ -9795,3 +9795,15 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 // the highest-scoring post of each author
 Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
 ```
+
+### 339.3 Value shapes across dialects (CM, D1709)
+
+`kpi12_sval` runs 33 value-shape cells on SQLite and PostgreSQL: integer bounds and overflow, NaN and
+infinity, decimal precision, booleans, empty and padded strings, `LIKE` metacharacters, quoting, 1 MB
+strings, astral and bidi Unicode, blobs, JSON null versus SQL NULL, time precision, range and offsets,
+odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL members, NULL ordering,
+tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
+`ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
+enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
+violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
+`nulls_first` / `nulls_last` to be portable.

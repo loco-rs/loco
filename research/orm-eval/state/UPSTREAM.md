@@ -17,3 +17,6 @@ the released version) → `checked-upstream` (searched upstream issues/PRs and m
 ## CM D1708: connection fault findings
 - A transaction whose first statement hits a dead idle pooled connection sometimes reports `ConnectionLost{AutocommitWrite}` (outcome unknown, not retryable) though the lazy BEGIN went out with it and nothing applied; `BeforeSend`/`InTransaction` expected (~1 in 4 runs, `kpi12_efault::e_conn_drop_before_stmt`).
 - With `max_connections(1)`, after a blackhole is healed without resetting sockets, the pool can answer `PoolTimeout` for 30 s+: a connect started into the blackhole seems to hold the only slot with no connect timeout (~1 in 14 runs).
+
+## CM D1709: SQLite integer overflow clamps
+- `update_all` with `n + 1` at i64::MAX (or `n - 1` at i64::MIN) returns Ok and stores the clamped bound; PG returns `ValueOutOfRange`. `sum` past i64 returns `Some(i64::MAX)` on SQLite with no error (`kpi12_sval::s_int_overflow`, `// BUG:` comments).
