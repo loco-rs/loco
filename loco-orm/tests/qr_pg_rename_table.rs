@@ -15,6 +15,14 @@ use loco_orm::raw;
 mod common;
 use common::UpOnly;
 
+/// Leave no schema behind: `relations`-style probes elsewhere count relations database-wide.
+async fn drop_schema(db: &Db, name: &str) {
+    raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
+        .run(db)
+        .await
+        .unwrap();
+}
+
 async fn rename(db: &Db, create: fn(&mut Schema)) {
     Migrator::new(
         db,
@@ -83,6 +91,7 @@ async fn adapters__postgresql__rename_table__renaming_a_table_also_renames_the_p
             .await
             .unwrap();
     assert!(seq.ends_with("after_rename_id_seq"), "{seq}");
+    drop_schema(&db, "qr_rt_a").await;
 }
 
 #[tokio::test]
@@ -96,6 +105,7 @@ async fn adapters__postgresql__rename_table__renaming_a_table_also_renames_the_p
         });
     })
     .await;
+    drop_schema(&db, "qr_rt_b").await;
 }
 
 #[tokio::test]
@@ -104,21 +114,19 @@ async fn adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_
     let Some(db) = common::pg("qr_rt_c").await else {
         return;
     };
-    // `uuid_generate_v4()` is the uuid-ossp extension (trusted since PostgreSQL 13).
+    // `uuid_generate_v4()` is the uuid-ossp extension (trusted since PostgreSQL 13); it is installed
+    // once for the database, in `public`, which the test schema's search_path does not see.
     raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
         .run(&db)
         .await
         .unwrap();
     assert_renames_index(&db, |s| {
         s.create_table("before_rename", |t| {
-            t.uuid_id().default_sql("uuid_generate_v4()");
+            t.uuid_id().default_sql("public.uuid_generate_v4()");
         });
     })
-    .await; // The extension is database-wide: leave the database as found (schema dumps list it).
-    raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
-        .run(&db)
-        .await
-        .unwrap();
+    .await;
+    drop_schema(&db, "qr_rt_c").await;
 }
 
 #[tokio::test]
@@ -133,4 +141,5 @@ async fn adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_
         });
     })
     .await;
+    drop_schema(&db, "qr_rt_d").await;
 }

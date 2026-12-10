@@ -54,8 +54,8 @@ const SQLITE_DDL: [&str; 2] = [
 ];
 
 const POSTGRES_DDL: [&str; 4] = [
-    "DROP TABLE IF EXISTS posts",
-    "DROP TABLE IF EXISTS users",
+    "DROP TABLE IF EXISTS posts CASCADE",
+    "DROP TABLE IF EXISTS users CASCADE",
     "CREATE TABLE users (id bigserial PRIMARY KEY, email text NOT NULL UNIQUE, \
      name text NOT NULL, created_at timestamptz NOT NULL)",
     "CREATE TABLE posts (id bigserial PRIMARY KEY, \

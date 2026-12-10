@@ -110,6 +110,12 @@ fn opts() -> DumpOptions {
     DumpOptions::new().only(&["rf_all_types"])
 }
 
+/// `cargo fmt` drops the blank line the dump leaves before the closing brace of `schema`; compare
+/// without it so a formatted committed file still matches (b157 `cargo fmt --all`, ae34d1c34).
+fn fmt_insensitive(text: &str) -> String {
+    text.replace("\n\n}\n", "\n}\n")
+}
+
 async fn round_trip(
     url: &str,
     source: impl Change + 'static,
@@ -140,7 +146,7 @@ async fn round_trip(
         return Ok(());
     }
     assert!(
-        text == committed,
+        fmt_insensitive(&text) == fmt_insensitive(committed),
         "the dump differs from tests/rf_reflect_roundtrip/{file} (BLESS_RF_DUMP=1 rewrites it):\n{text}"
     );
 

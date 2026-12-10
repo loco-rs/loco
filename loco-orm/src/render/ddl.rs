@@ -39,7 +39,9 @@ pub fn quote(ident: &str) -> String {
 /// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
 /// `("a", "b.c")`.
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
-    if !name.contains('"') {
+    // A `"` only quotes a part at its start or after a `.`; a lone one inside a name (`we"ird`)
+    // is a character of the name, and `quote` doubles it.
+    if !(name.starts_with('"') || name.contains(".\"")) {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
@@ -52,12 +54,20 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
         match c {
             '"' if quoted && chars.peek() == Some(&'"') => {
                 chars.next();
+                if let Some(p) = parts.last_mut() {
+                    p.push('"');
+                }
+            }
+            // A quote inside an unquoted part is part of the name (`hel"lo`), not a delimiter.
+            '"' if !quoted && parts.last().is_some_and(|p| !p.is_empty()) => {
                 parts.last_mut().map(|p| p.push('"'));
             }
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
             _ => {
-                parts.last_mut().map(|p| p.push(c));
+                if let Some(p) = parts.last_mut() {
+                    p.push(c);
+                }
             }
         }
     }
@@ -439,6 +449,23 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
+    }
+    if dialect == Dialect::Postgres {
+        // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
+        if let (Some(limit), Some(name)) = (
+            column.limit,
+            match column.ty {
+                ColType::Text => Some("text"),
+                ColType::Binary => Some("binary"),
+                _ => None,
+            },
+        ) {
+            if limit > 0x3fff_ffff {
+                return Err(Error::Configuration(format!(
+                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+                )));
+            }
+        }
     }
     type_sql(&column.ty, column.precision, dialect)
 }
@@ -1222,6 +1249,29 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 "CREATE TYPE {} AS ({})",
                 quote_table(name),
                 list.join(", ")
+            )]
+        }
+        DdlOp::CreateRangeType {
+            name,
+            subtype,
+            subtype_diff,
+            collation,
+        } => {
+            pg_only("create_range_type", dialect)?;
+            let mut opts = vec![format!(
+                "subtype = {}",
+                type_sql(subtype, Precision::Default, dialect)?
+            )];
+            if let Some(f) = subtype_diff {
+                opts.push(format!("subtype_diff = {f}"));
+            }
+            if let Some(c) = collation {
+                opts.push(format!("collation = {}", quote(c)));
+            }
+            vec![format!(
+                "CREATE TYPE {} AS RANGE ({})",
+                quote_table(name),
+                opts.join(", ")
             )]
         }
         DdlOp::DropType { name } => {

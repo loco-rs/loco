@@ -17,7 +17,7 @@ use crate::ast::{
     WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
-use crate::types::{Bind, LogicalType};
+use crate::types::{Bind, Element, LogicalType};
 
 pub(crate) type R = Result<()>;
 
@@ -384,16 +384,25 @@ fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
     out.ident(column);
 }
 
-/// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
+/// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`. Pre-quoted
+/// parts stay whole (`s."a.b"` is `"s"."a.b"`), as in Rails' schema-qualified names.
 pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
-    match name.split_once('.') {
-        Some((schema, table)) => {
-            out.ident(schema);
-            out.push_char('.');
-            out.ident(table);
+    // Only a part that BEGINS with a quote is pre-quoted (`"a.b"`, `s."a.b"`); a quote in the
+    // middle of a name (`we"ird`) is an ordinary character that `ident` doubles.
+    let pre_quoted = name.starts_with('"') || name.contains(".\"");
+    let (schema, table) = if pre_quoted {
+        super::ddl::split_table_name(name)
+    } else {
+        match name.split_once('.') {
+            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
+            None => (None, name.to_owned()),
         }
-        None => out.ident(name),
+    };
+    if let Some(schema) = schema {
+        out.ident(&schema);
+        out.push_char('.');
     }
+    out.ident(&table);
 }
 
 /// `a, b, c` with a writer error type of [`W`] (`SinkExt::list` carries `Error`).
@@ -722,6 +731,19 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             expr::<D, S>(array, out)?;
             out.push_char(')');
             Ok(())
+        }
+        // `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so
+        // the column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
+        Node::Binary(left, op @ (BinOp::ArrayContains | BinOp::ArrayOverlaps), right)
+            if matches!(&**right, Node::Bind(Bind::Array(Element::Text, _))) =>
+        {
+            let cast = Node::Cast(left.clone(), LogicalType::Array(Element::Text));
+            binary(
+                out,
+                bin_op(*op),
+                (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
+                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+            )
         }
         Node::Binary(left, op, right) => binary(
             out,
@@ -1121,6 +1143,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 // significant digits), and the decode reads it back as its shortest decimal form.
                 LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
                 LogicalType::Decimal => "NUMERIC",
+                LogicalType::Array(Element::Text) if dialect == Dialect::Postgres => "text[]",
                 _ => return Err(unsupported("cast to this type", dialect)),
             };
             call(out, "CAST", |o| {

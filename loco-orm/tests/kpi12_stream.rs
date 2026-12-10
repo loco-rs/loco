@@ -26,7 +26,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
     let mut out = Vec::new();
     let file = std::env::temp_dir().join(format!("kpi12s_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&file);
-    let db = Db::connect_with(opt(ConnectOptions::new(&format!(
+    let db = Db::connect_with(opt(ConnectOptions::new(format!(
         "sqlite://{}?mode=rwc",
         file.display()
     ))))
@@ -57,7 +57,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
     out
 }
 
-async fn seed(ex: &(impl Writes<Note> + Executor), owner: &str) {
+async fn seed(ex: &impl Writes<Note>, owner: &str) {
     for q in 1..=5 {
         Note::new().owner(owner).qty(q).create(ex).await.unwrap();
     }
@@ -65,8 +65,8 @@ async fn seed(ex: &(impl Writes<Note> + Executor), owner: &str) {
 
 /// While `find_each` iterates `outer`, run one inner operation per class on `inner`.
 async fn interleave(
-    outer: &(impl Writes<Note> + Executor),
-    inner: &(impl Writes<Note> + Executor),
+    outer: &impl Writes<Note>,
+    inner: &impl Writes<Note>,
     owner: &str,
     writes: bool,
 ) -> Result<()> {
@@ -153,8 +153,8 @@ async fn stream_interleaved_pool_size_1() {
 
 /// Walk `mine().stream(outer)`, running one inner operation per class on `inner` for each row.
 async fn interleave_cursor(
-    outer: &(impl Writes<Note> + Executor),
-    inner: &(impl Writes<Note> + Executor),
+    outer: &impl Writes<Note>,
+    inner: &impl Writes<Note>,
     owner: &str,
     writes: bool,
 ) -> Result<()> {

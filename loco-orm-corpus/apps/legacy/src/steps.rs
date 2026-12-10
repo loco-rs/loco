@@ -293,7 +293,7 @@ async fn l08(db: &Db) -> Value {
     let mut out = Vec::new();
     for o in orders {
         let name = match &o.cust_no {
-            Some(k) => Some(Customer::find(k.clone(), db).await.unwrap().custname),
+            Some(k) => Customer::find(k.clone(), db).await.ok().map(|c| c.custname),
             None => None,
         };
         out.push(

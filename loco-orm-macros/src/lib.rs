@@ -10,6 +10,10 @@
     clippy::needless_pass_by_value
 )]
 
+mod inflector;
+#[cfg(test)]
+mod inflector_cases;
+
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
@@ -27,6 +31,40 @@ use syn::{
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     match model_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// A common table expression as a type: `#[cte] struct Ranked { post_id: Id<Post>, rank: i64 }`
+/// is a keyless read-only shape model named `ranked` (`#[cte(name = "..")]` renames it) with
+/// `Ranked::from(select)` and `Ranked::recursive(base, step)`, both returning a `Query<Ranked>`
+/// that carries its `WITH`. The select must return the fields in order, with their types.
+#[proc_macro_attribute]
+pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
+    match cte_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Read a raw statement's rows into a struct by column name (D1336): `#[derive(Row)]` on a struct
+/// of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
+/// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn derive_row(input: TokenStream) -> TokenStream {
+    match derive_row_impl(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
+/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression),
+/// selected with `Book::query().select_as::<Struct>()`.
+#[proc_macro_attribute]
+pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
+    match projection_impl(args.into(), input.into()) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }
@@ -64,6 +102,57 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 }
 
 mod migration_list;
+
+/// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
+fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let item: ItemStruct = syn::parse2(input.clone())?;
+    let mut name = snake_case(&item.ident.unraw().to_string());
+    let mut krate: Option<syn::Path> = None;
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("name") => {
+                name = string_value(&pair.value)?
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate_path(&pair.value)?);
+            }
+            other => {
+                return Err(Error::new(
+                    other.span(),
+                    "unknown `#[cte]` option; expected `name = \"..\"` or `crate = path`",
+                ))
+            }
+        }
+    }
+    let k = crate_tokens(krate.as_ref());
+    let crate_arg = krate.as_ref().map(|path| quote!(, crate = #path));
+    let model_args = quote!(table = #name, view #crate_arg);
+    let model = model_impl(model_args, input)?;
+    let ident = &item.ident;
+    let p = quote!(#k::__private);
+    Ok(quote! {
+        #model
+        impl #ident {
+            /// The select as this common table: `WITH "name" (..) AS (select) SELECT .. FROM "name"`.
+            #[must_use]
+            pub fn from<S, R>(select: #k::Select<S, R>) -> #k::Query<Self>
+            where
+                R: #p::SameRows<<Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::cte(select)
+            }
+
+            /// `WITH RECURSIVE`: `base`, then `UNION ALL` what `step` selects from the table so far.
+            pub fn recursive<S, S2, F>(base: #k::Select<S, <Self as #p::Shaped>::Row>, step: F) -> #k::Query<Self>
+            where
+                F: ::core::ops::FnOnce(#k::Query<Self>) -> #k::Select<S2, <Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::recursive_cte(base, step)
+            }
+        }
+    })
+}
 
 // ---------------------------------------------------------------------------
 // names
@@ -114,67 +203,16 @@ fn rel_hash(name: &str) -> u64 {
     })
 }
 
-/// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
-/// looks for on the join model when `source` is not written, the relation's name, singular
-/// (`tags` reads `tag`).
+/// Active Support's `singularize` (D1119), whole-string as Rails applies it: the name a
+/// `has_many … through` looks for on the join model when `source` is not written, the
+/// relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
-    if let Some(stem) = name.strip_suffix("ies") {
-        format!("{stem}y")
-    } else if let Some(stem) = name.strip_suffix("ses") {
-        format!("{stem}s")
-    } else if let Some(stem) = name.strip_suffix('s') {
-        stem.to_owned()
-    } else {
-        name.to_owned()
-    }
+    inflector::singularize(name)
 }
 
+/// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
 fn pluralize(snake: &str) -> String {
-    let (head, last) = snake
-        .rfind('_')
-        .map_or(("", snake), |at| (&snake[..=at], &snake[at + 1..]));
-    let irregular = [
-        ("person", "people"),
-        ("man", "men"),
-        ("woman", "women"),
-        ("child", "children"),
-        ("mouse", "mice"),
-        ("sheep", "sheep"),
-        ("fish", "fish"),
-        ("series", "series"),
-        ("species", "species"),
-    ];
-    for (singular, plural) in irregular {
-        if last == singular {
-            return format!("{head}{plural}");
-        }
-    }
-    let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
-    let chars: Vec<char> = last.chars().collect();
-    let n = chars.len();
-    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
-    // `s` is left alone (`Smarts` -> `smarts`).
-    let already_plural = last.ends_with('s')
-        && !(last.ends_with("ss")
-            || last.ends_with("alias")
-            || last.ends_with("status")
-            || last == "bus"
-            || last.ends_with("_bus"));
-    let plural = if already_plural {
-        last.to_owned()
-    } else if last.ends_with('s')
-        || last.ends_with('x')
-        || last.ends_with('z')
-        || last.ends_with("ch")
-        || last.ends_with("sh")
-    {
-        format!("{last}es")
-    } else if n >= 2 && chars[n - 1] == 'y' && !vowel(chars[n - 2]) {
-        format!("{}ies", &last[..last.len() - 1])
-    } else {
-        format!("{last}s")
-    };
-    format!("{head}{plural}")
+    inflector::pluralize(snake)
 }
 
 fn type_text(ty: &Type) -> String {
@@ -335,9 +373,14 @@ struct ModelArgs {
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
-    scopes: Vec<(syn::Path, bool)>,
+    scopes: Vec<(Expr, bool)>,
     /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
     default_load: Vec<Ident>,
+    /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
+    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
+    default_eager: Vec<Ident>,
+    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
+    strict_by_default: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -569,6 +612,8 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
+        default_eager: Vec::new(),
+        strict_by_default: false,
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -677,6 +722,19 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
+            ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => out.strict_by_default = b.value,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_by_default` takes `true` or `false`",
+                    ))
+                }
+            },
             // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
             ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
             ("filter_attributes", Meta::NameValue(pair)) => {
@@ -690,36 +748,40 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.filter = Some(list.elems.iter().cloned().collect());
             }
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
-                let Expr::Path(path) = &pair.value else {
+                if !matches!(&pair.value, Expr::Path(_) | Expr::Closure(_)) {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>`",
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)",
                     ));
-                };
+                }
                 out.scopes
-                    .push((path.path.clone(), name == "default_scope_all_queries"));
+                    .push((pair.value.clone(), name == "default_scope_all_queries"));
             }
-            ("default_load", Meta::NameValue(pair)) => {
+            (name @ ("default_load" | "default_eager_load"), Meta::NameValue(pair)) => {
                 let Expr::Array(array) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_load` takes a list of relations of this model: `default_load = [projects]`",
+                        format!("`{name}` takes a list of relations of this model: `{name} = [projects]`"),
                     ));
                 };
                 for item in &array.elems {
                     let Expr::Path(path) = item else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
                     let Some(ident) = path.path.get_ident() else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
-                    out.default_load.push(ident.clone());
+                    if name == "default_load" {
+                        out.default_load.push(ident.clone());
+                    } else {
+                        out.default_eager.push(ident.clone());
+                    }
                 }
             }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
@@ -936,6 +998,8 @@ struct RelationDecl {
     disable_joins: bool,
     /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
     readonly: bool,
+    /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict (D1345).
+    strict_loading: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -1081,6 +1145,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         deprecated: false,
         disable_joins: false,
         readonly: false,
+        strict_loading: false,
         through: None,
         source: None,
         source_type: None,
@@ -1154,6 +1219,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(
                         other.span(),
                         "`required` is a flag, or `required = always` to check the parent when the key did not change",
+                    ))
+                }
+            },
+            "strict_loading" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.strict_loading = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`strict_loading` is a flag: write `strict_loading`",
                     ))
                 }
             },
@@ -2936,6 +3013,25 @@ fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
 
 // #[model]
 
+/// Rewrite a bare `Self` inside a field type (`Id<Self>`, `Option<Id<Self>>`) to the model's name.
+fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
+    if let syn::Type::Path(path) = ty {
+        if path.qself.is_none() && path.path.is_ident("Self") {
+            path.path = syn::Path::from(name.clone());
+            return;
+        }
+        for segment in &mut path.path.segments {
+            if let syn::PathArguments::AngleBracketed(args) = &mut segment.arguments {
+                for arg in &mut args.args {
+                    if let syn::GenericArgument::Type(inner) = arg {
+                        replace_self_type(inner, name);
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let args = parse_model_args(args)?;
     let mut item: ItemStruct = syn::parse2(input)?;
@@ -2974,6 +3070,8 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     };
     let mut parsed = Vec::new();
     for field in &mut named.named {
+        // `id: Id<Self>` reads as the model's own key (D756).
+        replace_self_type(&mut field.ty, &item.ident);
         parsed.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
@@ -3308,8 +3406,10 @@ struct Generator<'a> {
     aliases: Vec<(String, String)>,
     /// The path of the ORM crate.
     krate: Tokens,
-    scopes: Vec<(syn::Path, bool)>,
+    scopes: Vec<(Expr, bool)>,
     default_load: Vec<Ident>,
+    default_eager: Vec<Ident>,
+    strict_by_default: bool,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3386,6 +3486,8 @@ impl<'a> Generator<'a> {
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
+            default_eager: args.default_eager.clone(),
+            strict_by_default: args.strict_by_default,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -3738,7 +3840,7 @@ impl<'a> Generator<'a> {
                         });
                         binds.push(quote! {
                             match &self.#ident {
-                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
                                 ::core::option::Option::None => {
                                     #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
                                 }
@@ -4879,7 +4981,7 @@ impl<'a> Generator<'a> {
                     if f.nullable {
                         quote! {
                             match &self.#ident {
-                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
                                 ::core::option::Option::None => {
                                     #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
                                 }
@@ -5160,23 +5262,38 @@ impl<'a> Generator<'a> {
             // Empty list: an empty body already evaluates to `()`, and a literal
             // `()` tail expression trips `clippy::unused_unit` in every model.
             let mut val = quote!();
-            for (i, name) in self.default_load.iter().rev().enumerate() {
-                let rest = if i == 0 { quote!(()) } else { val };
+            for name in self.default_eager.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::__eager(), #rest));
+            }
+            for name in self.default_load.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
+            if self.strict_by_default {
+                ty = quote!((#p::StrictMark, #ty));
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                val = quote!((#p::StrictMark, #rest));
+            }
             (ty, val)
+        };
+        let (by_default_ty, by_default_val) = if self.strict_by_default {
+            (quote!((#p::StrictMark, L)), quote!(((), __values)))
+        } else {
+            (quote!(L), quote!(__values))
         };
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
                 .iter()
-                .map(|(path, _)| quote!(let __q = #path(__q);));
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
             let some = self
                 .scopes
                 .iter()
                 .filter(|(_, all_queries)| *all_queries)
-                .map(|(path, _)| quote!(let __q = #path(__q);));
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
             let has_all = self.scopes.iter().any(|(_, all_queries)| *all_queries);
             quote! {
                 const SCOPED: bool = true;
@@ -5352,6 +5469,13 @@ impl<'a> Generator<'a> {
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
+                type ByDefault<L: #p::LoadSet<Self>> = #by_default_ty;
+
+                fn __by_default<L: #p::LoadSet<Self>>(
+                    __values: L::Values,
+                ) -> <Self::ByDefault<L> as #p::LoadSet<Self>>::Values {
+                    #by_default_val
+                }
 
                 #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
@@ -5455,8 +5579,8 @@ impl<'a> Generator<'a> {
                             format!("expected `{}` or an expression of that type", type_text(ty));
                         let ordered = format_ident!("__{}_ordered", ident.unraw());
                         let methods = [
-                            ("eq", "Eq", "=", false),
-                            ("ne", "Ne", "<>", false),
+                            ("eq", "Eq", "=", true),
+                            ("ne", "Ne", "<>", true),
                             ("gt", "Gt", ">", true),
                             ("ge", "Ge", ">=", true),
                             ("lt", "Lt", "<", true),
@@ -5531,10 +5655,10 @@ impl<'a> Generator<'a> {
                             (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
-                                impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
+                                impl<R: #p::ArithRhs<#ident>> ::core::ops::#op_trait<R> for #ident {
                                     type Output = #p::Expr<
                                         R::Out,
-                                        #ty,
+                                        R::Ty,
                                         <#null as #p::Nullability>::Or<R::Null>,
                                     >;
                                     fn #method(self, __rhs: R) -> Self::Output {
@@ -5837,7 +5961,7 @@ impl<'a> Generator<'a> {
                         let Some(field) = self.fields.iter().find(|f| &f.ident == fk) else {
                             return Err(Error::new(
                                 fk.span(),
-                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}` on this struct: add `pub {fk}: Id<Parent>` (`Option<Id<Parent>>` when the link is optional)"),
                             ));
                         };
                         nullable |= field.nullable;
@@ -6056,7 +6180,7 @@ impl<'a> Generator<'a> {
                         let Some(field) = self.fields.iter().find(|f| f.ident == fk) else {
                             return Err(Error::new(
                                 name.span(),
-                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}` on this struct: add `pub {fk}: Id<Parent>` (`Option<Id<Parent>>` when the link is optional)"),
                             ));
                         };
                         let column = &field.column;
@@ -6374,6 +6498,11 @@ impl<'a> Generator<'a> {
             } else {
                 quote!(#p::NoInverse)
             };
+            let inv = if relation.strict_loading {
+                quote!(#p::DeclaredStrict<#inv>)
+            } else {
+                quote!(#p::Declared<#inv>)
+            };
             let opt = |flag: Option<bool>| match flag {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
@@ -6626,6 +6755,9 @@ impl<'a> Generator<'a> {
                 card.clone(),
                 quote!(#p::Reached<#name, N>),
             ));
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                items.push(self.count_trait(name));
+            }
             if matches!(
                 relation.kind,
                 RelationKind::BelongsTo | RelationKind::HasOne
@@ -6665,6 +6797,24 @@ impl<'a> Generator<'a> {
                 }
 
                 impl<I: #p::Relation<Source = #model>> __ser_head for #p::Seeded<I> {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                impl __ser_head for #p::StrictMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                impl __ser_head for #p::NPlusOneMark {
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -6717,6 +6867,76 @@ impl<'a> Generator<'a> {
                 }
             }
         })
+    }
+
+    /// The accessor trait of `Query::with_count(Model::name)`: implemented for load lists that
+    /// hold the count of the relation, and the serialized `<name>_count` field.
+    fn count_trait(&self, name: &Ident) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let has = format_ident!("__count_{}", name.unraw());
+        let message = format!(
+            "the count of `{module}::{}` is not loaded; add `.with_count({model_name}::{})` to the query",
+            name.unraw(),
+            name.unraw(),
+        );
+        let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
+        let key = format!("{}_count", name.unraw());
+        // A model with a column of that name already serializes it (a counter cache).
+        let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
+        let serialize = if taken {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    _value: &<Self as #p::Load<#model>>::Value,
+                    _map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    ::core::result::Result::Ok(())
+                }
+            }
+        } else {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    __value: &<Self as #p::Load<#model>>::Value,
+                    map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    map.serialize_entry(#key, __value)
+                }
+            }
+        };
+        quote! {
+            impl __ser_head for #p::WithCount<#name> {
+                #serialize
+            }
+
+            #[doc(hidden)]
+            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+            pub trait #has<I>: #p::LoadSet<#model> {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64;
+            }
+
+            impl<T> #has<#p::Here> for (#p::WithCount<#name>, T)
+            where
+                T: #p::LoadSet<#model>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    __values.0
+                }
+            }
+
+            #[diagnostic::do_not_recommend]
+            impl<I, H, T> #has<#p::There<I>> for (H, T)
+            where
+                H: #p::Load<#model>,
+                T: #has<I>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    <T as #has<I>>::__count(&__values.1)
+                }
+            }
+        }
     }
 
     /// The accessor for a relation that was filled from the other side (`inverse_of`).
@@ -7173,6 +7393,16 @@ impl<'a> Generator<'a> {
                 type Step<S: #p::ScopeOf> = S;
             }
 
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #optional_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #optional_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
@@ -7438,6 +7668,26 @@ impl<'a> Generator<'a> {
                     type Step<S: #p::ScopeOf> = S;
                 }
 
+                impl<__Mk, #(#gens),*> #p::MarkHead<#model, __Mk> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = Self;
+                    fn mark_head(self, _mark: &__Mk) -> Self {
+                        self
+                    }
+                }
+
+                impl<__X: #p::Load<#model>, #(#gens),*> #p::AdoptHead<#model, __X> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = __X;
+                    fn adopt(&self, added: __X) -> __X {
+                        added
+                    }
+                }
+
                 impl<#(#gens),*> #p::Load<#model> for #nested<#(#gens),*>
                 where
                     #(#bounds,)*
@@ -7566,6 +7816,16 @@ impl<'a> Generator<'a> {
                     #p::MorphWith::__new(self).under(__preload)
                 }
             }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
@@ -7905,9 +8165,57 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let consts = names.map(|name| {
-            quote! { pub const #name: #module::#name = #module::#name; }
-        });
+        let mut taken: ::std::collections::HashSet<String> = self
+            .fields
+            .iter()
+            .map(|f| &f.ident)
+            .chain(self.transients.iter().map(|f| &f.ident))
+            .chain(self.relations.iter().map(|r| &r.name))
+            .map(|i| i.unraw().to_string())
+            .collect();
+        let mut consts: Vec<Tokens> = names
+            .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
+            .collect();
+        // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
+        // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
+        // own `belongs_to(owner: User)` keeps the key under another name (`owner_id`), that
+        // conventional name is an alias of the same column, so the link resolves without a
+        // `foreign_key = owner_id` on the parent. Never over a name this model already has.
+        for relation in self
+            .relations
+            .iter()
+            .filter(|r| r.kind == RelationKind::BelongsTo && r.foreign_key_rest.is_empty())
+        {
+            let Type::Path(target) = &relation.target else {
+                continue;
+            };
+            let Some(last) = target.path.segments.last() else {
+                continue;
+            };
+            let alias = format!("{}_id", snake_case(&last.ident.to_string()));
+            // Two `belongs_to` of the same parent are ambiguous: the parent must name its key.
+            let same = self
+                .relations
+                .iter()
+                .filter(|r| r.kind == RelationKind::BelongsTo && r.target == relation.target)
+                .count();
+            if same > 1 {
+                continue;
+            }
+            let own = relation
+                .foreign_key
+                .clone()
+                .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+            if own.unraw().to_string() == alias
+                || taken.contains(&alias)
+                || !self.fields.iter().any(|f| f.ident == own)
+            {
+                continue;
+            }
+            taken.insert(alias.clone());
+            let alias = format_ident!("{}", alias);
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+        }
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -8329,16 +8637,49 @@ impl<'a> Generator<'a> {
                     quote!(#slot)
                 }
             });
-            let after = slots.iter().enumerate().map(|(i, slot)| {
-                if i == position {
-                    quote!(#p::Set)
-                } else {
-                    quote!(#slot)
-                }
-            });
+            let after: Vec<Tokens> = slots
+                .iter()
+                .enumerate()
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Set)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
+                .collect();
             let push = match &field.kind {
                 FieldKind::Plain => {
                     let column = &field.column;
+                    // `belongs_to(recipe: Recipe)` also reads as `.recipe(parent)` on the
+                    // create shape, as the relation's name suggests (the setter is `recipe_id`).
+                    let alias = self.relations.iter().find_map(|r| {
+                        let own = r
+                            .foreign_key
+                            .clone()
+                            .unwrap_or_else(|| format_ident!("{}_id", r.name));
+                        let taken = self.fields.iter().any(|f| f.ident == r.name);
+                        (r.kind == RelationKind::BelongsTo
+                            && r.foreign_key_rest.is_empty()
+                            && own == *ident
+                            && !taken)
+                            .then(|| r.name.clone())
+                    });
+                    let alias = alias.map(|name| {
+                        quote! {
+                            #[doc(hidden)]
+                            pub fn #name(
+                                mut self,
+                                value: impl #p::Value<#module::#ident, #ty>,
+                            ) -> #new_shape<(#(#after,)*)> {
+                                self.values.push((
+                                    #column,
+                                    #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                ));
+                                #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                            }
+                        }
+                    });
                     quote! {
                         pub fn #ident(
                             mut self,
@@ -8350,6 +8691,7 @@ impl<'a> Generator<'a> {
                             ));
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
+                        #alias
                     }
                 }
                 FieldKind::Morph(morph) => {
@@ -9524,6 +9866,19 @@ impl<'a> Generator<'a> {
                     (f.ident == fk || relation.foreign_key_rest.contains(&f.ident)) && f.nullable
                 })
             };
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                let count_name = format_ident!("{}_count", name.unraw());
+                let count_has = format_ident!("__count_{}", name.unraw());
+                accessors.push(quote! {
+                    pub fn #count_name<I, W>(&self) -> i64
+                    where
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#count_has<I>,
+                    {
+                        <W as #module::#count_has<I>>::__count(<L as #p::SameSet<#model>>::same(&self.values))
+                    }
+                });
+            }
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {
                     pub fn #name<I, W>(&self) -> &[#item]
@@ -9669,6 +10024,47 @@ impl<'a> Generator<'a> {
                     (self.model, self.values)
                 }
 
+                /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
+                /// came from a query marked `strict_loading()` or was marked itself.
+                pub fn is_strict_loading(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
+                }
+
+                /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
+                #[must_use]
+                pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
+                    #loaded { model: self.model, values: ((), self.values) }
+                }
+
+                /// A query over the rows a relation reaches from this record (`Record::related`);
+                /// a strict-loading record's query fails with `Error::StrictLoading` and sends
+                /// nothing.
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                }
+
+                /// [`Self::related`] without the target's default scope.
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                }
+
+                /// [`Self::related`] of a `through` relation.
+                pub fn related_through<R>(
+                    &self,
+                    relation: R,
+                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
+                where
+                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
+                {
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                }
+
                 #(#accessors)*
             }
         }
@@ -9747,6 +10143,126 @@ impl<'a> Generator<'a> {
 
 // ---------------------------------------------------------------------------
 // #[db_enum]
+
+fn derive_row_impl(input: Tokens) -> Result<Tokens> {
+    let item: syn::DeriveInput = syn::parse2(input)?;
+    let syn::Data::Struct(data) = &item.data else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[derive(Row)]` reads a struct of named fields",
+        ));
+    };
+    let Fields::Named(fields) = &data.fields else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[derive(Row)]` reads a struct of named fields; use a tuple type for positional rows",
+        ));
+    };
+    let krate = quote!(::loco_orm);
+    let name = &item.ident;
+    let name_text = name.to_string();
+    let mut reads = Vec::new();
+    for field in &fields.named {
+        let ident = field.ident.as_ref().expect("named field");
+        let mut column = ident.unraw().to_string();
+        for attr in field.attrs.iter().filter(|a| a.path().is_ident("row")) {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("rename") {
+                    let lit: syn::LitStr = meta.value()?.parse()?;
+                    column = lit.value();
+                    Ok(())
+                } else {
+                    Err(meta.error("only `#[row(rename = \"column\")]` is supported"))
+                }
+            })?;
+        }
+        let ty = &field.ty;
+        reads.push(quote_spanned! {ty.span()=>
+            #ident: #krate::raw::read_named::<#ty>(row, #name_text, #column)?
+        });
+    }
+    let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+    Ok(quote! {
+        impl #impl_generics #krate::raw::FromRow for #name #ty_generics #where_clause {
+            const NAME: &'static str = #name_text;
+            fn __from_raw(row: &#krate::__private::Row) -> #krate::Result<Self> {
+                ::core::result::Result::Ok(Self { #(#reads,)* })
+            }
+        }
+    })
+}
+
+fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let mut krate = None;
+    let mut model: Option<syn::Path> = None;
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in &metas {
+        match meta {
+            Meta::Path(path) if model.is_none() => model = Some(path.clone()),
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate_path(&pair.value)?);
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[projection(Model)]` takes the model the columns belong to (and `crate = path`)",
+                ));
+            }
+        }
+    }
+    let model = model.ok_or_else(|| {
+        Error::new(
+            Span::call_site(),
+            "`#[projection(Model)]` needs the model the columns belong to",
+        )
+    })?;
+    let mut item: ItemStruct = syn::parse2(input)?;
+    let Fields::Named(fields) = &mut item.fields else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[projection(Model)]` is for a struct of named fields",
+        ));
+    };
+    let krate = crate_tokens(krate.as_ref());
+    let q = quote!(#krate::query);
+    let mut nodes = Vec::new();
+    let mut reads = Vec::new();
+    for field in &mut fields.named {
+        let ident = field.ident.clone().expect("named field");
+        let mut expr: Option<Expr> = None;
+        let mut kept = Vec::new();
+        for attr in std::mem::take(&mut field.attrs) {
+            if attr.path().is_ident("select") {
+                expr = Some(attr.parse_args::<Expr>()?);
+            } else {
+                kept.push(attr);
+            }
+        }
+        field.attrs = kept;
+        let expr = expr.map_or_else(|| quote!(#model::#ident), |e| quote!(#e));
+        let span = field.ty.span();
+        nodes.push(quote_spanned! {span=>
+            #q::__projection_node::<#model, _, _>(#expr, out);
+        });
+        reads.push(quote_spanned! {span=>
+            #ident: #q::__projection_read::<#model, _, _>(#expr, row, index)?
+        });
+    }
+    let name = &item.ident;
+    let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+    Ok(quote! {
+        #item
+
+        impl #impl_generics #q::ProjectionOf<#model> for #name #ty_generics #where_clause {
+            fn __nodes(out: &mut #q::ProjectionNodes) {
+                #(#nodes)*
+            }
+            fn __decode(row: &#krate::__private::Row, index: &mut usize) -> #krate::Result<Self> {
+                ::core::result::Result::Ok(Self { #(#reads,)* })
+            }
+        }
+    })
+}
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
@@ -10384,5 +10900,27 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
+    }
+
+    #[test]
+    fn singular_follows_the_rails_inflector() {
+        for (plural, one) in [
+            ("tags", "tag"),
+            ("categories", "category"),
+            ("courses", "course"),
+            ("houses", "house"),
+            ("responses", "response"),
+            ("addresses", "address"),
+            ("boxes", "box"),
+            ("branches", "branch"),
+            ("statuses", "status"),
+            ("aliases", "alias"),
+            ("buses", "bus"),
+            ("sheep", "sheep"),
+            ("diagnoses", "diagnosis"),
+            ("analyses", "analysis"),
+        ] {
+            assert_eq!(singular(plural), one, "{plural}");
+        }
     }
 }

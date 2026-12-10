@@ -39,6 +39,7 @@ column_values! {
     [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] TsQuery;
     [] BitString; [] Xml; [] Vec<Xml>;
     [T: RangeBound] PgRange<T>;
+    [R: CustomRangeType] CustomRange<R>;
     [T: RangeBound] PgMultirange<T>;
     [T: RangeBound] Vec<PgRange<T>>;
     [C: CompositeType] Composite<C>;
@@ -72,11 +73,18 @@ fn op_as<X: IntoExpr, T, V: Operand<Expr<X::Scope, T, X::Null>, T>>(
 
 /// A range type and its element.
 #[doc(hidden)]
-pub trait RangeType: SqlType {
+pub trait RangeType: SqlType {}
+impl<T: RangeBound> RangeType for PgRange<T> {}
+
+/// A range whose bound type is itself a column type: the element `contains_value` takes and
+/// `lower_bound`/`upper_bound` return. A range with infinite bounds (`PgRange<Infinitable<_>>`) has
+/// every other operator but not these, its bound being no column type.
+#[doc(hidden)]
+pub trait RangePoint: RangeType {
     /// The element type.
     type Item: SqlType;
 }
-impl<T: RangeBound + SqlType> RangeType for PgRange<T> {
+impl<T: RangeBound + SqlType> RangePoint for PgRange<T> {
     type Item = T;
 }
 
@@ -88,20 +96,6 @@ where
     /// `self @> other`: this range holds the whole of `other`.
     fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "@>", other)
-    }
-    /// `self @> value`: the value lies in the range.
-    #[allow(clippy::type_complexity)]
-    fn contains_value<V>(self, value: V) -> Cond<V::Out>
-    where
-        V: Operand<
-            Expr<Self::Scope, <Self::Type as RangeType>::Item, Self::Null>,
-            <Self::Type as RangeType>::Item,
-        >,
-    {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("@>"), value.operand_node().0),
-        )
     }
     /// `self <@ other`: the whole of this range lies in `other`.
     fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
@@ -165,16 +159,39 @@ where
     fn is_empty(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
     }
+}
+impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
+
+/// The operators of a range column that name its element: `contains_value`, `lower_bound`,
+/// `upper_bound`. PostgreSQL only.
+pub trait RangePointOps: IntoExpr
+where
+    Self::Type: RangePoint,
+{
+    /// `self @> value`: the value lies in the range.
+    #[allow(clippy::type_complexity)]
+    fn contains_value<V>(self, value: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as RangePoint>::Item, Self::Null>,
+            <Self::Type as RangePoint>::Item,
+        >,
+    {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("@>"), value.operand_node().0),
+        )
+    }
     /// `lower(self)`: the lower bound, NULL when unbounded or empty.
-    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangePoint>::Item, Nullable> {
         Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
     }
     /// `upper(self)`: the upper bound, NULL when unbounded or empty.
-    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangePoint>::Item, Nullable> {
         Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
     }
 }
-impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
+impl<X: IntoExpr> RangePointOps for X where X::Type: RangePoint {}
 
 /// A multirange type, its element and its member range.
 #[doc(hidden)]
@@ -504,6 +521,8 @@ where
 impl<X: IntoExpr> VertexOps for X where X::Type: VertexShape {}
 
 /// `isclosed` / `isopen` of a `path`. PostgreSQL only.
+// `is_closed`/`is_open` read as predicates on the value, matching Rails' `closed?`/`open?`.
+#[allow(clippy::wrong_self_convention)]
 pub trait PathOps: IntoExpr<Type = Path> {
     /// Whether the path is closed.
     fn is_closed(self) -> Cond<Self::Scope> {
@@ -628,6 +647,8 @@ pub trait XmlOps: IntoExpr<Type = Xml> {
 impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
 
 /// `xml_is_well_formed(self)` of a text expression. PostgreSQL only.
+// `is_well_formed_xml` reads as a predicate on the value (`xml_is_well_formed`).
+#[allow(clippy::wrong_self_convention)]
 pub trait XmlText: IntoExpr<Type = String> {
     /// Whether the text parses as an XML document or fragment.
     fn is_well_formed_xml(self) -> Cond<Self::Scope> {

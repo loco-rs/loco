@@ -59,6 +59,12 @@ table compiled into the macro; when it guesses wrong, say so:
   be passed where an author id is expected. `Id::new(7)` wraps a raw key,
   `id.get()` borrows it and `id.into_inner()` takes it out.
 - **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
+  The struct lists every column, so a `#[belongs_to(author: Author)]` struct declares
+  `author_id` itself (`Option<Id<Author>>` when the link is optional); the create shape then
+  takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. The same
+  holds for `t.timestamps()` in a migration: it makes `created_at` and `updated_at`
+  `NOT NULL`, so the struct needs both fields (or the insert fails on a NULL timestamp). A
+  `counter_cache = loans_count` column on the parent is `#[column(default)]` (it starts at 0).
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
@@ -67,6 +73,7 @@ table compiled into the macro; when it guesses wrong, say so:
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
   `deleted_at` marker (querying.md §115).
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
   `deleted_at` marker.
 - **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
   a `#[derive(..)]` of your own for any of those is E0119 "conflicting implementations".
@@ -86,10 +93,9 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-```rust
-# fn main() {}
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -247,6 +253,12 @@ pub struct Tagging {
 }
 ```
 
+A `has_many` finds the child's key by the owner's name (`User` has `documents` ⇒ `Document::user_id`).
+When the child's one `belongs_to` to that owner is named differently (`#[belongs_to(owner: User)]`
+stores `owner_id`), `Document::user_id` is an alias of that column, so the plain
+`#[has_many(documents: Document)]` works. With two `belongs_to` to the same parent the owner must
+say which: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee` does above.
+
 A model is ordinary data. It can be built with a struct literal in a unit test,
 cloned, compared and pattern-matched; it carries no connection and no hidden state.
 
@@ -274,7 +286,8 @@ pub struct LegacyCustomer {
   spaces, upper case and reserved words work.
 - `#[key]` marks a primary key that is not called `id`; `#[model(key = (a, b))]`
   declares a composite key; `#[model(key = none)]` a table without one.
-- A field cannot be called `order`, `filter`, `find` or another model verb (the
+- A field cannot be called `order`, `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
+  or another model verb (a `settings` table's `key` column is the usual surprise; the
   column constant `LegacyCustomer::order` would collide with the method); rename the
   field and keep the column, as above. The macro's error says exactly this.
 - `#[timestamp(none)]` stops the ORM from managing a column that merely happens to
@@ -437,9 +450,9 @@ The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Bot
 checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
 `.no_touch()` leaves it).
 
-`change()` takes the record by value, and `update` returns the new one. Read any field of
-the old record you still need (a `created_at` to compare against, say) before calling it, or
-`clone()` the record first.
+`change()` borrows the record (the changeset keeps its own copy), so the old values stay
+readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+`update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
 own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
@@ -641,8 +654,8 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
-`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+`delete` borrows the record, so `record.id` is still readable afterwards, for example to
+check that `find` now answers not-found.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -673,10 +686,9 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-```rust
-# fn main() {}
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -708,9 +720,8 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-```rust
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -787,6 +798,11 @@ and `messages.record_invalid_message(&errors)`. The traits `HumanName`
 (`column_for_attribute(..).human_name`) give the same names without a `Messages`. The two
 helpers they share are `error::humanize("price_estimate")`, which is `"Price estimate"`,
 and `error::interpolate(text, attribute, count, value)`.
+
+```rust
+assert_eq!(loco_orm::error::humanize("price_estimate"), "Price estimate");
+assert_eq!(loco_orm::error::humanize("author_id"), "Author");
+```
 
 Rules run in a *context*. `Context` has the two every model has, `Create` and `Update`;
 a model with rules also gets a `<Model>Context` enum (the `ValidationContext` trait) that
@@ -1002,7 +1018,7 @@ impl Change for Migration {
 }
 ```
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
@@ -1979,6 +1995,23 @@ chain already in hand, so it skips the stages up to it.
   returning it to the pool.
 - `PreventWrites` is `while_preventing_writes` as a value: made by `preventing_writes()`, every
   statement that changes data through it is `Error::ReadOnly` and never reaches the database.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::raw;
+  # #[model(table = "pw_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let guard = db.preventing_writes();
+  assert!(matches!(Note::new().body("a").create(&guard).await, Err(Error::ReadOnly)));
+  // `while_preventing_writes(false)` nested inside: writes through the inner executor land.
+  Note::new().body("b").create(guard.allowing_writes()).await?;
+  assert_eq!(Note::query().count(&guard).await?, 1);
+  # Ok(()) }
+  ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).
 - `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
@@ -1986,3 +2019,142 @@ chain already in hand, so it skips the stages up to it.
   breaks one.
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
+
+## 460. Things that look wrong and are not: examples that compile
+
+Each block below is compiled by `cargo test --doc --features guide`. They are the details a
+first program most often trips on; each states what the compiler would otherwise say.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
+**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see querying (nested attributes) and associations for compiled examples.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
+`Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
+`.required()` turns the `Option` into `NotFound`, on the future (`find_by(..).await.required()?`) or on
+the awaited value (`find_by(..).await?.required()?`).
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
+let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
+let state: Option<ReviewState> = ReviewState::from_int(2);
+let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
+let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
+let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
+# let _ = (title, state);
+# Ok(()) }
+```
+
+**`Error::NotFound` is a struct variant.** Match it with `{ .. }`, or ask `is_not_found()`;
+build one with `Error::not_found("Model")`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+let missing = Book::find(id, db).await;
+assert!(matches!(missing, Err(Error::NotFound { .. })) || missing.is_ok());
+if let Err(e) = Book::find(id, db).await { let _ = e.is_not_found(); }
+let make: Error = Error::not_found("Book");
+# let _ = make;
+# Ok(()) }
+```
+
+**Validation errors: `kinds_on` is an iterator, `on` a list of messages.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::error::ErrorKind;
+# fn check(err: Error) {
+if let Error::Validation(errors) = err {
+    let blank = errors.kinds_on(Book::title).any(|k| *k == ErrorKind::Blank); // not `.contains`
+    let same = errors.has_kind(Book::title, &ErrorKind::Blank);
+    let messages: Vec<String> = errors.on(Book::title).iter().map(|m| m.to_string()).collect();
+    # let _ = (blank, same, messages);
+}
+# }
+```
+
+**`delete` and `change` borrow the record.** Its fields stay readable afterwards, and
+`account.change().balance(account.balance - amount)` is one expression.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
+let book = book.change().year_published(book.year_published + 1).update(db).await?;
+let gone = other.id;
+other.delete(db).await?;                         // `other` is still readable here
+let again = Book::find_by(Book::id.eq(gone), db).await?;
+# let _ = (book, again);
+# Ok(()) }
+```
+
+A column typed `Id<Transfer>` compares with an `Id<Transfer>`, not an `Option`: write
+`Entry::transfer_id.eq(transfer.id)`, not `.eq(Some(transfer.id))` (E0277). Only a nullable
+column (`Option<Id<..>>`) takes `Some(..)`.
+
+**`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
+`#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+let stored: i32 = ReviewState::Hidden.as_int();
+assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
+assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
+let stored: &str = OrderStatus::Shipped.as_db();
+assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
+assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
+```
+
+**`group_by` → `having` → `select`, in that order.**
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn run(db: &Db) -> Result<()> {
+let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
+    .group_by(Book::author_id)
+    .having(sum(Book::price).gt(Decimal::new(50, 0)))
+    .select((Book::author_id, sum(Book::price)))
+    .all(db).await?;
+# let _ = busy;
+# Ok(()) }
+```
+
+**A helper that must work inside a transaction takes an executor bound, not `&Db`.** `&Db`
+accepts only the pool; `&impl Primary` accepts the pool, a `Transaction` and a `Savepoint`, but
+only for one-statement writes. A write that sends several statements (a model with
+`dependent = delete` children, or callbacks that write) needs `&impl Transact`, which the pool,
+a `Transaction` and a `Savepoint` all satisfy.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+async fn seed(db: &impl Primary, title: &str) -> Result<Author> {
+    Author::new().first_name(title).last_name("x").create(db).await
+}
+# async fn run(db: &Db) -> Result<()> {
+seed(db, "a").await?;
+db.transaction(async |tx| { seed(tx, "b").await?; Ok(()) }).await?;
+# Ok(()) }
+```
+
+**`Draft::get` answers `Option`** (`None` when the write does not set the column), so a
+`before_create` that normalises a value reads it as `Option`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn normalise(new: &mut Draft<'_, Author>) -> Result<()> {
+    if let Some(name) = new.get(Author::first_name) {
+        new.set(Author::first_name, name.trim().to_string());
+    }
+    Ok(())
+}
+```
+
+**Time.** A `Timestamp` is `chrono::DateTime<Utc>`; `chrono::Utc::now()` makes one, and
+`ConnectOptions::new(url).clock(FixedClock(at))` pins the clock (it never advances). A stored
+timestamp is rounded to the database's precision, so compare a value you read back with
+another read, not with the `at` you built.
+
+**Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: §115 of the
+querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_delete`).

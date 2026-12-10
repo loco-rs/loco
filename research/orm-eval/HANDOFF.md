@@ -88,14 +88,13 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 - **Manifest:** port 5550, na 3398, deferred 928, compile-fail 324. The largest deferred bucket is deferred(oracle-trace) (171). Recording oracle traces is PARKED pending owner permission. Per D960, traceless features are built anyway and their statuses stay unchanged.
 
 **Merge pipeline (SR, session_01KLubvhXELXjdPhAQRq72hQ)**
-- **b158** = origin/claude/orm-unit-sr 04dc87370. layers, banned, oracle_lint, fmt, check and bins pass. Not GREEN yet: guide fences.
-  - basics.md ~L724/~745 and associations.md ~L703 each have a "```rust" opener stacked on "```rust,no_run".
-  - querying.md has the same at ~L117, ~9936, 11270, 13500/13512, 13659-13681 and 14103.
-- When SR reports b158 GREEN:
-  - merge it into zen-cerf (merge, never rebase; no force-push);
-  - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh <N>`;
-  - add state/verify/<N>/ to .git/info/exclude while it runs;
-  - commit the verify dir and rebuild the board.
+- **b158** GREEN at SR 52da671a6 (guide doctests 459/0, check 0 errors, corpus ok). MERGED into zen-cerf as f69bd9bcd; fast gates (manifest lint, layers, banned, oracle lint) pass on the merge.
+- Verify after b158 is NOT run. Two cargo jobs at once OOM this 4-core box, and SR is running b159's cargo check. Run one verify after b159 merges:
+  - merge SR's b159 tip into zen-cerf (merge, never rebase; no force-push);
+  - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh 118`;
+  - add state/verify/118/ to .git/info/exclude while it runs;
+  - commit the verify dir and rebuild the board (`python3 kit/build_status.py ../state/verify/118` in coord/).
+- **b159** in progress at SR: worktree /home/user/loco-b159, branch claude/orm-unit-sr-b159 (not pushed yet).
 - **b159 queue** (latest tips; SR has every update):
 
 | Unit | Tip | Notes |
@@ -104,14 +103,14 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
 | AR | d8e9c5064 | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 3fc555b61 | 962d6b211 is ON HOLD: pg_type duplicates CW's #[db_enum(native=..)] D782 |
+| BE | 125ff4aca | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | c81b37f04 | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | bc861ba5f | |
 | MG | latest | |
-| CW | latest | |
+| CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
 | CM | f5001847a | |
 | IN | 920988866 | |
 | EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
@@ -127,7 +126,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | after b159 merge: switch migration__change_table.rs to t.remove_reference; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | dedupe enum write against CW D782; ui case for invalid_enum_update (then the coordinator applies compile-fail); then quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements | D1985+ |
+| BE | f48c1894a (D1985, partial: timestamp tests built, for b160). Next: quoting tz rows, type_cast unknown type (compile-fail candidate), text 1GB limit, postgresql_adapter (17), database_statements (3) | D1986+ |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
@@ -153,6 +152,9 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 - About 8G free. 4 cores. target/ is about 46G.
 - On 04:18 I pruned superseded dep artifacts older than 3 h whose crate has a newer hash.
 - Avoid worktree builds: each worktree gets its own target dir.
+
+### Open ruling: kpi15_faults2::cancelled_insert_many_is_all_or_nothing flake (CW D1509)
+DONE in CW D1510. Ruled: wait for the dropped run's COMMIT to settle before the test's TRUNCATE (poll the row count until two reads match, capped at 5 s), outside the BOUND*6 timed region. Do not loosen the bound. CW owns it.
 
 ## State at handoff
 - **Verify 33 green.** KPI1 SQLite 146/158, PG 153/162. KPI2 SQLite 787/2306 (34.1%), PG 804/2342 (34.3%). KPI3 4.2%. KPI4 0/1356. KPI5 137/137. Ratchet ok.

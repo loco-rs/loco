@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `Header: From<()>` is not satisfied
+ --> tests/ui/encryption__properties__test_validate_allowed_types_setting_headers.rs:6:34
+  |
+6 |     let _ = m.add_header("name", ());
+  |               ----------         ^^ the trait `From<()>` is not implemented for `Header`
+  |               |
+  |               required by a bound introduced by this call
+  |
+help: `Header` implements trait `From<T>`
+ --> src/crypto.rs
+  |
+  | impl From<&str> for Header {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `From<&str>`
+...
+  | impl From<bool> for Header {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `From<bool>`
+...
+  | impl From<i64> for Header {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ `From<i64>`
+  = note: required for `()` to implement `Into<Header>`
+note: required by a bound in `loco_orm::crypto::Message::add_header`
+ --> src/crypto.rs
+  |
+  |     pub fn add_header(&mut self, name: &str, value: impl Into<Header>) -> Res<()> {
+  |                                                          ^^^^^^^^^^^^ required by this bound in `Message::add_header`

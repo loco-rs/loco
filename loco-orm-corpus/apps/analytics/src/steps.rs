@@ -776,11 +776,12 @@ async fn a19(db: &Db) -> Value {
 }
 
 /// analytics.20 stream_export_digest.
-/// Keys sorted at every depth (CONVENTIONS section 3): the column keeps insertion order (D1036).
+/// Object keys sorted at every depth: the export digest is defined over sorted JSON (CONVENTIONS section 3),
+/// while `Json<Value>` keeps insertion order (D1036).
 fn deep_sort(v: &Value) -> Value {
     match v {
         Value::Object(m) => {
-            let mut keys: Vec<&String> = m.keys().collect();
+            let mut keys: Vec<_> = m.keys().collect();
             keys.sort();
             Value::Object(
                 keys.into_iter()

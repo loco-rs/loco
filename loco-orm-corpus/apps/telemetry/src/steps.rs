@@ -197,14 +197,15 @@ async fn t04(db: &Db) -> Value {
 /// telemetry.05 hourly_buckets: avg/min/max/sum per hour per metric for device 1.
 async fn t05(db: &Db) -> Value {
     let hour = || date_trunc(TruncUnit::Hour, Reading::recorded_at);
-    let rows: Vec<(
+    type HourStats = (
         Timestamp,
         String,
         i64,
         Option<Decimal>,
         Option<Decimal>,
         Option<Decimal>,
-    )> = Reading::filter(Reading::device_id.eq(dev_id(1)))
+    );
+    let rows: Vec<HourStats> = Reading::filter(Reading::device_id.eq(dev_id(1)))
         .group_by((hour(), Reading::metric))
         .select((
             hour(),
@@ -373,21 +374,21 @@ async fn t13(db: &Db) -> Value {
     let w = Window::new()
         .partition_by((Reading::device_id, Reading::metric))
         .order_by(Reading::recorded_at);
-    let rows: Vec<(Id<Device>, String, Timestamp, Decimal, Option<Decimal>)> =
-        Reading::filter(Reading::device_id.eq(dev_id(3)))
-            .filter(Reading::metric.eq("temp"))
-            .select((
-                Reading::device_id,
-                Reading::metric,
-                Reading::recorded_at,
-                Reading::value,
-                lag(Reading::value).over(w),
-            ))
-            .order_by(Reading::recorded_at)
-            .limit(6)
-            .all(db)
-            .await
-            .unwrap();
+    type Lagged = (Id<Device>, String, Timestamp, Decimal, Option<Decimal>);
+    let rows: Vec<Lagged> = Reading::filter(Reading::device_id.eq(dev_id(3)))
+        .filter(Reading::metric.eq("temp"))
+        .select((
+            Reading::device_id,
+            Reading::metric,
+            Reading::recorded_at,
+            Reading::value,
+            lag(Reading::value).over(w),
+        ))
+        .order_by(Reading::recorded_at)
+        .limit(6)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.iter()
             .map(|(d, m, at, v, prev)| json!({"device": d.into_inner(), "metric": m, "at": ts(at), "value": dec(*v, 3), "delta": odec(prev.map(|p| *v - p), 3)}))
@@ -400,7 +401,7 @@ async fn t14(db: &Db) -> Value {
     let since = now() - Duration::hours(1);
     let rows: Vec<(String, i64)> = Device::query()
         .left_join(Device::readings)
-        .filter((Reading::recorded_at.ge(since) | Reading::id.is_null()))
+        .filter(Reading::recorded_at.ge(since) | Reading::id.is_null())
         .group_by(Device::serial)
         .select((Device::serial, count_of(Reading::id)))
         .order_by(Device::serial)
