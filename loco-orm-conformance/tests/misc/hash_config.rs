@@ -303,3 +303,146 @@ async fn database_configurations__hash_config__test_raises_when_pool_and_min_con
         &PoolSettings::from_pairs(&[("pool", Some("6")), ("min_connections", Some("2"))]),
     );
 }
+use loco_orm::migrate::{DatabaseTasks, DbConfig, SchemaFile};
+
+/// `schema_dump:` a file name, `nil` or `false` (Rails answers the name, or `nil` for both of the others).
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_dump_value_set_to_filename() {
+    let _cx = Cx::new(&[]).await;
+    let c =
+        DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Named("my_schema.rb".into()));
+    let name = match &c.schema_dump {
+        SchemaFile::Named(n) => Some(n.clone()),
+        _ => None,
+    };
+    check("L222", &name);
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_dump_value_set_to_nil() {
+    let _cx = Cx::new(&[]).await;
+    let c = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Disabled);
+    let tasks = DatabaseTasks::new("db");
+    check(
+        "L227",
+        &tasks
+            .schema_dump_path(&c, loco_orm::migrate::SchemaFormat::Source, None)
+            .map(|p| p.display().to_string()),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_dump_value_set_to_false() {
+    let _cx = Cx::new(&[]).await;
+    let c = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Disabled);
+    let tasks = DatabaseTasks::new("db");
+    check(
+        "L232",
+        &tasks
+            .schema_dump_path(&c, loco_orm::migrate::SchemaFormat::Source, None)
+            .map(|p| p.display().to_string()),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_database_tasks_defaults_to_true() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L237",
+        &DbConfig::primary("sqlite::memory:").database_tasks(),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_database_tasks_overrides_with_value() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L242",
+        &DbConfig::primary("sqlite::memory:")
+            .with_database_tasks(false)
+            .database_tasks(),
+    );
+    // `database_tasks: "str"`: anything but `false` is on.
+    check(
+        "L245",
+        &DbConfig::primary("sqlite::memory:")
+            .with_database_tasks(true)
+            .database_tasks(),
+    );
+}
+
+fn cache_path(config: &DbConfig, db_dir: &str, explicit: Option<&str>) -> String {
+    DatabaseTasks::new(db_dir)
+        .cache_dump_filename(config, explicit)
+        .display()
+        .to_string()
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_cache_path_default_for_primary() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L250",
+        &cache_path(&DbConfig::primary("sqlite::memory:"), "db", None),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_cache_path_default_for_custom_name() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L255",
+        &cache_path(&DbConfig::named("alternate", "sqlite::memory:"), "db", None),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_cache_path_default_for_different_db_dir()
+{
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L260",
+        &cache_path(
+            &DbConfig::named("alternate", "sqlite::memory:"),
+            "my_db",
+            None,
+        ),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_schema_cache_path_configuration_hash() {
+    let _cx = Cx::new(&[]).await;
+    let c = DbConfig::primary("sqlite::memory:").schema_cache_path("db/config_schema_cache.yml");
+    check("L265", &c.schema_cache_path);
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_lazy_schema_cache_path() {
+    let _cx = Cx::new(&[]).await;
+    let c = DbConfig::primary("sqlite::memory:").schema_cache_path("db/config_schema_cache.yml");
+    check("L270", &cache_path(&c, "db", None));
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_lazy_schema_cache_path_uses_default_if_config_is_not_present(
+) {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L275",
+        &cache_path(&DbConfig::named("alternate", "sqlite::memory:"), "db", None),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_seeds_defaults_to_primary() {
+    let _cx = Cx::new(&[]).await;
+    let primary = || DbConfig::primary("sqlite::memory:");
+    let secondary = || DbConfig::named("secondary", "sqlite::memory:");
+    check("L294", &primary().seeds());
+    check("L297", &primary().with_seeds(false).seeds());
+    check("L300", &primary().with_seeds(true).seeds());
+    check("L304", &secondary().seeds());
+    check("L309", &secondary().with_seeds(false).seeds());
+    check("L314", &secondary().with_seeds(true).seeds());
+}

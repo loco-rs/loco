@@ -15,6 +15,7 @@ mod cache_key;
 mod fixture_set_file;
 mod fixtures_files;
 mod fixtures_identify;
+mod fixtures_loader;
 mod gaps_be;
 mod hash_config;
 mod i18n;
