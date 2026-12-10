@@ -31,7 +31,6 @@ pub mod constraints;
 pub mod crypto;
 pub mod database_url;
 pub mod encryption;
-pub mod quoting;
 pub mod encryption_case;
 pub mod error;
 pub mod exec;
@@ -47,6 +46,7 @@ pub mod model;
 pub mod password;
 mod pg_func;
 mod pg_value;
+pub mod quoting;
 /// PostgreSQL value types and their operators (D960).
 pub mod pg {
     pub use crate::pg_func::*;

@@ -48,7 +48,11 @@ fn non_finite(v: f64) -> String {
 
 /// `quote` for an integer of any width. PostgreSQL raises beyond 64 bits unless
 /// `raise_int_wider_than_64bit` is false (`IntegerOutOf64BitRange`); SQLite writes it as is.
-pub fn quote_integer(value: i128, dialect: Dialect, raise_wider_than_64bit: bool) -> Result<String> {
+pub fn quote_integer(
+    value: i128,
+    dialect: Dialect,
+    raise_wider_than_64bit: bool,
+) -> Result<String> {
     let wide = i64::try_from(value).is_err();
     if wide && dialect == Dialect::Postgres && raise_wider_than_64bit {
         return Err(Error::ValueOutOfRange {

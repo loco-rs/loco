@@ -15,10 +15,16 @@ fn quoting_surface() {
         assert_eq!(quote_string("'"), "''");
         assert_eq!(quote_column_name("hel\"lo"), "\"hel\"\"lo\"");
         assert_eq!(quote_table_name("foo.bar"), "\"foo\".\"bar\"");
-        assert_eq!(quote_table_name("hel\"lo.wol\\d"), "\"hel\"\"lo\".\"wol\\d\"");
+        assert_eq!(
+            quote_table_name("hel\"lo.wol\\d"),
+            "\"hel\"\"lo\".\"wol\\d\""
+        );
         assert_eq!(quote(&Bind::F64(f64::NAN), d).unwrap(), "'NaN'");
         assert_eq!(quote(&Bind::F64(f64::INFINITY), d).unwrap(), "'Infinity'");
-        assert_eq!(quote(&Bind::F64(f64::NEG_INFINITY), d).unwrap(), "'-Infinity'");
+        assert_eq!(
+            quote(&Bind::F64(f64::NEG_INFINITY), d).unwrap(),
+            "'-Infinity'"
+        );
         assert_eq!(quote(&Bind::I64(42), d).unwrap(), "42");
         assert_eq!(quote(&Bind::Decimal(dec("4.2")), d).unwrap(), "4.2");
         assert_eq!(quote_rational(3, 4), "3/4");
@@ -30,9 +36,18 @@ fn quoting_surface() {
     }
     assert_eq!(quote(&Bind::Bool(true), Dialect::Sqlite).unwrap(), "1");
     assert_eq!(quote(&Bind::Bool(true), Dialect::Postgres).unwrap(), "TRUE");
-    assert!(matches!(type_cast(Bind::Bool(true), Dialect::Sqlite), Bind::I64(1)));
-    assert!(matches!(type_cast(Bind::Bool(false), Dialect::Sqlite), Bind::I64(0)));
-    assert!(matches!(type_cast(Bind::Bool(true), Dialect::Postgres), Bind::Bool(true)));
+    assert!(matches!(
+        type_cast(Bind::Bool(true), Dialect::Sqlite),
+        Bind::I64(1)
+    ));
+    assert!(matches!(
+        type_cast(Bind::Bool(false), Dialect::Sqlite),
+        Bind::I64(0)
+    ));
+    assert!(matches!(
+        type_cast(Bind::Bool(true), Dialect::Postgres),
+        Bind::Bool(true)
+    ));
     assert!(matches!(
         type_cast(Bind::Decimal(dec("4.2")), Dialect::Sqlite),
         Bind::F64(f) if (f - 4.2).abs() < 1e-12
@@ -42,7 +57,10 @@ fn quoting_surface() {
 #[test]
 fn wide_integers() {
     let max = i128::from(i64::MAX);
-    assert_eq!(quote_integer(max, Dialect::Postgres, true).unwrap(), "9223372036854775807");
+    assert_eq!(
+        quote_integer(max, Dialect::Postgres, true).unwrap(),
+        "9223372036854775807"
+    );
     assert_eq!(
         quote_integer(-max - 1, Dialect::Postgres, true).unwrap(),
         "-9223372036854775808"
@@ -53,11 +71,18 @@ fn wide_integers() {
         quote_integer(max + 1, Dialect::Postgres, false).unwrap(),
         "9223372036854775808"
     );
-    assert_eq!(quote_integer(max + 1, Dialect::Sqlite, true).unwrap(), "9223372036854775808");
+    assert_eq!(
+        quote_integer(max + 1, Dialect::Sqlite, true).unwrap(),
+        "9223372036854775808"
+    );
 }
 
 async fn round_trip(db: &Db, d: Dialect) {
-    for v in [Bind::F64(f64::NAN), Bind::F64(f64::INFINITY), Bind::F64(f64::NEG_INFINITY)] {
+    for v in [
+        Bind::F64(f64::NAN),
+        Bind::F64(f64::INFINITY),
+        Bind::F64(f64::NEG_INFINITY),
+    ] {
         let lit = quote(&v, d).unwrap();
         let sql = if d == Dialect::Postgres {
             format!("SELECT {lit}::float8")
