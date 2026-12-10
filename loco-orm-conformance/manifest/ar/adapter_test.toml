@@ -224,7 +224,8 @@ area = "adapters"
 ruby = "test_uniqueness_violations_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_not_null_violations_are_translated_to_specific_exception"
@@ -233,7 +234,8 @@ area = "adapters"
 ruby = "test_not_null_violations_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_value_limit_violations_are_translated_to_specific_exception"
@@ -242,7 +244,9 @@ area = "adapters"
 ruby = "test_value_limit_violations_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_numeric_value_out_of_ranges_are_translated_to_specific_exception"
@@ -251,7 +255,9 @@ area = "adapters"
 ruby = "test_numeric_value_out_of_ranges_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_exceptions_from_notifications_are_not_translated"
@@ -289,7 +295,8 @@ area = "adapters"
 ruby = "test_select_all_insert_update_delete_with_casted_binds"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_select_all_insert_update_delete_with_binds"
@@ -298,7 +305,8 @@ area = "adapters"
 ruby = "test_select_all_insert_update_delete_with_binds"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_select_methods_passing_a_association_relation"
@@ -345,7 +353,8 @@ area = "adapters"
 ruby = "test_foreign_key_violations_are_translated_to_specific_exception_with_validate_false"
 class = "ActiveRecord::AdapterForeignKeyTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_foreign_key_violations_on_insert_are_translated_to_specific_exception"
@@ -354,7 +363,8 @@ area = "adapters"
 ruby = "test_foreign_key_violations_on_insert_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterForeignKeyTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_foreign_key_violations_on_delete_are_translated_to_specific_exception"
@@ -363,7 +373,8 @@ area = "adapters"
 ruby = "test_foreign_key_violations_on_delete_are_translated_to_specific_exception"
 class = "ActiveRecord::AdapterForeignKeyTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_disable_referential_integrity"

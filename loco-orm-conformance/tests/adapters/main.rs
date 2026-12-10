@@ -12,8 +12,11 @@
 
 mod adapter;
 mod database_statements;
+mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
+mod pg_connection;
+mod pg_datatype;
 mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
