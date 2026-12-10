@@ -1635,11 +1635,48 @@ pub fn check_equal_computed(key: &str, expected: &str, actual: &str) {
     }
 }
 
+/// Rails' `assert_equal expected, actual` where only the `actual` side is an object Rails could
+/// record as opaque (`InspectionMask`, whose `==` is the text it stands for): `check` skips it.
+/// The recorded `expected` is stable text; the port's `actual` text must equal it. Perturbed, the
+/// expected text is corrupted, so a port that shows the unfiltered value fails.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal` with a text `expected`, or the texts differ.
+#[track_caller]
+pub fn check_equals_recorded_expected(key: &str, actual: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let want = rec["expected"].as_str().map(str::to_owned);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && want.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal with a text expected value",
+        st.id
+    );
+    let want = want.unwrap_or_default();
+    let want = if perturb_on() {
+        format!("{want} PERTURBED")
+    } else {
+        want
+    };
+    if want == actual {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: value differs in `{id}` at {key}: Rails expected {want:?}, got {actual:?}");
+    }
+}
+
 /// Rails' truthiness assertions whose value Rails could only record as opaque (`assert
 /// found_migration_proxy`, `assert_nothing_raised { .. }` returning an `IndexDefinition`):
 /// `check` skips them. The recorded row must be a passing `assert` / `assert_nothing_raised`
 /// (`held` must be true) or `refute` / `assert_not` (`held` must be false). Perturbed, the
-/// requirement flips.
+/// requirement flips. `refute_empty` / `refute_nil` want `held` ("something was found").
 ///
 /// # Panics
 /// When the recorded assertion is another kind, or `held` is not what Rails asserted.
@@ -1652,7 +1689,7 @@ pub fn check_holds(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     let want = match kind.as_str() {
-        "assert" | "assert_nothing_raised" => true,
+        "assert" | "assert_nothing_raised" | "refute_empty" | "refute_nil" => true,
         "refute" | "assert_not" => false,
         _ => panic!(
             "oracle: `{}`: {key} is a {kind} in Rails, not a truthiness assertion",
@@ -1762,7 +1799,7 @@ pub fn check_sql_head(key: &str, sql: &Sql) {
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
-/// compared with the relation's SQL text.
+/// compared with the relation's SQL text (or, for a list of texts, each statement with its text).
 pub fn check_relation_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, true, Part::All, false);
 }
@@ -1831,6 +1868,15 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
             return;
         }
         vec![(s.to_owned(), None)]
+    } else if unloaded && a["value"].as_array().is_some_and(|l| l.iter().all(Value::is_string)) {
+        // `assert_equal expected_sql, loaded_sql`: the value is the list of SQL texts a
+        // `capture_sql` block collected (stable, where the whole test window is not).
+        a["value"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.as_str().map(|t| (t.to_owned(), None)))
+            .collect()
     } else if unloaded {
         let Some(text) = a["value"]["unloaded_sql"]
             .as_str()

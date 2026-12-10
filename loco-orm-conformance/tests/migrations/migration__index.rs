@@ -258,6 +258,7 @@ async fn exists_with(m: &Mig, include: &[&str], where_: Option<&str>) -> bool {
 
 #[tokio::test]
 async fn migration__index__test_add_index_with_included_column() {
+    // Rails guard: migration/index_test.rb:295 `skip unless supports_index_include?` (true on PostgreSQL only: postgresql_adapter.rb:204, abstract_adapter.rb:466); the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }
@@ -280,6 +281,7 @@ async fn migration__index__test_add_index_with_included_column() {
 
 #[tokio::test]
 async fn migration__index__test_add_index_with_multiple_included_columns() {
+    // Rails guard: migration/index_test.rb:305 `skip unless supports_index_include?` (PostgreSQL only); the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }
@@ -303,6 +305,7 @@ async fn migration__index__test_add_index_with_multiple_included_columns() {
 
 #[tokio::test]
 async fn migration__index__test_add_index_with_included_column_and_where_clause() {
+    // Rails guard: migration/index_test.rb:315 `skip unless supports_index_include?` (PostgreSQL only); the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }

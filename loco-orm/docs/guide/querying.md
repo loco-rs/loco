@@ -14350,3 +14350,25 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 514. A ledger of text versions, and `remove_column` on SQLite (XA, D1832)
+
+`SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
+`version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
+table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
+numeric ledger; use this one for tools that read or write versions as text.
+
+```rust,ignore
+use loco_orm::migrate::SchemaMigration;
+
+let ledger = SchemaMigration::new();
+let tx = db.begin().await?;
+ledger.create_table(&tx).await?;
+assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
+tx.rollback().await?;                        // the table goes with it
+assert!(!ledger.table_exists(&db).await?);
+```
+
+On SQLite, `remove_column` rebuilds the table the way Rails' `copy_table` does: an index that named the column and
+has other columns keeps them, under its old name and still unique if it was; an index left with no columns, or whose
+`where`/expression reads the column, is dropped. PostgreSQL drops every index that has the column, as Rails does.
