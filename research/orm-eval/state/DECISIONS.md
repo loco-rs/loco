@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2712 | XH | `Session` / `SelectorContext` / `Resolver` for the database selector, `Error::ConnectionNotDefined` with Rails' attributes; seven more selector rows ported | decisions/D2712.md |
 | D2711 | XH | five database_selector resolver rows ported through `DatabaseSelector` + `Registry`; D2708's ConnectionNotDefined lines checked | decisions/D2711.md |
 | D3301 | XN | `array-cast` equivalence reason (column CAST before @>, <@, && unwrapped; with bind-vs-literal); 3 arel array rows | decisions/D3301.md |
 | D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
