@@ -702,7 +702,14 @@ Rails needs `inverse_of` so that `author.books.first.author` is the same object 
 relation of the target that points back, on both sides, and a row loaded through a relation
 carries the row it was loaded through in the other side's slot. Reading it sends no statement.
 The compiler checks that `other` goes from the target back to the source. A relation without
-the option has no inverse (`has_inverse(Post::plain)` is false).
+the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_of: false`).
+Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
+relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
+loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
+`with(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
+(a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
+row is filled. A polymorphic inverse (`as = subject`) is declared and introspectable but not filled.
+Corpus app `inverses` (D1913).
 
 ```rust
 # fn main() {}

@@ -1933,7 +1933,7 @@ where
             None => Query::<R::Target>::new().none(),
         };
         let _ = relation;
-        R::Card::rows_in_n::<R>(query)
+        R::Card::rows_in_n::<R>(query, Some(model))
     }
 }
 
@@ -1953,11 +1953,14 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict || R::STRICT_LAZY {
-        query.strict_violation(M::NAME, R::NAME)
-    } else {
-        query
-    })
+    R::Card::rows_in::<R>(
+        if strict || R::STRICT_LAZY {
+            query.strict_violation(M::NAME, R::NAME)
+        } else {
+            query
+        },
+        Some(model),
+    )
 }
 
 /// [`Record::related_unscoped`], refusing to run when `strict`.
@@ -1976,11 +1979,14 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict || R::STRICT_LAZY {
-        query.strict_violation(M::NAME, R::NAME)
-    } else {
-        query
-    })
+    R::Card::rows_in::<R>(
+        if strict || R::STRICT_LAZY {
+            query.strict_violation(M::NAME, R::NAME)
+        } else {
+            query
+        },
+        Some(model),
+    )
 }
 
 /// [`Record::related_through`], refusing to run when `strict`.

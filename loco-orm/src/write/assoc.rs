@@ -37,9 +37,10 @@ pub trait PartialRow<M: Model>: Sized {
         R: Relation<Source = M>,
     {
         use crate::load::Cardinality;
-        R::Card::rows_in::<R>(crate::query::related_query_of_values::<R>(
-            &self.__partial(),
-        ))
+        R::Card::rows_in::<R>(
+            crate::query::related_query_of_values::<R>(&self.__partial()),
+            None,
+        )
     }
 
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key

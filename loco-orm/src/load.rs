@@ -201,7 +201,20 @@ pub trait Cardinality: Send + Sync + 'static {
     #[doc(hidden)]
     type RowsIn<R: Relation<Card = Self>>;
     #[doc(hidden)]
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R>
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsIn<R>
+    where
+        Self: Sized;
+    /// The load set `L` of rows read lazily through an owner, with the slot of the inverse `I` in
+    /// front when `I` reaches one row (the owner is in hand: Rails' `inverse_of`, D1913).
+    #[doc(hidden)]
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>>: LoadSet<I::Source>
+    where
+        Self: Sized;
+    #[doc(hidden)]
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> Self::LazySeed<I, L>
     where
         Self: Sized;
     /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`
@@ -210,7 +223,7 @@ pub trait Cardinality: Send + Sync + 'static {
     #[doc(hidden)]
     type RowsInN<R: Relation<Card = Self>>;
     #[doc(hidden)]
-    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R>
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsInN<R>
     where
         Self: Sized;
     /// The wrapped form of exactly one item.
@@ -252,13 +265,18 @@ impl Cardinality for One {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(owner: Option<&I::Target>, loads: L) -> (Seeded<I>, L) {
+        (Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))), loads)
+    }
     type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
-        Self::rows_in::<R>(query)
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
     }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -284,13 +302,18 @@ impl Cardinality for OptionalOne {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(owner: Option<&I::Target>, loads: L) -> (Seeded<I>, L) {
+        (Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))), loads)
+    }
     type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
-        Self::rows_in::<R>(query)
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
     }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -326,11 +349,15 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
         query.readonly()
     }
     type RowsIn<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>, _owner: Option<&R::Source>) -> Self::RowsIn<R> {
         query.readonly()
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(_owner: Option<&I::Target>, loads: L) -> L {
+        loads
+    }
     type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
-    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>, _owner: Option<&R::Source>) -> Self::RowsInN<R> {
         query.readonly()
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
@@ -363,16 +390,21 @@ impl Cardinality for Many {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(_owner: Option<&I::Target>, loads: L) -> L {
+        loads
+    }
     type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, (StrictMark, LazyLoads<R>)>;
-    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsInN<R> {
         query.with_loads((
             StrictMark,
-            <R::Inv as Inverse<R>>::lazy(<R::Target as Model>::__default_loads()),
+            <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
         ))
     }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>, owner: Option<&R::Source>) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -1840,8 +1872,9 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// The load list of `record.related(rel)`: the target's default loads `L`, plus the mark a
     /// relation declared `strict_loading` puts on the rows it reaches (D1345).
     type Lazy<L: LoadSet<R::Target>>: LoadSet<R::Target>;
-    /// [`Inverse::Lazy`] as a value.
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L>;
+    /// [`Inverse::Lazy`] as a value: `owner` is the record the rows are read through, handed to each
+    /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`, D1913).
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L>;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
@@ -1864,7 +1897,7 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
     fn info() -> Option<RelationInfo> {
@@ -1886,7 +1919,7 @@ impl<R: Relation> Inverse<R> for NoInverse {
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
     fn info() -> Option<RelationInfo> {
@@ -1910,9 +1943,9 @@ where
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
         <I::Card as Cardinality>::seed::<I, N>(owner, nested)
     }
-    type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
-        loads
+    type Lazy<L: LoadSet<R::Target>> = <I::Card as Cardinality>::LazySeed<I, L>;
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        <I::Card as Cardinality>::lazy_seed::<I, L>(owner, loads)
     }
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
@@ -1934,7 +1967,7 @@ where
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
     fn info() -> Option<RelationInfo> {
@@ -1961,8 +1994,8 @@ where
         <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
     type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        I::lazy(loads)
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        I::lazy(owner, loads)
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -1993,8 +2026,8 @@ where
         )
     }
     type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        (StrictMark, I::lazy(loads))
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        (StrictMark, I::lazy(owner, loads))
     }
     fn info() -> Option<RelationInfo> {
         I::info()
