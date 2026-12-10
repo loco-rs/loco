@@ -59,6 +59,7 @@ pub mod pg {
 }
 pub use types::cast;
 pub mod array_text;
+pub mod multiparameter;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -129,7 +130,10 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
-pub use exec::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
+pub use exec::{
+    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
+    SessionStore, ShardKey,
+};
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
     LikePattern, RawKey, RowCompare, Sort, Text, Window,

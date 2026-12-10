@@ -11,7 +11,8 @@ area = "fixtures"
 ruby = "test_clean_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_bulk_insert"
@@ -20,7 +21,9 @@ area = "fixtures"
 ruby = "test_bulk_insert"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_bulk_insert_multiple_table_with_a_multi_statement_query"
@@ -110,7 +113,8 @@ area = "fixtures"
 ruby = "test_auto_value_on_primary_key"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_broken_yaml_exception"
@@ -137,7 +141,8 @@ area = "fixtures"
 ruby = "test_multiple_clean_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_create_symbol_fixtures"
@@ -193,7 +198,8 @@ area = "fixtures"
 ruby = "test_inserts"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_inserts_with_pre_and_suffix"
@@ -202,7 +208,8 @@ area = "fixtures"
 ruby = "test_inserts_with_pre_and_suffix"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_insert_with_datetime"
@@ -220,7 +227,8 @@ area = "fixtures"
 ruby = "test_insert_with_default_function"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_insert_with_default_value"
@@ -355,7 +363,8 @@ area = "fixtures"
 ruby = "test_yml_file_in_subdirectory"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_subsubdir_file_with_arbitrary_name"
@@ -364,7 +373,8 @@ area = "fixtures"
 ruby = "test_subsubdir_file_with_arbitrary_name"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_binary_in_fixtures"
@@ -373,7 +383,8 @@ area = "fixtures"
 ruby = "test_binary_in_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_serialized_fixtures"
@@ -382,7 +393,8 @@ area = "fixtures"
 ruby = "test_serialized_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_fixtures_are_set_up_with_database_env_variable"
@@ -436,7 +448,8 @@ area = "fixtures"
 ruby = "test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_has_many_through_with_default_table_name_on_join_table"
@@ -445,7 +458,8 @@ area = "fixtures"
 ruby = "test_has_many_through_with_default_table_name_on_join_table"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_has_and_belongs_to_many_order"
@@ -454,7 +468,8 @@ area = "fixtures"
 ruby = "test_has_and_belongs_to_many_order"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence"
@@ -631,7 +646,8 @@ area = "fixtures"
 ruby = "test_raises_fk_violations"
 class = "FixturesWithForeignKeyViolationsTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_does_not_raise_if_no_fk_violations"
@@ -1108,7 +1124,8 @@ area = "fixtures"
 ruby = "test_namespaced_models"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_resolves_enums"
@@ -1216,7 +1233,8 @@ area = "fixtures"
 ruby = "test_fixtures_are_properly_loaded"
 class = "SameNameDifferentDatabaseFixturesTest"
 kind = "test"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_raises_an_error_when_all_fixtures_loaded"
@@ -1297,7 +1315,8 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures"
