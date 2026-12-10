@@ -916,7 +916,7 @@ let authors = Author::query()
 Rows you already hold can be loaded after the fact:
 
 `Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
-query names onto rows already in hand (a `load_for` that answers a map is not built).
+query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -8289,8 +8289,8 @@ println!("{} has {reviews} reviews", book.title);
 
 Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
-(`withCount(['reviews as x' => ..])`) is `rel.related_count_where(cond)` as a selected expression, not built into
-`with_count`. `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+(`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
+preload is `with(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
 ## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
@@ -8931,3 +8931,78 @@ let bare = Post::unscoped().all(db).await?;       // no join, no accessor
   eager `LEFT JOIN` is not part of a write.
 
 `tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
+
+## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
+
+**`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
+parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts, db)` answers a
+`Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
+count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
+composite-key relation counts what `related` reads.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "cc_posts")]
+#[has_many(comments: Comment)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+#[model(table = "cc_comments")]
+#[belongs_to(post: Post)]
+#[has_many(replies: Reply)]
+pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+
+#[model(table = "cc_replies")]
+#[belongs_to(comment: Comment)]
+pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+
+# async fn guide_count_for(db: &Db) -> Result<()> {
+let posts = Post::query().all(db).await?;
+// SELECT id, (SELECT COUNT(*) FROM cc_comments WHERE post_id = cc_posts.id) FROM cc_posts WHERE id IN (..)
+let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
+let same = Post::comments.count_for(&posts, db).await?;              // the relation form
+let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
+# let _ = (counts, same, approved);
+# Ok(()) }
+```
+
+Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
+`into_parts` first. SPEC planned a `HashMap` keyed by the parent's key; the aligned
+vector is what a caller zips with the rows and what a composite key needs no key type for.
+
+**A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
+(Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
+statement count is unchanged. The accessor is the relation's `comments_count()`; counting one relation twice
+(whole and filtered) in one query is not supported, as both would answer the same accessor.
+
+**A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
+reads, in one more statement for all of them, and the accessor is on those rows:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "cc2_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc2_comments")]
+# #[belongs_to(post: Post)]
+# #[has_many(replies: Reply)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+# #[model(table = "cc2_replies")]
+# #[belongs_to(comment: Comment)]
+# pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+# async fn guide_nested_count(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments.filter(Comment::approved.eq(true)))            // filtered
+    .with(Post::comments.with_count(Comment::replies))                          // nested
+    .all(db).await?;                         // posts + comments + each count: one statement per step
+for post in &posts {
+    for comment in post.comments() {
+        println!("{} replies", comment.replies_count());
+    }
+}
+# Ok(()) }
+```
+
+`tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
+statements and the rows.

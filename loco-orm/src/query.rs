@@ -1236,13 +1236,16 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `<relation>_count() -> i64` (SPEC §5.3). A row with no related row counts `0`. The count
     /// follows the relation's own links and scope, so `through`, scoped and composite-key
     /// relations count what `related` would read.
-    pub fn with_count<R>(self, _relation: R) -> Query<M, S, (crate::load::WithCount<R>, L)>
+    ///
+    /// `with_count(Post::comments.filter(Comment::approved.eq(true)))` counts only the related rows
+    /// matching the condition (D1342).
+    pub fn with_count<A, I>(self, relation: A) -> Query<M, S, (crate::load::WithCount<A::Rel>, L)>
     where
-        R: Relation<Source = M, Card = crate::load::Many>,
+        A: crate::load::CountArg<M, I>,
     {
         Query {
             ast: self.ast,
-            loads: (crate::load::WithCount::new(), self.loads),
+            loads: (relation.into_count(), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }

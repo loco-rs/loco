@@ -1425,7 +1425,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); counting one relation twice in one query is not supported.
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.
@@ -1446,8 +1446,9 @@ pub trait RelationOps: Relation {
     // loading for rows you already hold
     fn load_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
         -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, Vec<Self::Target>>>> + Send;
-    fn count_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
-        -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, i64>>> + Send;
+    fn count_for<E: Executor>(self, sources: &[Self::Source], db: &E)
+        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources` (not a map); `Model::count_for(rel, &rows, db)` too
+    fn with_count<A, I>(self, rel: A) -> Include<Self, (WithCount<A::Rel>, ())>;  // D1342: nested count
 }
 pub trait Preloadable: Model {
     fn preload<P: Preload<Self>, E: Executor>(rows: Vec<Self>, relation: P, db: &E)
@@ -3137,7 +3138,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
 | `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
-| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` is not built: `rel.related_count()` is the expression form |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand; `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |

@@ -1862,13 +1862,54 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 /// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
 /// counted by the same rules as [`RelationOps::related_count`].
 #[doc(hidden)]
-pub struct WithCount<R: Relation>(PhantomData<fn() -> R>);
+pub struct WithCount<R: Relation> {
+    /// Count only the related rows matching this condition (`with_count(rel.filter(..))`, D1342).
+    filter: Option<Node>,
+    _relation: PhantomData<fn() -> R>,
+}
 
 impl<R: Relation> WithCount<R> {
     #[doc(hidden)]
     #[must_use]
     pub const fn new() -> Self {
-        Self(PhantomData)
+        Self {
+            filter: None,
+            _relation: PhantomData,
+        }
+    }
+}
+
+/// What [`Query::with_count`], [`Model::count_for`] and `Include::with_count` take: a has_many
+/// relation, or an [`Include`] of it whose `filter(..)` restricts what is counted (D1342).
+#[doc(hidden)]
+pub trait CountArg<M: Model, I> {
+    /// The counted relation.
+    type Rel: Relation<Source = M, Card = Many>;
+    #[doc(hidden)]
+    fn into_count(self) -> WithCount<Self::Rel>;
+}
+
+/// Witness: a bare relation.
+#[doc(hidden)]
+pub struct CountBare;
+/// Witness: an include of the relation.
+#[doc(hidden)]
+pub struct CountInclude;
+
+impl<R: Relation<Card = Many>> CountArg<R::Source, CountBare> for R {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount::new()
+    }
+}
+
+impl<R: Relation<Card = Many>, N> CountArg<R::Source, CountInclude> for Include<R, N> {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount {
+            filter: self.filter,
+            _relation: PhantomData,
+        }
     }
 }
 
@@ -1880,11 +1921,12 @@ impl<R: Relation> Default for WithCount<R> {
 
 impl<R: Relation> Clone for WithCount<R> {
     fn clone(&self) -> Self {
-        *self
+        Self {
+            filter: self.filter.clone(),
+            _relation: PhantomData,
+        }
     }
 }
-
-impl<R: Relation> Copy for WithCount<R> {}
 
 impl<R: Relation> Load<R::Source> for WithCount<R> {
     type Value = i64;
@@ -1914,7 +1956,7 @@ impl<R: Relation> Load<R::Source> for WithCount<R> {
             for chunk in unique.chunks(chunk_of(width)) {
                 let from = first.from_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
-                let mut count = subquery::<R>(None);
+                let mut count = subquery::<R>(self.filter.clone());
                 count.columns = vec![Node::CountStar];
                 columns.push(Node::Scalar(Box::new(count)));
                 let mut ast = SelectAst::new(first.from_table, columns);
@@ -2956,6 +2998,29 @@ impl<R: Relation, N> Include<R, N> {
     pub const fn limit_per_parent(mut self, n: u64) -> Self {
         self.per_parent = Some(n);
         self
+    }
+
+    /// Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
+    /// `with(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
+    /// in one more statement. `Comment::replies.filter(..)` counts a subset.
+    pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
+    where
+        A: CountArg<R::Target, I>,
+    {
+        Include {
+            nested: (relation.into_count(), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
     }
 
     /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
@@ -4492,6 +4557,30 @@ pub trait RelationOps: Relation {
     /// in the include's `order_by`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
+    }
+
+    /// Also count a has_many of the target rows (nested `with_count`, D1342).
+    fn with_count<A, I>(self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>
+    where
+        A: CountArg<Self::Target, I>,
+    {
+        Include::<Self, ()>::new().with_count(relation)
+    }
+
+    /// The number of related rows of each of `parents`, in one grouped statement per chunk of
+    /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
+    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts, db)` is the same call
+    /// from the model (D1341).
+    fn count_for<E: Executor>(
+        self,
+        parents: &[Self::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send
+    where
+        Self: Relation<Card = Many>,
+    {
+        let count = WithCount::<Self>::new();
+        async move { count.load(parents, db).await }
     }
 
     /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
