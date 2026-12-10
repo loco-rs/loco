@@ -740,3 +740,11 @@ An `around_*` callback returns its after half, a `Finish` that takes `Option<&M>
 out of a write that went through, `None` when an inner `before_*` halted or failed after the around began (Rails'
 `yield` returns and the code after it goes on). The halted write is still the `Err`; the after halves of the
 arounds that began run innermost first (D1848, D1917).
+
+## 535. Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)
+
+`numericality` files its errors in Rails' order whatever order the options are written in: the comparisons (`greater_than`,
+`greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to`, `other_than`), then `odd` / `even`, then `in`.
+`numericality(in_range = 1..=5)` is Rails' `in: 1..5`: one error `in` ("must be in 1..5"); `in` is a keyword, so the option is
+`in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
+`f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).

@@ -113,7 +113,7 @@ impl S {
     }
     setter!(email: String, org_id: i32, handle: String, nick: String, code: Option<String>, slug: Option<String>,
             age: Option<i32>, kind: String, role: String, bio: Option<String>, password: Option<String>,
-            note: Option<String>, source: Option<String>, status: String);
+            source: Option<String>, status: String);
     fn context(mut self, c: UserContext) -> Self {
         self.ctx = Some(c);
         self

@@ -105,6 +105,8 @@ pub enum ErrorKind {
     TooLong { count: usize },
     /// `length(is)`: not exactly `count`.
     WrongLength { count: usize },
+    /// `numericality(in = a..=b)`: outside the range (Rails `:in`, "must be in 1..5").
+    In { count: String },
     /// `range(min)`: not above or at the bound.
     GreaterThanOrEqualTo { count: String },
     /// `range(max)`: above the bound.
@@ -152,7 +154,8 @@ impl ErrorKind {
             Self::TooShort { count } | Self::TooLong { count } | Self::WrongLength { count } => {
                 Some(count.to_string())
             }
-            Self::GreaterThanOrEqualTo { count }
+            Self::In { count }
+            | Self::GreaterThanOrEqualTo { count }
             | Self::LessThanOrEqualTo { count }
             | Self::GreaterThan { count }
             | Self::LessThan { count }
@@ -174,6 +177,7 @@ impl ErrorKind {
             Self::TooShort { .. } => "too_short",
             Self::TooLong { .. } => "too_long",
             Self::WrongLength { .. } => "wrong_length",
+            Self::In { .. } => "in",
             Self::GreaterThanOrEqualTo { .. } => "greater_than_or_equal_to",
             Self::LessThanOrEqualTo { .. } => "less_than_or_equal_to",
             Self::GreaterThan { .. } => "greater_than",
@@ -216,6 +220,7 @@ impl ErrorKind {
                 "is the wrong length (should be {count} character{})",
                 if *count == 1 { "" } else { "s" }
             ),
+            Self::In { count } => format!("must be in {count}"),
             Self::GreaterThanOrEqualTo { count } => {
                 format!("must be greater than or equal to {count}")
             }

@@ -514,7 +514,11 @@ impl Catalog {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
+                    let kept = old.null;
                     *old = column.clone();
+                    if column.keep_null {
+                        old.null = kept;
+                    }
                 }
             }
             DdlOp::ChangeNull {

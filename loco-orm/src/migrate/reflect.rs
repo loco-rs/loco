@@ -465,6 +465,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         });
         self.exec
             .__fetch(Statement {
+                local: false,
                 sql: text_sql.into(),
                 binds: binds
                     .iter()

@@ -450,6 +450,10 @@ name = "querymethods"
 path = "apps/querymethods/src/main.rs"
 
 [[bin]]
+name = "nullrel"
+path = "apps/nullrel/src/main.rs"
+
+[[bin]]
 name = "associationcache"
 path = "apps/associationcache/src/main.rs"
 
@@ -478,12 +482,12 @@ name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
 
 [[bin]]
-name = "lockingx"
-path = "apps/lockingx/src/main.rs"
+name = "storedproc"
+path = "apps/storedproc/src/main.rs"
 
 [[bin]]
-name = "nullrel"
-path = "apps/nullrel/src/main.rs"
+name = "lockingx"
+path = "apps/lockingx/src/main.rs"
 
 [[bin]]
 name = "callbackhalt"
@@ -496,3 +500,15 @@ path = "apps/serialize/src/main.rs"
 [[bin]]
 name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
+
+[[bin]]
+name = "validationsx2"
+path = "apps/validationsx2/src/main.rs"
+
+[[bin]]
+name = "multidb"
+path = "apps/multidb/src/main.rs"
+
+[[bin]]
+name = "arrayjson"
+path = "apps/arrayjson/src/main.rs"
