@@ -2127,3 +2127,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
 | D785 | IN | columns_for_distinct helper | decisions/D785.md |
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |

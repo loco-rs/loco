@@ -8562,3 +8562,12 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 // the highest-scoring post of each author
 Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
 ```
+
+## 439. `allow_retry` on statement events (D787)
+
+`StatementEvent::allow_retry()` is Rails' `payload[:allow_retry]`: `true` for reads (including the
+`SCHEMA` lookups), `false` for writes and transaction control.
+
+```rust,ignore
+db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
+```
