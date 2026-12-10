@@ -1,35 +1,26 @@
-//! Deterministic seed over raw sqlx (CONVENTIONS section 1).
+//! Readonlyx seed over raw sqlx: two owners, three gadgets. Rows stamped `OLD`.
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
-
-const AUTHORS: &[(i64, &str)] = &[(1, "ann"), (2, "bob")];
-/// (id, author, title, qty)
-const BOOKS: &[(i64, i64, &str, i32)] =
-    &[(1, 1, "alpha", 3), (2, 1, "beta", 4), (3, 2, "gamma", 5)];
+pub const OLD: &str = "2026-12-01 09:00:00.000000";
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON")
-        .execute(&mut c)
-        .await?;
     let mut tx = c.begin().await?;
-    for (id, name) in AUTHORS {
-        sqlx::query("INSERT INTO authors (id, name) VALUES (?, ?)")
+    for (id, name) in [(1i64, "ann"), (2, "bob")] {
+        sqlx::query("INSERT INTO owners (id, name) VALUES (?,?)")
             .bind(id)
             .bind(name)
             .execute(&mut *tx)
             .await?;
     }
-    for (id, author, title, qty) in BOOKS {
-        sqlx::query("INSERT INTO books (id, author_id, title, qty) VALUES (?, ?, ?, ?)")
-            .bind(id)
-            .bind(author)
-            .bind(title)
-            .bind(qty)
-            .execute(&mut *tx)
-            .await?;
+    for (id, name, ship, qty, owner) in [
+        (1i64, "g1", "Pearl", 1i64, 1i64),
+        (2, "g2", "Revenge", 2, 1),
+        (3, "g3", "Pearl", 3, 2),
+    ] {
+        sqlx::query("INSERT INTO gadgets (id, owner_id, name, ship, qty, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
+            .bind(id).bind(owner).bind(name).bind(ship).bind(qty).bind(OLD).bind(OLD).execute(&mut *tx).await?;
     }
     tx.commit().await?;
     Ok(())

@@ -1,5 +1,4 @@
-//! Migrations and models for the `readonlyx` corpus app (readonly rows and relations,
-//! strict_loading, refused writes).
+//! Readonlyx (XF, D2502): owners and their gadgets; `ship` is `attr_readonly`.
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
@@ -9,16 +8,18 @@ pub struct CreateReadonlyx;
 
 impl Change for CreateReadonlyx {
     fn change(&self, s: &mut Schema) {
-        s.create_table("authors", |t| {
+        s.create_table("owners", |t| {
             t.id();
-            t.string("name").limit(32);
+            t.string("name").limit(20);
         });
-        s.create_table("books", |t| {
+        s.create_table("gadgets", |t| {
             t.id();
-            t.big_integer("author_id");
-            t.string("title").limit(32);
-            t.integer("qty").default(0);
-            t.foreign_key("author_id", "authors", "id");
+            t.big_integer("owner_id");
+            t.string("name").limit(20);
+            t.string("ship").limit(20).null();
+            t.integer("qty");
+            t.timestamp("created_at");
+            t.timestamp("updated_at");
         });
     }
 }
@@ -26,7 +27,7 @@ impl Change for CreateReadonlyx {
 pub async fn migrate(db: &Db) {
     Migrator::new(
         db,
-        Migrations::new().add(20260301000001, "create_readonlyx", CreateReadonlyx),
+        Migrations::new().add(20261210000017, "create_readonlyx", CreateReadonlyx),
     )
     .up()
     .await
@@ -34,19 +35,21 @@ pub async fn migrate(db: &Db) {
 }
 
 #[model]
-#[has_many(books: Book)]
-#[has_many(frozen_books: Book, foreign_key = author_id, readonly)]
-pub struct Author {
-    pub id: Id<Author>,
+#[has_many(gadgets: Gadget)]
+pub struct Owner {
+    pub id: Id<Owner>,
     pub name: String,
 }
 
 #[model]
-#[belongs_to(author: Author)]
-pub struct Book {
-    pub id: Id<Book>,
-    pub author_id: Id<Author>,
-    pub title: String,
-    #[column(default)]
+#[belongs_to(owner: Owner)]
+pub struct Gadget {
+    pub id: Id<Gadget>,
+    pub owner_id: Id<Owner>,
+    pub name: String,
+    #[column(readonly)]
+    pub ship: Option<String>,
     pub qty: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }

@@ -14,8 +14,8 @@ use crate::load::LoadSet;
 use crate::model::{Column, Keyed, Model, Ordered};
 
 /// A row read through [`Query::readonly`]. It cannot be written: it has no `change`, `delete`
-/// or `touch`, and no association writer. [`into_writable`](Self::into_writable) hands the row
-/// back as a plain value (Rails `dup`: a copy of a readonly record is not readonly).
+/// or `touch`, and no association writer. A `clone` is readonly too (Rails `dup` copies the flag);
+/// [`into_writable`](Self::into_writable) hands the row back as a plain value, explicitly.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(transparent)]
 pub struct Readonly<T>(T);
@@ -44,8 +44,8 @@ impl<T> Readonly<T> {
         crate::write::dirty::attribute::<M, C>(self.0.borrow(), column)
     }
 
-    /// The row as a plain, writable value: Rails `dup`, or `readonly(false)` applied after the
-    /// fact. This is the one way out, and it is explicit at the call site.
+    /// The row as a plain, writable value: `readonly(false)` applied after the fact (not Rails
+    /// `dup`, which stays readonly). This is the one way out, and it is explicit at the call site.
     #[must_use]
     pub fn into_writable(self) -> T {
         self.0
