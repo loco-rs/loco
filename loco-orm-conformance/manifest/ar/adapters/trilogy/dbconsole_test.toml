@@ -12,6 +12,7 @@ ruby = "test_trilogy"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_full"
@@ -21,6 +22,7 @@ ruby = "test_mysql_full"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_ignores_ssl_options_trilogy_does_not_accept"
@@ -30,6 +32,7 @@ ruby = "test_mysql_ignores_ssl_options_trilogy_does_not_accept"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_include_password"
@@ -39,3 +42,4 @@ ruby = "test_mysql_include_password"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"

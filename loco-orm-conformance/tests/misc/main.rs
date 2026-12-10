@@ -26,6 +26,7 @@ mod pg_database_tasks;
 mod pg_prevent_writes;
 mod pg_rake;
 mod prevent_writes;
+mod query_assertions;
 mod quoting;
 mod quoting_ansi;
 mod r10;
