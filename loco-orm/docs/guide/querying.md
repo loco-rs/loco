@@ -13085,3 +13085,14 @@ the driver's variable limit no longer fails (`Query::filter_keys` is one stateme
 list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
 longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
 the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.
+
+## 513. Times with an offset (ST, D1424)
+
+Rails converts times per attribute through `Time.zone`. A `Timestamp` here is always a UTC instant: convert an offset time
+when you set it, and every read returns the same instant in UTC.
+
+```rust
+let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
+let row = UtcTime::new().at(local.with_timezone(&Utc)).create(&db).await?;
+assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
+```

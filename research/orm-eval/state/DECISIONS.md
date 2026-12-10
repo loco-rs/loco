@@ -1218,6 +1218,8 @@ Done in `loco-orm/src/driver/*` (plus `ConnectOptions` in `exec.rs`, new `driver
 
 | step | sqlite b1 | b2 | b3 | b4 | b5 | pg b1 | b2 | b3 | b4 | b5 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| D1425 | ST | cursor statements (DECLARE/MOVE/FETCH/CLOSE) pass the write guard on PG; test added, no code change | decisions/D1425.md |
+| D1424 | ST | time-zone-aware attributes: one zone (UTC), offset times convert at the call site; propose n/a R17 | decisions/D1424.md |
 | D1422 | ST | hstore[] is already a column type (`HstoreArray`); mutate_value_in_array is covered by a copy-edit-set test. Corrects D1420's gap claim | decisions/D1422.md |
 | D1421 | ST | PG test isolation: pg_isolate.sh / pg_parallel.sh give each test binary its own database (435 s serial to 140 s); D1417 DISTINCT append skips `*` and alias refs, snapshots re-blessed | decisions/D1421.md |
 | D1420 | ST | In-place array mutation (`<<`, `[0]=`) has no form; copy-edit-set through the changeset is detected dirty and persisted (test added); `hstore[]` columns unbuilt | decisions/D1420.md |
