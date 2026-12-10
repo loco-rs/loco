@@ -62,7 +62,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 50. D1861 (3): stop emitting SQLite loco_len_*/loco_range_* CHECKs (Rails emits none); re-point tests; drop the EXPECTED_DIFF and the errors-app constraint-name workaround. After base merge.
 51. [CLAIMED XA 15:38, D1886] Corpus app "async": load_async on relations, async_count/async_sum/async_pluck/async_pick/async_ids, async query executor behaviour (results equal, errors surfaced at read), in a transaction (runs inline as Rails).
 52. [CLAIMED XD 15:40, D1887] Corpus app "pool": connection pool (size, checkout_timeout error class and message, with_connection, lease/release across threads/tasks, pool stat), reaping, disconnect!/reconnect!, verify! after server restart where testable.
-53. Corpus app "dbcascade": FK on_delete cascade/nullify/restrict and on_update in the database vs dependent: options; deferrable FKs (PG) and deferred constraint errors at COMMIT; disable_referential_integrity.
+53. [CLAIMED XG 15:41, D1888] Corpus app "dbcascade": FK on_delete cascade/nullify/restrict and on_update in the database vs dependent: options; deferrable FKs (PG) and deferred constraint errors at COMMIT; disable_referential_integrity.
 54. Corpus app "sqllog": SQL log line format (Model Load (x ms) SELECT ... [["id", 1]]), binds rendering, sql.active_record notification payload fields (name, sql, binds, type_casted_binds, cached, async, row_count), verbose_query_logs.
 
 ## Coordinator-only (not for units)
