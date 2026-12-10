@@ -12,13 +12,10 @@
 
 mod adapter;
 mod database_statements;
-<<<<<<< HEAD
 mod pg_array;
 mod pg_bytea;
-=======
 mod pg_connection;
 mod pg_datatype;
->>>>>>> origin/claude/orm-unit-xm
 mod pg_numbers;
 mod pg_quoting;
 mod pg_uuid;
