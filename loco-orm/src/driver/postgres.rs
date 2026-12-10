@@ -1,6 +1,7 @@
 //! PostgreSQL through sqlx.
 
 use std::str::FromStr;
+use std::time::Duration;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
 use sqlx::Row as _;
@@ -110,6 +111,14 @@ pub(super) async fn connect(
     }
     // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
     pool.prepopulate().await.ok();
+    // Rails' `Reaper`: every `reaping_frequency` (default the least of 20 s, `idle_timeout`, `max_age`).
+    let every = [Some(Duration::from_secs(20)), config.idle_timeout, config.max_lifetime]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(Duration::from_secs(20))
+        .max(Duration::from_millis(50));
+    pool.start_reaper(every);
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.
