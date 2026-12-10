@@ -158,9 +158,16 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
         // PostgreSQL requires `SELECT DISTINCT` order expressions in the select list; Rails'
         // `columns_for_distinct` adds each one as `alias_N` (D1416).
-        if D::DIALECT == Dialect::Postgres && ast.distinct {
+        if D::DIALECT == Dialect::Postgres
+            && ast.distinct
+            && !ast.columns.iter().any(|c| matches!(c, Node::Star))
+        {
             let mut n = 0usize;
             for order in &ast.order {
+                // A reference to a select-list alias or key is already in the list.
+                if matches!(order.expr, Node::AliasRef(_) | Node::Key(_)) {
+                    continue;
+                }
                 let plain = |c: &Node| match c {
                     Node::Keyed(i, _) | Node::Aliased(i, _) => &**i == &order.expr,
                     other => other == &order.expr,
