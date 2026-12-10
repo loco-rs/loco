@@ -11048,6 +11048,24 @@ impl<'a> Generator<'a> {
             }
         });
 
+        // `reload` reads the row by its key: a keyless model has none (`Record: Keyed`).
+        let strict_reload = self.has_key().then(|| {
+            quote! {
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
+            }
+            }
+        });
+
         quote! {
             /// A record together with the relations the query loaded. It dereferences
             /// to the record; each loaded relation has an accessor. Name it through
@@ -11205,18 +11223,7 @@ impl<'a> Generator<'a> {
                 #(#accessors)*
             }
 
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                /// preloaded goes (Rails clears the association cache), so the record comes back
-                /// strict with nothing loaded.
-                pub async fn reload<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
-                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
-                }
-            }
+            #strict_reload
         }
     }
 
