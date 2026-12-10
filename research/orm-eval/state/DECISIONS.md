@@ -2510,3 +2510,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2023 | AR | database-url (27, D2020), change-table (18) and generated-columns (17) rows: all id-named; qr_virtual_column.rs gained the 17 dialect-qualified ids | decisions/D2023.md |
 | D2024 | AR | small PG buckets (serial 6, enum-ddl 6, collation 8, extensions 9) id-named; six other buckets already named; no lib change | decisions/D2024.md |
 | D2025 | AR | KPI12 FC: extended shared context battery; FC 771->924, 2-way 1935/7650 | decisions/D2025.md |
+| D2026 | AR | KPI12 FC pass 2: rel/preload/soft/misc batteries in remaining contexts; FC 924->1154, 2-way 2165/7650 | decisions/D2026.md |
