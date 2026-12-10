@@ -736,3 +736,7 @@ path = "apps/transactionsx3/src/main.rs"
 [[bin]]
 name = "calcx3"
 path = "apps/calcx3/src/main.rs"
+
+[[bin]]
+name = "serializex2"
+path = "apps/serializex2/src/main.rs"

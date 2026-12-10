@@ -412,3 +412,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |
 | 562 | [Nested transactions and failing callbacks (XB, D2116)](writes.md#562-nested-transactions-and-failing-callbacks-xb-d2116) | writes |
 | 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |
+| 564 | [A coded column writes NULL for its default (XB, D2118)](models-and-types.md#564-a-coded-column-writes-null-for-its-default-xb-d2118) | models-and-types |

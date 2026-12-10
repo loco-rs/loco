@@ -2650,3 +2650,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2115 | XB | storex Z06 checked: `stored_attributes` registry (`#[column(stored(..))]`) and `Stored` key reads | decisions/D2115.md |
 | D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
+| D2118 | XB | serializex2 corpus app (8 steps, 0 diffs): `Coded<C>` writes NULL for the coder default | decisions/D2118.md |

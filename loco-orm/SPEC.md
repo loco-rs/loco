@@ -3709,3 +3709,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2116 (XB): `after_rollback` that raises stops the rollback callbacks of the records after it (Rails `rollback_records`); SQLite isolation errors carry Rails' messages; transactionsx3 corpus app; guide §562.
 
 - D2117 (XB): `Grouped::offset`; calcx3 corpus app (calculations through associations, joins, eager_load, grouped order/limit/offset, empty sets, left-join NULL counts); guide §563.
+
+- D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §564.
