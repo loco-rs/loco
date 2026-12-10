@@ -81,10 +81,12 @@ async fn d01(db: &Db) -> Value {
 
 /// D02 ON UPDATE CASCADE.
 async fn d02(db: &Db) -> Value {
-    Parent::filter(Parent::id.eq(Id::new(2)))
+    Parent::find(2, db)
+        .await
+        .unwrap()
         .change()
-        .rekey_with(Parent::id + 18)
-        .update_all(db)
+        .rekey(Id::new(20))
+        .update(db)
         .await
         .unwrap();
     json!({"parents": parents(db).await, "kids": rows!(KidCascade, db)})
@@ -153,10 +155,12 @@ async fn d08(db: &Db) -> Value {
 /// D09 the class of an orphan insert and of a parent key change under each action.
 async fn d09(db: &Db) -> Value {
     let orphan = KidCascade::new().parent_id(Id::new(888)).create(db).await;
-    let key_change = Parent::filter(Parent::id.eq(Id::new(4)))
+    let key_change = Parent::find(4, db)
+        .await
+        .unwrap()
         .change()
-        .rekey_with(Parent::id + 100)
-        .update_all(db)
+        .rekey(Id::new(104))
+        .update(db)
         .await;
     let _ = raw::execute("SELECT 1");
     json!({"orphan": label(orphan), "restrict_key_change": label(key_change)})
