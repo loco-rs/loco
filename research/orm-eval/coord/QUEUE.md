@@ -74,8 +74,12 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 62. [CLAIMED XJ 15:49, D1897] Corpus app "aliases": alias_attribute (reads, writes, where/order/pluck/group/select with the alias, dirty methods on the alias), attribute name mapping in errors and as_json.
 63. [CLAIMED XH 15:49, D1898] Corpus app "readonlyx": readonly? on records loaded via joins/select (Rails marks readonly), readonly relations, strict_loading + readonly together, update/destroy refusal error classes and messages.
 64. [CLAIMED XB 15:52, D1899] Corpus app "explain": explain output per adapter (EXPLAIN, EXPLAIN ANALYZE options on PG, explain on relations with includes = one explain per query), shape compared not costs.
-65. Corpus app "concurrency": optimistic lock retry loops, StaleObjectError details, lock_version with update_columns/touch/increment!, concurrent upserts, with_lock reload semantics, advisory locks (PG) across sessions.
-66. Corpus app "statements": prepared statement use (PG prepared_statements true/false), statement cache eviction, statement_limit, binds vs inline literals in to_sql vs executed SQL.
+65. [CLAIMED XJ 15:55, D1900] Corpus app "concurrency": optimistic lock retry loops, StaleObjectError details, lock_version with update_columns/touch/increment!, concurrent upserts, with_lock reload semantics, advisory locks (PG) across sessions.
+66. [CLAIMED XF 15:55, D1901] Corpus app "statements": prepared statement use (PG prepared_statements true/false), statement cache eviction, statement_limit, binds vs inline literals in to_sql vs executed SQL.
+67. Corpus app "selfref": self-referential associations (parent/children trees, has_many through self join, counter_cache on self, recursive CTE traversal, dependent destroy down a tree, aliasing of the same table twice in joins).
+68. Corpus app "stiassoc": associations declared on STI subclasses and on the base, preload across subclasses, polymorphic to an STI base (stored base_class name), has_many through an STI model.
+69. Corpus app "defaults": DB defaults vs attribute defaults (attribute :x, default: / proc), defaults on new vs create, default functions (now(), gen_random_uuid()) reflected after create (RETURNING), virtual/generated columns read after write.
+70. Corpus app "largedata": text/blob sizes, binary round trip with NUL bytes, very long strings, unicode (4-byte emoji, combining marks) in where/like/order/length per adapter, collation-sensitive ordering.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
