@@ -1,4 +1,4 @@
-//! `#[column(char = N)]` (unit SR, D788): a fixed-width text column. Writes and finders pad with
+//! `#[column(char = N)]` (unit SR, D1965): a fixed-width text column. Writes and finders pad with
 //! spaces to `N`; a read trims them, so the app never sees the padding. SQLite always; Postgres
 //! (a `varchar(n)` column holding blank-padded text; a native `char(n)` pads itself) when `ORM_PG_URL` is set. `docs/guide/querying.md` is `guide_char`.
 

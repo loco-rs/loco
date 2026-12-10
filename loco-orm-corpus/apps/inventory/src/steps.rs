@@ -6,7 +6,7 @@ use std::pin::Pin;
 use loco_orm::excluded;
 use loco_orm::expr::{count, count_distinct, count_of, date, sum};
 use loco_orm::prelude::*;
-use loco_orm::sql::{abs, case, cast, rank, Window};
+use loco_orm::sql::{abs, case, rank, Window};
 use loco_orm::{LikePattern, Transaction};
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
@@ -431,8 +431,8 @@ async fn w09(db: &Db) -> Value {
             StockMove::warehouse_id.eq(StockLevel::warehouse_id)
                 & StockMove::product_id.eq(StockLevel::product_id),
         )
-        .scalar(cast::<i64, _>(sum(StockMove::qty)));
-    let rows = StockLevel::filter(cast::<i64, _>(StockLevel::on_hand).ne(ledger))
+        .scalar(sum(StockMove::qty));
+    let rows = StockLevel::filter(StockLevel::on_hand.ne(ledger))
         .order_by(StockLevel::warehouse_id)
         .order_by(StockLevel::product_id)
         .all(db)

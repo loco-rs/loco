@@ -461,7 +461,7 @@ async fn snapshots(db: &Db, world: &World) -> Result<()> {
     Ok(())
 }
 
-async fn behaviour(db: &Db, world: &World, clock: &Moving) -> Result<()> {
+async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     let log = record(db);
     // -- count, find, query, aggregates see live rows only
     assert_eq!(Post::query().count(db).await?, 3);
@@ -595,6 +595,11 @@ async fn behaviour(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     assert_eq!(stored.lock_version, 2);
     assert_eq!(Post::query().count(db).await?, 2);
 
+    Ok(())
+}
+
+async fn behaviour_b(db: &Db, world: &World, clock: &Moving) -> Result<()> {
+    let log = record(db);
     // -- delete_all: one UPDATE of the live rows that match
     clock.0.store(T2 + 120, Ordering::SeqCst);
     take(&log);
@@ -718,6 +723,11 @@ async fn behaviour(db: &Db, world: &World, clock: &Moving) -> Result<()> {
         0
     );
 
+    Ok(())
+}
+
+async fn behaviour_c(db: &Db, world: &World, clock: &Moving) -> Result<()> {
+    let log = record(db);
     // -- force_delete really deletes (a marked row too); dependents go for real
     let doomed = Post::query()
         .with_deleted()
@@ -1354,12 +1364,14 @@ async fn read_paths(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// Each phase is boxed: their debug-build futures are large, and awaiting them
-/// inline in one frame overflows the 2 MiB test-thread stack.
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
-    let world = Box::pin(seed(db, ddl, clock)).await?;
-    Box::pin(snapshots(db, &world)).await?;
-    Box::pin(behaviour(db, &world, clock)).await?;
+    let world = seed(db, ddl, clock).await?;
+    snapshots(db, &world).await?;
+    // Each step is boxed: in a debug build one inlined future of all of them outgrows a
+    // test thread's stack (the `behaviour` parts alone were 1.2 MB).
+    Box::pin(behaviour_a(db, &world, clock)).await?;
+    Box::pin(behaviour_b(db, &world, clock)).await?;
+    Box::pin(behaviour_c(db, &world, clock)).await?;
     Box::pin(composition(db)).await?;
     Box::pin(guide_soft_delete(db, &world)).await?;
     Box::pin(relations(db, clock)).await?;

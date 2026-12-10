@@ -83,6 +83,9 @@ fn first_diagnostic(stderr: &str) -> (String, usize) {
         Some((level, rest)) if level.starts_with("error") => rest.to_string(),
         _ => head.to_string(),
     };
+    // Newer rustc spells `String` as `std::string::String` inside `on_unimplemented`
+    // messages; the spec's wording is toolchain-neutral.
+    let message = message.replace("std::string::String", "String");
     let mut count = 1;
     for line in lines {
         if line.starts_with("error") {
@@ -112,6 +115,24 @@ fn spec_table_lists_every_probe() {
     }
 }
 
+/// Rustc prints some std types with their full path and others without, and the choice has
+/// moved between versions (`String` or `std::string::String`). The spec names the short form,
+/// so the recorded line is compared with the std paths removed (D1160).
+fn stable_paths(line: &str) -> String {
+    let mut out = line.to_string();
+    for prefix in [
+        "std::string::",
+        "alloc::string::",
+        "std::vec::",
+        "alloc::vec::",
+        "std::option::",
+        "core::option::",
+    ] {
+        out = out.replace(prefix, "");
+    }
+    out
+}
+
 #[test]
 fn recorded_diagnostics_match_the_spec() {
     let required = required_lines();
@@ -138,6 +159,7 @@ fn recorded_diagnostics_match_the_spec() {
         };
         checked += 1;
         let (message, lines) = first_diagnostic(&recorded);
+        let message = stable_paths(&message);
         if &message != expected {
             failures.push(format!(
                 "{probe}: first line is\n    {message}\n  SPEC §15 requires\n    {expected}"

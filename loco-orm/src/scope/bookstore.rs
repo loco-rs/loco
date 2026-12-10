@@ -4,6 +4,10 @@
 
 use crate::prelude::*;
 
+/// The guide's other worlds (querying.md fragments): models that do not collide with the bookstore's.
+#[path = "worlds.rs"]
+pub mod worlds;
+
 #[db_enum(text)]
 pub enum OrderStatus {
     BeingPackaged,

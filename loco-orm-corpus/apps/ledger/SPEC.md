@@ -311,6 +311,18 @@ Amounts in inputs are given as decimal strings and are exact.
 
 **G43 `statement_timeout_report`** (E: statement timeout). Run G02's query with a statement timeout of 1 ms after inflating its cost (a self-join of `entries` on `account_id` counted, at scale 1 at least 10^8 pairs) and then, on the same pool, a count of journals. Returns `{report, after}`: `{"error":"statement_timeout"}` and the count. **[D]** n/a on SQLite.
 
+### 6.4 Bulk import, constraints, reports (D1456)
+
+**G47 `bulk_rate_import`.** GBP/USD rates for 2030-01: `insert_many` of days 1-5 (`1.2500`), then days 3-9 (`1.3000`) with `ON CONFLICT DO NOTHING`, then an upsert of days 8-11 (`1.4000`) on `(base, quote, as_of)` that updates every non-key column. Returns `{inserted, ignored_batch_inserted, upserted, rows, total}`: the counts are the rows each statement wrote (5, 4, 4), `rows` the stored rates in date order (scale 8), `total` their exact sum.
+
+**G48 `check_violations`.** One failing write each, as the error label: an entry of amount 0 and holds with a negative amount or an unknown status (`check_violation`), an entry for a missing account (`foreign_key_violation`), a duplicate `(journal, line)` and a duplicate hold reference (`unique_violation`), a rate of 0 (`check_violation`), plus one valid hold. Returns `{labels, added}`; `added` shows only the valid hold left a row.
+
+**G49 `rollup_report`.** Posted entries of `acme-us` by (account kind, currency): a plain `GROUP BY .. HAVING COUNT > 2`, and on PostgreSQL the same grouping as `ROLLUP (kind, currency)` with `COALESCE(.., 'ALL')` for the subtotal cells, sorted in the app. Returns `{plain, rollup}`; `rollup` is `{"unsupported": true}` on SQLite.
+
+**G50 `pluck_pick_over_joins`.** Columns of two tables read from an entries-journals-accounts join for `W-ALICE` (`[effective_date, amount]` pairs), the amount of the last entry (`pick` with a descending order), and the distinct liability account codes. Returns `{n, first, last_amount, sum, liability_accounts}`.
+
+**G51 `deferred_foreign_key`.** Adds a `DEFERRABLE INITIALLY DEFERRED` foreign key `holds.journal_id -> journals.id`. A transaction that creates a hold for a missing journal and deletes it again commits; one that leaves it fails at commit with `foreign_key_violation`. Returns `{repaired, dangling, left}`.
+
 ## 7. Coverage summary
 
 | Axis | Values exercised (step ids) |

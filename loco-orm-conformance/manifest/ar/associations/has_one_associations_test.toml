@@ -531,7 +531,7 @@ ruby = "test_finding_with_interpolated_condition"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D784"
+decision = "D1961"
 tags = ["was:na(R03)"]
 
 [[test]]

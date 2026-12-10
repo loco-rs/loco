@@ -29,4 +29,6 @@ area = "encryption"
 ruby = "test_text_columns_cannot_be_serialized_with_message_pack"
 class = "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]

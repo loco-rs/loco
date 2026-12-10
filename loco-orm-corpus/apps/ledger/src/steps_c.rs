@@ -11,14 +11,16 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use loco_orm::expr::count_of;
+use loco_orm::expr::{coalesce, count_of, rollup, sum};
+use loco_orm::migrate::prelude::{Change, Schema};
+use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::prelude::*;
 use loco_orm::{alias, ConnectOptions, FixedClock, Isolation, Retry, TxOptions};
 use serde_json::{json, Value};
 use tokio::sync::Barrier;
 
 use crate::posting::{self, PostError};
-use crate::schema::{Account, Entry, Hold, Journal, Period};
+use crate::schema::{Account, Entry, ExchangeRate, Hold, Journal, Period};
 use crate::steps::{book_id, d, day, dec, display, post_error, Step};
 
 /// The database URL of the run, set by `main`.
@@ -40,6 +42,11 @@ pub const ALL: &[(&str, Step, bool)] = &[
     ("G44", |db| Box::pin(g44(db)), true),
     ("G45", |db| Box::pin(g45(db)), true),
     ("G46", |db| Box::pin(g46(db)), true),
+    ("G47", |db| Box::pin(g47(db)), false),
+    ("G48", |db| Box::pin(g48(db)), false),
+    ("G49", |db| Box::pin(g49(db)), false),
+    ("G50", |db| Box::pin(g50(db)), false),
+    ("G51", |db| Box::pin(g51(db)), false),
 ];
 
 /// Does the step run on this database (the PG-only ones are not on SQLite)?
@@ -432,7 +439,7 @@ async fn g43(db: &Db) -> Value {
 // posting is partial.
 
 /// The ledger invariants: every journal sums to zero and has legs, and every account's balance
-/// is the sum of its entries.
+/// is the sum of its posted entries (the cached balance ignores a pending journal, inv04).
 async fn ledger_check(db: &Db) -> Value {
     use std::collections::{BTreeMap, BTreeSet};
     let entries = Entry::filter(Entry::line_no.gt(0_i16))
@@ -441,19 +448,24 @@ async fn ledger_check(db: &Db) -> Value {
         .unwrap();
     let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
     let mut per_account: BTreeMap<i64, Decimal> = BTreeMap::new();
+    let all_journals = Journal::filter(Journal::book_id.gt(0_i64))
+        .all(db)
+        .await
+        .unwrap();
+    let posted: BTreeSet<i64> = all_journals
+        .iter()
+        .filter(|j| j.status == "posted")
+        .map(|j| *j.id.get())
+        .collect();
     for e in &entries {
         let j = per_journal.entry(e.journal_id).or_default();
         j.0 += e.amount;
         j.1 += 1;
-        *per_account.entry(e.account_id).or_default() += e.amount;
+        if posted.contains(&e.journal_id) {
+            *per_account.entry(e.account_id).or_default() += e.amount;
+        }
     }
-    let journals: BTreeSet<i64> = Journal::filter(Journal::book_id.gt(0_i64))
-        .all(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|j| *j.id.get())
-        .collect();
+    let journals: BTreeSet<i64> = all_journals.iter().map(|j| *j.id.get()).collect();
     let unbalanced = per_journal
         .values()
         .filter(|(sum, _)| !sum.is_zero())
@@ -728,4 +740,253 @@ async fn g46_transfer(
         None,
     )
     .await
+}
+
+macro_rules! rate {
+    ($n:expr, $r:expr) => {
+        ExchangeRate::new()
+            .base("GBP".to_string())
+            .quote("USD".to_string())
+            .as_of(day(&format!("2030-01-{:02}", $n)))
+            .rate(d($r))
+    };
+}
+
+/// G47 bulk_rate_import: `insert_many` with `ON CONFLICT DO NOTHING` counts only the rows
+/// inserted; `upsert_many` with `DO UPDATE` counts inserted and updated rows; decimal sum.
+async fn g47(db: &Db) -> Value {
+    let first = ExchangeRate::insert_many((1..=5).map(|n| rate!(n, "1.2500")).collect::<Vec<_>>())
+        .on_conflict_ignore()
+        .run(db)
+        .await
+        .unwrap();
+    let second = ExchangeRate::insert_many((3..=9).map(|n| rate!(n, "1.3000")).collect::<Vec<_>>())
+        .on_conflict_ignore()
+        .run(db)
+        .await
+        .unwrap();
+    let third = ExchangeRate::upsert_many((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
+        .on_conflict((ExchangeRate::base, ExchangeRate::quote, ExchangeRate::as_of))
+        .update_all_columns()
+        .run(db)
+        .await
+        .unwrap();
+    let mine = || {
+        ExchangeRate::filter(
+            ExchangeRate::base.eq("GBP") & ExchangeRate::as_of.ge(day("2030-01-01")),
+        )
+    };
+    let rows = mine().order_by(ExchangeRate::as_of).all(db).await.unwrap();
+    let total = mine().sum(ExchangeRate::rate, db).await.unwrap();
+    json!({
+        "inserted": first, "ignored_batch_inserted": second, "upserted": third,
+        "rows": rows.iter().map(|r| json!({"as_of": r.as_of.to_string(), "rate": dec(r.rate, 8)})).collect::<Vec<_>>(),
+        "total": dec(total.unwrap_or(Decimal::ZERO), 8),
+    })
+}
+
+fn lab<T>(r: loco_orm::Result<T>) -> String {
+    r.map_or_else(|e| e.label().to_string(), |_| "inserted".to_string())
+}
+
+/// G48 check_violations: each constraint failure is its own typed error label, and a
+/// rejected row leaves no trace.
+async fn g48(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let aid = *crate::steps::wallet(db, book, "W-ALICE").await.id.get();
+    let jid = *Journal::filter(Journal::book_id.eq(book))
+        .order_by(Journal::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .id
+        .get();
+    let entry = |line: i16, account: i64, amount: &str| {
+        Entry::new()
+            .journal_id(jid)
+            .line_no(line)
+            .account_id(account)
+            .amount(d(amount))
+            .currency("USD".to_string())
+    };
+    let hold = |reference: &str, amount: &str, status: &str| {
+        Hold::new()
+            .reference(reference.to_string())
+            .account_id(aid)
+            .amount(d(amount))
+            .status(status.to_string())
+            .expires_at(posting::now())
+            .journal_id(None)
+    };
+    let (e0, h0, r0) = (
+        Entry::count(db).await.unwrap(),
+        Hold::count(db).await.unwrap(),
+        ExchangeRate::count(db).await.unwrap(),
+    );
+    let out = json!({
+        "zero_entry": lab(entry(98, aid, "0").create(db).await),
+        "orphan_entry": lab(entry(97, 999_999, "1.00").create(db).await),
+        "duplicate_line": lab(entry(1, aid, "1.00").create(db).await),
+        "negative_hold": lab(hold("G48-NEG", "-1.00", "active").create(db).await),
+        "bad_status": lab(hold("G48-BAD", "1.00", "bogus").create(db).await),
+        "hold_ok": lab(hold("G48-OK", "1.00", "active").create(db).await),
+        "hold_dup": lab(hold("G48-OK", "2.00", "active").create(db).await),
+        "zero_rate": lab(rate!(20, "0").create(db).await),
+    });
+    let (e1, h1, r1) = (
+        Entry::count(db).await.unwrap(),
+        Hold::count(db).await.unwrap(),
+        ExchangeRate::count(db).await.unwrap(),
+    );
+    json!({"labels": out, "added": {"entries": e1 - e0, "holds": h1 - h0, "rates": r1 - r0}})
+}
+
+fn z(v: Option<Decimal>) -> Decimal {
+    v.unwrap_or(Decimal::ZERO)
+}
+
+/// G49 rollup_report: posted entries by (account kind, currency) with `HAVING COUNT`, and on
+/// PostgreSQL the same grouping as a `ROLLUP` with subtotals and a grand total.
+async fn g49(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let base = || {
+        Entry::query()
+            .join_on::<Journal, _, _>(Entry::journal_id.eq(Journal::id.raw()))
+            .join_on::<Account, _, _>(Entry::account_id.eq(Account::id.raw()))
+            .filter(Journal::book_id.eq(book) & Journal::status.eq("posted"))
+    };
+    let mut plain = base()
+        .group_by((Account::kind, Entry::currency))
+        .having(count_of(Entry::id).gt(2_i64))
+        .select((
+            Account::kind,
+            Entry::currency,
+            sum(Entry::amount),
+            count_of(Entry::id),
+        ))
+        .all(db)
+        .await
+        .unwrap();
+    plain.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n});
+    let rolled = if db.dialect() == loco_orm::Dialect::Postgres {
+        let mut rows = base()
+            .group_by(rollup((Account::kind, Entry::currency)))
+            .select((
+                coalesce(Account::kind, "ALL"),
+                coalesce(Entry::currency, "ALL"),
+                sum(Entry::amount),
+                count_of(Entry::id),
+            ))
+            .all(db)
+            .await
+            .unwrap();
+        rows.sort_by(|a, b| {
+            (a.0 == "ALL", &a.0, a.1 == "ALL", &a.1).cmp(&(b.0 == "ALL", &b.0, b.1 == "ALL", &b.1))
+        });
+        json!(rows.iter().map(cell).collect::<Vec<_>>())
+    } else {
+        json!({"unsupported": true})
+    };
+    json!({"plain": plain.iter().map(cell).collect::<Vec<_>>(), "rollup": rolled})
+}
+
+/// G50 pluck_pick_over_joins: columns of several tables read straight from a join, the first
+/// of an ordered join, and a distinct list.
+async fn g50(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let base = || {
+        Entry::query()
+            .join_on::<Journal, _, _>(Entry::journal_id.eq(Journal::id.raw()))
+            .join_on::<Account, _, _>(Entry::account_id.eq(Account::id.raw()))
+            .filter(Journal::book_id.eq(book) & Journal::status.eq("posted"))
+            .filter(Account::code.eq("W-ALICE"))
+    };
+    let pairs: Vec<(Date, Decimal)> = base()
+        .order_by(Entry::id)
+        .select((Journal::effective_date, Entry::amount))
+        .all(db)
+        .await
+        .unwrap();
+    let last = base()
+        .order_by(Entry::id.desc())
+        .select(Entry::amount)
+        .first(db)
+        .await
+        .unwrap();
+    let accounts: Vec<String> = Entry::query()
+        .join_on::<Journal, _, _>(Entry::journal_id.eq(Journal::id.raw()))
+        .join_on::<Account, _, _>(Entry::account_id.eq(Account::id.raw()))
+        .filter(Journal::book_id.eq(book) & Journal::status.eq("posted"))
+        .filter(Entry::currency.eq("USD") & Account::kind.eq("liability"))
+        .distinct()
+        .select(Account::code)
+        .order_by(Account::code)
+        .all(db)
+        .await
+        .unwrap();
+    json!({
+        "n": pairs.len(),
+        "first": pairs.first().map(|(day, amt)| json!([day.to_string(), dec(*amt, 4)])),
+        "last_amount": last.map(|a| dec(a, 4)),
+        "sum": dec(pairs.iter().map(|p| p.1).sum::<Decimal>(), 4),
+        "liability_accounts": accounts,
+    })
+}
+
+struct DeferHoldFk;
+
+impl Change for DeferHoldFk {
+    fn change(&self, s: &mut Schema) {
+        s.add_foreign_key("holds", "journal_id", "journals", "id")
+            .name("fk_holds_journal")
+            .deferrable();
+    }
+}
+
+/// G51 deferred_foreign_key: a deferrable `holds.journal_id` key is checked at commit, so a
+/// dangling hold can be created and repaired inside one transaction, and one left dangling
+/// fails the commit with a typed label.
+async fn g51(db: &Db) -> Value {
+    Migrator::new(
+        db,
+        Migrations::new()
+            .add(20260301000001, "create_ledger", crate::schema::CreateLedger)
+            .add(20260301000002, "defer_hold_fk", DeferHoldFk),
+    )
+    .up()
+    .await
+    .expect("migrate");
+    let book = book_id(db, "acme-us").await;
+    let aid = *crate::steps::wallet(db, book, "W-ALICE").await.id.get();
+    let hold = |reference: &str| {
+        Hold::new()
+            .reference(reference.to_string())
+            .account_id(aid)
+            .amount(d("1.00"))
+            .status("active".to_string())
+            .expires_at(posting::now())
+            .journal_id(Some(888_888))
+    };
+    let repaired = db
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            hold("G51-A").create(tx).await?;
+            Hold::filter(Hold::reference.eq("G51-A"))
+                .delete_all(tx)
+                .await?;
+            Ok(())
+        })
+        .await;
+    let dangling = db
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            hold("G51-B").create(tx).await?;
+            Ok(())
+        })
+        .await;
+    json!({
+        "repaired": lab(repaired),
+        "dangling": lab(dangling),
+        "left": Hold::filter(Hold::reference.starts_with("G51-")).count(db).await.unwrap(),
+    })
 }

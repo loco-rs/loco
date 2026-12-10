@@ -496,8 +496,8 @@ fn outers() -> Vec<Outer> {
     bin!(bor, BitOr);
     bin!(shl, ShiftLeft);
     bin!(shr, ShiftRight);
-    type Pair = (fn(Node) -> Node, fn(Node) -> Node);
-    let like = |negated| -> Pair {
+    type Wrap = fn(Node) -> Node;
+    let like = |negated| -> (Wrap, Wrap) {
         if negated {
             (
                 |n| Node::Like {

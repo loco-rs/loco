@@ -182,7 +182,7 @@ async fn l06(db: &Db) -> Value {
         (
             5,
             1,
-            json!({"q1": "b", "q2": "c", "q3": "a", "meta": {"secs": 61, "flags": [true, null]}}),
+            json!({"meta": {"flags": [true, null], "secs": 61}, "q1": "b", "q2": "c", "q3": "a"}),
         ),
         (5, 2, json!({"q1": "x"})),
     ] {

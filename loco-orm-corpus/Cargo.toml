@@ -54,6 +54,10 @@ name = "telemetry"
 path = "apps/telemetry/src/main.rs"
 
 [[bin]]
+name = "observatory"
+path = "apps/observatory/src/main.rs"
+
+[[bin]]
 name = "library"
 path = "apps/library/src/main.rs"
 
@@ -132,6 +136,14 @@ name = "payments"
 path = "apps/payments/src/main.rs"
 
 [[bin]]
+name = "stockroom"
+path = "apps/stockroom/src/main.rs"
+
+[[bin]]
+name = "medrecords"
+path = "apps/medrecords/src/main.rs"
+
+[[bin]]
 name = "recruiting"
 path = "apps/recruiting/src/main.rs"
 
@@ -142,6 +154,14 @@ path = "apps/museum/src/main.rs"
 [[bin]]
 name = "conference"
 path = "apps/conference/src/main.rs"
+
+[[bin]]
+name = "newsdesk"
+path = "apps/newsdesk/src/main.rs"
+
+[[bin]]
+name = "vault"
+path = "apps/vault/src/main.rs"
 
 [[bin]]
 name = "fleet"

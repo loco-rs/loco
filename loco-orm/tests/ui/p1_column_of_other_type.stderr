@@ -4,7 +4,7 @@ error[E0277]: column `post::votes` is `i32`; it cannot be compared with `post::t
 5 |     let _ = Post::votes.eq(Post::title);
   |                         ^^ expected `i32` or an expression of that type
   |
-help: the trait `__votes_operand<(Post, Post)>` is not implemented for `post::title`
+help: the trait `__votes_ordered<_, _>` is not implemented for `post::title`
  --> tests/ui/support/models.rs
   |
   | #[model]

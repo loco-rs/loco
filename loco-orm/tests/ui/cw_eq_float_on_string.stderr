@@ -1,0 +1,13 @@
+error[E0277]: column `post::title` is `String`; it cannot be compared with `{float}`
+ --> tests/ui/cw_eq_float_on_string.rs:6:25
+  |
+6 |     let _ = Post::title.eq(0.0);
+  |                         ^^ expected `String` or an expression of that type
+  |
+  = help: the trait `__title_operand<(Post, _)>` is not implemented for `{float}`
+note: required by a bound in `post::title::eq`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `title::eq`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

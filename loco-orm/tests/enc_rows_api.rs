@@ -762,9 +762,9 @@ fn fixtures() -> Fixtures {
     Fixtures::new()
         .table::<FxBook>(FIXTURES)
         .unwrap()
-        .encrypted::<DetDown>("er_api_fx", "name")
-        .encrypted::<Rand>("er_api_fx", "original_name")
-        .encrypted::<Rand>("er_api_fx", "metadata")
+        .encrypted::<DetDown>(FxBook::name)
+        .encrypted::<Rand>(FxBook::original_name)
+        .encrypted::<Rand>(FxBook::metadata)
 }
 
 #[tokio::test]

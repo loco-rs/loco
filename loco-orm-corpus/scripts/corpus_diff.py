@@ -60,26 +60,32 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
-RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+# D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
+# design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
+MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
+RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
+        "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
-        # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
-        # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
-        # D976: commerce.21 races 32 PLACEs for the last unit; the order id is scheduling-dependent too.
-        # D1624: which racer draws the lower id (and order number) is scheduling too, so rows that
-        # point at the racers' orders (lines, discounts, movements) are masked on that column.
-        "commerce": ({"21", "23"}, {"orders": ["id", "number", "email", "idempotency_key"],
-                                    "line_items": ["id", "order_id"], "order_discounts": ["order_id"],
-                                    "stock_movements": ["id", "order_id"], "payments": ["id", "order_id"]}),
-        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
-        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
-        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
-                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]}),
+        "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
         "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
                    {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
                     # G38: which joint wallet wins the write skew is scheduling dependent.
-                    "accounts": ["balance", "entries_count", "lock_version"]})}
+                    "accounts": ["balance", "entries_count", "lock_version"]}),
+        # D1359: social 32-34/45 race N likers; which user takes which like/notification id is scheduling.
+        "social": ({"32", "33", "34", "45"}, {"likes": ["id", "user_id"], "notifications": ["id", "actor_id"],
+                                                     # 34: the mutual follow's two rows take ids by arrival.
+                                                     "follows": ["id", "follower_id", "followee_id"]}),
+        # D1360: commerce 21-23 race guest checkouts for scarce stock; which racers win, and how many
+        # sequence values the losers burn, decide the order/line item ids and numbers that follow.
+        "commerce": ({"21", "22", "23"}, {"orders": ["id", "number", "email", "idempotency_key"],
+                                          "line_items": ["id", "order_id"], "order_discounts": ["order_id"],
+                                          "stock_movements": ["order_id"]}),
+        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
+        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
+        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
+                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]})}
 
 
 def dump(path, unordered=(), mask=None):

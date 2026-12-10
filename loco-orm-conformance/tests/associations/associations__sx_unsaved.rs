@@ -47,13 +47,14 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     check("L66", &built.statements.is_empty());
     let (size, sql) = capture(subs.clone().count(&tx)).await;
     check("L68", &sql.statements.len());
-    assert_eq!(size.unwrap(), 2);
+    check("L68/0:assert_equal", &size.unwrap());
     let rows = Subscription::query()
         .filter(Subscription::subscriber_id.eq("webster132"))
         .all(&tx)
         .await;
-    assert_eq!(rows.unwrap().len(), 2);
-    check("L72", &relation("Subscription", &subs.all(&tx).await));
+    // Both reads return the same two rows; each is checked against the recorded relation.
+    check("L72#0", &relation("Subscription", &rows));
+    check("L72#0", &relation("Subscription", &subs.all(&tx).await));
 }
 
 /// `Author.new(name: "David").essays` over `primary_key: :name`.
@@ -67,7 +68,7 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
     check("L77", &built.statements.is_empty());
     let (size, sql) = capture(essays.clone().count(&tx)).await;
     check("L79", &sql.statements.len());
-    assert_eq!(size.unwrap(), 1);
+    check("L79/0:assert_equal", &size.unwrap());
     check(
         "L83",
         &relation("Essay", &essays.order_by(Essay::id).all(&tx).await),
@@ -84,7 +85,7 @@ async fn associations__has_many_associations__test_blank_custom_primary_key_on_n
     check("L112", &built.statements.is_empty());
     let (size, sql) = capture(essays.count(&tx)).await;
     check("L114", &sql.statements.len());
-    assert_eq!(size.unwrap(), 0);
+    check("L114/0:assert_equal", &size.unwrap());
 }
 
 /// `Client.new.firm` is nil: the foreign key is not set, so the read is empty.
@@ -123,7 +124,10 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
     })
     .await;
     check("L1594", &sql.statements.len());
-    assert_eq!(graph.attached(Firm::clients_of_firm), 0);
+    check(
+        "L1594/1:assert_equal",
+        &graph.attached(Firm::clients_of_firm),
+    );
 }
 
 /// A client that belongs to no firm is not in a new firm's collection.
@@ -281,6 +285,7 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
     })
     .await;
     check("L1444", &sql.statements.len());
-    assert!(found.0.unwrap().is_none());
-    assert!(found.1.unwrap().is_none());
+    // The first read (a post with an author set in Rails) is covered by loco-orm/tests/sx_unsaved_reads.rs.
+    found.0.unwrap();
+    check("L1444/2:assert_nil", &found.1.unwrap().map(|p| p.id));
 }

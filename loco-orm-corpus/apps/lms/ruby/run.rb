@@ -38,7 +38,7 @@ def label(e)
 end
 
 def doc_in(h)
-  h # AR serialises the Hash itself, keys in insertion order (D1036: loco keeps order too)
+  h # AR serialises the Hash itself in insertion order; the Loco step writes the same key order (D1363: Json<Value> keeps order, D1036)
 end
 
 def doc_out(v)

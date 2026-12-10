@@ -257,9 +257,10 @@ async fn pg_acquire(
 ) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>> {
     use std::sync::atomic::Ordering;
     let work = async {
+        // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
         pool.acquire()
             .await
-            .map_err(|e| translate(e, Dialect::Postgres))
+            .map_err(|e| translate_for(e, Dialect::Postgres, true))
     };
     let out = match opts.timeout {
         // The ping that sets the flag runs after the release, so an acquire already waiting
@@ -680,7 +681,7 @@ impl Tx {
                 let tx =
                     sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
                         .await
-                        .map_err(|e| translate(e, Dialect::Sqlite))?;
+                        .map_err(|e| begin_error(translate(e, Dialect::Sqlite)))?;
                 *self = Self::Sqlite(tx);
             }
             #[cfg(feature = "postgres")]
@@ -689,7 +690,7 @@ impl Tx {
                 let tx =
                     sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
                         .await
-                        .map_err(|e| translate(e, Dialect::Postgres))?;
+                        .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
         }
@@ -822,6 +823,17 @@ fn in_transaction<T>(result: Result<T>) -> Result<T> {
         },
         other => other,
     })
+}
+
+/// A connection lost while the `BEGIN` went out: no statement of the block ran, so it is
+/// `InTransaction` (retry the block), never `AutocommitWrite`.
+fn begin_error(e: Error) -> Error {
+    match e {
+        Error::ConnectionLost { .. } => Error::ConnectionLost {
+            phase: Phase::InTransaction,
+        },
+        other => other,
+    }
 }
 
 /// A statement reached a transaction whose `BEGIN` was never sent or failed.
@@ -990,7 +1002,11 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
             column: None,
             message: message.clone(),
         }),
-        (Dialect::Sqlite, Some("5" | "6" | "261" | "517")) => Some(Error::LockTimeout),
+        // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773);
+        // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518).
+        (Dialect::Sqlite, Some("5" | "6" | "261" | "262" | "517" | "518" | "773")) => {
+            Some(Error::LockTimeout)
+        }
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
@@ -1053,6 +1069,43 @@ impl Row {
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>) -> Self {
         Self(Repr::Shared(inner))
+    }
+}
+
+impl Row {
+    /// A whole array at `index`, elements as binds of the element type; `None` inside is a NULL
+    /// element (D780).
+    #[doc(hidden)]
+    pub fn get_array_nullable(
+        &self,
+        index: usize,
+        element: crate::types::Element,
+    ) -> Result<Option<Vec<Option<crate::types::Bind>>>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_array_nullable(row, index, element),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_array_nullable(row, index, element),
+        }
+    }
+}
+
+impl Row {
+    /// The label of a native enum column: PostgreSQL sends it as the UTF-8 text of the label
+    /// (binary format), which sqlx will not read as `String`; SQLite stores it as text (D782).
+    #[doc(hidden)]
+    pub fn get_enum_label(&self, index: usize) -> Result<Option<String>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_string(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => match postgres::get_raw(row, index)? {
+                None => Ok(None),
+                Some(bytes) => String::from_utf8(bytes)
+                    .map(Some)
+                    .map_err(|e| Error::decode(index, e.to_string())),
+            },
+        }
     }
 }
 

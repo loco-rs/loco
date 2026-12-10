@@ -88,6 +88,20 @@ impl<M: 'static, K: ParamType> ParamType for Id<M, K> {
     }
 }
 
+impl<X, T> crate::expr::ArithRhs<X> for Param<T>
+where
+    T: ParamType,
+    X: IntoExpr,
+    X::Type: crate::expr::Common<T>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    type Ty = <X::Type as crate::expr::Common<T>>::Out;
+    fn arith_node(self) -> Fragment {
+        Fragment(Node::Bind(T::probe(self.slot).to_bind()))
+    }
+}
+
 impl<X, T> Operand<X, T> for Param<T>
 where
     T: ParamType,

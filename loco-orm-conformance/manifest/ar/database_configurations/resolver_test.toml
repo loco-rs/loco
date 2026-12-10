@@ -146,4 +146,7 @@ area = "adapters"
 ruby = "test_pool_config_with_invalid_type"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "compile-fail"
+decision = "D1821"
+
+tags = ["d1821:was:deferred(database-url)", "ui:ar_resolver_invalid_type"]

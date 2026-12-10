@@ -4,7 +4,7 @@
 //!
 //! Like the typed API, a raw statement is built first and ends in a terminal that
 //! takes the executor: `run` for a statement, `all` / `first` / `one` for rows.
-// TODO(spec §4.12): `#[derive(Row)]`, `stream`.
+// TODO(spec §4.12): `stream`.
 // Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
 pub mod quoting;
@@ -202,6 +202,21 @@ impl<T: SqlType> RawValue for Option<T> {
             "row",
             POSITIONS.get(index).copied().unwrap_or("#"),
         )
+    }
+}
+
+/// Read the column called `name` of a raw row (what `#[derive(Row)]` expands to, D1336): `T` for a
+/// column that is never NULL, `Option<T>` otherwise. A statement without that column is a
+/// `Decode` error naming it. The first column of that name wins.
+#[doc(hidden)]
+pub fn read_named<T: RawValue>(row: &Row, row_name: &'static str, name: &'static str) -> Result<T> {
+    match row.index_of(name) {
+        Some(index) => T::__read(row, index).map_err(|e| e.in_column(row_name, name)),
+        None => Err(Error::Decode {
+            model: row_name,
+            column: name.to_owned(),
+            message: "the statement returned no column of that name".to_owned(),
+        }),
     }
 }
 

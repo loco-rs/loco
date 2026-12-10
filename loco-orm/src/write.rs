@@ -127,6 +127,36 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
     record_filter_expecting(record, None)
 }
 
+/// The condition a default scope adds to a write of one row. A scope that joins (D1337) reads
+/// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
+/// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
+/// and `delete_all` use for a joined query.
+fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+    if scope.joins.is_empty() {
+        return scope.filter;
+    }
+    let keys: Vec<Node> = M::COLUMNS
+        .iter()
+        .filter(|column| column.primary_key)
+        .map(|column| Node::column(M::TABLE, column.name))
+        .collect();
+    if keys.is_empty() {
+        return scope.filter;
+    }
+    let key = if keys.len() == 1 {
+        keys[0].clone()
+    } else {
+        Node::Row(keys.clone())
+    };
+    scope.columns = keys;
+    scope.lock = None;
+    Some(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(scope),
+        negated: false,
+    })
+}
+
 /// [`record_filter`] with the lock version the write expects named by the caller
 /// (`expect_lock_version`), not the one the record holds.
 fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
@@ -139,9 +169,8 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
     let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
-        && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())
-            .into_ast()
-            .filter
+        && let Some(scope) =
+            scope_condition::<M>(M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast())
     {
         key = key.and(scope);
     }
@@ -556,7 +585,8 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
     };
-    if let (Some(chain), Ok(())) = (chain, &outcome) {
+    // Rails runs `after_validation` whether or not the rules passed (D1118).
+    if let Some(chain) = chain {
         let _ = chain.run_after_validation(draft, op);
     }
     outcome
@@ -577,9 +607,14 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
     if let Some(chain) = chain {
         chain.run_before_validation(draft, op)?;
     }
-    check_all::<M, E>(draft, db).await?;
+    let checked = check_all::<M, E>(draft, db).await;
+    // Rails runs `after_validation` whether or not the rules passed (D1118); a failed rule still wins.
     if let Some(chain) = chain {
-        chain.run_after_validation(draft, op)?;
+        let after = chain.run_after_validation(draft, op);
+        checked?;
+        after?;
+    } else {
+        checked?;
     }
     Ok(())
 }
@@ -2600,6 +2635,10 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
 pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     match (a, b) {
         (Bind::Null(_), Bind::Null(_)) => true,
+        // Ruby `Float::NAN == Float::NAN` is false, but Rails' dirty tracking compares the casted
+        // values with `eql?`-like semantics: assigning NaN over NaN is not a change (D788).
+        (Bind::F64(x), Bind::F64(y)) if x.is_nan() && y.is_nan() => true,
+        (Bind::F32(x), Bind::F32(y)) if x.is_nan() && y.is_nan() => true,
         _ => a == b,
     }
 }

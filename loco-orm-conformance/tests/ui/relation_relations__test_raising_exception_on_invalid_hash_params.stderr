@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `(topic::id, &str): loco_orm::expr::IntoOrder<Topic, _>` is not satisfied
+error[E0277]: `(topic::id, &str)` cannot order a `Topic` query
   --> tests/ui/relation_relations__test_raising_exception_on_invalid_hash_params.rs:21:29
    |
 21 |     Topic::query().order_by((Topic::id, "asfsdf"))
@@ -6,6 +6,8 @@ error[E0277]: the trait bound `(topic::id, &str): loco_orm::expr::IntoOrder<Topi
    |                    |
    |                    required by a bound introduced by this call
    |
+   = note: `order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
+   = note: guide: querying §4 (ordering)
    = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
              `()` implements `loco_orm::expr::IntoOrder<S, ()>`
              `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`

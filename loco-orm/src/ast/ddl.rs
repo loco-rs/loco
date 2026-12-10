@@ -108,6 +108,8 @@ pub struct ColumnDef {
     pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
+    /// A byte limit given to a `text` or `binary` column (PostgreSQL ignores it up to 1 GB, D788).
+    pub limit: Option<u32>,
 }
 
 impl ColumnDef {
@@ -126,6 +128,7 @@ impl ColumnDef {
             generated: None,
             generated_virtual: false,
             precision: Precision::Default,
+            limit: None,
         }
     }
 }
