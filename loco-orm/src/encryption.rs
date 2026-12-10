@@ -82,6 +82,15 @@ pub struct EncryptionConfig {
     /// Compress payloads over 140 bytes (`config.compress`).
     #[serde(default = "default_true")]
     pub compress: bool,
+    /// The digest keys are derived with (`config.hash_digest_class`): `sha256` unless set, as a
+    /// new Rails application (`load_defaults 7.1`); `sha1` reads data of an application that kept
+    /// Rails' bare default.
+    #[serde(default = "default_digest")]
+    pub hash_digest_class: crate::crypto::Digest,
+}
+
+fn default_digest() -> crate::crypto::Digest {
+    crate::crypto::Digest::Sha256
 }
 
 /// A built key set: key providers for both modes, encrypts and decrypts messages.
@@ -114,8 +123,8 @@ impl Encryptor {
         let deterministic = list(&config.deterministic_key)?;
         let salt = &config.key_derivation_salt;
         Ok(Self::with_providers(
-            DerivedSecretKeyProvider::new(&primary, salt),
-            DeterministicKeyProvider::new(&deterministic, salt)?,
+            DerivedSecretKeyProvider::with_digest(&primary, salt, config.hash_digest_class),
+            DeterministicKeyProvider::with_digest(&deterministic, salt, config.hash_digest_class)?,
             config.support_unencrypted_data,
             config.compress,
         ))
@@ -195,6 +204,19 @@ impl Encryptor {
 
     pub fn content(&self) -> &ContentEncryptor<Zlib> {
         &self.content
+    }
+
+    /// The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
+    /// unless [`Encryptor::with_compressor`] set another (D2129).
+    #[must_use]
+    pub fn compressor_id(&self) -> std::any::TypeId {
+        self.codec().compressor_id()
+    }
+
+    /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
+    #[must_use]
+    pub fn compress(&self) -> bool {
+        self.codec().compress()
     }
 
     /// Whether plain text in the column is read as is (`support_unencrypted_data`).

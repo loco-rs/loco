@@ -41,7 +41,8 @@ area = "adapters"
 ruby = "test_read_from_replicas"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2711"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -51,7 +52,8 @@ area = "adapters"
 ruby = "test_can_write_while_reading_from_replicas_if_explicit"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2711"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -61,7 +63,8 @@ area = "adapters"
 ruby = "test_read_from_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2711"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -71,7 +74,8 @@ area = "adapters"
 ruby = "test_write_to_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2711"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -131,7 +135,8 @@ area = "adapters"
 ruby = "test_read_from_replica_with_no_delay"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2711"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

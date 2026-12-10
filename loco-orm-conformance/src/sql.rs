@@ -470,6 +470,7 @@ pub fn reason_holds(
     let mut derived_names = false;
     let mut empty_projection = false;
     let mut unbounded_limit = false;
+    let mut array_cast = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -488,6 +489,7 @@ pub fn reason_holds(
             "derived-alias-names" => derived_names = true,
             "empty-projection" => empty_projection = true,
             "unbounded-limit" => unbounded_limit = true,
+            "array-cast" => array_cast = true,
             _ => return None,
         }
     }
@@ -518,6 +520,14 @@ pub fn reason_holds(
         match fold_derived_names(&rails, schema) {
             Some(r) => rails = r,
             None => return Some(false),
+        }
+    }
+    if array_cast {
+        // D3300: the column side of an array containment / overlap comes wrapped in `CAST(col AS T[])`
+        // (loco-orm binds a `text[]` against a `varchar[]` or `text[]` column); Rails has the bare column.
+        match strip_array_column_casts(&loco) {
+            (l, n) if n > 0 => loco = l,
+            _ => return Some(false),
         }
     }
     if cast {
@@ -655,6 +665,58 @@ pub fn reason_holds(
                 !arrays.is_empty() && holds(&collapsed, &arrays)
             }),
     )
+}
+
+/// `array-cast`: unwrap `CAST ( <column> AS <T> [ ] )` where an array operator (`@>`, `<@`, `&&`)
+/// follows it. The cast of a bound placeholder is `bind-vs-literal`'s business. The second result is
+/// how many casts were unwrapped; a cast not followed by one of the three operators stays.
+fn strip_array_column_casts(toks: &[Tok]) -> (Vec<Tok>, usize) {
+    let op = |t: Option<&Tok>, o: &str| matches!(t, Some(Tok::Op(x)) if x == o);
+    let word = |t: Option<&Tok>, w: &str| matches!(t, Some(Tok::Word(x)) if x == w);
+    let array_op = |at: usize| {
+        (op(toks.get(at), "@") && op(toks.get(at + 1), ">"))
+            || (op(toks.get(at), "<") && op(toks.get(at + 1), "@"))
+            || (op(toks.get(at), "&") && op(toks.get(at + 1), "&"))
+    };
+    let (mut out, mut n) = (Vec::new(), 0);
+    let mut i = 0;
+    while i < toks.len() {
+        if word(toks.get(i), "CAST") && op(toks.get(i + 1), "(") {
+            // The matching `)`, and the `AS T [ ]` just before it.
+            let mut depth = 0;
+            let mut close = None;
+            for (j, t) in toks.iter().enumerate().skip(i + 1) {
+                match t {
+                    Tok::Op(o) if o == "(" => depth += 1,
+                    Tok::Op(o) if o == ")" => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = Some(j);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(close) = close
+                && close >= i + 6
+                && op(toks.get(close - 1), "]")
+                && op(toks.get(close - 2), "[")
+                && matches!(toks.get(close - 3), Some(Tok::Word(_)))
+                && word(toks.get(close - 4), "AS")
+                && !toks[i + 2..close - 4].contains(&Tok::Placeholder)
+                && array_op(close + 1)
+            {
+                out.extend_from_slice(&toks[i + 2..close - 4]);
+                n += 1;
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push(toks[i].clone());
+        i += 1;
+    }
+    (out, n)
 }
 
 /// loco-orm sends an array as its text form under a cast, `CAST(? AS text[])`.
@@ -2477,6 +2539,45 @@ mod tests {
         assert_eq!(
             reason_holds("not-equal-spelling", &a, &s, &[], true, S),
             Some(true)
+        );
+    }
+
+    #[test]
+    fn array_cast() {
+        let s = Schema::arel();
+        let holds = |reason: &str, r: &str, l: &str, b: &[Value]| {
+            let r = tokens(r);
+            reason_holds(reason, &r, &tokens(l), b, is_fragment(&r), s)
+        };
+        let r = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'";
+        let l = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) @> CAST(? AS TEXT[])";
+        let ok = [Value::Text("{\"foo\",\"bar\"}".into())];
+        assert_eq!(holds("array-cast+bind-vs-literal", r, l, &ok), Some(true));
+        // `<@` and `&&` too.
+        let l2 = l.replace("@>", "&&");
+        let r2 = r.replace("@>", "&&");
+        assert_eq!(
+            holds("array-cast+bind-vs-literal", &r2, &l2, &ok),
+            Some(true)
+        );
+        // Other elements, or other order, are another array.
+        let other = [Value::Text("{\"bar\",\"foo\"}".into())];
+        assert_eq!(
+            holds("array-cast+bind-vs-literal", r, l, &other),
+            Some(false)
+        );
+        // It must rewrite something: nothing is cast before the operator.
+        let bare = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> CAST(? AS TEXT[])";
+        assert_eq!(
+            holds("array-cast+bind-vs-literal", r, bare, &ok),
+            Some(false)
+        );
+        // Only before the array operators: a cast column compared with `=` is not unwrapped.
+        let eq = l.replace("@>", "=");
+        let req = r.replace("@>", "=");
+        assert_eq!(
+            holds("array-cast+bind-vs-literal", &req, &eq, &ok),
+            Some(false)
         );
     }
 

@@ -4806,8 +4806,9 @@ where
             .enumerate()
         {
             if let Some(key) = decode_last(row, width)? {
+                let name = format!("{key:?}");
                 finals
-                    .entry(format!("{key:?}"))
+                    .entry(name)
                     .or_default()
                     .push((index, <R::Target as Model>::__found(row, 0)?));
             }

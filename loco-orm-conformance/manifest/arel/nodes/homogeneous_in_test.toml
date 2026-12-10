@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_in"
 class = "Arel::Nodes::HomogeneousInTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__homogeneous_in__test_custom_attribute_node"
