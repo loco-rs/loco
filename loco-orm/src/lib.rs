@@ -167,15 +167,15 @@ pub mod prelude {
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
-    pub use crate::raw;
-    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::{alias, db_enum, model, sti_enum};
 
     // Method carriers, imported unnamed.
