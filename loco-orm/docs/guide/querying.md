@@ -8344,7 +8344,9 @@ let body = Serializable::new(&author)
 
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
-`to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A `Serialized<T>` column writes the
+`to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A relation that is nil has no key (an empty
+collection stays `[]`), as in Rails. A `Json<T>` column embeds its document; for Rails' time and decimal shapes mark the
+field `#[serde(serialize_with = "loco_orm::serializable::timestamp")]` (`.000Z`) or `decimal_opt` (`"12.5"`). A `Serialized<T>` column writes the
 empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
 
 Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it

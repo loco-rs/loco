@@ -33,6 +33,64 @@
 
 use std::marker::PhantomData;
 
+/// `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'
+/// `as_json` writes a time, ISO 8601 UTC with three fraction digits (`2026-03-01T12:00:00.000Z`,
+/// `ActiveSupport::JSON::Encoding.time_precision`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn timestamp<S: serde::Serializer>(
+    value: &crate::types::Timestamp,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    serializer.serialize_str(&value.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+}
+
+/// `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'
+/// `as_json` writes a `BigDecimal`, a string without trailing zeros but with at least one fraction
+/// digit (`12.50` is `"12.5"`, `100.00` is `"100.0"`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn decimal<S: serde::Serializer>(
+    value: &crate::types::Decimal,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    let mut text = value.normalize().to_string();
+    if !text.contains('.') {
+        text.push_str(".0");
+    }
+    serializer.serialize_str(&text)
+}
+
+/// [`decimal`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn decimal_opt<S: serde::Serializer>(
+    value: &Option<crate::types::Decimal>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match value {
+        Some(d) => decimal(d, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
+/// [`timestamp`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn timestamp_opt<S: serde::Serializer>(
+    value: &Option<crate::types::Timestamp>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match value {
+        Some(t) => timestamp(t, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 use serde::Serialize;
 
 use crate::error::{Error, Result};
@@ -341,6 +399,14 @@ fn filter(node: &mut Node, spec: &Spec2) {
                     filter(value, nested);
                 }
             }
+            // `serializable_add_includes` skips an association that reads `nil` (activemodel
+            // serialization.rb:194): an included relation with no record has no key at all.
+            // An empty collection is not nil and stays `[]`.
+            entries.retain(|(key, value)| {
+                let unquoted = key.trim_matches('"');
+                let included = spec.include.iter().any(|(rel, _)| *rel == unquoted);
+                !(included && matches!(value, Node::Scalar(s) if s == "null"))
+            });
         }
         Node::Scalar(_) => {}
     }

@@ -69,6 +69,7 @@ pub struct Author {
     pub bio: Option<String>,
     pub active: bool,
     pub karma: i32,
+    #[serde(serialize_with = "loco_orm::serializable::timestamp")]
     pub created_at: Timestamp,
 }
 
@@ -81,9 +82,11 @@ pub struct Post {
     pub author_id: Option<Id<Author>>,
     pub title: String,
     pub body: Option<String>,
+    #[serde(serialize_with = "loco_orm::serializable::decimal_opt")]
     pub price: Option<Decimal>,
     pub published: bool,
     pub meta: Json<serde_json::Value>,
+    #[serde(serialize_with = "loco_orm::serializable::timestamp")]
     pub created_at: Timestamp,
 }
 
