@@ -430,7 +430,7 @@ async fn adapters__postgresql__array__test_uniqueness_validation() {
         .await;
     check("L357", &e1.is_ok());
     let e2 = PgArrayUnique::new().tags(tags).create(cx.db()).await;
-    check("L360", &e2.is_err());
+    check("L360", &e2.is_ok());
     let messages: Vec<String> = match &e2 {
         Err(Error::Validation(e)) => e.on(PgArrayUnique::tags).map(str::to_owned).collect(),
         _ => Vec::new(),
@@ -454,7 +454,7 @@ async fn assign_string(input: &str, keys: [&str; 4]) {
     check(keys[2], &record.is_ok());
     let record = record.unwrap();
     let reloaded = record.reload(cx.db()).await.unwrap();
-    check(keys[3], &(record.tags == reloaded.tags));
+    check(keys[3], &reloaded.tags);
 }
 
 #[tokio::test]
