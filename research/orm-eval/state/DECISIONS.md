@@ -2100,3 +2100,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1450 | BK | pg-session-variables / pg-deferred-constraints re-check: no traces, features built (D889), statuses unchanged | decisions/D1450.md |
 | D1451 | BK | KPI 15 extra fault scenarios: statement timeout in a nested savepoint, pool exhaustion with an open savepoint, cancelled insert_many, restart between prepare and execute; 8 tests in kpi15_faults2.rs, all typed, no bug | decisions/D1451.md |
 | D1452 | BK | KPI 16 round: warehouse/inventory app, 20 steps agree PG+SQLite (also large shape, racers x3); 0 loco-orm bugs, 3 Ruby-mirror harness fixes | decisions/D1452.md |
+| D1349 | AR | crypto: `{}` (nil payload, no headers) round-trips through JsonSerializer; ErrorKind::ForbiddenClass removed (cannot happen with typed columns) | decisions/D1349.md |
+| D1305 | AR | KPI 16 round: billing corpus app (31 steps, SQLite and PG clean vs ActiveRecord; 0 loco-orm bugs; 3 spec gaps, 1 guide defect fixed) | decisions/D1305.md |

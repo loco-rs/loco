@@ -62,5 +62,5 @@ and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` fin
 
 (deferred: encryption) Default / opted-in uniqueness "mixing" with unencrypted data, which
 needs extended queries (RF); old-scheme uniqueness (RF previous schemes); fixture
-`ignore_case`; Rails `TypeError` / `ForbiddenClass` rows, impossible to write against typed
+`ignore_case`; Rails `TypeError` rows, impossible to write against typed
 columns; MessagePack on a text column (the type system routes it to `EncryptedBinary`).
