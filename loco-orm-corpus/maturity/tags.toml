@@ -452,3 +452,56 @@ test = "kpi12_preload::pre_rt_current_thread"
 D = ["sqlite", "postgres"]
 C = ["rt.current_thread"]
 F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+
+# ---- KPI 12 migrate and runner cells (D930)
+[[tag]]
+test = "kpi12_migrate::migrate_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_two_runners"
+D = ["sqlite", "postgres"]
+C = ["pool", "conc.2"]
+E = ["migration.concurrent_runner"]
+F = ["runner.up"]
+[[tag]]
+test = "kpi12_migrate::migrate_failed_statement"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["migration.failed_stmt"]
+F = ["migrate.raw_sql", "runner.up"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.not_null"]
+F = ["migrate.add_column"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.unique"]
+F = ["migrate.add_index"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.fk"]
+F = ["migrate.drop_table"]
+[[tag]]
+test = "kpi12_migrate::migrate_lock_held_pg"
+D = ["postgres"]
+C = ["pool", "conc.2"]
+E = ["migration.concurrent_runner"]
+F = ["runner.lock", "runner.up"]

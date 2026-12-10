@@ -8214,6 +8214,18 @@ empty list, and a missing `has_one` gives `None`. A soft-deleted target is left 
 `with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
 A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
 
+## 333. Migrations and the runner across contexts (CM, D930)
+
+A `Migrations` set of reversible steps (create/drop table, add/rename/remove column, add/remove index and reference,
+enum create/drop, `execute_with_down`) runs the same way on SQLite and PG: `up`, `up_to`, `down`, `down_to`, `redo`
+and `reset` return the steps they applied, `status()` shows each step Pending or Applied, and `down_to(0)` leaves no
+table behind. `Migrations::check_reversible()` fails before anything runs when a step cannot invert; plain
+`remove_column`, `drop_table` and `execute` are irreversible, the `_with` forms are not. A failing step stops the run,
+leaves the version where it was and applies nothing of itself. A NOT NULL column without a default over rows, a
+unique index over duplicates and a drop of a referenced table all fail with a typed error and a schema unchanged.
+Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
+within `lock_timeout` returns `Error::MigrationLocked`.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
