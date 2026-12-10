@@ -27,5 +27,10 @@ mod sqlite3_adapter_reflect;
 mod sqlite3_quoting;
 
 // unit XM (D3203..)
+mod xm_pg_bit_string;
 mod xm_pg_connection;
 mod xm_pg_datatype;
+mod xm_pg_deferred;
+mod xm_pg_integrity;
+mod xm_pg_support;
+mod xm_pg_types;
