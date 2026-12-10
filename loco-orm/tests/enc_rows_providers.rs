@@ -164,7 +164,7 @@ fn title(p: &Post) -> &str {
 
 async fn lets_override(db: &Db) {
     let (_, cipher) = post(db).await;
-    let seen = with_encryption_context(EncryptionContext::new().mode(Mode::Null), async {
+    with_encryption_context(EncryptionContext::new().mode(Mode::Null), async {
         let post = Post::all(db).await.unwrap().remove(0);
         assert_eq!(title(&post), cipher);
         post.change()
@@ -174,7 +174,6 @@ async fn lets_override(db: &Db) {
             .unwrap();
     })
     .await;
-    let _ = seen;
     // `title_before_type_cast`: the stored text is the new title, unencrypted.
     let disk = PostDisk::all(db).await.unwrap().remove(0);
     assert_eq!(disk.title.as_deref(), Some("Some new title"));
@@ -333,7 +332,7 @@ async fn protected_invalid(db: &Db) {
         PostDisk::all(db).await.unwrap().remove(0).title.unwrap(),
         cipher
     );
-    let _ = without_encryption_sync(|| ());
+    without_encryption_sync(|| ());
 }
 #[tokio::test]
 async fn encryption__contexts__test_protecting_encrypted_data_will_raise_a_validation_error_when_modifying_encrypting_attributes(

@@ -72,6 +72,14 @@ async fn names(q: Query<Host>, db: &Db) -> Result<Vec<String>> {
     Ok(q.all(db).await?.into_iter().map(|h| h.name).collect())
 }
 
+type NetRow = (
+    Option<String>,
+    Option<Cidr>,
+    Option<Inet>,
+    Option<Inet>,
+    Option<Inet>,
+);
+
 #[tokio::test]
 async fn network_addresses() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
@@ -114,7 +122,7 @@ async fn network_addresses() -> Result<()> {
     let ten = cidr("10.0.0.0/8");
     let inside = names(
         Host::query()
-            .filter(Host::ip.within(ten.clone()))
+            .filter(Host::ip.within(ten))
             .order_by(Host::name),
         &db,
     )
@@ -152,13 +160,7 @@ async fn network_addresses() -> Result<()> {
     )
     .await?;
     assert_eq!(slash16, ["b", "c"]);
-    let row: (
-        Option<String>,
-        Option<Cidr>,
-        Option<Inet>,
-        Option<Inet>,
-        Option<Inet>,
-    ) = Host::query()
+    let row: NetRow = Host::query()
         .filter(Host::name.eq("b"))
         .select((
             Host::ip.host_text(),

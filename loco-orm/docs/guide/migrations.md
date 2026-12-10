@@ -642,6 +642,53 @@ every statement the pool runs, bookkeeping included, use `Db::on_statement`.
 `plan(Direction::Up, Dialect::Sqlite)` returns the SQL every migration would run,
 without a database: a `-- <version> <name>` line, then the statements.
 
+Every runner call in one place, on an in-memory SQLite database:
+
+```rust
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::{Mark, Migrator};
+use loco_orm::prelude::*;
+
+struct Posts;
+impl Change for Posts {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("posts", |t| { t.id(); t.string("title"); });
+    }
+}
+struct Tags;
+impl Change for Tags {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("tags", |t| { t.id(); t.string("name"); });
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    let all = || Migrations::new().add(20240101, "Create posts", Posts).add(20240102, "Add tags", Tags);
+    let migrator = Migrator::new(&db, all());
+
+    // The SQL, without touching the database.
+    let sql = migrator.plan(Direction::Up, Dialect::Sqlite)?;
+    assert!(sql.iter().any(|line| line.starts_with("-- 20240101")));
+
+    assert_eq!(migrator.up_to(20240101).await?.len(), 1);   // db:migrate VERSION=20240101
+    assert!(migrator.check_pending().await.is_err());       // the second is still pending
+    assert_eq!(migrator.up().await?.len(), 1);
+    assert_eq!(migrator.status().await?.len(), 2);
+    assert!(migrator.status_table().await?.contains("Add tags"));
+
+    assert_eq!(migrator.down(1).await?.len(), 1);           // db:rollback
+    assert_eq!(migrator.redo(1).await?.len(), 2);           // down, then up again
+    assert_eq!(migrator.down_to(0).await?.len(), 1);        // back to the empty schema
+    assert_eq!(migrator.reset().await?.len(), 2);           // drop everything, then up()
+
+    // Hand-fix a version, then record it (§6.2).
+    migrator.repair(20240102, Mark::Applied).await?;
+    Ok(())
+}
+```
+
 ## 6. Transactions and safety
 
 ### 6.1 Transactions

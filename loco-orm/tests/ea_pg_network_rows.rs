@@ -1,5 +1,5 @@
 //! The ActiveRecord `network_test` and `cidr_test` rows over `inet`, `cidr` and `macaddr` (unit EA,
-//! D722): column types, create/update round trips, an invalid address, the prefix as part of a
+//! D1956): column types, create/update round trips, an invalid address, the prefix as part of a
 //! cidr's identity, MAC case, and the schema dump with defaults. PostgreSQL only; needs `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

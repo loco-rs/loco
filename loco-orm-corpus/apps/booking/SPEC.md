@@ -363,6 +363,10 @@ Inputs name anchors; "book" means, in one transaction: resolve the start with T2
 
 **B43 `lock_wait_on_uncommitted_slot`** (C: 2, E: lock wait timeout). Task A inserts a booking at 2026-03-12 10:00 and its slots and waits at a barrier without committing. Task B, with a 200 ms lock timeout, books the same slot: its slot insert waits on A's uncommitted key and times out. A then commits. Returns `{b, a_committed}`: `{"error":"lock_timeout"}` and `true`. **[D]** On SQLite B gets SQLite busy, reported as `lock_timeout`.
 
+**B44 `window_functions`.** Live bookings (statuses of booking.inv01) of `NY Chair 1`, `London Room A` and `Lord Howe Studio`, windowed per resource: `n` = row_number by (`starts_at`, `id`), `rank` and `dense` over `local_date`, `next` = lead of `local_date` in start order. Returns `[{resource, date, n, rank, dense, next}]` for `n <= 3`, total order by resource name, `starts_at`, `id`.
+
+**B45 `advisory_lock_contention`** (PostgreSQL). Two pooled connections contend for session-level advisory key 7300045: A takes it, B's try fails, A releases, B takes it, B releases, A's second release reports it was not held. Returns the six booleans `{a_first, b_blocked, a_release, b_second, b_release, a_release_again}`. **[D]** SQLite has no advisory locks: `{"unsupported":true}`. Tstzrange exclusion and `skip_locked` claiming are covered by the `listings` (R09, R11) and `jobs` apps.
+
 ## 7. Coverage summary
 
 | Step | S | C | E |

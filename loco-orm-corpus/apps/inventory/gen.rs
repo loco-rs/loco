@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 const WAREHOUSES: &[(i64, &str, &str, &str)] = &[
@@ -138,7 +137,7 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
                 kind: "receipt",
                 qty: 40,
                 reason: Some("initial"),
-                at: format!("2026-02-01 08:{:02}:00.000000", (w * 8 + p) as i64),
+                at: format!("2026-02-01 08:{:02}:00.000000", (w * 8 + p)),
                 transfer: None,
             });
             if (w + p) % 2 == 0 {

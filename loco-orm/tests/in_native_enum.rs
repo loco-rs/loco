@@ -51,7 +51,7 @@ async fn postgres_native_enum() {
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS in_moods",
-        "DROP TYPE IF EXISTS in_mood",
+        "DROP TYPE IF EXISTS in_mood CASCADE",
         "CREATE TYPE in_mood AS ENUM ('happy', 'sad')",
         "CREATE TABLE in_moods (id bigserial PRIMARY KEY, mood in_mood NOT NULL, later in_mood)",
     ] {
@@ -59,7 +59,10 @@ async fn postgres_native_enum() {
     }
     exercise(&db).await;
     raw::execute("DROP TABLE in_moods").run(&db).await.unwrap();
-    raw::execute("DROP TYPE in_mood").run(&db).await.unwrap();
+    raw::execute("DROP TYPE in_mood CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -72,11 +75,17 @@ async fn sqlite_stores_text() {
     exercise(&db).await;
 }
 
+#[db_enum(native = "in_mood_arr")]
+pub enum ArrMood {
+    Happy,
+    Sad,
+}
+
 #[model(table = "in_mood_sets")]
 pub struct MoodSet {
     pub id: Id<MoodSet>,
-    pub moods: Vec<Mood>,
-    pub gaps: Vec<Option<Mood>>,
+    pub moods: Vec<ArrMood>,
+    pub gaps: Vec<Option<ArrMood>>,
 }
 
 #[tokio::test]
@@ -87,22 +96,22 @@ async fn postgres_native_enum_arrays() {
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS in_mood_sets",
-        "DROP TYPE IF EXISTS in_mood CASCADE",
-        "CREATE TYPE in_mood AS ENUM ('happy', 'sad')",
-        "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood[] NOT NULL, \
-         gaps in_mood[] NOT NULL)",
+        "DROP TYPE IF EXISTS in_mood_arr CASCADE",
+        "CREATE TYPE in_mood_arr AS ENUM ('happy', 'sad')",
+        "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood_arr[] NOT NULL, \
+         gaps in_mood_arr[] NOT NULL)",
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let row = MoodSet::new()
-        .moods(vec![Mood::Sad, Mood::Happy])
-        .gaps(vec![Some(Mood::Happy), None])
+        .moods(vec![ArrMood::Sad, ArrMood::Happy])
+        .gaps(vec![Some(ArrMood::Happy), None])
         .create(&db)
         .await
         .unwrap();
     let found = MoodSet::find(row.id, &db).await.unwrap();
-    assert_eq!(found.moods, vec![Mood::Sad, Mood::Happy]);
-    assert_eq!(found.gaps, vec![Some(Mood::Happy), None]);
+    assert_eq!(found.moods, vec![ArrMood::Sad, ArrMood::Happy]);
+    assert_eq!(found.gaps, vec![Some(ArrMood::Happy), None]);
     let empty = MoodSet::new()
         .moods(vec![])
         .gaps(vec![])
@@ -112,7 +121,7 @@ async fn postgres_native_enum_arrays() {
     assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
     // D784: the array operators bind the values under the enum array cast.
     let sad_only = MoodSet::new()
-        .moods(vec![Mood::Sad])
+        .moods(vec![ArrMood::Sad])
         .gaps(vec![])
         .create(&db)
         .await
@@ -124,22 +133,22 @@ async fn postgres_native_enum_arrays() {
     };
     let mut both = vec![row.id, sad_only.id];
     both.sort();
-    let contains = MoodSet::filter(MoodSet::moods.contains(vec![Mood::Sad]))
+    let contains = MoodSet::filter(MoodSet::moods.contains(vec![ArrMood::Sad]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(contains), both);
-    let strict = MoodSet::filter(MoodSet::moods.contains(vec![Mood::Sad, Mood::Happy]))
+    let strict = MoodSet::filter(MoodSet::moods.contains(vec![ArrMood::Sad, ArrMood::Happy]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(strict), vec![row.id]);
-    let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![Mood::Happy]))
+    let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![ArrMood::Happy]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(overlap), vec![row.id]);
-    let any = MoodSet::filter(MoodSet::moods.any(Mood::Happy))
+    let any = MoodSet::filter(MoodSet::moods.any(ArrMood::Happy))
         .all(&db)
         .await
         .unwrap();
@@ -148,5 +157,8 @@ async fn postgres_native_enum_arrays() {
         .run(&db)
         .await
         .unwrap();
-    raw::execute("DROP TYPE in_mood").run(&db).await.unwrap();
+    raw::execute("DROP TYPE in_mood_arr CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
 }

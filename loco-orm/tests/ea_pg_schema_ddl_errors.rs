@@ -1,4 +1,4 @@
-//! The failure rows of Rails' `schema_test.rb` schema DDL (D722): dropping a missing schema,
+//! The failure rows of Rails' `schema_test.rb` schema DDL (D1956): dropping a missing schema,
 //! renaming a missing one, and renaming onto an existing name each fail on PostgreSQL, and the
 //! failed migration leaves the other schema alone. The success rows are `m2_features.rs`.
 

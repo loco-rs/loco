@@ -17,7 +17,7 @@ use crate::ast::{
     WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
-use crate::types::{Bind, LogicalType};
+use crate::types::{Bind, Element, LogicalType};
 
 pub(crate) type R = Result<()>;
 
@@ -732,6 +732,19 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char(')');
             Ok(())
         }
+        // `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so
+        // the column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
+        Node::Binary(left, op @ (BinOp::ArrayContains | BinOp::ArrayOverlaps), right)
+            if matches!(&**right, Node::Bind(Bind::Array(Element::Text, _))) =>
+        {
+            let cast = Node::Cast(left.clone(), LogicalType::Array(Element::Text));
+            binary(
+                out,
+                bin_op(*op),
+                (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
+                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+            )
+        }
         Node::Binary(left, op, right) => binary(
             out,
             bin_op(*op),
@@ -1130,6 +1143,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 // significant digits), and the decode reads it back as its shortest decimal form.
                 LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
                 LogicalType::Decimal => "NUMERIC",
+                LogicalType::Array(Element::Text) if dialect == Dialect::Postgres => "text[]",
                 _ => return Err(unsupported("cast to this type", dialect)),
             };
             call(out, "CAST", |o| {

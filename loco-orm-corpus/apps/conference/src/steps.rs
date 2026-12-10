@@ -472,24 +472,34 @@ async fn c07(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    // Rails `left_joins(:talks).where(talks: { id: nil })` over a nested through reports a conference with ANY
-    // talk-less track (the join multiplies rows); `where.missing` of the same through is that left join.
-    let conf_no_ratings: Vec<String> = Conference::query()
-        .left_join(Conference::talks)
-        .filter(Talk::id.is_null())
-        .distinct()
+    // `missing()` over a `through` chain is Rails' `where.missing`: a LEFT JOIN along the whole chain, so a
+    // conference with ANY talk-less track is reported (D1046). 2-hop here, 3-hop and 4-hop below.
+    let conf_no_talks: Vec<String> = Conference::filter(Conference::talks.missing())
+        .order_by(Conference::name)
         .select(Conference::name)
         .all(db)
         .await
         .unwrap();
-    // `Conference::talks.missing()` is NOT EXISTS: a conference with no talk at all.
-    let conf_none: Vec<String> = Conference::filter(Conference::talks.missing())
+    let track_no_speakers: Vec<String> = Track::filter(Track::speakers.missing())
+        .order_by(Track::name)
+        .select(Track::name)
+        .all(db)
+        .await
+        .unwrap();
+    let conf_no_speakers: Vec<String> = Conference::filter(Conference::speakers.missing())
+        .order_by(Conference::name)
+        .select(Conference::name)
+        .all(db)
+        .await
+        .unwrap();
+    // The NOT EXISTS answer: a conference with no talk at all.
+    let conf_none: Vec<String> = Conference::filter(!Conference::talks.exists())
         .select(Conference::name)
         .all(db)
         .await
         .unwrap();
     json!({"no_talks": no_talks, "some_talks": some_talks, "empty_tracks": empty_tracks, "unrated": unrated,
-           "leads": leads, "left": left, "conf_no_talks": conf_no_ratings, "conf_none": conf_none})
+           "leads": leads, "left": left, "conf_no_talks": conf_no_talks, "track_no_speakers": track_no_speakers, "conf_no_speakers": conf_no_speakers, "conf_none": conf_none})
 }
 
 /// conference.08 subqueries.

@@ -145,7 +145,11 @@ async fn m02(db: &Db) -> Value {
         .await
         .unwrap()
         .iter()
-        .map(|a| class(a.kind()))
+        .map(|a| match a {
+            AnyArtwork::Artwork(r) => class(r.kind),
+            AnyArtwork::Painting(r) => class(Some(r.kind)),
+            AnyArtwork::Sculpture(r) => class(Some(r.kind)),
+        })
         .collect();
     let first = Artwork::find(1, db).await.unwrap();
     let as_sculpture: Sculpture = first.becomes().unwrap();
