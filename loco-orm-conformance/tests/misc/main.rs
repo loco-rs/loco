@@ -24,6 +24,7 @@ mod inherited;
 mod instrumentation;
 mod pg_database_tasks;
 mod pg_prevent_writes;
+mod pg_rake;
 mod prevent_writes;
 mod quoting;
 mod quoting_ansi;

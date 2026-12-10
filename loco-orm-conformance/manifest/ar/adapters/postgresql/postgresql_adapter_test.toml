@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_false_when_the_database_does_not_exist"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_database_exists_returns_true_when_the_database_exists"

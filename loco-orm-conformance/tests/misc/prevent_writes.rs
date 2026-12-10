@@ -450,3 +450,44 @@ async fn connection_adapters__connection_swapping_nested__test_application_recor
         ),
     );
 }
+
+// ---- the two `assert_queries_count(2)` rows -------------------------------------------------
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let g = cx.db().preventing_writes();
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        Bird::query()
+            .filter(Bird::name.eq("Bluejay"))
+            .explain(&g)
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L54", &(queries.queries.len() as i64));
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        cx.db()
+            .transaction(async |tx| {
+                let _g = tx.preventing_writes();
+                tx.materialize().await?;
+                Ok::<_, loco_orm::Error>(())
+            })
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L60", &(queries.all.len() as i64));
+}
