@@ -13,7 +13,7 @@ error[E0599]: the method `set` exists for struct `UpsertOn<Book, Copying, Single
   ::: src/upsert.rs
    |
    |   pub struct Copying(());
-   |   ------------------ doesn't satisfy `Copying: CanSet`
+   |   ------------------ doesn't satisfy `Copying: loco_orm::upsert::CanSet`
    |
    = note: the following trait bounds were not satisfied:
-           `Copying: CanSet`
+           `Copying: loco_orm::upsert::CanSet`

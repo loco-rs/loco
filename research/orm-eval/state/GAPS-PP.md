@@ -713,6 +713,7 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | date-helper | SA | CLOSED (D941): `sql::date()` added; saas.20 typed | D941 |
 | null-into-not-null | SA | saas.39 raw INSERT writes NULL into a NOT NULL column (typestate cannot); deferred(null-into-not-null) | D941 |
 | D920 (CO) | commerce.02 typed via `left_join_derived` + `coalesce_joined` (SA db0c58eeb), commerce.06 typed via `sql::date()` (SA 1a7ca44d); both agree 0 diffs. Remaining reads raw: 03 (Decimal cast on SQLite, SA). Writes 17-45 raw, deferred (column-arithmetic update_all CM, INSERT..SELECT, models for stock_movements/order_discounts/addresses). |
+| pg-schema-ddl / pg-schema-qualified | EA | CLOSED in code (D692): schema DDL options, `rename_schema`, `schema_names`, `schema.table` reflection. The 33 `adapters/postgresql/schema_test` rows stay deferred: no PG trace for `schema_test.rb` (needs an oracle recording). Still open: `schema_search_path=`, qualified column keys in where/pluck | D692 |
 | connections | `client_deadline` CLOSED (HP, D629): `ConnectOptions::client_timeout` built; blackhole reads, autocommit writes and transactions end by the deadline with `ConnectionLost{phase}` | the deferred row of D628 | none (per-query `Query::timeout` still not built) |
 | corpus-cms | cms.13 `comments_awaiting_moderation` (CM, deferred(polymorphic-join)): comments of type Post/Page joined to the commentable's title in one statement | a polymorphic belongs_to has no typed join, so each side is read typed (`Comment`, `Post`, `Page`) and the join is done in the step | `join_on` over a `type` column picking the table, or `left_join(Comment::commentable)` for a `#[morph]` relation | §6 |
 
@@ -735,8 +736,14 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - pg-session-variables / pg-deferred-constraints (BK, D889): library support landed with tests; the 10 rows cannot be re-statused without recorded traces for adapters/postgresql/connection_test and deferred_constraints_test (writes under oracle/ are off limits to this unit). database-tasks/structure-dump still have no traces for rake/active_schema/postgresql_adapter (D885).
 - D890 (BK): database-tasks and structure-dump were already built (ST D1003-D1005); added typed env/flags passthrough and tests; rows stay deferred (no traces).
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+| scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
 | shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
+| shapes-gaps | BK | S.tree/large/time shapes applied (D894); booking PG tier still open | D894 |
+| shapes-gaps | BK | booking PG tier CLOSED (D895); all three D893 gaps closed | D895 |
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
@@ -750,3 +757,38 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+| pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
+| pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
+| pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+| scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+| pg-schema-ddl / pg-schema-qualified | EA | CLOSED in code (D692): schema DDL options, `rename_schema`, `schema_names`, `schema.table` reflection. The 33 `adapters/postgresql/schema_test` rows stay deferred: no PG trace for `schema_test.rb` (needs an oracle recording). Still open: `schema_search_path=`, qualified column keys in where/pluck | D692 |
+
+## D929 (CO): social s37 on correlate_alias, social PG tier, so_features
+- s37's replies/reposts decrements are now two correlated self-counts (`correlate_alias::<Child, Post>`), one `update_all`; the Rust tally is gone. Social stays at 0 diffs on SQLite.
+- Social has a `schema <pg-url>` command and URL-aware `run`; `social/ruby/run.rb` uses `ar_connect` with dialect-neutral SQL (bool/timestamp/RETURNING/ON CONFLICT). `corpus_diff social --pg` = 40 steps, 0 differences.
+- `so_features`: the preload statement no longer repeats the key column (the statement is correct, the expected string was stale); test updated, passes on sqlite and postgres.
+
+## D930 (CO): ms_features and pl_features base failures
+- ms_features: PG renders a table alias without `AS` (Arel parity, render/select.rs), so the two `from_cte` snapshots expect `FROM "ms_tagged" "ms_posts"` on PG. Test strings only.
+- pl_features: a single preload key renders as an equality, not `IN (..)`; `keys_in` counts that as one key. Test helper only. Both pass on SQLite and PG.
+- D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
+- D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
+- D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
+- D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
+- D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
+| pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
+| recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
+| statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+| pg-schema-qualified | EA | D693: schema_search_path= built (ConnectOptions::schema_search_path, Schema::set_schema_search_path); qualified column keys already render for typed columns. The 33 schema_test rows stay deferred only for lack of oracle/traces/postgres/schema_test.json |
+
+## D931 (CO): social steps.rs raw-SQL leftovers removed
+- `loco-orm-corpus/apps/social/src/steps.rs` kept dead raw-SQL helpers (`post_by_id`, `vis`, `not_muted`, ...) from before the typed port. No step called them; the only `raw::query` left in commerce/social was there. Deleted. Commerce and social now have no `raw::query` and no open buckets; social 40/40 on SQLite and PG, commerce 43/43 bar the accepted D920 race.
+
+## D932 (CO): db-error-classes built and tested
+- The classes (`Deadlock`, `SerializationFailure`, `LockTimeout`, `StatementTimeout`) were already mapped by SQLSTATE in `driver::by_code`. New `loco-orm/tests/db_error_classes.rs` covers the 9 deferred rows: serialization failure plain and in a savepoint block, its recovery, deadlock plain / nested / recovered, lock wait timeout, statement timeout and `pg_cancel_backend` (same class, `StatementTimeout`), and an interrupted (dropped) block; plus SQLite nested-savepoint recovery. Manifest statuses left alone (D960).

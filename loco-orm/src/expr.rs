@@ -462,6 +462,26 @@ where
     }
 }
 
+impl<X, T> Operand<X, Self> for crate::types::LenientJson<T>
+where
+    Self: SqlType,
+    X: IntoExpr<Type = Self>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+impl<X, T> Value<X, Self> for crate::types::LenientJson<T>
+where
+    Self: SqlType,
+{
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
 /// Anything but `Option<_>`: what the setter of a NOT NULL column takes, next to
 /// [`Operand`]. It exists for its diagnostic, so it does not look at the type: a
 /// value of the wrong type is reported by `Operand`.
@@ -1973,6 +1993,15 @@ pub fn avg_decimal<X>(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable>
 where
     X: IntoExpr,
     X::Type: DecimalAverage,
+{
+    Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
+}
+
+/// `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a
+/// duration); NULL over no rows.
+pub fn avg_interval<X>(expr: X) -> Expr<Agg<X::Scope>, crate::pg_value::PgInterval, Nullable>
+where
+    X: IntoExpr<Type = crate::pg_value::PgInterval>,
 {
     Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
 }

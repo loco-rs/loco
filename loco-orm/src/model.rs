@@ -39,7 +39,11 @@ pub struct ColumnInfo {
     pub readonly: bool,
     /// The database computes the column (`#[column(generated)]`): no insert or update names it.
     pub generated: bool,
+    /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
+    pub encryption: Option<EncryptedColumn>,
 }
+
+pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -558,6 +562,27 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The names of the encrypted columns (Rails `encrypted_attributes`).
+    #[must_use]
+    fn encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some())
+            .map(|c| c.name)
+            .collect()
+    }
+
+    /// The names of the deterministically encrypted columns (Rails
+    /// `deterministic_encrypted_attributes`).
+    #[must_use]
+    fn deterministic_encrypted_attributes() -> Vec<&'static str> {
+        Self::COLUMNS
+            .iter()
+            .filter(|c| c.encryption.is_some_and(|e| e.deterministic))
+            .map(|c| c.name)
+            .collect()
+    }
 
     /// A query over every row, with the model's default scope (D109).
     #[must_use]
@@ -1852,4 +1877,68 @@ pub struct DelegatedInfo {
     pub foreign_type: &'static str,
     /// The column holding the delegate's key (Rails `foreign_key`).
     pub foreign_key: &'static str,
+}
+
+impl crate::exec::Transaction<'_> {
+    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
+    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
+    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+    }
+}
+
+impl crate::exec::Savepoint<'_> {
+    /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(self.core, record, self.depth + 1, options.is_joinable(), f).await
+    }
+}
+
+async fn lock_in<M, F, T, Er>(
+    core: &crate::exec::TxCore,
+    record: &M,
+    depth: u32,
+    joinable: bool,
+    f: F,
+) -> std::result::Result<T, Er>
+where
+    M: Keyed + Send + Sync,
+    F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+    Er: From<Error>,
+{
+    core.savepoint(
+        async |sp: &crate::exec::Savepoint<'_>| {
+            let locked = Query::<M>::new()
+                .for_update()
+                .find(record.key(), sp)
+                .await?;
+            f(sp, locked).await
+        },
+        depth,
+        joinable,
+    )
+    .await
 }
