@@ -155,7 +155,8 @@ area = "adapters"
 ruby = "test_reconnection_after_actual_disconnection_with_verify"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_set_session_variable_true"

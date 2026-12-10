@@ -116,8 +116,17 @@ async fn quoting__test_quoted_time_utc() {
     let db = cx.db();
     check_quoted_instant("L80", |rec| {
         let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        unquoted(&quoted(db, t), 8)
+        // The abstract quoter writes the time of day alone; SQLite's literal is date-qualified (`2000-01-01 04:38:01`),
+        // PostgreSQL's is not: compare the time of day either way, whatever the instant the trace was recorded at.
+        time_of_day(&quoted(db, t))
     });
+}
+
+/// The `HH:MM:SS` of a time literal, with or without the date in front.
+fn time_of_day(literal: &str) -> String {
+    let bare = literal.trim_matches('\'');
+    let time = bare.rsplit(' ').next().unwrap_or(bare);
+    time.chars().take(8).collect()
 }
 
 #[tokio::test]
@@ -130,15 +139,7 @@ async fn quoting__test_quoted_time_dst_utc() {
         .unwrap_or_else(|| panic!("time"))
         .with_timezone(&chrono::Utc);
     let literal = quoted(cx.db(), t);
-    check(
-        "L103",
-        &literal
-            .trim_matches('\'')
-            .chars()
-            .skip(11)
-            .take(8)
-            .collect::<String>(),
-    );
+    check("L103", &time_of_day(&literal));
 }
 
 #[tokio::test]

@@ -200,3 +200,80 @@ async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
         check("L736", &reset_then_save(&tx, which).await);
     }
 }
+
+#[tokio::test]
+async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
+    use loco_orm_conformance::models::{Account, Company};
+    // `create_fixtures(table)` is the harness's `fixtures :table`; the new row must get max + 1.
+    let cx = Cx::new(&["accounts", "companies"]).await;
+    if !pg_only() {
+        return;
+    }
+    let tx = cx.tx().await;
+    // The generated `courses` set carries labels only (`college: FIU` is not loadable by the
+    // oracle), so the table is loaded from Rails' own YAML.
+    Fixtures::new()
+        .table_file::<loco_orm_conformance::models::College>(file("colleges.yml"))
+        .unwrap()
+        .table_file::<CollegeCourse>(file("courses.yml"))
+        .unwrap()
+        .refer(CollegeCourse::college)
+        .load(&tx)
+        .await
+        .unwrap();
+    let max = |ids: Vec<i64>| ids.into_iter().max().unwrap_or(0);
+    let a = max(Account::query()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect());
+    let c = max(Company::query()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect());
+    let k = max(Course::query()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect());
+    let ai = *Account::new()
+        .credit_limit(50)
+        .create(&tx)
+        .await
+        .unwrap()
+        .id
+        .get();
+    check("L749", &ai);
+    let ci = *Company::new()
+        .name("RoR Consulting")
+        .create(&tx)
+        .await
+        .unwrap()
+        .id
+        .get();
+    check("L749", &ci);
+    let ki = *Course::new()
+        .name("Test")
+        .create(&tx)
+        .await
+        .unwrap()
+        .id
+        .get();
+    check("L749", &ki);
+}
+
+/// Rails' `Course` (`belongs_to :college`), which the generated model leaves out.
+#[model(table = "courses")]
+#[belongs_to(college: loco_orm_conformance::models::College, foreign_key = college_id)]
+pub struct CollegeCourse {
+    pub id: Id<CollegeCourse>,
+    pub name: String,
+    pub college_id: Option<Id<loco_orm_conformance::models::College>>,
+}
