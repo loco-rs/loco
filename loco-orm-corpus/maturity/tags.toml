@@ -380,3 +380,40 @@ test = "kpi12_stream::stream_cursor_current_thread"
 D = ["sqlite", "postgres"]
 C = ["stream.interleaved"]
 F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_lock::lock_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_savepoint_d1_d2_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1", "savepoint.d2", "savepoint.d5"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_contention_pg"
+D = ["postgres"]
+C = ["tx", "conc.2"]
+E = ["lock_timeout"]
+F = ["lock.nowait", "lock.for_update", "lock.for_share"]
+[[tag]]
+test = "kpi12_lock::lock_contention_pg"
+D = ["postgres"]
+C = ["tx", "conc.2"]
+E = ["race.double_claim"]
+F = ["lock.skip_locked"]

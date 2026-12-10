@@ -8041,3 +8041,12 @@ while let Some(note) = rows.next().await? {
   `Error::PoolTimeout`; it does not hang. A second `stream` fails at the call.
 - On a `Transaction` or `Savepoint` one connection cannot serve two statements, so the rows are read first and then
   iterated; writes made on the transaction inside the loop work.
+
+## 331. Row locks and optimistic locking across contexts (CM, D928)
+
+`for_update()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
+pool of one connection. On PostgreSQL a second session that meets a held row gets `Error::LockTimeout` from
+`nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
+no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
+transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
+row gets `Error::Stale` from `update` and from `delete`.
