@@ -217,7 +217,6 @@ async fn dy10(db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2)))
         .change()
-        .no_touch()
         .color("teal")
         .update_all(db)
         .await
@@ -230,7 +229,6 @@ async fn dy11(db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3)))
         .change()
-        .no_touch()
         .legs(6)
         .active(false)
         .update_all(db)

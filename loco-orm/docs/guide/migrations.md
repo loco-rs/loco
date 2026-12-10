@@ -1151,13 +1151,13 @@ schema moves onto an unqualified table, and one that differs from the table's ow
 `db.schema().table(..)` reports a PostgreSQL domain column under the domain's name (`sql_type = "custom_money"`) with
 its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `column.type == :decimal`.
 
-## 537. Constraint names are Rails' (XC, D1934)
+## 538. Constraint names are Rails' (XC, D1934)
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
 `rename_column`, as in Rails; `add_check(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).
 
-## 538. `references` types and `change_column` nullability (XC, D2203, D2204)
+## 539. `references` types and `change_column` nullability (XC, D2203, D2204)
 
 `add_reference`, `t.references` and `t.morph` make a `bigint` column on PostgreSQL and an `integer` one on SQLite (Rails' own
 `references` types; the key type is not inferred from the target). `change_column` changes the type and, like Rails'

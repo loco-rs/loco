@@ -195,10 +195,6 @@ impl Op {
     }
 }
 
-fn join_names(columns: &[String]) -> String {
-    columns.join("_")
-}
-
 /// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
 pub(super) fn default_index_name(table: &str, def: &IndexDef) -> String {
     index_name(table, &def.columns, def.expression.as_deref())

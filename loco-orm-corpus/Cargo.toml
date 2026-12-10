@@ -202,6 +202,10 @@ name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
 [[bin]]
+name = "inheritance2"
+path = "apps/inheritance2/src/main.rs"
+
+[[bin]]
 name = "upsertx"
 path = "apps/upsertx/src/main.rs"
 
@@ -496,6 +500,10 @@ path = "apps/serialize/src/main.rs"
 [[bin]]
 name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
+
+[[bin]]
+name = "normalizesx"
+path = "apps/normalizesx/src/main.rs"
 
 [[bin]]
 name = "validationsx2"
