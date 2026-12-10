@@ -79,6 +79,15 @@ added afterwards is replaced by what the Rust closure returns for the expression
 the result is read as YAML (so a tag can expand to one value or to whole rows). There is no
 scripting: a `<% .. %>` tag without `=` is an error rather than text.
 
+A join table with no model has a file too (Rails' `categories_posts.yml`):
+`join_table("cats_posts", yaml)` (or `join_table_in("cats_posts", dir)`) reads label ->
+columns, and every scalar is written as its YAML type. `join_ref("cats_posts", "post",
+"post_id")` makes the key `post` a label, written as `identify(label)`, so `post: welcome` points at
+the `welcome` fixture of the posts table. The table's own `created_at` / `updated_at` /
+`created_on` / `updated_on` columns are filled with the load time unless the row gives them. Join
+rows are written after every model table and removed by `clear` before them. The columns are not
+typed against a model, so a non-scalar value is an error at load.
+
 `created_at` and `updated_at` (every managed timestamp column) default to the
 connection's clock; `Fixtures::at(ts)` fixes the time.
 
@@ -109,9 +118,8 @@ starts from the same rows without truncating tables. `commit` keeps them (a seed
 
 ## 5. Not covered
 
-Not built: a fixture file for a join table with no model of its own (a file per table needs a
-`Model` to type its columns; inline lists, `habtm(Post::tags)`, are built: section 2, and a join
-table with columns of its own is a model and a file).
+A fixture file for a join table with no model of its own is built (D1552): see below. A join
+table with columns of its own is a model and a file.
 
 Built, although an earlier version of this page listed them: `!omap` ordering and `!binary`
 (base64) values, with a file's bytes arriving through `with_template`; and resetting sequences
