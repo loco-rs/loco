@@ -2690,3 +2690,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
 | D2122 | XB | check_raised reads the Encryption::Errors mappings; ForbiddenClass rows stay typed-away (decision) | decisions/D2122.md |
+| D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |

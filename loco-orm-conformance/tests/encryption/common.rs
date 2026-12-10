@@ -77,3 +77,8 @@ pub fn built_nested() -> Message {
         .unwrap();
     m
 }
+
+/// `build_keys(count)` of `encryption/helper.rb`: keys derived from `"some secret {i}"`.
+pub fn build_keys(count: usize) -> Vec<Key> {
+    (0..count).map(|i| Key::new(generator().derive_key_from(&format!("some secret {i}"), 32))).collect()
+}
