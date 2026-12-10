@@ -463,7 +463,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_specified_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_default_pk_and_sequence"
@@ -472,7 +472,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_default_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_create_fixtures_resets_sequences_when_not_cached"

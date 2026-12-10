@@ -1,0 +1,686 @@
+{
+  "file": "test/cases/adapters/postgresql/bit_string_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_assigning_invalid_hex_string_raises_exception",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_assigning_invalid_hex_string_raises_exception",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::InvalidTextRepresentation: ERROR:  \"F\" is not a valid binary digit\nCONTEXT:  unnamed portal parameter $1 = '...'\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_bit_strings\" (\"a_bit\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlBitStringTest::PostgresqlBitString Create",
+              "binds": [
+                "FF"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::InvalidTextRepresentation: ERROR:  \"F\" is not a valid binary digit\nCONTEXT:  unnamed portal parameter $1 = '...'\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_bit_strings\" (\"a_bit_varying\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlBitStringTest::PostgresqlBitString Create",
+              "binds": [
+                "F"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_bit_string_column",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_bit_string_column",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "bit"
+          },
+          "value": {
+            "__sym": "bit"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bit(8)",
+          "value": "bit(8)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_bit_string_varying_column",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_bit_string_varying_column",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "bit_varying"
+          },
+          "value": {
+            "__sym": "bit_varying"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bit varying(4)",
+          "value": "bit varying(4)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_default",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_default",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "00000011",
+          "value": "00000011",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "00000011",
+          "value": "00000011",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0011",
+          "value": "0011",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0011",
+          "value": "0011",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_roundtrip",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_roundtrip",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "00001010",
+          "value": "00001010",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_bit_strings\" (\"a_bit\", \"a_bit_varying\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "PostgresqlBitStringTest::PostgresqlBitString Create",
+              "binds": [
+                "00001010",
+                "0101"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0101",
+          "value": "0101",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlBitStringTest::PostgresqlBitString",
+            "attributes": {
+              "id": 1,
+              "a_bit": "11111111",
+              "a_bit_varying": "1111",
+              "another_bit": null,
+              "another_bit_varying": null
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_bit_strings\" SET \"a_bit\" = $1, \"a_bit_varying\" = $2 WHERE \"postgresql_bit_strings\".\"id\" = $3",
+              "name": "PostgresqlBitStringTest::PostgresqlBitString Update",
+              "binds": [
+                "11111111",
+                "1111",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_bit_strings\".* FROM \"postgresql_bit_strings\" WHERE \"postgresql_bit_strings\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlBitStringTest::PostgresqlBitString Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "11111111",
+          "value": "11111111",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1111",
+          "value": "1111",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/bit_string_test.rb::PostgresqlBitStringTest#test_schema_dumping",
+      "class": "PostgresqlBitStringTest",
+      "name": "test_schema_dumping",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bit\\s+\"a_bit\",\\s+limit: 8,\\s+default: \"00000011\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_bit_strings\", force: :cascade do |t|\n    t.bit \"a_bit\", limit: 8, default: \"00000011\"\n    t.bit_varying \"a_bit_varying\", limit: 4, default: \"0011\"\n    t.bit \"another_bit\", limit: 1\n    t.bit_varying \"another_bit_varying\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1008
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_bit_strings\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_bit_strings\" (\"id\" bigserial primary key, \"a_bit\" bit(8) DEFAULT B'00000011', \"a_bit_varying\" bit varying(4) DEFAULT B'0011', \"another_bit\" bit, \"another_bit_varying\" bit varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bit_varying\\s+\"a_bit_varying\",\\s+limit: 4,\\s+default: \"0011\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_bit_strings\", force: :cascade do |t|\n    t.bit \"a_bit\", limit: 8, default: \"00000011\"\n    t.bit_varying \"a_bit_varying\", limit: 4, default: \"0011\"\n    t.bit \"another_bit\", limit: 1\n    t.bit_varying \"another_bit_varying\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1057
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 22
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

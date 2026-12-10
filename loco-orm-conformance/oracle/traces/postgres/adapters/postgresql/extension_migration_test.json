@@ -1,0 +1,338 @@
+{
+  "file": "test/cases/adapters/postgresql/extension_migration_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/extension_migration_test.rb::PostgresqlExtensionMigrationTest#test_disable_extension_drops_extension_when_cascading",
+      "class": "PostgresqlExtensionMigrationTest",
+      "name": "test_disable_extension_drops_extension_when_cascading",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\" CASCADE",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/adapters/postgresql/extension_migration_test.rb::PostgresqlExtensionMigrationTest#test_disable_extension_migration_ignores_prefix_and_suffix",
+      "class": "PostgresqlExtensionMigrationTest",
+      "name": "test_disable_extension_migration_ignores_prefix_and_suffix",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"p_schema_migrations_s\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"p_ar_internal_metadata_s\" (\"key\" character varying NOT NULL PRIMARY KEY, \"value\" character varying, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"p_ar_internal_metadata_s\" WHERE \"p_ar_internal_metadata_s\".\"key\" = $1 ORDER BY \"p_ar_internal_metadata_s\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"p_ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-10 20:47:23.800147', '2026-12-10 20:47:23.800150') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO \"p_schema_migrations_s\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/extension_migration_test.rb::PostgresqlExtensionMigrationTest#test_disable_extension_raises_when_dependent_objects_exist",
+      "class": "PostgresqlExtensionMigrationTest",
+      "name": "test_disable_extension_raises_when_dependent_objects_exist",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "StandardError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::DependentObjectsStillExist: ERROR:  cannot drop extension hstore because other objects depend on it\nDETAIL:  column settings of table hstores depends on type hstore\nHINT:  Use DROP ... CASCADE to drop the dependent objects too.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "cannot drop extension hstore because other objects depend on it"
+          },
+          "value": "PG::DependentObjectsStillExist: ERROR:  cannot drop extension hstore because other objects depend on it\nDETAIL:  column settings of table hstores depends on type hstore\nHINT:  Use DROP ... CASCADE to drop the dependent objects too.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 40
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/extension_migration_test.rb::PostgresqlExtensionMigrationTest#test_enable_extension_migration_ignores_prefix_and_suffix",
+      "class": "PostgresqlExtensionMigrationTest",
+      "name": "test_enable_extension_migration_ignores_prefix_and_suffix",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"p_ar_internal_metadata_s\" WHERE \"p_ar_internal_metadata_s\".\"key\" = $1 ORDER BY \"p_ar_internal_metadata_s\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO \"p_schema_migrations_s\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/extension_migration_test.rb::PostgresqlExtensionMigrationTest#test_enable_extension_migration_with_schema",
+      "class": "PostgresqlExtensionMigrationTest",
+      "name": "test_enable_extension_migration_with_schema",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SCHEMA \"other_schema\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8601318458730986310)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"p_schema_migrations_s\".\"version\" FROM \"p_schema_migrations_s\" ORDER BY \"p_schema_migrations_s\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"p_ar_internal_metadata_s\" WHERE \"p_ar_internal_metadata_s\".\"key\" = $1 ORDER BY \"p_ar_internal_metadata_s\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\" SCHEMA other_schema",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO \"p_schema_migrations_s\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8601318458730986310)",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 10
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

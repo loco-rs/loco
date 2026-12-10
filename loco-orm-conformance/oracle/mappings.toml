@@ -87,8 +87,9 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError" = "Error::Configuration"
 "ActiveRecord::Fixture::FormatError" = "Error::Configuration"
 "ActiveRecord::Fixture::FixtureError" = "Error::Configuration"
-# D1949: encryption errors (encryption/*_test.rb). ForbiddenClass and Encoding are added when Loco builds them.
+# D1949: encryption errors (encryption/*_test.rb). ForbiddenClass is added when Loco builds it; Encoding added for D2121.
 "ActiveRecord::Encryption::Errors::Decryption" = "EncryptionError::Decryption"
 "ActiveRecord::Encryption::Errors::Encryption" = "EncryptionError::Encryption"
 "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity" = "EncryptionError::EncryptedContentIntegrity"
+"ActiveRecord::Encryption::Errors::Encoding" = "EncryptionError::Encoding"
 "ActiveRecord::Encryption::Errors::Configuration" = "Error::Configuration"

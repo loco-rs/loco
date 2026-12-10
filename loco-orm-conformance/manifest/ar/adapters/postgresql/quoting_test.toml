@@ -97,7 +97,8 @@ area = "adapters"
 ruby = "test_quote_bit_string"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(pg-bit-string)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_table_name_with_spaces"
