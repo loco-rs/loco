@@ -9652,3 +9652,22 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 ```
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
+
+## 414. Typed operator traits in the prelude (HP, D1160)
+
+Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
+
+- Geometry shapes: `BoxOps` (`height`), `CircleOps` (`diameter`), `CenterOps`, `AreaOps`, `LengthOps`, `PathOps` (`is_closed`), `VertexOps` (`npoints`), `LineRelations` (`perpendicular`), `ShapeRelations` (`same_as`, `translated_by`).
+- Network: `NetFuncs` (`abbrev`, `diff`, `host_text`, `hostmask`, `masklen`, `netmask`, `strictly_holds`) and `MacOps`.
+- Bit strings: `BitOps` (`concat_bits`, `set_bit`).
+- Ranges: `MultirangeOps` (`contains_range`, `overlaps_range`).
+- Money: `MoneyOps` (`divided_by`).
+- XML: `XmlOps` and `XmlText`.
+
+```rust,ignore
+use loco_orm::prelude::*;
+
+// the same shape for every trait: import the prelude, call on a typed column
+let wide = Shape::Dims.height().gt(10.0);
+let bits = Flags::Mask.set_bit(3, 1).concat_bits(Flags::Mask);
+```
