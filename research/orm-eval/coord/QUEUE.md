@@ -87,8 +87,9 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 75. [CLAIMED XA 16:04, D1909] Corpus app "attrtypes": custom attribute types via the attribute API (cast/serialize/deserialize, changed_in_place?), registered types, attribute overriding a DB column type, type of virtual attributes in where/pluck.
 76. [CLAIMED XB 16:06, D1910] Corpus app "datetimes": datetime precision (usec round trip, truncation per adapter), time_zone_aware_attributes, date vs datetime vs time columns, time-only column reads, where with Time/Date/ranges across DST, Date + 1 arithmetic in queries.
 77. [CLAIMED XH 16:07, D1911] Corpus app "bulkwrites": update_all/delete_all with joins, limit, order (subquery forms per adapter), update_counters, update_all with SQL fragments and hashes, touch_all, returned row counts.
-78. Corpus app "txcallbacks": after_commit/after_rollback in nested transactions and savepoints (requires_new), callbacks on records saved twice in one tx, after_commit on destroy, transaction-local state rollback (id/new_record? restored), raise in after_commit.
+78. [CLAIMED XH 16:09, D1912] Corpus app "txcallbacks": after_commit/after_rollback in nested transactions and savepoints (requires_new), callbacks on records saved twice in one tx, after_commit on destroy, transaction-local state rollback (id/new_record? restored), raise in after_commit.
 79. (post-merge, XH, D1908 ruling) SQLite LIKE follows Rails: drop `PRAGMA case_sensitive_like=ON` (driver/sqlite.rs), render `like` as plain LIKE on SQLite (adapter-defined ASCII case folding, as Rails' `matches(.., true)` does); D49 superseded on SQLite, PG unchanged. Re-pin the tests that assert SQLite case sensitivity; largedata D06/D08 then 0 diffs.
+80. (post-merge, XH, D1911 ruling) `update_all` is a bare UPDATE as in Rails (no updated_at stamp); stamping becomes opt-in (`.touch()`), `.no_touch()` removed; re-pin the callers; basics §5.4 divergence note removed; bulkwrites B08 then 0 diffs.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
