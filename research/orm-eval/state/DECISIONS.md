@@ -2296,6 +2296,7 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1609 | CO | Geometry beyond point/box: typed `AreaOps`/`LengthOps`/`VertexOps`/`PathOps`/`CenterOps`/`CircleOps`/`BoxOps` functions and `ShapeRelations`/`LineRelations` operators (`?#`, `<<`, `>>`, `~=`, `+`, `?\|\|`, `?-\|`) for lseg/path/polygon/circle/line, each limited to the shapes PostgreSQL defines it for; PG only, `Unsupported` on SQLite; value types and DDL already typed (D971); guide §326 | decisions |
 | D1610 | CO | `xml` queries: typed `XmlOps` (`xpath_exists`, `xpath` -> `Vec<Xml>`, array decode added for `xml[]`) and `XmlText::is_well_formed_xml`; PG only, `Unsupported` on SQLite; value and DDL already typed (D669); guide §327 | decisions |
 | D1802 | coord | `banned.sh` allows `task_local!` in `locale.rs` too (BE D1039 scoped `with_locale`), same as D1800 | decisions/D1802.md |
+| D1803 | coord | prevent_writes_handles_class_reloading n/a(R09): no class reloading in Rust; scope covered by st_roles.rs (D1413) | decisions/D1803.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
