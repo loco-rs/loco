@@ -8131,3 +8131,39 @@ let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite
 Typed columns name the table the query started from, so a condition on `Employee::name` reads the
 employee, not the manager. To filter on the aliased read, join it under an alias you choose with
 `join_alias` (§5.1).
+
+## 420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)
+
+`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
+keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
+`unscope_group()` (§95) still turns a grouped query back into plain rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::{Clause, Dialect};
+# fn main() -> Result<()> {
+let plain = Supplier::query().group_by(Supplier::name).unscope(Clause::Group).records().to_sql(Dialect::Sqlite)?;
+# assert!(!plain.contains("GROUP BY"), "{plain}");
+# Ok(())
+# }
+```
+
+A relation scope may group: end it with `records()`, as Rails' `-> { group(:id).having("..") }`.
+`related` and a preload write the `GROUP BY` and `HAVING`; a `join`, `with` or `exists` refuses such a
+scope, because a join cannot hold a grouped read.
+
+```rust,ignore
+#[has_many(big_birds: Bird, foreign_key = nest_id,
+           scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records())]
+let heavy = nest.related(Nest::big_birds).all(db).await?;
+```
+
+`tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
+
+## 421. A scoped link read twice by a `through` chain (EA, D705)
+
+`related` of a `has_many … through` that reads a scoped table twice (Rails'
+`test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
+earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
+`users[0].family_members` on SQLite and PostgreSQL.

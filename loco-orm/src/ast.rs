@@ -832,6 +832,8 @@ pub enum Clause {
     Distinct,
     /// `FOR UPDATE` and its relatives.
     Lock,
+    /// `GROUP BY` (Rails `unscope(:group)`).
+    Group,
     /// `HAVING` (of a grouped query).
     Having,
     /// The `annotate` comments.

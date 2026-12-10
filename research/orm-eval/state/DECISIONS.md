@@ -2031,3 +2031,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D698 | EA | circular-join-alias: join/left_join back to the query's own table read it under an alias (table_n); eager_load unchanged | decisions/D698.md |
 | D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
 | D700 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D700.md |
+| D704 | EA | Clause::Group + Grouped::unscope; relation scope that groups (group_by/having via records()) read by related/preload, refused by join/with | decisions/D704.md |
+| D705 | EA | through-alias with a scoped link in related: already worked since D214; test + guide §421 | decisions/D705.md |

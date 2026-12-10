@@ -459,6 +459,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::Offset,
             Clause::Distinct,
             Clause::Lock,
+            Clause::Group,
             Clause::Having,
             Clause::Annotate,
             Clause::OptimizerHints,
