@@ -318,6 +318,21 @@ pub(super) async fn copy_or_run(
     statement: Statement,
     cfg: &super::PgOpts,
 ) -> Result<u64> {
+    let sql = statement.sql.shared();
+    super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        copy_or_run_inner(conn, plan, statement, cfg),
+    )
+    .await
+}
+
+async fn copy_or_run_inner(
+    conn: &mut sqlx::PgConnection,
+    plan: super::copy::Plan,
+    statement: Statement,
+    cfg: &super::PgOpts,
+) -> Result<u64> {
     let fail = |e| translate(e, Dialect::Postgres);
     let cached = cfg.types.get(&plan.table);
     let types: std::sync::Arc<Vec<(String, String)>> = match cached {
@@ -366,6 +381,7 @@ pub(super) async fn stream_into<'c, X>(
     executor: X,
     statement: Statement,
     out: tokio::sync::mpsc::Sender<Result<Row>>,
+    warnings: &super::warnings::Slot,
 ) where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
@@ -378,21 +394,30 @@ pub(super) async fn stream_into<'c, X>(
             return;
         }
     };
-    let mut rows = query.fetch(executor);
-    loop {
-        let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
-        let item = match next {
-            None => return,
-            Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row))),
-            Some(Err(e)) => Err(super::attach(
-                super::translate_for(e, Dialect::Postgres, read),
-                &sql,
-            )),
-        };
-        let failed = item.is_err();
-        if out.send(item).await.is_err() || failed {
-            return;
+    // A warning is judged once the stream ends cleanly; it then arrives as the last item.
+    let tail = out.clone();
+    let result = super::warnings::watch(warnings, &sql, async {
+        let mut rows = query.fetch(executor);
+        loop {
+            let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
+            let item = match next {
+                None => return Ok(()),
+                Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row))),
+                Some(Err(e)) => Err(super::attach(
+                    super::translate_for(e, Dialect::Postgres, read),
+                    &sql,
+                )),
+            };
+            let failed = item.is_err();
+            if out.send(item).await.is_err() || failed {
+                // Already reported (or nobody is listening): no warning verdict on top.
+                return Err(crate::error::Error::PoolClosed);
+            }
         }
+    })
+    .await;
+    if let Err(e @ crate::error::Error::Warning(_)) = result {
+        tail.send(Err(e)).await.ok();
     }
 }
 

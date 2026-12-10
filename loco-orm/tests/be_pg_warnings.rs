@@ -213,3 +213,99 @@ async fn unrecognized_oid_is_a_typed_error() {
         .await;
     assert!(matches!(r, Err(loco_orm::Error::Decode { .. })), "{r:?}");
 }
+
+#[model(table = "bpw_view")]
+pub struct Viewed {
+    pub id: Id<Viewed>,
+    pub name: String,
+}
+
+#[model(table = "bpw_copy")]
+pub struct Copied {
+    pub id: Id<Copied>,
+    pub name: String,
+}
+
+/// The cursor path (`stream`): a warning raised while the rows were read ends the stream with
+/// `Error::Warning` once the rows are all delivered; with `Ignore` the stream is unchanged.
+#[tokio::test]
+async fn stream_path() {
+    let Some(db) = connect().await else { return };
+    raw::execute(
+        "create or replace function bpw_warn() returns bigint language plpgsql as \
+         $$ begin raise warning 'PostgreSQL SQL warning'; return 1; end $$",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    raw::execute("create or replace view bpw_view as select bpw_warn() as id, 'x'::text as name")
+        .run(&db)
+        .await
+        .unwrap();
+    db.warnings(WarningAction::Ignore);
+    let mut rows = Viewed::filter(Viewed::name.eq("x"))
+        .stream(&db)
+        .await
+        .unwrap();
+    assert!(rows.next().await.unwrap().is_some());
+    assert!(rows.next().await.unwrap().is_none());
+
+    db.warnings(WarningAction::Raise);
+    let mut rows = Viewed::filter(Viewed::name.eq("x"))
+        .stream(&db)
+        .await
+        .unwrap();
+    assert!(rows.next().await.unwrap().is_some());
+    let err = rows.next().await.unwrap_err();
+    assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
+    db.warnings(WarningAction::Ignore);
+    raw::execute("drop view bpw_view").run(&db).await.unwrap();
+    raw::execute("drop function bpw_warn()")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+/// The COPY path: a statement trigger that raises a warning is seen when `insert_many` goes
+/// through `COPY` (threshold 2), and not when the policy is `Ignore`.
+#[tokio::test]
+async fn copy_path() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("be_pg_warnings: ORM_PG_URL is not set; skipped");
+        return;
+    };
+    let db = Db::connect_with(loco_orm::ConnectOptions::new(url).copy_threshold(Some(2)))
+        .await
+        .unwrap();
+    for q in [
+        "drop table if exists bpw_copy",
+        "create table bpw_copy (id bigserial primary key, name text not null)",
+        "create or replace function bpw_copy_warn() returns trigger language plpgsql as \
+         $$ begin raise warning 'PostgreSQL SQL warning'; return null; end $$",
+        "create trigger bpw_copy_t before insert on bpw_copy for each statement \
+         execute function bpw_copy_warn()",
+    ] {
+        raw::execute(q).run(&db).await.unwrap();
+    }
+    let rows = || ["a", "b", "c"].map(|n| Copied::new().name(n));
+    db.warnings(WarningAction::Ignore);
+    Copied::insert_many(rows()).run(&db).await.unwrap();
+
+    let got: Arc<Mutex<Vec<Warning>>> = Arc::default();
+    let sink = Arc::clone(&got);
+    db.warnings(WarningAction::Custom(Arc::new(move |w| {
+        sink.lock().unwrap().push(w.clone());
+    })));
+    Copied::insert_many(rows()).run(&db).await.unwrap();
+    assert_eq!(got.lock().unwrap().len(), 1, "COPY saw the warning");
+
+    db.warnings(WarningAction::Raise);
+    let err = Copied::insert_many(rows()).run(&db).await.unwrap_err();
+    assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
+    db.warnings(WarningAction::Ignore);
+    raw::execute("drop table bpw_copy").run(&db).await.unwrap();
+    raw::execute("drop function bpw_copy_warn()")
+        .run(&db)
+        .await
+        .unwrap();
+}

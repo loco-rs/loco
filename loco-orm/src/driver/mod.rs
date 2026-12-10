@@ -219,7 +219,10 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
-                tokio::spawn(async move { postgres::stream_into(&mut *conn, statement, tx).await })
+                let slot = o.warnings.clone();
+                tokio::spawn(async move {
+                    postgres::stream_into(&mut *conn, statement, tx, &slot).await
+                })
             }
         };
         Ok(RowCursor(Cursor::Live { rows, task }))
