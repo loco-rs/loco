@@ -331,7 +331,7 @@ Rails' `update_counters`, `increment_counter` and `decrement_counter` are one bu
 # pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
 # #[model]
 # #[belongs_to(topic: Topic, counter_cache = replies_count)]
-# pub struct Reply { pub id: Id<Reply>, pub topic_id: Id<Topic> }
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Option<Id<Topic>> }
 # #[model]
 # #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
 # pub struct Dev { pub id: Id<Dev>, pub name: String }
