@@ -1,6 +1,6 @@
 {
- "verify": 116,
- "asof": "10 December 2026, 07:35 UTC · SQLite from v116, Postgres from v104 (newest runs of each) · batch b160 merged locally (SR's partial merge + AR 1418bdaff + CM 29d721813), verify 119 running on it: V0–V2 pass, V3 tests in progress · not pushed until green · all units stopped at the 06:39 handoff",
+ "verify": 123,
+ "asof": "10 December 2026, 15:55 UTC · SQLite from verify 123 (running on the coordinator base: V0–V2 pass, conformance done, loco-orm tests in progress), Postgres from v104 (newest run; v123's V4 will replace it) · verify 122 went red on a test leftover (st_array_mutate left an hstore[] table), fixed forward · ~153 coordinator commits unpushed until 123 is green · fixed pool of 10 cloud units (XA–XJ) fed from coord/QUEUE.md: 40+ Rails-vs-Loco corpus apps built today, all at 0 differences on SQLite and PG except ruled divergences",
  "hist": [
   [
    16,
@@ -421,83 +421,68 @@
    116,
    5512,
    null
+  ],
+  [
+   123,
+   5515,
+   null
   ]
  ],
  "units": [
   [
    "Coordinator",
-   "b160 + verify 119",
-   "merged SR f7015c447, AR 1418bdaff, CM 29d721813; gates pass; D1828 fixed 6 decision-id collisions + 77 doubled rows; CO 19b555acd dup-check done, merges after v119"
+   "verify 123 + queue",
+   "st_array_mutate leftover fixed (v122 red); D1861 DDL parity ruling (bigserial pk, timestamps follow datetime_type, no SQLite length/range CHECKs); D1879 token wire format reserved; queue at item 66"
   ],
   [
-   "SR",
-   "merge agent",
-   "stopped (WIP): b160 partial merge f7015c447, taken over by coordinator"
+   "XA",
+   "corpus: ordering (D1892)",
+   "done today: scopes, benchmark (0 MORE statements vs AR), advquery, cpk, tokens, fixtures (byte-identical dumps), asyncq; fixes: cursor batches, token expiry edge, has_secure_password validations, fixture FK order/DEFAULTS"
   ],
   [
-   "AR",
-   "migrations / KPI12",
-   "stopped, GREEN 1418bdaff (in b160)"
+   "XB",
+   "corpus: explain (D1899)",
+   "done: deferred audit 1, enumsx (Option enum reads unknown as None), calcs, composedof, tenancy"
   ],
   [
-   "BE",
-   "PG adapter audits",
-   "stopped, GREEN eb68e4066 (in b160); TZ-aware attributes, in-place array mutation, 2 prevent-writes ui probes not started"
+   "XC",
+   "D1859 gaps (nested)",
+   "done: marketplace, bulkops, callbacks, replicas (+ routed transaction, DatabaseSelector), counters, nested; building restrict_with_*, nested-of-nested, destroy_async hook"
   ],
   [
-   "AH",
-   "PG schemas",
-   "stopped, GREEN 46b97ba60 (in b160)"
+   "XD",
+   "corpus: pool (D1887)",
+   "done: D1835 parity items (migrations conformance 737/737 both), uuid, pgtypes (array functions, intervalstyle iso_8601)"
   ],
   [
-   "AG",
-   "PG arrays",
-   "stopped, GREEN fd09ac885 (in b160); PG array_test rows not audited"
+   "XE",
+   "corpus: findcreate (D1893)",
+   "done: savepoint ruling, migrations app (Rails constraint names, decimal cast, schema round trip; 24/24 apps 0 diffs), whereassoc; missing() moves to Rails LEFT JOIN form"
   ],
   [
-   "BK",
-   "deferred buckets",
-   "stopped, WIP b29ada1d9 (e3196a2f2 in b160); KPI8 18/60, connection_pool audit not started"
+   "XF",
+   "corpus: lifecycle (D1885)",
+   "done: timekeeper, validations (11→3 diffs, whole-record update after merge), encrypt (Rails duplicate taken), dirty (UPDATE column order), habtm, querylogs, sti (#[also]), touch (no_touching, touch_later)"
   ],
   [
-   "CW",
-   "enums / querying",
-   "stopped, GREEN 34aa62404 (in b160)"
+   "XG",
+   "corpus: typecast (D1895)",
+   "done: BUSY→StatementTimeout, rails_time::Zone, txn, shards, querycache (schema cache dump/load), polymorphic (seeded owner), errors API, sanitize, dbcascade (FK validity check fixes)"
   ],
   [
-   "CM",
-   "corpus KPI12",
-   "stopped, GREEN 29d721813 (in b160); 2-way gaps FS ~1925, FE ~393"
+   "XH",
+   "corpus: readonlyx (D1898)",
+   "done: guide doctests 469/0, json (+ include methods), collections, sqllog (type_casted_binds)"
   ],
   [
-   "CO",
-   "flake sweeps",
-   "stopped, WIP 19b555acd; dup-check passed, merge after v119"
+   "XI",
+   "corpus: preload (D1860)",
+   "done: guild, estate, archive (6 association fixes), scoped verify V0–V4 pass"
   ],
   [
-   "EA",
-   "encryption bucket",
-   "stopped, GREEN 9a432594c"
-  ],
-  [
-   "RF",
-   "mutation testing",
-   "stopped, GREEN 611fafa49; encryption.rs 148/213, 2 survivors need killer tests"
-  ],
-  [
-   "SA",
-   "mutation testing",
-   "stopped, WIP e022b52e1; select.rs 29/55, expr.rs + reflect.rs not run"
-  ],
-  [
-   "ST",
-   "mutation testing",
-   "stopped, WIP a1ac132a7; D1427 counts, SQLSTATE pass not started"
-  ],
-  [
-   "EN",
-   "—",
-   "blocked: needs owner OK to push claude/orm-unit-en2"
+   "XJ",
+   "corpus: aliases (D1897)",
+   "done: §517 check, inheritance (morph_to optional doc), views (materialized views, views in dump), normalizes (apply_to_nil)"
   ]
  ],
  "kpis": [
@@ -508,7 +493,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 5512/5515 oracle-checked tests pass (v116); postgres 4988/5162 (v104, last Postgres run)",
+   "sqlite 5515/5515 oracle-checked tests pass (v123, current base); postgres 4988/5162 (v104, last Postgres run; v123 V4 pending)",
    "not met"
   ],
   [
