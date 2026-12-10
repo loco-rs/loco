@@ -300,7 +300,12 @@ pub fn nil_peg() -> ViPegParams {
 /// `Pirate`: `has_and_belongs_to_many :autosaved_parrots, autosave: true`,
 /// `validates_presence_of :catchphrase`.
 #[model(table = "pirates")]
-#[has_and_belongs_to_many(autosaved_parrots: ViParrot, join_table = "parrots_pirates", autosave)]
+#[has_and_belongs_to_many(autosaved_parrots: ViParrot,
+    join_table = "parrots_pirates",
+    foreign_key = "pirate_id",
+    association_foreign_key = "parrot_id",
+    autosave
+)]
 pub struct ViPirate {
     pub id: Id<ViPirate>,
     #[validate(presence)]
@@ -310,7 +315,11 @@ crate::ser_model!(ViPirate);
 
 /// `Parrot`: `validates_presence_of :name`.
 #[model(table = "parrots")]
-#[has_and_belongs_to_many(pirates: ViPirate, join_table = "parrots_pirates")]
+#[has_and_belongs_to_many(pirates: ViPirate,
+    join_table = "parrots_pirates",
+    foreign_key = "parrot_id",
+    association_foreign_key = "pirate_id"
+)]
 pub struct ViParrot {
     pub id: Id<ViParrot>,
     #[validate(presence)]

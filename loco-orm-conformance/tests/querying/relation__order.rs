@@ -215,8 +215,9 @@ async fn relation__order__test_order_with_association_alias() {
     books(&tx).await;
     // `includes(:author)` joins `authors` under the alias `author`; the typed column is the
     // same table reached through the relation, whatever Rails names it.
-    let by_author =
-        |sort: loco_orm::Sort<RqAuthor>| HyBook::query().left_join(HyBook::author).order_by(sort);
+    let by_author = |sort: loco_orm::Sort<RqAuthor, _>| {
+        HyBook::query().left_join(HyBook::author).order_by(sort)
+    };
     // `order(author: { name: :asc }, books: { name: :asc })`.
     check(
         "L78",

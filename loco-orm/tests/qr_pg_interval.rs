@@ -7,7 +7,7 @@
 )]
 
 use loco_orm::migrate::{Migrations, Migrator};
-use loco_orm::pg::{IntervalArray, IntervalText, PgInterval};
+use loco_orm::pg::{IntervalText, PgInterval};
 use loco_orm::prelude::*;
 use loco_orm::sql::avg_interval;
 
@@ -21,7 +21,7 @@ pub struct IntervalDataType {
     pub maximum_term: Option<PgInterval>,
     pub minimum_term: Option<PgInterval>,
     pub default_term: Option<PgInterval>,
-    pub all_terms: Option<IntervalArray>,
+    pub all_terms: Option<Vec<PgInterval>>,
     pub legacy_term: Option<IntervalText>,
 }
 
@@ -81,11 +81,11 @@ async fn adapters__postgresql__interval__test_interval_type() {
     let rec = IntervalDataType::new()
         .maximum_term(d(6, 5, 4, 3 * 3_600_000_000 + 2 * 60_000_000 + 1_000_000))
         .minimum_term(d(1, 2, 3, 4 * 3_600_000_000 + 5 * 60_000_000 + 6_234_567))
-        .all_terms(IntervalArray::of([
+        .all_terms(vec![
             PgInterval::months(1),
             PgInterval::years(1),
             PgInterval::hours(1),
-        ]))
+        ])
         .legacy_term(IntervalText::new("33 years"))
         .create(&db)
         .await
@@ -95,13 +95,7 @@ async fn adapters__postgresql__interval__test_interval_type() {
     // `interval(3)` rounds the seconds to milliseconds.
     assert_eq!(i.minimum_term.unwrap().iso8601(), "P1Y2M3DT4H5M6.235S");
     assert_eq!(i.default_term.unwrap().iso8601(), "P3Y");
-    let all: Vec<String> = i
-        .all_terms
-        .unwrap()
-        .0
-        .iter()
-        .map(|t| t.unwrap().iso8601())
-        .collect();
+    let all: Vec<String> = i.all_terms.unwrap().iter().map(|t| t.iso8601()).collect();
     assert_eq!(all, ["P1M", "P1Y", "PT1H"]);
     assert_eq!(i.legacy_term, Some(IntervalText::new("P33Y")));
 }

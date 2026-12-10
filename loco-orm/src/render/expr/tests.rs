@@ -1065,7 +1065,7 @@ fn seconds_between_is_pinned_per_dialect() {
     assert_eq!(
         where_of(Dialect::Sqlite, node.clone()).as_deref(),
         Some(
-            r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#
+            r#"CAST(ROUND((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400000.0) / 1000 AS INTEGER)"#
         )
     );
     assert_eq!(

@@ -454,12 +454,23 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect,
             });
         };
+        // A pre-quoted name (`schema."t.u"`) reaches the catalog as `schema.t.u`: the
+        // statements split on the first `.`.
+        let first = binds.first().copied().flatten().filter(|b| b.contains('"'));
+        let normalized = first.map(|b| match crate::render::ddl::split_table_name(b) {
+            (Some(schema), table) => format!("{schema}.{table}"),
+            (None, table) => table,
+        });
         self.exec
             .__fetch(Statement {
                 sql: text_sql.into(),
                 binds: binds
                     .iter()
-                    .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
+                    .enumerate()
+                    .map(|(i, b)| match (i, &normalized) {
+                        (0, Some(n)) => text(n),
+                        _ => b.map_or(Bind::Null(LogicalType::Text), text),
+                    })
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
@@ -1672,7 +1683,7 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
-/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
 /// give a SQLite column the range of its declared type.
 fn is_type_check(expr: &str) -> bool {
     let e = expr.trim();
@@ -1680,6 +1691,9 @@ fn is_type_check(expr: &str) -> bool {
         return rest
             .split_once(") <= ")
             .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    if let Some(rest) = e.strip_prefix("typeof(") {
+        return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')

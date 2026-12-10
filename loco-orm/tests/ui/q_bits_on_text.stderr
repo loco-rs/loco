@@ -7,19 +7,19 @@ error[E0599]: the method `bit_and` exists for struct `post::title`, but its trai
  ::: tests/ui/support/models.rs
   |
   | #[model]
-  | -------- method `bit_and` not found for this struct because it doesn't satisfy `post::title: Bits`
+  | -------- method `bit_and` not found for this struct because it doesn't satisfy `post::title: loco_orm::Bits`
   |
   = note: the following trait bounds were not satisfied:
-          `String: loco_orm::expr::Integer`
-          which is required by `post::title: Bits`
+          `std::string::String: loco_orm::expr::Integer`
+          which is required by `post::title: loco_orm::Bits`
           `&post::title: loco_orm::expr::IntoExpr`
-          which is required by `&post::title: Bits`
+          which is required by `&post::title: loco_orm::Bits`
           `&post::title: Column`
-          which is required by `&post::title: Bits`
+          which is required by `&post::title: loco_orm::Bits`
           `&mut post::title: loco_orm::expr::IntoExpr`
-          which is required by `&mut post::title: Bits`
+          which is required by `&mut post::title: loco_orm::Bits`
           `&mut post::title: Column`
-          which is required by `&mut post::title: Bits`
+          which is required by `&mut post::title: loco_orm::Bits`
   = help: items from traits can only be used if the trait is implemented and in scope
   = note: the following trait defines an item `bit_and`, perhaps you need to implement it:
-          candidate #1: `Bits`
+          candidate #1: `loco_orm::Bits`
