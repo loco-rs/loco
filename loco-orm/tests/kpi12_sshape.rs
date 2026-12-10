@@ -4207,26 +4207,26 @@ async fn s_ddl_populated() {
             10_001,
             "{d}: view survived"
         );
-        // A rebuild after the raw trigger: SQLite refuses with a typed error and changes nothing;
-        // Postgres alters in place.
+        // A rebuild after the raw trigger: SQLite reflects the table live and rebuilds it (D1178);
+        // Postgres alters in place. Both apply, and both reverse.
         let widen = Migrator::new(
             &db,
             dp_full(sqlite).add(6, "widen_score", F(dp_widen_score)),
         );
         let r = widen.up().await;
+        assert_eq!(r.unwrap().len(), 1, "{d}");
+        widen.down(1).await.unwrap();
         if sqlite {
-            assert!(
-                matches!(r, Err(Error::Unsupported { .. })),
-                "{d}: SQLite will not rebuild a table raw execute() changed: {r:?}"
-            );
-            assert_eq!(
-                db.check_schema::<DpFinal>().await.unwrap(),
-                [],
-                "{d}: nothing changed"
-            );
-        } else {
-            assert_eq!(r.unwrap().len(), 1, "{d}");
-            widen.down(1).await.unwrap();
+            // The live rebuild (D1178) reflects columns, indexes, keys and checks, not triggers:
+            // the table's raw trigger goes with the dropped original (UPSTREAM.md). Both rebuilds (up and down) lose it; put it
+            // back so the chain's `down` finds it.
+            raw::execute(
+                "CREATE TRIGGER kh_dp_audit_t AFTER INSERT ON kh_dp_parents BEGIN \
+                 INSERT INTO kh_dp_audit (note) VALUES ('ins:' || NEW.id); END",
+            )
+            .run(&db)
+            .await
+            .unwrap();
         }
         assert_eq!(DpFinal::query().count(&db).await.unwrap(), 10_001, "{d}");
         DpFinal::filter(DpFinal::name.eq("p00000"))
