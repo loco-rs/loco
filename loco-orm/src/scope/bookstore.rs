@@ -6,6 +6,10 @@ use crate::expr::*;
 use crate::prelude::*;
 use crate::query::{exists, not_exists, select};
 
+/// The guide's other worlds (querying.md fragments): models that do not collide with the bookstore's.
+#[path = "worlds.rs"]
+pub mod worlds;
+
 #[db_enum(text)]
 pub enum OrderStatus {
     BeingPackaged,
@@ -14,12 +18,11 @@ pub enum OrderStatus {
     Cancelled,
 }
 
-// `#[db_enum(int)]` is planned (deferred: db-enum-int); the guide's text form stands in.
-#[db_enum(text)]
+#[db_enum(int)]
 pub enum ReviewState {
-    NotReviewed,
-    Published,
-    Hidden,
+    NotReviewed = 0,
+    Published = 1,
+    Hidden = 2,
 }
 
 #[model]
@@ -162,12 +165,10 @@ pub struct Tag {
     pub name: String,
 }
 
-// A composite key is planned (deferred: composite-keys); the check model has an `id`.
-#[model]
+#[model(key = (book_id, tag_id))]
 #[belongs_to(book: Book)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
-    pub id: Id<Tagging>,
     pub book_id: Id<Book>,
     pub tag_id: Id<Tag>,
 }

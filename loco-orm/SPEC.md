@@ -749,7 +749,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>;           // §4.9 (D71.4)
     // -- loading (§5.3); not available after select()
     pub fn with<P: Preload<M>>(self, relation: P) -> Query<M, S, L::Plus<P::Loaded>>;
-    pub fn with_count<R: Relation<Source = M>>(self, relation: R) -> Query<M, S, L::Plus<Counted<R>>>;
+    pub fn with_count<R: Relation<Source = M, Card = Many>>(self, relation: R) -> Query<M, S, L::Plus<WithCount<R>>>;  // D1324
     // -- projection and grouping (§4.6)
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>;
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>;
@@ -1038,8 +1038,7 @@ select as one value, `(SELECT …)`: an expression of the selected type, always
 nullable (no row is NULL), with scope `()`, so it is an operand, a projection entry or
 a `set` value in any query: `Item::filter(Item::price.gt(mug_price.scalar()))`. It
 takes a select of exactly one expression (anything else has no `scalar`), and it
-reads nothing from the enclosing query: the correlated form stays planned (deferred:
-scalar-subquery). More than one row is the database's error on PostgreSQL; SQLite
+reads nothing from the enclosing query: the correlated form is `correlate::<Outer>()` (querying guide §3). More than one row is the database's error on PostgreSQL; SQLite
 takes the first. The free function `select(exprs)` (D79) is a statement with no
 `FROM`: its expressions have scope `()`, so they are values, `exists(..)` conditions
 and scalar subqueries, never a table's columns: `select(exists(q)).one(db)` is
@@ -1422,7 +1421,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64`.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`.
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.
@@ -1434,7 +1433,7 @@ pub trait RelationOps: Relation {
     fn with<P: Preload<Self::Target>>(self, nested: P) -> Nested<Self, P>;
     fn filter<C, I>(self, cond: C) -> Refined<Self> where C: IntoCond<Self::Target, I>;
     fn order_by<O, I>(self, order: O) -> Refined<Self> where O: IntoOrder<Self::Target, I>;
-    fn limit_per_parent(self, n: u64) -> Refined<Self>;      // ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()>;  // D1325: ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
     fn with_deleted(self) -> Refined<Self> where Self::Target: SoftDelete;
     // conditions on the source (§5.4)
     fn any<C, I>(self, cond: C) -> Cond<Self::Source> where C: IntoCond<Self::Target, I>;
@@ -1476,7 +1475,7 @@ is a type, so N+1 cannot be written by accident.
 
 `Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
 
-`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (Rails `limit_per_parent`, D1022). Composes with `with(..)` preloads.
+`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (D1022). Rails' `limit_per_parent` on a preload is `Rel::limit_per_parent(n)` inside `with(..)` (D1325, guide §352). Composes with `with(..)` preloads.
 
 ### 5.5 Polymorphic relations
 
@@ -3103,7 +3102,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
 | `belongs_to :order, foreign_key: [:shop_id, :order_id]` (and `has_many` / `has_one` over a composite key, `primary_key: [..]`) | `#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]`, `#[has_many(items: Item, foreign_key = (shop_id, order_id))]`; `join`, `with`, `eager_load`, `exists`, `related`, `assoc(..)` writers | shipped (D206) | arity and component types are compile-time checked; a `through` writer over a composite link is `Unsupported` |
 | `query_constraints :blog_id, :id`; a composite key with a NULL component | `#[model(query_constraints = (blog_id, id))]`; `key = (shop_id, id)` with `shop_id: Option<i32>` | shipped (D251) | a constraint or key column may be nullable (`IS NULL`); `find` and relations still read the key; Rails' derived foreign key (and its "more than 2 attributes" error) is spelled `foreign_key = (..)` and is a compile-time arity check |
-| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243) | a column both links name is set once; `dependent = nullify` and re-pointing a singular through over a composite hop are `Unsupported` |
+| `has_many :tags, through: :blog_post_tags` over composite hops: `<<`, `create`, `replace`, `delete`, `clear` | `post.assoc(Post::tags).push(&tag, db)`, `.create`, `.replace`, `.delete`, `.clear` | shipped (D243, D1314) | a column both links name is set once; `dependent = nullify` nulls every non-shared column of the link to the target and a singular `set` updates the join row by all of them (querying.md §350) |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
@@ -3132,8 +3131,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
-| — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` is not built: `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
@@ -3146,7 +3145,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
 | `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
-| `cursorPaginate` | `.keyset(&ks)` | planned (deferred: keyset-pagination) |  |
+| `cursorPaginate` | `.keyset(&ks)` | shipped | `Query::keyset(&ks)` (query/keyset.rs) |  |
 | `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | shipped | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
 | `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | shipped | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
 | `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | shipped | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |

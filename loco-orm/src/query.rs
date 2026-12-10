@@ -1181,7 +1181,6 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Load a relation with the rows: one extra statement, and the result type gains
     /// the accessor.
-    // TODO(spec §5.3): `with_count`.
     pub fn with<P, I>(self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
@@ -1189,6 +1188,23 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: preload.add(self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Load the number of rows a has_many relation reaches from each row, next to the rows: one
+    /// extra statement whatever the number of rows, and the result type gains the accessor
+    /// `<relation>_count() -> i64` (SPEC §5.3). A row with no related row counts `0`. The count
+    /// follows the relation's own links and scope, so `through`, scoped and composite-key
+    /// relations count what `related` would read.
+    pub fn with_count<R>(self, _relation: R) -> Query<M, S, (crate::load::WithCount<R>, L)>
+    where
+        R: Relation<Source = M, Card = crate::load::Many>,
+    {
+        Query {
+            ast: self.ast,
+            loads: (crate::load::WithCount::new(), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1390,6 +1406,14 @@ impl<M: Model, S, L> Query<M, S, L> {
             }
         }
         Ok(out)
+    }
+
+    /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
+    /// `Book::filter(..).scope(Book::recent)` is `Book::recent(Book::filter(..))`, read left to
+    /// right.
+    #[must_use]
+    pub fn scope(self, scope: impl FnOnce(Self) -> Self) -> Self {
+        scope(self)
     }
 
     /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails

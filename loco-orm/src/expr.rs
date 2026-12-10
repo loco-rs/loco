@@ -743,6 +743,20 @@ pub trait Compare: IntoExpr {
         Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node().0))
     }
 
+    /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
+    /// `self IS NULL` (Rails `where(title: nil)`). Use it where a plain `eq` of `None` would
+    /// compare to NULL and match nothing.
+    #[allow(clippy::wrong_self_convention)]
+    fn is<V>(self, v: Option<V>) -> Cond<Self::Scope>
+    where
+        V: Operand<Self, Self::Type, Out = Self::Scope>,
+    {
+        match v {
+            Some(v) => self.eq(v),
+            None => self.is_null(),
+        }
+    }
+
     /// `self <> v`.
     fn ne<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
         Cond::from_node(self.into_node().binary(BinOp::Ne, v.operand_node().0))

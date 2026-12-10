@@ -2,7 +2,7 @@
 
 Maps to the Rails guide *Active Record Migrations*. Contract: `../../SPEC.md` §10.
 Conventions as in `basics.md`: lines starting with `#` are hidden when rendered, and
-a block marked *Not yet implemented* is the planned API and is not compiled.
+every Rust block is compiled except the one marked as not compiled, with its reason.
 
 Everything here is in `loco_orm::migrate`; a migration file imports
 `loco_orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`,
@@ -791,10 +791,10 @@ contains an operation with no inverse.
 
 ## 9. Not covered
 
-- Schema dumps (`schema.rb` / `structure.sql`): not yet implemented — planned
-  (deferred: schema-dump). The migrations are the schema's source.
-- Data steps inside the operation list (`run`, `run_with_down`): not yet implemented
-  — planned (deferred: migration-data-steps); use `up`/`down` with `execute`.
+- Schema dumps (`schema.rb` / `structure.sql`) are built: see "Dumping and database
+  tasks" (`SchemaDump`, `DumpOptions`, `DatabaseTasks::dump_all`).
+- Data steps inside the operation list (`run`, `run_with_down`) are not built; use
+  `execute` / `execute_with_down` in the operation list, or `up`/`down`.
 - Seeds and engines' migrations belong to the Loco app, not the ORM.
 
 ## Schemas, extensions, foreign tables, structure loads
