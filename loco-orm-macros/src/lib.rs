@@ -2772,6 +2772,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
     let mut precision: Option<u32> = None;
+    // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to (D2503).
+    let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
     let mut secure_initialize = false;
@@ -2955,7 +2957,24 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         }
                         char_len = Some(width);
                     }
-                    ("char" | "decimal", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
+                    ("decimal", Meta::List(list)) => {
+                        let nums = list.parse_args_with(
+                            syn::punctuated::Punctuated::<syn::LitInt, syn::Token![,]>::parse_terminated,
+                        )?;
+                        let mut it = nums.iter();
+                        match (it.next(), it.next(), it.next()) {
+                            (Some(_), Some(scale), None) => {
+                                decimal_scale = Some(scale.base10_parse()?)
+                            }
+                            _ => {
+                                return Err(Error::new(
+                                    list.span(),
+                                    "`decimal` takes the precision and the scale, `decimal(12, 2)`",
+                                ))
+                            }
+                        }
+                    }
+                    ("char", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
                     _ => {
                         return Err(Error::new(meta.span(), "unknown `#[column]` option"));
                     }
@@ -3148,6 +3167,21 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "truncate_to"
         };
         let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
+    if let Some(scale) = decimal_scale {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`decimal(p, s)` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        let helper = if nullable {
+            "round_decimal_opt"
+        } else {
+            "round_decimal"
+        };
+        let text = format!("::loco_orm::types::{helper}::<{scale}>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     if let Some(width) = char_len {

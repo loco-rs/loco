@@ -2602,3 +2602,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
 | D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
 | D2205 | XC | corpus app `autosavex` (10 steps, 0 differences SQLite+PG): autosave on all three relation kinds, errors, index_errors, destroy; autosave + validate = false writes the child unvalidated | decisions/D2205.md |
+| D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
+| D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |

@@ -81,6 +81,10 @@ path = "apps/billing/src/main.rs"
 name = "readonlyx"
 path = "apps/readonlyx/src/main.rs"
 
+[[bin]]
+name = "cachekeyx"
+path = "apps/cachekeyx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -534,8 +538,16 @@ name = "i18nerr"
 path = "apps/i18nerr/src/main.rs"
 
 [[bin]]
+name = "txcallbacksx2"
+path = "apps/txcallbacksx2/src/main.rs"
+
+[[bin]]
 name = "stinames"
 path = "apps/stinames/src/main.rs"
+
+[[bin]]
+name = "scopingx"
+path = "apps/scopingx/src/main.rs"
 
 [[bin]]
 name = "autosavex"

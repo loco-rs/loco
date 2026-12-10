@@ -1,12 +1,16 @@
-# Corpus app: readonlyx (XF, D2502)
+# readonlyx — readonly records, strict_loading, refused writes (D1898)
 
-Cov: Rails' read-only records and how Loco carries them in the types (the coordinator's ruling for state predicates: the type is the state). `readonly` scope / `Query::readonly()` rows are `Readonly<T>` with no write API, `readonly(false)` / `writable()` rows are plain, `joins` rows are plain, `readonly!` on a loaded record is `Readonly::new`, `attr_readonly` is a column with no changeset setter. Where Rails raises `ReadOnlyRecord` (save, destroy, touch, update_column(s), increment!) the Loco step prints the same label `read_only_record` as a compile-time refusal (a `Readonly<T>` has no such method); every step also reads the row back, so a write that got through shows.
+Authors and books (`Author` has_many `books` and a `readonly` relation `frozen_books`). Fixed NOW
+2026-03-01 12:00Z; no DB clock. Rails 8.1 has no implicit readonly for `joins` (no `implicit_readonly`
+in `activerecord/lib`), so a joined record is writable.
 
-| id | what |
+| step | covers |
 |---|---|
-| RO01 | a `readonly` row: every write refused, the row unchanged |
-| RO02 | `readonly(false)` / writable: the write goes through |
-| RO03 | `joins` rows are not readonly; `joins.readonly` are |
-| RO04 | `readonly!` on a loaded record; a copy is writable |
-| RO05 | `attr_readonly`: update leaves it, update_column(s) refuse it |
-| RO06 | the table |
+| R01 | `readonly?` by load: plain, `.readonly`, `joins`, `readonly(false)`, a readonly association scope, `strict_loading`, both. Loco: whether the load's row type is `Readonly<M>` |
+| R02 | a joined record and a `readonly(false)` record are written |
+| R03 | `strict_loading` + `readonly`: the lazy association read is refused, message `` `Book` is marked for strict_loading. The Author association named `:author` cannot be lazily loaded. `` (Rails prints the object's `#<Book:0x..>`; the address is masked) |
+| R04 | `while_preventing_writes` / `preventing_writes()`: update, destroy, create, update_all, delete_all are `ReadOnlyError` / `read_only` with `Write query attempted while in readonly mode: <sql>` |
+
+Rails' `ActiveRecord::ReadOnlyRecord` ("Book is marked as readonly") has no run-time form here: a
+`Readonly<M>` row has no write method, so the refusal is a compile error (D219). The step prints
+what can run: which loads are readonly, and the runtime refusals.
