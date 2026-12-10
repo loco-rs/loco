@@ -325,3 +325,38 @@ test = "kpi12_stream::stream_interleaved_pool_size_1"
 D = ["sqlite", "postgres"]
 C = ["stream.interleaved", "pool_size_1"]
 F = ["batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_agg::agg_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "agg.group_by", "agg.having", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
