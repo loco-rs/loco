@@ -1,0 +1,7 @@
+associations/associations__sx_unsaved.rs:50: `assert_eq!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:55: `assert_eq!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:70: `assert_eq!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:87: `assert_eq!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:126: `assert_eq!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:284: `assert!` in a conformance test; use oracle::check
+associations/associations__sx_unsaved.rs:285: `assert!` in a conformance test; use oracle::check
