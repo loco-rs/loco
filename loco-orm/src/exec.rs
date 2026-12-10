@@ -1933,7 +1933,7 @@ impl Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        match f(&tx).await {
+        match Box::pin(f(&tx)).await {
             Ok(value) => {
                 tx.finish().await?;
                 Ok(value)
@@ -1986,7 +1986,7 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                match f(&tx).await {
+                match Box::pin(f(&tx)).await {
                     Ok(value) => {
                         tx.finish().await?;
                         Ok(value)
@@ -3038,7 +3038,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        match f(&savepoint).await {
+        match Box::pin(f(&savepoint)).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
                     savepoint.rollback().await?;

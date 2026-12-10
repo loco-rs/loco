@@ -82,6 +82,7 @@ pub struct FeaturedArticle {
 }
 
 #[sti_enum(base = Article, kind = Kind, column = kind)]
+#[allow(dead_code)] // the base row is matched by its variant only
 pub enum AnyArticle {
     #[base]
     Article(Article),

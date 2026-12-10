@@ -1080,14 +1080,17 @@ fn change_column(
         format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
         ty_clause,
     ];
-    out.push(format!(
-        "ALTER TABLE {t} ALTER COLUMN {c} {}",
-        if column.null {
-            "DROP NOT NULL"
-        } else {
-            "SET NOT NULL"
-        }
-    ));
+    // Rails changes the nullability only when `null:` is given (`change_column_null_for_alter`).
+    if !column.keep_null {
+        out.push(format!(
+            "ALTER TABLE {t} ALTER COLUMN {c} {}",
+            if column.null {
+                "DROP NOT NULL"
+            } else {
+                "SET NOT NULL"
+            }
+        ));
+    }
     out.push(match &column.default {
         Some(default) => format!(
             "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",

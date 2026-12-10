@@ -51,8 +51,6 @@ async fn apply(db: &Db, f: fn(&mut Schema)) {
     Migrator::new(db, migrations).up().await.expect("migration");
 }
 
-type Rows = Vec<Vec<String>>;
-
 macro_rules! q {
     ($db:expr, $sql:expr, $($t:ty),+) => {{
         let rows: Vec<($($t,)+)> = raw::query($sql).all($db).await.unwrap();
