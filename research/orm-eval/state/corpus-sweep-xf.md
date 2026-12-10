@@ -230,19 +230,14 @@ Open: nullrel NR03 / NR06 (statement text; ruling asked) and shapes, table `nums
 assignment to the column scale (0.0000005 to 0.000001) and Loco stores 5e-07 (the model field declares no `decimal(18, 6)`; SPEC
 rounds half-even when it does). Step output H07 matches; only the stored value differs.
 
-## readonlyx (D2502)
+## readonlyx findings (D2502; the app is XH's, D1898)
 
-7 steps (RO01, RO01b, RO02..RO06), 0 diffs on SQLite and PostgreSQL. Following the coordinator's ruling the type is the state:
-a `Query::readonly()` row is `Readonly<T>` with no `change`, `delete`, `touch` or `update_column(s)`, so where Rails raises
-`ReadOnlyRecord` the Loco step prints the same label `read_only_record` as a compile-time refusal and reads the row back
-(a write that got through would show). `readonly(false)` / `writable()` and `joins` rows are plain; `joins.readonly` are
-readonly; `attr_readonly` is `#[column(readonly)]` (no changeset setter; an update leaves it, `update_column` refuses it in Rails).
-
-Found by the app and fixed:
+XF's first version of this app overwrote XH's `apps/readonlyx` by mistake (same name; restored from XH's commit, 4 steps, 0 diffs on
+SQLite and PG). What the XF version found is kept as two library changes:
 - **`readonly!` had no Loco form.** New `Record::readonly(self) -> Readonly<Self>`.
 - **`Readonly::into_writable` claimed to be Rails' `dup`.** Rails' `dup` of a readonly record is still readonly (the instance
   variable is copied); `Readonly<T>: Clone` is the `dup`, `into_writable` is the explicit `readonly(false)` escape. Docs fixed.
-Rails quirk kept as is (RO01b): `increment!` on a readonly record is a class-level `update_counters` and writes; Loco's keyed
+Rails quirk, for the record: `increment!` on a readonly record is a class-level `update_counters` and writes; Loco's keyed
 `counters` API likewise (a `Readonly<T>` has no `increment` of its own).
 
 ## Queue 137 (lms JSON key order, rentals LIKE)
