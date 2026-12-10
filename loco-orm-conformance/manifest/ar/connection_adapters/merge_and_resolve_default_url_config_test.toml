@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_invalid_string_config"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_supplied_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_containing_only_database_name"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_containing_only_database_name"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_jdbc_url"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_http_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_https_url"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_https_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_environment_does_not_exist_in_config_url_does_exist"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_url_with_hyphenated_scheme"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_string_connection"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_url_sub_key"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_url_removed_from_hash"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_url_removed_from_hash"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_url_with_equals_in_query_value"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_url_with_equals_in_query_value"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_hash"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_database_url_with_ipv6_host_and_port"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key_with_database_url"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_url_sub_key_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_no_url_sub_key_with_database_url_doesnt_trample_other_envs"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_no_url_sub_key_with_database_url_doesnt_trample_other_envs"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "deferred(database-url)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url"

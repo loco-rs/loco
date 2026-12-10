@@ -255,6 +255,8 @@ struct TableSet {
     enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
     /// `encrypted::<S>(table, column)`: the column's value is encrypted before it is written.
     encrypted: Vec<(&'static str, EncryptFn)>,
+    /// The `_fixture: model_class:` the file named.
+    config_class: Option<String>,
     rows: Vec<Row>,
 }
 
@@ -344,19 +346,14 @@ impl Fixtures {
     /// the YAML is the only thing done here; columns and values are checked at
     /// [`load`](Self::load).
     pub fn table<M: Model>(self, yaml: &str) -> Result<Self> {
-        let expanded;
-        let yaml = match &self.template {
-            Some(hook) => {
-                expanded = expand_template(M::TABLE, yaml, &*hook.0)?;
-                expanded.as_str()
-            }
-            None => yaml,
-        };
+        let expanded = self.expand(M::TABLE, yaml)?;
+        let yaml = expanded.as_str();
         let (rows, model_class) = parse(M::TABLE, yaml, None)?;
         self.push_table::<M>(rows, model_class)
     }
 
     fn push_table<M: Model>(mut self, rows: Vec<Row>, model_class: Option<String>) -> Result<Self> {
+        let config_class = model_class.clone();
         if let Some(class) = model_class {
             let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
             if last(&class) != last(M::NAME) {
@@ -381,6 +378,7 @@ impl Fixtures {
             morphs: Vec::new(),
             enums: Vec::new(),
             encrypted: Vec::new(),
+            config_class,
             rows,
         });
         Ok(self)
@@ -397,14 +395,8 @@ impl Fixtures {
     /// [`clear`](Self::clear) empties the table before the model tables.
     pub fn join_table<R: Relation>(mut self, relation: R, yaml: &str) -> Result<Self> {
         let table = join_table_of(relation);
-        let expanded;
-        let yaml = match &self.template {
-            Some(hook) => {
-                expanded = expand_template(table, yaml, &*hook.0)?;
-                expanded.as_str()
-            }
-            None => yaml,
-        };
+        let expanded = self.expand(table, yaml)?;
+        let yaml = expanded.as_str();
         let (rows, _) = parse(table, yaml, None)?;
         self.joins.push(JoinSet {
             table,
@@ -523,9 +515,16 @@ impl Fixtures {
     }
 
     fn expand(&self, table: &str, text: &str) -> Result<String> {
+        if !text.contains("<%") {
+            return Ok(text.to_string());
+        }
         match &self.template {
             Some(hook) => expand_template(table, text, &*hook.0),
-            None => Ok(text.to_string()),
+            None => expand_template(table, text, &|expr| {
+                Err(Error::Configuration(format!(
+                    "ERB is not supported for `<%= {expr} %>`: use `$LABEL`, a loop variable, or Fixtures::with_template"
+                )))
+            }),
         }
     }
 
@@ -698,6 +697,39 @@ impl Fixtures {
             .filter(|t| t.table == M::TABLE)
             .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
             .collect()
+    }
+
+    /// The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`).
+    #[must_use]
+    pub fn config_model_class<M: Model>(&self) -> Option<&str> {
+        self.tables
+            .iter()
+            .find(|t| t.table == M::TABLE)
+            .and_then(|t| t.config_class.as_deref())
+    }
+
+    /// The raw value of `column` in the row labelled `label` of `M`'s table, as read from the
+    /// file (Rails `FixtureSet::File#each` yields each row's hash): `None` when the row or the
+    /// key is absent. Scalars are integers, floats, booleans or strings; anything else is `null`.
+    #[must_use]
+    pub fn raw_value<M: Model>(&self, label: &str, column: &str) -> Option<serde_json::Value> {
+        let row = self
+            .tables
+            .iter()
+            .filter(|t| t.table == M::TABLE)
+            .flat_map(|t| t.rows.iter())
+            .find(|r| r.label == label)?;
+        let value = row.values.get(column)?;
+        Some(match value {
+            Yaml::Bool(b) => serde_json::Value::Bool(*b),
+            Yaml::Number(n) => n
+                .as_i64()
+                .map(serde_json::Value::from)
+                .or_else(|| n.as_f64().map(serde_json::Value::from))
+                .unwrap_or(serde_json::Value::Null),
+            Yaml::String(s) => serde_json::Value::String(s.clone()),
+            _ => serde_json::Value::Null,
+        })
     }
 
     /// Write every row, table by table in the order added, and return how many.
@@ -913,10 +945,14 @@ impl Fixtures {
             .filter(|t| t.table == M::TABLE)
             .find_map(|t| t.rows.iter().find(|r| r.label == label));
         let Some(row) = row else {
-            return Err(Error::Configuration(format!(
-                "fixtures: no `{label}` in the {} fixtures",
-                M::TABLE
-            )));
+            // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
+            return Err(Error::not_found_where(
+                M::NAME,
+                Some(format!(
+                    "No fixture named '{label}' found for fixture set '{}'",
+                    M::TABLE
+                )),
+            ));
         };
         // Rails' `Fixture#find` reads the key from the row: a row that gives its `id` is found
         // by it, any other by the label's hash.
@@ -1783,24 +1819,164 @@ fn expand_template(
     hook: &dyn Fn(&str) -> Result<String>,
 ) -> Result<String> {
     let bad = |m: String| Error::Configuration(format!("fixtures {table}: {m}"));
-    let mut out = String::with_capacity(text.len());
+    // Split into text and tags, then run the tags: `<%= expression %>` goes to a loop variable
+    // or the hook; `<% (a..b).each do |v| %>` / `<% N.times do |v| %>` .. `<% end %>` repeat
+    // their body (Rails ERB, the loop forms fixture files use).
+    let mut parts: Vec<(bool, &str)> = Vec::new();
     let mut rest = text;
     while let Some(at) = rest.find("<%") {
-        out.push_str(&rest[..at]);
+        parts.push((false, &rest[..at]));
         let tag = &rest[at + 2..];
         let end = tag
             .find("%>")
             .ok_or_else(|| bad("an unclosed `<%` tag".into()))?;
-        let Some(expr) = tag[..end].strip_prefix('=') else {
-            return Err(bad(
-                "`<% .. %>` has no meaning here: only `<%= expression %>` is expanded".into(),
-            ));
-        };
-        out.push_str(&hook(expr.trim())?);
+        parts.push((true, &tag[..end]));
         rest = &tag[end + 2..];
     }
-    out.push_str(rest);
+    parts.push((false, rest));
+    let mut out = String::with_capacity(text.len());
+    let mut vars: Vec<(String, i64)> = Vec::new();
+    run_template(&parts, &mut 0, &mut vars, true, hook, &mut out).map_err(bad)?;
     Ok(out)
+}
+
+/// A loop header `(a..b).each do |v|` / `(a...b).each do |v|` / `N.times do |v|`: the variable
+/// and the values it takes.
+fn loop_header(code: &str, vars: &[(String, i64)]) -> Option<(String, Vec<i64>)> {
+    let value = |s: &str| -> Option<i64> {
+        let s = s.trim();
+        s.parse()
+            .ok()
+            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
+    };
+    let (head, var) = code.rsplit_once("do")?;
+    let var = var
+        .trim()
+        .strip_prefix('|')?
+        .strip_suffix('|')?
+        .trim()
+        .to_string();
+    let head = head.trim();
+    if let Some(n) = head.strip_suffix(".times") {
+        return Some((var, (0..value(n)?).collect()));
+    }
+    let range = head
+        .strip_suffix(".each")?
+        .trim()
+        .strip_prefix('(')?
+        .strip_suffix(')')?;
+    let (a, b, exclusive) = range
+        .split_once("...")
+        .map(|(a, b)| (a, b, true))
+        .or_else(|| range.split_once("..").map(|(a, b)| (a, b, false)))?;
+    let (a, b) = (value(a)?, value(b)?);
+    Some((
+        var,
+        if exclusive {
+            (a..b).collect()
+        } else {
+            (a..=b).collect()
+        },
+    ))
+}
+
+/// `var`, `var + 1`, `var - 1`, `var * 2`, or an integer: the value of a loop expression.
+fn loop_expr(expr: &str, vars: &[(String, i64)]) -> Option<i64> {
+    let atom = |s: &str| -> Option<i64> {
+        let s = s.trim();
+        s.parse()
+            .ok()
+            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
+    };
+    if let Some(v) = atom(expr) {
+        return Some(v);
+    }
+    for op in ['+', '-', '*'] {
+        if let Some((a, b)) = expr.split_once(op) {
+            let (a, b) = (atom(a)?, atom(b)?);
+            return Some(match op {
+                '+' => a + b,
+                '-' => a - b,
+                _ => a * b,
+            });
+        }
+    }
+    None
+}
+
+/// A double-quoted literal with `#{loop expression}` interpolations (`"Category #{i}"`).
+fn loop_string(expr: &str, vars: &[(String, i64)]) -> Option<String> {
+    let inner = expr.strip_prefix('"')?.strip_suffix('"')?;
+    if inner.contains('"') {
+        return None;
+    }
+    let mut out = String::new();
+    let mut rest = inner;
+    while let Some(at) = rest.find("#{") {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at + 2..];
+        let end = tail.find('}')?;
+        out.push_str(&loop_expr(tail[..end].trim(), vars)?.to_string());
+        rest = &tail[end + 1..];
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
+/// Run `parts[*at..]` until the matching `end` (or the end of the parts); `live` is false while
+/// skipping the body of a loop that runs zero times.
+fn run_template(
+    parts: &[(bool, &str)],
+    at: &mut usize,
+    vars: &mut Vec<(String, i64)>,
+    live: bool,
+    hook: &dyn Fn(&str) -> Result<String>,
+    out: &mut String,
+) -> std::result::Result<(), String> {
+    while *at < parts.len() {
+        let (is_tag, body) = parts[*at];
+        *at += 1;
+        if !is_tag {
+            if live {
+                out.push_str(body);
+            }
+            continue;
+        }
+        if let Some(expr) = body.strip_prefix('=') {
+            if live {
+                let expr = expr.trim();
+                if let Some(text) = loop_string(expr, vars) {
+                    out.push_str(&text);
+                } else if let Some(n) = loop_expr(expr, vars) {
+                    out.push_str(&n.to_string());
+                } else {
+                    out.push_str(&hook(expr).map_err(|e| e.to_string())?);
+                }
+            }
+            continue;
+        }
+        let code = body.trim();
+        if code == "end" {
+            return Ok(());
+        }
+        let Some((var, values)) = loop_header(code, vars) else {
+            return Err(format!(
+                "`<% {code} %>` has no meaning here: only `<%= expression %>` and `(a..b).each do |v|` / `N.times do |v|` .. `<% end %>` are expanded"
+            ));
+        };
+        let body_start = *at;
+        if !live || values.is_empty() {
+            run_template(parts, at, vars, false, hook, out)?;
+        }
+        for value in values.iter().filter(|_| live) {
+            *at = body_start;
+            vars.push((var.clone(), *value));
+            let r = run_template(parts, at, vars, true, hook, out);
+            vars.pop();
+            r?;
+        }
+    }
+    Ok(())
 }
 
 /// Standard base64 (padding optional, whitespace ignored), for `!binary` values.

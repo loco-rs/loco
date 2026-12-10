@@ -1,5 +1,6 @@
 //! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
 
+pub mod cast;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
@@ -1445,8 +1446,19 @@ pub fn cast_decimal<const P: u32, const S: u32>(value: Decimal) -> Decimal {
     use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
     // BigDecimal rounds half up (away from zero), not to even.
     let scaled = value.round_dp_with_strategy(S, MidpointAwayFromZero);
-    let digits = P.min(16);
+    // Rails caps a Float at `Float::DIG + 1` digits; an Integer (a whole value) keeps the declared precision.
+    let digits = if scaled.fract().is_zero() {
+        P
+    } else {
+        P.min(16)
+    };
     if digits == 0 || scaled.is_zero() {
+        return scaled;
+    }
+    // Only a float is cut to significant digits: SQLite stores an integral value as an INTEGER (read exactly, Rails does not touch an
+    // Integer) and PostgreSQL's `numeric` is exact (a value of more than 17 significant digits cannot have come from a float).
+    let exact = scaled.normalize();
+    if exact.scale() == 0 || exact.mantissa().unsigned_abs().to_string().len() > 17 {
         return scaled;
     }
     // Digits of the integer part, then what is left of `P` for the fraction.

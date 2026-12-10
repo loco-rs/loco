@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapter_prevent_writes_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapter_prevent_writes__test_preventing_writes_predicate"
@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_preventing_writes_predicate"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_is_called_while_preventing_writes"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_errors_when_an_update_query_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_errors_when_a_delete_query_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_select_query_has_encoding_errors"
@@ -69,7 +69,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_a_cte_is_called_while_preventing_writes"
@@ -78,7 +78,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_read_query_with_a_cte_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_with_a_slash_star_comment_is_called_while_preventing_writes"
@@ -87,7 +87,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_starting_with_a_slash_star_comment_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_is_called_while_preventing_writes"
@@ -96,7 +96,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_with_double_dash_comments_is_called_while_preventing_writes"
@@ -105,7 +105,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_starting_with_double_dash_comments_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_is_called_while_preventing_writes"
@@ -114,7 +114,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_multiline_double_dash_comment_is_called_while_preventing_writes"
@@ -123,7 +123,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_prefixed_by_a_multiline_double_dash_comment_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_containing_read_command_is_called_while_preventing_writes"
@@ -132,7 +132,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_prefixed_by_a_slash_star_comment_containing_read_command_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_containing_read_command_is_called_while_preventing_writes"
@@ -141,4 +141,4 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_prefixed_by_a_double_dash_comment_containing_read_command_is_called_while_preventing_writes"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"

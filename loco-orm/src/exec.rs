@@ -450,6 +450,17 @@ impl ConnectOptions {
         self
     }
 
+    /// The warnings connecting prints (Rails writes them to stderr and carries on): a
+    /// pragma name SQLite does not define is `Unknown SQLite pragma: <name>`, and the pragma is
+    /// not applied. Empty on PostgreSQL.
+    #[must_use]
+    pub fn warnings(&self) -> Vec<String> {
+        self.pragmas
+            .iter()
+            .filter_map(|(name, _)| driver::sqlite_unknown_pragma_warning(name))
+            .collect()
+    }
+
     /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
     /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
     #[must_use]
@@ -1113,6 +1124,9 @@ struct DbInner {
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
     shared_cache: bool,
+    /// The `read_uncommitted` pragma the connections open with: an isolated SQLite transaction
+    /// puts it back there (Rails `reset_isolation_level`).
+    read_uncommitted: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
     /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
@@ -1481,6 +1495,10 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
+        let read_uncommitted = options
+            .pragmas
+            .iter()
+            .any(|(n, v)| n == "read_uncommitted" && v == "1");
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -1569,6 +1587,7 @@ impl Db {
                 hooks,
                 concurrent,
                 shared_cache: options.shared_cache,
+                read_uncommitted,
                 min_connections: options.min_connections,
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
@@ -1652,6 +1671,23 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
+    /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
+    pub async fn subscribed<F, T>(
+        &self,
+        hook: impl Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+        fut: F,
+    ) -> T
+    where
+        F: std::future::Future<Output = T>,
+    {
+        let hook: Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync> = Arc::new(hook);
+        self.inner.hooks.add(Arc::clone(&hook));
+        let out = fut.await;
+        self.inner.hooks.remove(&hook);
+        out
     }
 
     /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
@@ -1838,6 +1874,7 @@ impl Db {
             Some(level),
             true,
             self.inner.shared_cache,
+            self.inner.read_uncommitted,
         )?;
         Ok(Db {
             inner: self.inner.clone(),
@@ -1917,6 +1954,7 @@ impl Db {
             self.default_isolation,
             lazy,
             inner.shared_cache,
+            inner.read_uncommitted,
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
@@ -3155,10 +3193,12 @@ impl TxCore {
             let at = mark.min(queue.len());
             queue.split_off(at)
         };
-        // Every callback runs, once per row; the first error is kept for the end of the transaction.
+        // Once per row; the first error is kept for the end of the transaction, and the rows after
+        // it run no callback (Rails `rollback_records`: the exception unwinds `run_action_on_records`, D2116).
         for deferred in Deferred::dedupe(taken) {
             if let Err(e) = deferred.rolled_back() {
                 lock(&self.callback_error).get_or_insert(e);
+                break;
             }
         }
     }
@@ -3527,13 +3567,15 @@ impl Transaction<'_> {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
-        // Every `after_rollback` runs; the first error is the error of the rollback.
+        // The first error of an `after_rollback` is the error of the rollback; the rows after it run
+        // no callback (Rails `rollback_records`, D2116).
         let mut first = callback_error
             .into_inner()
             .unwrap_or_else(|p| p.into_inner());
         for d in Deferred::dedupe(deferred) {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);
+                break;
             }
         }
         outcome?;

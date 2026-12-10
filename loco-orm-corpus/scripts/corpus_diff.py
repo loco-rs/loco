@@ -28,30 +28,8 @@ def canon(v):
 _CTX = {"app": None, "dialect": "sqlite"}
 
 
-# D1854 (cosmetic, SQLite only): the `migrations` app reads every table's CREATE TABLE text. Loco writes `( "id" integer NOT NULL PRIMARY KEY
-# AUTOINCREMENT, .. NULL )`, Rails `("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, ..)`: the same table, spelled differently, and moving it
-# means re-blessing every SQLite DDL snapshot. The text is reduced to its CHECK constraints (the column list, indexes and foreign keys, which
-# carry the schema, are compared as they are). D1861 items 1-3 are done, so nothing else is removed from either side.
-_CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
-
-
 def expected_diff(app, dialect, value):
-    if app != "migrations" or dialect != "sqlite":
-        return value
-
-    def walk(v):
-        if isinstance(v, dict):
-            out = {}
-            for k, x in v.items():
-                if k == "sql" and isinstance(x, list):
-                    checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
-                    out["checks"] = sorted(checks)
-                else:
-                    out[k] = walk(x)
-            return out
-        return v
-
-    return walk(value)
+    return value
 
 
 def lines(cmd, **kw):
@@ -186,7 +164,22 @@ def pg_conn(url, dbname=None):
         sys.exit('corpus_diff --pg needs: pip install "psycopg[binary]"')
     if dbname:
         url = re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
-    return psycopg.connect(url, autocommit=True)
+    conn = psycopg.connect(url, autocommit=True)
+    # PostgreSQL `infinity` / `-infinity` have no Python date: keep their text (datetimex).
+    from psycopg.types.datetime import DateLoader, TimestampLoader, TimestamptzLoader
+
+    def lenient(base):
+        class Lenient(base):
+            def load(self, data):
+                try:
+                    return super().load(data)
+                except Exception:
+                    return bytes(data).decode()
+        return Lenient
+
+    for oid, base in (("date", DateLoader), ("timestamp", TimestampLoader), ("timestamptz", TimestamptzLoader)):
+        conn.adapters.register_loader(oid, lenient(base))
+    return conn
 
 
 def pg_url(url, dbname):
@@ -302,7 +295,8 @@ EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key deri
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "pg: D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
-                 ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes"}
+                 ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes",
+                 ("jsonx2", "X01"): "D2701: a Loco model's attribute order is its struct's field order (Rails reads the table's column order); declare fields in table order, as `generate model` does"}
 PG_RUN = False
 
 
@@ -315,7 +309,6 @@ def _exp(app, key):
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
-EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)"})
 EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 EXPECTED_DIFF.update({("callbacksx3", s): "D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt" for s in ("X01", "X02", "X03")})
 

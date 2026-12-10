@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/deterministic_key_provider_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__deterministic_key_provider__test_will_raise_a_configuration_error_when_trying_to_configure_multiple_keys"
@@ -11,4 +11,4 @@ area = "encryption"
 ruby = "test_will_raise_a_configuration_error_when_trying_to_configure_multiple_keys"
 class = "ActiveRecord::Encryption::DeterministicKeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"

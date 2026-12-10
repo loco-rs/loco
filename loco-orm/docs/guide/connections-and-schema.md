@@ -56,6 +56,8 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [511. Truncating tables](#511-truncating-tables)
 - [516. SQLite connection settings (RF, D970)](#516-sqlite-connection-settings-rf-d970)
 - [519. Reflection round trip (RF, D978)](#519-reflection-round-trip-rf-d978)
+- [523. A ledger of text versions (XA, D1832)](#523-a-ledger-of-text-versions-xa-d1832)
+- [526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](#526-the-column-cache-columns_hash-reset_column_information-dump-xg-d1906)
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -1054,7 +1056,7 @@ db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), asyn
 
 SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
 for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
-Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("You need to enable the shared-cache mode .."), and any other level
 is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
 
 ## 200. Connection and driver settings
@@ -1633,3 +1635,29 @@ session zone and Loco sets the *process* zone, so a wall-time literal means the 
 
 `loco-orm/tests/xf_default_timezone.rs` runs each row on SQLite and PostgreSQL with `TZ=America/New_York`, summer and winter
 instants and both daylight-saving edges.
+
+## 523. A ledger of text versions (XA, D1832)
+
+`SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
+`version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
+table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
+numeric ledger; use this one for tools that read or write versions as text.
+
+```rust,ignore
+use loco_orm::migrate::SchemaMigration;
+
+let ledger = SchemaMigration::new();
+let tx = db.begin().await?;
+ledger.create_table(&tx).await?;
+assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
+tx.rollback().await?;                        // the table goes with it
+assert!(!ledger.table_exists(&db).await?);
+```
+
+## 526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
+
+`db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
+
+`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
+
+`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.

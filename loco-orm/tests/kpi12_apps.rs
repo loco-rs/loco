@@ -351,3 +351,8 @@ fn app_vault() {
 fn app_warehouse() {
     app("warehouse", true);
 }
+
+#[test]
+fn app_datetimex() {
+    app("datetimex", true);
+}

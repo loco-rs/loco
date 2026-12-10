@@ -1,0 +1,4112 @@
+{
+  "file": "test/cases/adapters/postgresql/postgresql_adapter_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_allowlist_of_warning_codes_to_ignore",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_allowlist_of_warning_codes_to_ignore",
+      "line": 834,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 838,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 835,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_allowlist_of_warnings_to_ignore",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_allowlist_of_warnings_to_ignore",
+      "line": 826,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 830,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 827,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_bad_connection",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_bad_connection",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NoDatabaseError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NoDatabaseError",
+            "message": "Database not found: should_not_exist-cinco-dog-db. Available database configurations can be found in config/database.yml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    bin/rails db:create\n\n- Verify that config/database.yml contains the correct database name.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_bad_connection_to_postgres_database",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_bad_connection_to_postgres_database",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 85,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotEstablished",
+            "message": "FATAL:  database \"postgres\" does not exist"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "at": 85,
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 85,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_clears_warnings_after_handling_non_execute_query",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_clears_warnings_after_handling_non_execute_query",
+      "line": 772,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 782,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "PostgreSQL SQL warning",
+              "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$"
+            ]
+          ],
+          "value": [
+            [
+              "PostgreSQL SQL warning",
+              "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_clears_warnings_after_non_execute_warning_action_raises",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_clears_warnings_after_non_execute_warning_action_raises",
+      "line": 785,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 787,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 786,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SQLWarning"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SQLWarning",
+            "message": "PostgreSQL SQL warning"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 786,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [
+                "?column?"
+              ],
+              "rows": [
+                [
+                  1
+                ]
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_blank_not_nil_orders",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_blank_not_nil_orders",
+      "line": 550,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 551,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.created_at AS alias_0, posts.id",
+          "value": "posts.created_at AS alias_0, posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_few_orders",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_few_orders",
+      "line": 537,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 538,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.created_at AS alias_0, posts.position AS alias_1, posts.id",
+          "value": "posts.created_at AS alias_0, posts.position AS alias_1, posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_one_order",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_one_order",
+      "line": 532,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 533,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.created_at AS alias_0, posts.id",
+          "value": "posts.created_at AS alias_0, posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_with_arel_order",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_with_arel_order",
+      "line": 555,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 559,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.created_at AS alias_0, posts.id",
+          "value": "posts.created_at AS alias_0, posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_with_case",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_with_case",
+      "line": 542,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 543,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CASE WHEN author.is_active THEN UPPER(author.name) ELSE UPPER(author.email) END AS alias_0, posts.id",
+          "value": "CASE WHEN author.is_active THEN UPPER(author.name) ELSE UPPER(author.email) END AS alias_0, posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_with_nulls",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_with_nulls",
+      "line": 565,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 566,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.updater_id AS alias_0, posts.title",
+          "value": "posts.updater_id AS alias_0, posts.title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 567,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.updater_id AS alias_0, posts.title",
+          "value": "posts.updater_id AS alias_0, posts.title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_without_order_specifiers",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_without_order_specifiers",
+      "line": 570,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 571,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.updater_id AS alias_0, posts.title",
+          "value": "posts.updater_id AS alias_0, posts.title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 574,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.updater_id AS alias_0, posts.title",
+          "value": "posts.updater_id AS alias_0, posts.title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 577,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.updater_id AS alias_0, posts.title",
+          "value": "posts.updater_id AS alias_0, posts.title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_columns_for_distinct_zero_orders",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_columns_for_distinct_zero_orders",
+      "line": 527,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 528,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "posts.id",
+          "value": "posts.id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_connection_error",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_connection_error",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DatabaseConnectionError",
+            "message": "There is an issue connecting with your hostname: /dev/null.\n\nPlease check your database configuration and ensure there is a valid connection to your database.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__class": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_database_exists_returns_false_when_the_database_does_not_exist",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_database_exists_returns_false_when_the_database_does_not_exist",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_database_exists_returns_true_when_the_database_exists",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_database_exists_returns_true_when_the_database_exists",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_date_decoding_disabled",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_date_decoding_disabled",
+      "line": 862,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 866,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 864,
+          "expected": "2024-01-01",
+          "value": "2024-01-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "select '2024-01-01'::date",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 867,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 864,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_date_decoding_enabled",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_date_decoding_enabled",
+      "line": 851,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 856,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 853,
+          "expected": "2024-01-01",
+          "value": "2024-01-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "select '2024-01-01'::date",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 857,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 853,
+          "expected": {
+            "__class": "Date"
+          },
+          "value": {
+            "__class": "Date"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_default_sequence_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_default_sequence_name",
+      "line": 254,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public.accounts_id_seq",
+          "value": "public.accounts_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public.accounts_id_seq",
+          "value": "public.accounts_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_default_sequence_name_bad_table",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_default_sequence_name_bad_table",
+      "line": 262,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg_id_seq",
+          "value": "zomg_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg_id_seq",
+          "value": "zomg_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_disable_extension_with_schema",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_disable_extension_with_schema",
+      "line": 871,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 876,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "hstore"
+            ]
+          ],
+          "value": [
+            [
+              "hstore"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE SCHEMA custom_schema",
+              "name": null
+            },
+            {
+              "sql": "DROP EXTENSION IF EXISTS hstore",
+              "name": null
+            },
+            {
+              "sql": "CREATE EXTENSION hstore SCHEMA custom_schema",
+              "name": null
+            },
+            {
+              "sql": "SELECT extname FROM pg_extension WHERE extnamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'custom_schema')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 880,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT extname FROM pg_extension WHERE extnamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'custom_schema')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_disable_extension_without_schema",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_disable_extension_without_schema",
+      "line": 886,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 890,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            [
+              "plpgsql"
+            ],
+            [
+              "uuid-ossp"
+            ],
+            [
+              "pgcrypto"
+            ],
+            [
+              "hstore"
+            ]
+          ],
+          "expected": [
+            "hstore"
+          ],
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                [
+                  "plpgsql"
+                ],
+                [
+                  "uuid-ossp"
+                ],
+                [
+                  "pgcrypto"
+                ],
+                [
+                  "hstore"
+                ]
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS hstore",
+              "name": null
+            },
+            {
+              "sql": "CREATE EXTENSION hstore",
+              "name": null
+            },
+            {
+              "sql": "SELECT extname FROM pg_extension",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 894,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": [
+            [
+              "plpgsql"
+            ],
+            [
+              "uuid-ossp"
+            ],
+            [
+              "pgcrypto"
+            ]
+          ],
+          "expected": [
+            "hstore"
+          ],
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                [
+                  "plpgsql"
+                ],
+                [
+                  "uuid-ossp"
+                ],
+                [
+                  "pgcrypto"
+                ]
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT extname FROM pg_extension",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_does_not_raise_notice_level_warnings",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_does_not_raise_notice_level_warnings",
+      "line": 843,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 847,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 844,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS non_existent_table",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given",
+      "line": 235,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 236,
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "insert into \"public\".\"postgresql_partitioned_table_parent\" DEFAULT VALUES",
+              "name": null
+            },
+            {
+              "sql": "SELECT currval('public.postgresql_partitioned_table_parent_id_seq')",
+              "name": "SQL"
+            },
+            {
+              "sql": "select max(id) from postgresql_partitioned_table_parent",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 228,
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "insert into postgresql_partitioned_table_parent DEFAULT VALUES",
+              "name": null
+            },
+            {
+              "sql": "SELECT currval('public.postgresql_partitioned_table_parent_id_seq')",
+              "name": "SQL"
+            },
+            {
+              "sql": "select max(id) from postgresql_partitioned_table_parent",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_insert_with_returning_disabled",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_insert_with_returning_disabled",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 212,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "insert into postgresql_partitioned_table_parent (number) VALUES (1)",
+              "name": null
+            },
+            {
+              "sql": "SELECT currval('postgresql_partitioned_table_parent_id_seq')",
+              "name": "SQL"
+            },
+            {
+              "sql": "select max(id) from postgresql_partitioned_table_parent",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_insert_with_returning_disabled_and_no_sequence_name_given",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_insert_with_returning_disabled_and_no_sequence_name_given",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "insert into postgresql_partitioned_table_parent (number) VALUES (1)",
+              "name": null
+            },
+            {
+              "sql": "SELECT currval('public.postgresql_partitioned_table_parent_id_seq')",
+              "name": "SQL"
+            },
+            {
+              "sql": "select max(id) from postgresql_partitioned_table_parent",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_no_binds",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_no_binds",
+      "line": 353,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "SELECT id, data FROM ex",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": [
+            "id",
+            "data"
+          ],
+          "value": [
+            "id",
+            "data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 363,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 366,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 354,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_typecasts_bind_vals",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_typecasts_bind_vals",
+      "line": 385,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 386,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex WHERE id = $1",
+              "name": null,
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 386,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 396,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 386,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_exec_with_binds",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_exec_with_binds",
+      "line": 370,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 371,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (id, data) VALUES (1, 'foo')",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT id, data FROM ex WHERE id = $1",
+              "name": null,
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 371,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 381,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 371,
+          "expected": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "foo"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_expression_index",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_expression_index",
+      "line": 450,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 451,
+          "expected": "mod(id, 10), abs(number)",
+          "value": "mod(id, 10), abs(number)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"expression\" ON \"ex\" (mod(id, 10), abs(number))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 456,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 451,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_extensions_includes_non_current_schema_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_extensions_includes_non_current_schema_name",
+      "line": 701,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 704,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "pg_catalog.plpgsql",
+            "uuid-ossp",
+            "pgcrypto",
+            "hstore"
+          ],
+          "expected": "hstore",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "pg_catalog.plpgsql",
+                "uuid-ossp",
+                "pgcrypto",
+                "hstore"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS hstore",
+              "name": null
+            },
+            {
+              "sql": "CREATE EXTENSION hstore",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_extensions_omits_current_schema_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_extensions_omits_current_schema_name",
+      "line": 691,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 695,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "pg_catalog.plpgsql",
+            "uuid-ossp",
+            "pgcrypto",
+            "customschema.hstore"
+          ],
+          "expected": "customschema.hstore",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "pg_catalog.plpgsql",
+                "uuid-ossp",
+                "pgcrypto",
+                "customschema.hstore"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS hstore",
+              "name": null
+            },
+            {
+              "sql": "CREATE SCHEMA customschema",
+              "name": null
+            },
+            {
+              "sql": "CREATE EXTENSION hstore SCHEMA customschema",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_handles_warnings_after_non_execute_query_raises",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_handles_warnings_after_non_execute_query_raises",
+      "line": 797,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 803,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 802,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::RaiseException: ERROR:  PostgreSQL SQL error\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 810,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "PostgreSQL SQL warning",
+              "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$"
+            ]
+          ],
+          "value": [
+            [
+              "PostgreSQL SQL warning",
+              "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_ignores_warnings_when_behavior_ignore",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_ignores_warnings_when_behavior_ignore",
+      "line": 709,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 715,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 710,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'foo'; END; $$",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 717,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 710,
+          "expected": {
+            "__regexp": "WARNING:  foo"
+          },
+          "value": "WARNING:  foo\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_include_escaped_quotes_column_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_include_escaped_quotes_column_name",
+      "line": 441,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 445,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 442,
+          "expected": [
+            "I\"like\"quotes"
+          ],
+          "value": [
+            "I\"like\"quotes"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer, \"I\"\"like\"\"quotes\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"include\" ON \"ex\" (\"id\") INCLUDE (\"I\"\"like\"\"quotes\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_include_index",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_include_index",
+      "line": 417,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 421,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 418,
+          "expected": [
+            "number"
+          ],
+          "value": [
+            "number"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"include\" ON \"ex\" (\"id\") INCLUDE (\"number\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_include_keyword_column_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_include_keyword_column_name",
+      "line": 433,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 437,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 434,
+          "expected": [
+            "timestamp"
+          ],
+          "value": [
+            "timestamp"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer, timestamp integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"include\" ON \"ex\" (\"id\") INCLUDE (\"timestamp\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_include_multiple_columns_index",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_include_multiple_columns_index",
+      "line": 425,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 426,
+          "expected": [
+            "number",
+            "data"
+          ],
+          "value": [
+            "number",
+            "data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"include\" ON \"ex\" (\"id\") INCLUDE (\"number\", \"data\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_index_escaped_quotes_column_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_index_escaped_quotes_column_name",
+      "line": 508,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 512,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 509,
+          "expected": [
+            "I\"like\"quotes"
+          ],
+          "value": [
+            "I\"like\"quotes"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(\"I\"\"like\"\"quotes\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"quotes\" ON \"ex\" (\"I\"\"like\"\"quotes\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_index_keyword_column_name",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_index_keyword_column_name",
+      "line": 500,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 504,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 501,
+          "expected": [
+            "timestamp"
+          ],
+          "value": [
+            "timestamp"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(timestamp integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"keyword\" ON \"ex\" (\"timestamp\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_index_with_comment_on_table_with_schema",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_index_with_comment_on_table_with_schema",
+      "line": 516,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test comment",
+          "value": "test comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE SCHEMA \"second_schema\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"second_schema\".\"posts\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_posts_on_id\" ON \"second_schema\".\"posts\" (\"id\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"second_schema\".\"index_posts_on_id\" IS 'test comment'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_index_with_not_distinct_nulls",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_index_with_not_distinct_nulls",
+      "line": 486,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 495,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 489,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX index_ex_on_data ON ex (data) NULLS NOT DISTINCT WHERE number > 0\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 496,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 489,
+          "expected": "number",
+          "value": "(number > 0)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_index_with_opclass",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_index_with_opclass",
+      "line": 460,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 464,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 461,
+          "expected": [
+            "data"
+          ],
+          "value": [
+            "data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_ex_on_data\" ON \"ex\" (\"data\" varchar_pattern_ops)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 461,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX  \"index_ex_on_data\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_invalid_index",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_invalid_index",
+      "line": 471,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 472,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotUnique"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotUnique",
+            "message": "PG::UniqueViolation: ERROR:  could not create unique index \"invalid_index\"\nDETAIL:  Key (number)=(1) is duplicated.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (number) VALUES (1), (1)",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX CONCURRENTLY \"invalid_index\" ON \"ex\" (\"number\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 477,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 472,
+          "expected": {
+            "__regexp": "could not create unique index"
+          },
+          "value": "PG::UniqueViolation: ERROR:  could not create unique index \"invalid_index\"\nDETAIL:  Key (number)=(1) is duplicated.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 29
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 478,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 472,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 480,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 472,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 481,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 472,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 482,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 472,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_logs_warnings_when_behavior_log",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_logs_warnings_when_behavior_log",
+      "line": 721,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 725,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 722,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_non_standard_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_non_standard_primary_key",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 200,
+          "expected": "data",
+          "value": "data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(data character varying(255) primary key)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_only_check_for_insensitive_comparison_capability_once",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_only_check_for_insensitive_comparison_capability_once",
+      "line": 672,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 680,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 675,
+          "expected": {
+            "args": [],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE DOMAIN example_type AS integer",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE ex(id SERIAL PRIMARY KEY, number example_type)",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "inner[1].value"
+          ]
+        },
+        {
+          "line": 683,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "at": 675,
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_only_reload_type_map_once_for_every_unrecognized_type",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_only_reload_type_map_once_for_every_unrecognized_type",
+      "line": 621,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 627,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 626,
+          "expected": {
+            "args": [
+              2
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": null
+            },
+            {
+              "sql": "select 'pg_catalog.pg_class'::regclass",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 630,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 626,
+          "expected": {
+            "args": [
+              1
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "select 'pg_catalog.pg_class'::regclass",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 633,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 626,
+          "expected": {
+            "args": [
+              2
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT NULL::anyarray",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_only_warn_on_first_encounter_of_unrecognized_oid",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_only_warn_on_first_encounter_of_unrecognized_oid",
+      "line": 641,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 650,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Aunknown OID \\d+: failed to recognize type of 'regclass'\\. It will be treated as String\\.\\n\\z"
+          },
+          "value": "unknown OID 2205: failed to recognize type of 'regclass'. It will be treated as String.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "select 'pg_catalog.pg_class'::regclass",
+              "name": null
+            },
+            {
+              "sql": "select 'pg_catalog.pg_class'::regclass",
+              "name": null
+            },
+            {
+              "sql": "select 'pg_catalog.pg_class'::regclass",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_partial_index",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_partial_index",
+      "line": 400,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 401,
+          "expected": "(number > 100)",
+          "value": "(number > 100)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"partial\" ON \"ex\" (\"id\", \"number\") WHERE number > 100",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_partial_index_on_column_named_like_keyword",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_partial_index_on_column_named_like_keyword",
+      "line": 408,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 409,
+          "expected": "\"primary\"",
+          "value": "\"primary\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, \"primary\" boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"partial\" ON \"ex\" (\"id\") WHERE \"primary\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for",
+      "line": 270,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 271,
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 271,
+          "expected": "public.ex_id_seq",
+          "value": "public.ex_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for_returns_nil_if_no_pk",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for_returns_nil_if_no_pk",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 293,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for_returns_nil_if_no_seq",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for_returns_nil_if_no_seq",
+      "line": 286,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 287,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer primary key)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for_returns_nil_if_table_not_found",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for_returns_nil_if_table_not_found",
+      "line": 298,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for_with_collision_pg_class_oid",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for_with_collision_pg_class_oid",
+      "line": 302,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "create table ex(id serial primary key)",
+              "name": "SQL"
+            },
+            {
+              "sql": "create table ex2(id serial primary key)",
+              "name": "SQL"
+            },
+            {
+              "sql": "DELETE FROM pg_depend WHERE objid = 'ex_id_seq'::regclass AND refobjid = 'ex'::regclass AND deptype = 'a'",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO pg_depend VALUES('pg_attrdef'::regclass,'ex2_id_seq'::regclass,0,'pg_class'::regclass,'ex'::regclass,1,'a')",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO pg_depend VALUES('pg_class'::regclass,'ex_id_seq'::regclass,0,'pg_class'::regclass,'ex'::regclass,1,'a')",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_pk_and_sequence_for_with_non_standard_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_pk_and_sequence_for_with_non_standard_primary_key",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 279,
+          "expected": "code",
+          "value": "code",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(code serial primary key)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 279,
+          "expected": "public.ex_code_seq",
+          "value": "public.ex_code_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_primary_key",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_primary_key",
+      "line": 189,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 190,
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_primary_key_returns_nil_for_no_pk",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_primary_key_returns_nil_for_no_pk",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 206,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id integer)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_primary_key_works_tables_containing_capital_letters",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_primary_key_works_tables_containing_capital_letters",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_raise_error_when_cannot_translate_exception",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_raise_error_when_cannot_translate_exception",
+      "line": 581,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 582,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "TypeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "TypeError",
+            "message": "no implicit conversion of nil into String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "",
+              "name": null
+            },
+            {
+              "sql": "",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_raises_warnings_when_behavior_raise",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_raises_warnings_when_behavior_raise",
+      "line": 731,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 733,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 732,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SQLWarning"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SQLWarning",
+            "message": "PostgreSQL SQL warning"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 736,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 732,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_reconnect_after_bad_connection_on_check_version_with_0_return",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_reconnect_after_bad_connection_on_check_version_with_0_return",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 100,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotEstablished",
+            "message": "Could not determine PostgreSQL version"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 100,
+          "expected": "Could not determine PostgreSQL version",
+          "value": "Could not determine PostgreSQL version",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 100,
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "oid": 22,
+              "typname": "int2vector",
+              "typelem": 21,
+              "typdelim": ",",
+              "typinput": "int2vectorin",
+              "rngsubtype": null,
+              "typtype": "b",
+              "typbasetype": 0
+            },
+            {
+              "oid": 30,
+              "typname": "oidvector",
+              "typelem": 26,
+              "typdelim": ",",
+              "typinput": "oidvectorin",
+              "rngsubtype": null,
+              "typtype": "b",
+              "typbasetype": 0
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_reconnect_after_bad_connection_on_check_version_with_native_exception",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_reconnect_after_bad_connection_on_check_version_with_native_exception",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 121,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotEstablished",
+            "message": "PQserverVersion() can't get server version"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 121,
+          "expected": "PQserverVersion() can't get server version",
+          "value": "PQserverVersion() can't get server version",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 121,
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "oid": 22,
+              "typname": "int2vector",
+              "typelem": 21,
+              "typdelim": ",",
+              "typinput": "int2vectorin",
+              "rngsubtype": null,
+              "typtype": "b",
+              "typbasetype": 0
+            },
+            {
+              "oid": 30,
+              "typname": "oidvector",
+              "typelem": 26,
+              "typdelim": ",",
+              "typinput": "oidvectorin",
+              "rngsubtype": null,
+              "typtype": "b",
+              "typbasetype": 0
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_reconnection_error",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_reconnection_error",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 64,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotEstablished",
+            "message": "actual bad connection error"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "actual bad connection error",
+          "value": "actual bad connection error",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::NullPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_reload_type_map_for_newly_defined_types",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_reload_type_map_for_newly_defined_types",
+      "line": 604,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 608,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'feeling'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"feeling\" AS ENUM ('good', 'bad');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "SELECT 'good'::feeling",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 615,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "from pg_type"
+              }
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TYPE IF EXISTS \"feeling\";\n",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_reports_when_behavior_report",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_reports_when_behavior_report",
+      "line": 740,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 751,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 741,
+          "expected": {
+            "__class": "ActiveRecord::SQLWarning"
+          },
+          "value": {
+            "__class": "ActiveRecord::SQLWarning"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 752,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 741,
+          "expected": "PostgreSQL SQL warning",
+          "value": "PostgreSQL SQL warning",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_schema_search_path_is_reapplied_after_reconnect",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_schema_search_path_is_reapplied_after_reconnect",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public, foo",
+          "value": "public, foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SET search_path TO public,foo",
+              "name": "SQL"
+            },
+            {
+              "sql": "SHOW search_path",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public, foo",
+          "value": "public, foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SET search_path TO public,foo",
+              "name": "SQL"
+            },
+            {
+              "sql": "SHOW search_path",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_schema_search_path_is_reapplied_after_reset",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_schema_search_path_is_reapplied_after_reset",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public, foo",
+          "value": "public, foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SET search_path TO public,foo",
+              "name": "SQL"
+            },
+            {
+              "sql": "SHOW search_path",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public, foo",
+          "value": "public, foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SET search_path TO public,foo",
+              "name": "SQL"
+            },
+            {
+              "sql": "SHOW search_path",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_serial_sequence",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_serial_sequence",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public.accounts_id_seq",
+          "value": "public.accounts_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::UndefinedTable: ERROR:  relation \"zomg\" does not exist\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_table_alias_length",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_table_alias_length",
+      "line": 347,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": 63,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_translate_no_connection_exception_to_not_established",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_translate_no_connection_exception_to_not_established",
+      "line": 587,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 599,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotEstablished"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotEstablished",
+            "message": "PQsendQuery no connection to the server\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT pg_backend_pid()",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_terminate_backend(17480)",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_unparsed_defaults_are_at_least_set_when_saving",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_unparsed_defaults_are_at_least_set_when_saving",
+      "line": 655,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 661,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 656,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE ex(id SERIAL PRIMARY KEY, number INTEGER NOT NULL DEFAULT (4 + 4) * 2 / 4)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 662,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 656,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 665,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 656,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 668,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 656,
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"ex\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007efd616d8340> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"ex\".* FROM \"ex\" WHERE \"ex\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_warning_action_does_not_hide_non_execute_query_error",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_warning_action_does_not_hide_non_execute_query_error",
+      "line": 813,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 815,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 814,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::RaiseException: ERROR:  PostgreSQL SQL error\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 818,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 814,
+          "expected": {
+            "__regexp": "PostgreSQL SQL error"
+          },
+          "value": "PG::RaiseException: ERROR:  PostgreSQL SQL error\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 28
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 820,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 814,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [
+                "?column?"
+              ],
+              "rows": [
+                [
+                  1
+                ]
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest#test_warnings_behavior_can_be_customized_with_a_proc",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
+      "name": "test_warnings_behavior_can_be_customized_with_a_proc",
+      "line": 756,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 767,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 764,
+          "expected": "PostgreSQL SQL warning",
+          "value": "PostgreSQL SQL warning",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 768,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 764,
+          "expected": "WARNING",
+          "value": "WARNING",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 9
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/connection_adapters/connection_swapping_nested_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_roles_can_be_swapped_granularly"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_prevent_writes_can_be_changed_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_application_record_prevent_writes_can_be_changed"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_application_record_prevent_writes_can_be_changed"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_prevent_writes_handles_class_reloading"

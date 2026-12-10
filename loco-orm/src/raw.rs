@@ -800,7 +800,9 @@ impl ExecQuery {
             }
             .run(db)
             .await?;
-            if !is_read {
+            // PostgreSQL answers a `SELECT` with the row count as its command tag (`PG::Result#cmd_tuples`), which
+            // Rails reports as `affected_rows`; SQLite has no count for a read (0).
+            if !is_read || db.dialect() == crate::error::Dialect::Postgres {
                 set.affected_rows = Some(set.rows.len());
             }
             Ok(set)
@@ -833,6 +835,8 @@ pub struct RawInsert {
     returning: Option<String>,
     sequence: Option<(String, String)>,
     id_value: Option<i64>,
+    /// An id of any type the caller chose (`insert(sql, nil, nil, "vuvuzela")`), handed back by `run_value`.
+    id_bind: Option<Bind>,
 }
 
 /// Start a raw `INSERT`:
@@ -845,6 +849,7 @@ pub fn insert(text: &str) -> RawInsert {
         returning: None,
         sequence: None,
         id_value: None,
+        id_bind: None,
     }
 }
 
@@ -882,6 +887,34 @@ impl RawInsert {
     pub const fn id_value(mut self, id: i64) -> Self {
         self.id_value = Some(id);
         self
+    }
+
+    /// The id the caller already chose, of any type (`insert(sql, nil, nil, "vuvuzela")`): the insert runs and
+    /// [`run_value`](Self::run_value) answers it as given. Where the id is a number, [`id_value`](Self::id_value)
+    /// and `run` do the same.
+    #[must_use]
+    pub fn id_value_of<V: crate::types::IntoBind>(mut self, id: V) -> Self {
+        self.id_bind = Some(id.into_bind());
+        self
+    }
+
+    /// [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of) chose, whatever
+    /// its type, else the new row's id as an integer.
+    ///
+    /// # Errors
+    /// The statement failed.
+    pub async fn run_value<E: Primary>(self, db: &E) -> Result<Option<Cast>> {
+        let chosen = self.id_bind.clone();
+        let id = self.run(db).await?;
+        Ok(match chosen {
+            Some(Bind::Text(t)) => Some(Cast::Text(t)),
+            Some(Bind::I64(n)) => Some(Cast::Int(n)),
+            Some(Bind::I32(n)) => Some(Cast::Int(i64::from(n))),
+            Some(Bind::I16(n)) => Some(Cast::Int(i64::from(n))),
+            Some(Bind::F64(f)) => Some(Cast::Float(f)),
+            Some(_) => None,
+            None => id.map(Cast::Int),
+        })
     }
 
     /// Run it and answer the new id.

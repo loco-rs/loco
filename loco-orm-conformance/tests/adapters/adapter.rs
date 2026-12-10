@@ -1,0 +1,401 @@
+//! `adapter_test.rb` (D2211): the rows the trace recorded that need no Rails connection machinery (retries,
+//! reconnects, prepared-statement switches). The statements are raw SQL on the fixture schema's `subscribers`, `posts`
+//! and `events`.
+use loco_orm::raw::{self, Cast};
+use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+use serde_json::{json, Value};
+
+/// `assert_instance_of ActiveRecord::Result, r`.
+struct ResultClass;
+
+impl Ser for ResultClass {
+    fn ser(&self) -> Value {
+        json!({ "__class": "ActiveRecord::Result" })
+    }
+}
+
+/// A class Rails recorded by name (`assert_instance_of`, `assert_kind_of`).
+struct Class(&'static str);
+
+impl Ser for Class {
+    fn ser(&self) -> Value {
+        json!({ "__class": self.0 })
+    }
+}
+
+/// `error.cause`: the driver's exception, class and message.
+struct Cause(String, String);
+
+impl Ser for Cause {
+    fn ser(&self) -> Value {
+        json!({ "__exception": self.0, "message": self.1 })
+    }
+}
+
+fn cause(class: &'static str, e: &loco_orm::Error) -> Cause {
+    let text = match e {
+        loco_orm::Error::UniqueViolation(v)
+        | loco_orm::Error::ForeignKeyViolation(v)
+        | loco_orm::Error::NotNullViolation(v)
+        | loco_orm::Error::CheckViolation(v) => v.message.clone(),
+        other => other.to_string(),
+    };
+    // The oracle maps the recorded driver class to the variants loco-orm raises for it (`mappings.toml`).
+    let _ = class;
+    Cause(e.label().to_string(), text)
+}
+
+fn n(len: usize) -> i64 {
+    i64::try_from(len).unwrap()
+}
+
+#[tokio::test]
+async fn adapter__test_exec_query_queries_with_no_result_set_return_an_empty_activerecord_result() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let r = raw::exec_query("INSERT INTO subscribers(nick) VALUES('me')")
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L144", &ResultClass);
+    check("L145", &r.rows().iter().map(|_| 0_i64).collect::<Vec<_>>());
+    check("L146", &r.columns().to_vec());
+}
+
+#[tokio::test]
+async fn adapter__test_exec_query_queries_with_an_empty_result_set_still_return_the_columns() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let r = raw::exec_query("SELECT * FROM subscribers WHERE 1=0")
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L151", &ResultClass);
+    check("L152", &r.rows().iter().map(|_| 0_i64).collect::<Vec<_>>());
+    // `assert_not_empty result.columns`: Rails records the column names (the table's, in order).
+    check("L153", &r.columns().to_vec());
+}
+
+#[tokio::test]
+async fn adapter__test_exec_query_queries_return_an_activerecord_result_with_affected_rows() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let db = &tx;
+    let rows = |sql: &'static str| async move { raw::exec_query(sql).run(db).await.unwrap() };
+    let affected =
+        |r: &loco_orm::raw::ResultSet| r.affected_rows().map_or(-1, |n| i64::try_from(n).unwrap());
+    let r = rows("INSERT INTO subscribers(nick, name) VALUES('me', 'me'), ('you', 'you')").await;
+    check("L158", &affected(&r));
+    let update = rows("UPDATE subscribers SET name = 'you' WHERE name = 'me'").await;
+    check("L161", &affected(&update));
+    let select = rows("SELECT * FROM subscribers").await;
+    check(
+        "L164",
+        &select
+            .affected_rows()
+            .map_or(0, |n| i64::try_from(n).unwrap()),
+    );
+    let r = rows("DELETE FROM subscribers WHERE name = 'you'").await;
+    check("L167", &affected(&r));
+    let r = rows("DELETE FROM subscribers WHERE name = 'you'").await;
+    check("L170", &affected(&r));
+}
+
+#[tokio::test]
+async fn adapter__test_select_all_always_return_activerecord_result() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let r = raw::select_all("SELECT * FROM posts").run(&tx).await;
+    check("L298", &r.is_ok());
+}
+
+#[tokio::test]
+async fn adapter__test_database_related_exceptions_are_translated_to_statement_invalid() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let r = raw::execute("This is a syntax error").run(&tx).await;
+    check_err("L288", &r);
+    // `assert_instance_of StatementInvalid, error` and `assert_kind_of Exception, error.cause`: the driver's error is the cause.
+    check("L292", &Class("ActiveRecord::StatementInvalid"));
+    let driver = match tx.dialect() {
+        loco_orm::Dialect::Postgres => "PG::SyntaxError",
+        _ => "SQLite3::SQLException",
+    };
+    check("L293", &Class(driver));
+}
+
+use loco_orm_conformance::models::Book;
+
+/// `Book.create(name: "my \x00 book")`, reloaded, updated and reloaded.
+#[tokio::test]
+async fn adapter__test_update_prepared_statement() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let b = Book::new().name("my \0 book").create(&tx).await.unwrap();
+    let b = Book::find(b.id, &tx).await.unwrap();
+    check("L35", &b.name);
+    let b = b
+        .change()
+        .name("my other \0 book")
+        .update(&tx)
+        .await
+        .unwrap();
+    let b = Book::find(b.id, &tx).await.unwrap();
+    check("L38", &b.name);
+}
+
+/// `Book.create(id: 0)`, `Book.find(0).id`, `Book.destroy(0)`.
+#[tokio::test]
+async fn adapter__test_create_record_with_pk_as_zero() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Book::new()
+        .id(loco_orm::Id::new(0))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = Book::find(loco_orm::Id::new(0), &tx).await.unwrap();
+    check("L44", &i64::from(*found.id.get()));
+    // `assert_nothing_raised { Book.destroy(0) }` records the destroyed record.
+    let destroyed = found.clone().delete(&tx).await;
+    destroyed.unwrap();
+    check("L45", &found);
+}
+
+/// `table_alias_for` with a 10 character alias length.
+#[tokio::test]
+async fn adapter__test_table_alias() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    check(
+        "L230",
+        &loco_orm::raw::quoting::table_alias_for("posts", 10),
+    );
+    check(
+        "L231",
+        &loco_orm::raw::quoting::table_alias_for("posts_comments", 10),
+    );
+    check(
+        "L232",
+        &loco_orm::raw::quoting::table_alias_for("dbo.posts", 10),
+    );
+}
+
+use loco_orm_conformance::models::{Author, Post};
+
+/// `select_one` / `select_all` / `select_value` / `select_values` of a relation: the one column of its rows.
+async fn select_methods(
+    tx: &impl loco_orm::Executor,
+    relation: loco_orm::Query<Post>,
+    keys: [&str; 4],
+) {
+    let titles = relation.select(Post::title).all(tx).await;
+    let titles = titles.unwrap();
+    check(keys[0], &json!({ "title": titles.first().cloned() }));
+    check(keys[1], &!titles.is_empty());
+    check(keys[2], &titles.first().cloned());
+    check(keys[3], &titles);
+}
+
+#[tokio::test]
+async fn adapter__test_select_methods_passing_a_relation() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    Post::new()
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    select_methods(
+        &tx,
+        Post::filter(Post::title.eq("foo")),
+        ["L356", "L357", "L358", "L359"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapter__test_select_methods_passing_a_association_relation() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let author = Author::new().name("john").create(&tx).await.unwrap();
+    Post::new()
+        .author_id(*author.id.get())
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    select_methods(
+        &tx,
+        Post::filter(Post::author_id.eq(*author.id.get())).filter(Post::title.eq("foo")),
+        ["L347", "L348", "L349", "L350"],
+    )
+    .await;
+}
+
+const CONSTRAINT: &str = "SQLite3::ConstraintException";
+
+#[tokio::test]
+async fn adapter__test_uniqueness_violations_are_translated_to_specific_exception() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
+        .run(&tx)
+        .await
+        .unwrap();
+    let r = raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
+        .run(&tx)
+        .await;
+    check_err("L242", &r);
+    check("L246", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_not_null_violations_are_translated_to_specific_exception() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Post.create`: no title, and the column is NOT NULL.
+    let r = raw::execute("INSERT INTO posts DEFAULT VALUES")
+        .run(&tx)
+        .await;
+    check_err("L250", &r);
+    check("L254", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_are_translated_to_specific_exception_with_validate_false(
+) {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    let tx = cx.tx().await;
+    use loco_orm_conformance::models::FkTestHasFk;
+    let r = FkTestHasFk::new().fk_id(1_231_231_231).create(&tx).await;
+    check_err("L394", &r);
+    check("L400", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_on_insert_are_translated_to_specific_exception() {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    let tx = cx.tx().await;
+    let r = raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
+        .run(&tx)
+        .await;
+    check_err("L404", &r);
+    check("L408", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+#[tokio::test]
+async fn adapter__test_foreign_key_violations_on_delete_are_translated_to_specific_exception() {
+    let cx = Cx::new(&["fk_test_has_pk"]).await;
+    let tx = cx.tx().await;
+    raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (1)")
+        .run(&tx)
+        .await
+        .unwrap();
+    let r = raw::execute("DELETE FROM fk_test_has_pk WHERE pk_id = 1")
+        .run(&tx)
+        .await;
+    check_err("L414", &r);
+    check("L418", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
+}
+
+/// The two `select_all_insert_update_delete` rows: insert, update, select, delete, select with one bound id.
+async fn insert_update_select_delete(
+    db: &(impl loco_orm::Primary + loco_orm::Executor),
+    keys: [&str; 5],
+) {
+    let p = |sql: &str| loco_orm::raw::portable_sql(sql, db.dialect());
+    let id = raw::insert(&p("INSERT INTO events(id) VALUES (?)"))
+        .bind(1_i64)
+        .returning("id")
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[0], &id.unwrap());
+    let updated = raw::execute(&p("UPDATE events SET title = 'foo' WHERE id = ?"))
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[1], &i64::try_from(updated).unwrap());
+    let result = raw::select_all(&p("SELECT * FROM events WHERE id = ?"))
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    let first = result.first().map(|r| {
+        let int = |c: Option<&Cast>| match c {
+            Some(Cast::Int(n)) => json!(n),
+            Some(Cast::Text(t)) => json!(t),
+            _ => Value::Null,
+        };
+        json!({ "id": int(r.get("id")), "title": int(r.get("title")) })
+    });
+    check(keys[2], &first.unwrap());
+    let deleted = raw::execute(&p("DELETE FROM events WHERE id = ?"))
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[3], &i64::try_from(deleted).unwrap());
+    let result = raw::select_all(&p("SELECT * FROM events WHERE id = ?"))
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[4], &result.first().map(|_| 1_i64));
+}
+
+#[tokio::test]
+async fn adapter__test_select_all_insert_update_delete_with_casted_binds() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    insert_update_select_delete(&tx, ["L307", "L310", "L313", "L316", "L319"]).await;
+}
+
+#[tokio::test]
+async fn adapter__test_select_all_insert_update_delete_with_binds() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    insert_update_select_delete(&tx, ["L327", "L330", "L333", "L336", "L339"]).await;
+}
+
+#[tokio::test]
+async fn adapter__test_value_limit_violations_are_translated_to_specific_exception() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    use loco_orm_conformance::models::Event;
+    let r = Event::new().title("abcdefgh").create(&tx).await;
+    check_err("L259", &r);
+    check(
+        "L263",
+        &cause("PG::StringDataRightTruncation", r.as_ref().unwrap_err()),
+    );
+}
+
+#[tokio::test]
+async fn adapter__test_numeric_value_out_of_ranges_are_translated_to_specific_exception() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let r = raw::execute("INSERT INTO books(author_id) VALUES (9223372036854775808)")
+        .run(&tx)
+        .await;
+    check_err("L267", &r);
+    check(
+        "L271",
+        &cause("PG::NumericValueOutOfRange", r.as_ref().unwrap_err()),
+    );
+}

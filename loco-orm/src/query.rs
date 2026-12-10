@@ -1489,20 +1489,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Hand every row a polymorphic reference answered from a record in hand: Rails' `inverse_of`
-    /// on a polymorphic `has_many as:`, where `article.comments.first.subject` is the article with
-    /// no statement. `Article::comments` read through `related`, then
-    /// `.with_seeded(Comment::subject.seeded(SubjectRecord::Article(article.clone())))` (D1838).
-    pub fn with_seeded<F>(self, seeded: F) -> Query<M, S, (F, L)>
-    where
-        F: crate::load::Load<M>,
-    {
-        Query {
-            ast: self.ast,
-            loads: (seeded, self.loads),
-            create_with: self.create_with,
-            _marker: PhantomData,
-        }
+    /// Hand every row a polymorphic reference answered from a record in hand (D1838). Since D1913 a
+    /// `related(..)` read of an `as =` relation does it by itself (Rails `inverse_of` on a polymorphic
+    /// `has_many as:`), so this keeps the query as it is and `note.subject()` is the plain call after
+    /// either spelling; it stays so code written for the explicit form compiles. D2905.
+    #[must_use]
+    pub fn with_seeded<F>(self, _seeded: F) -> Self {
+        self
     }
 
     /// Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
@@ -3021,7 +3014,7 @@ where
         } else {
             <X::Type as SqlType>::decode(row, at)?
         };
-        <Nullish<X, S, I> as Nullability>::wrap(value)
+        <Nullish<X, S, I> as Nullability>::wrap(value.map(X::post))
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }
@@ -3215,6 +3208,13 @@ impl<S, M> Grouped<S, M> {
     #[must_use]
     pub const fn limit(mut self, n: u64) -> Self {
         self.ast.limit = Some(n);
+        self
+    }
+
+    /// Skip the first `n` groups (Rails `group(..).offset(n)`, D2117).
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
         self
     }
 

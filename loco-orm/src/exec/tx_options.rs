@@ -258,6 +258,7 @@ impl TxOptions {
         default: Option<Isolation>,
         lazy: bool,
         shared_cache: bool,
+        read_uncommitted: bool,
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
@@ -268,16 +269,19 @@ impl TxOptions {
                     None => (Vec::new(), Vec::new()),
                     Some(Isolation::ReadUncommitted) if shared_cache => (
                         vec!["PRAGMA read_uncommitted = 1".to_owned()],
-                        vec!["PRAGMA read_uncommitted = 0".to_owned()],
+                        vec![format!(
+                            "PRAGMA read_uncommitted = {}",
+                            u8::from(read_uncommitted)
+                        )],
                     ),
                     Some(Isolation::ReadUncommitted) => {
                         return Err(Error::TransactionIsolation(
-                            "enable shared_cache on the SQLite connection before setting a transaction isolation level",
+                            "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level",
                         ));
                     }
                     Some(_) => {
                         return Err(Error::TransactionIsolation(
-                            "SQLite only supports the read_uncommitted transaction isolation level",
+                            "SQLite3 only supports the `read_uncommitted` transaction isolation level",
                         ));
                     }
                 };
@@ -292,7 +296,9 @@ impl TxOptions {
                     }
                 }
                 Ok(BeginPlan {
-                    sql: if self.deferred {
+                    // Rails: an isolated transaction is `BEGIN DEFERRED` (`begin_isolated_db_transaction`);
+                    // only the plain one is `BEGIN IMMEDIATE`.
+                    sql: if self.deferred || isolation.is_some() {
                         "BEGIN"
                     } else {
                         "BEGIN IMMEDIATE"

@@ -41,6 +41,10 @@ pub struct DbConfig {
     pub schema_dump: SchemaFile,
     /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
     pub schema_cache_path: Option<String>,
+    /// Rails `database_tasks:`; `false` leaves this database out of the `db:*` tasks. Default `true`.
+    pub database_tasks: bool,
+    /// Rails `seeds:`; `None` is the default, which seeds the `primary` database only.
+    pub seeds: Option<bool>,
     /// The directory a relative SQLite file is under (Rails' `root` argument to
     /// `create` / `drop`); `None` leaves the path as written.
     pub root: Option<PathBuf>,
@@ -90,6 +94,8 @@ impl DbConfig {
             url: url.to_owned(),
             schema_dump: SchemaFile::Default,
             schema_cache_path: None,
+            database_tasks: true,
+            seeds: None,
             root: None,
         }
     }
@@ -131,6 +137,32 @@ impl DbConfig {
     pub fn schema_cache_path(mut self, path: &str) -> Self {
         self.schema_cache_path = Some(path.to_owned());
         self
+    }
+
+    /// Rails `database_tasks:` (`false` leaves the database out of `db:*`).
+    #[must_use]
+    pub fn with_database_tasks(mut self, on: bool) -> Self {
+        self.database_tasks = on;
+        self
+    }
+
+    /// Rails `seeds:`.
+    #[must_use]
+    pub fn with_seeds(mut self, on: bool) -> Self {
+        self.seeds = Some(on);
+        self
+    }
+
+    /// Rails `seeds?`: the `seeds:` setting, else whether this is the `primary` database.
+    #[must_use]
+    pub fn seeds(&self) -> bool {
+        self.seeds.unwrap_or(self.name == "primary")
+    }
+
+    /// Rails `database_tasks?`.
+    #[must_use]
+    pub const fn database_tasks(&self) -> bool {
+        self.database_tasks
     }
 
     /// The host of a `postgres://` URL; `None` for SQLite and for a URL without one.
@@ -728,6 +760,10 @@ impl DatabaseTasks {
     async fn each_local(configs: &[DbConfig], create: bool) -> Result<CreateReport> {
         let mut report = CreateReport::default();
         for config in configs {
+            // Rails: a configuration without a database is left alone (`create_all` / `drop_all`).
+            if config.database().is_empty() {
+                continue;
+            }
             if config.is_local() {
                 if create {
                     Self::create(config).await?;

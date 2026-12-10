@@ -56,10 +56,11 @@ pub mod pg {
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
-pub mod cast;
+pub use types::cast;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
+pub mod query_assertions;
 pub mod query_logs;
 pub mod rails_time;
 pub mod raw;
@@ -158,7 +159,7 @@ pub use query::{
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
-pub use serialized::{AsText, Serialized, SerializedBlob};
+pub use serialized::{AsText, Serialized, SerializedBlob, Stored};
 pub use types::{
     CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
@@ -189,7 +190,7 @@ pub mod prelude {
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
     pub use crate::raw;
-    pub use crate::serialized::{AsText, Serialized, SerializedBlob};
+    pub use crate::serialized::{AsText, Serialized, SerializedBlob, Stored};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };

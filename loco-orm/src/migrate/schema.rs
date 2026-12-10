@@ -3216,11 +3216,19 @@ impl ChangeColumnBuilder {
     }
 
     /// PostgreSQL: the `USING` expression that converts existing values (Rails
-    /// `change_column(.., using: ..)`), e.g. `CAST("somedate" AS timestamp)`. The default
-    /// is `"col"::<new type>`, which is also what Rails' `cast_as:` produces. Ignored on
-    /// SQLite, whose table rebuild copies values as they are.
+    /// `change_column(.., using: ..)`), e.g. `CAST("somedate" AS timestamp)`. Without one
+    /// (or [`cast_as`](Self::cast_as)) the statement has no `USING`, as in Rails, and
+    /// PostgreSQL refuses a type with no automatic cast. Ignored on SQLite, whose table
+    /// rebuild copies values as they are.
     pub fn using(&mut self, expr: &str) -> &mut Self {
         self.using = Some(expr.to_owned());
+        self
+    }
+
+    /// PostgreSQL: Rails' `change_column(.., cast_as: type)`, `USING CAST("col" AS <new
+    /// type>)` (the type the column is changed to, array-ness included).
+    pub fn cast_as(&mut self) -> &mut Self {
+        self.using = Some(crate::ast::ddl::CAST_AS_USING.to_owned());
         self
     }
 

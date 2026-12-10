@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/postgresql/uuid_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_column_default"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_change_column_default"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_null_true_and_default_nil"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_add_column_with_null_true_and_default_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_add_column_with_default_array"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_add_column_with_default_array"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__uuid__test_data_type_of_uuid_types"
@@ -47,7 +47,9 @@ area = "adapters"
 ruby = "test_data_type_of_uuid_types"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_treat_blank_uuid_as_nil"
@@ -56,7 +58,9 @@ area = "adapters"
 ruby = "test_treat_blank_uuid_as_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil"
@@ -65,7 +69,9 @@ area = "adapters"
 ruby = "test_treat_invalid_uuid_as_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_invalid_uuid_dont_modify_before_type_cast"
@@ -74,7 +80,9 @@ area = "adapters"
 ruby = "test_invalid_uuid_dont_modify_before_type_cast"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil"
@@ -83,7 +91,9 @@ area = "adapters"
 ruby = "test_invalid_uuid_dont_match_to_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty"
@@ -92,7 +102,9 @@ area = "adapters"
 ruby = "test_uuid_change_format_does_not_mark_dirty"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_acceptable_uuid_regex"
@@ -101,7 +113,9 @@ area = "adapters"
 ruby = "test_acceptable_uuid_regex"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_formats"
@@ -110,7 +124,9 @@ area = "adapters"
 ruby = "test_uuid_formats"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dump_with_shorthand"
@@ -128,7 +144,9 @@ area = "adapters"
 ruby = "test_uniqueness_validation_ignores_uuid"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_id_is_uuid"
@@ -137,7 +155,9 @@ area = "adapters"
 ruby = "test_id_is_uuid"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_id_has_a_default"
@@ -146,7 +166,9 @@ area = "adapters"
 ruby = "test_id_has_a_default"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_auto_create_uuid"
@@ -155,7 +177,9 @@ area = "adapters"
 ruby = "test_auto_create_uuid"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_pk_and_sequence_for_uuid_primary_key"
@@ -209,7 +233,9 @@ area = "adapters"
 ruby = "test_id_allows_default_override_via_nil"
 class = "PostgresqlUUIDTestNilDefault"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3009"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil"
@@ -236,7 +262,9 @@ area = "adapters"
 ruby = "test_collection_association_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_find_with_uuid"
@@ -245,7 +273,9 @@ area = "adapters"
 ruby = "test_find_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_find_by_with_uuid"
@@ -254,7 +284,9 @@ area = "adapters"
 ruby = "test_find_by_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_with_delegate_cache"
@@ -263,4 +295,6 @@ area = "adapters"
 ruby = "test_uuid_primary_key_and_disable_joins_with_delegate_cache"
 class = "PostgresqlUUIDHasManyThroughDisableJoinsTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]

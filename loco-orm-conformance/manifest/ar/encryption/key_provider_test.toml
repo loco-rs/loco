@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/key_provider_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__key_provider__test_serves_a_single_key_for_encrypting_and_decrypting"
@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_serves_a_single_key_for_encrypting_and_decrypting"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_serves_the_last_key_for_encrypting"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_serves_the_last_key_for_encrypting"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_when_store_key_references_is_false_the_encryption_key_contains_a_reference_to_the_key_itself"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_when_store_key_references_is_false,_the_encryption_key_contains_a_reference_to_the_key_itself"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_when_store_key_references_is_true_the_encryption_key_contains_a_reference_to_the_key_itself"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_when_store_key_references_is_true,_the_encryption_key_contains_a_reference_to_the_key_itself"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_when_the_message_does_not_contain_any_key_reference_it_returns_all_the_keys"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_when_the_message_does_not_contain_any_key_reference,_it_returns_all_the_keys"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id_it_will_return_an_array_only_with_that_message"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id,_it_will_return_an_array_only_with_that_message"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_work_with_multiple_keys_when_config.store_key_references_is_false"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true"
@@ -74,4 +74,4 @@ area = "encryption"
 ruby = "test_work_with_multiple_keys_when_config.store_key_references_is_true"
 class = "ActiveRecord::Encryption::KeyProviderTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"

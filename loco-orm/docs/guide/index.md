@@ -359,12 +359,12 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 519 | [Reflection round trip (RF, D978)](connections-and-schema.md#519-reflection-round-trip-rf-d978) | connections-and-schema |
 | 520 | [Numericality options and the order of validation errors (XF, D1850)](callbacks-and-validations.md#520-numericality-options-and-the-order-of-validation-errors-xf-d1850) | callbacks-and-validations |
 | 521 | [Another stored text for a variant: `#[also("..")]` (XF, D1872)](models-and-types.md#521-another-stored-text-for-a-variant-also-xf-d1872) | models-and-types |
-| 522 | [Lossy plaintext, SQLite pragma values (XB, D1833)](querying.md#522-lossy-plaintext-sqlite-pragma-values-xb-d1833) | querying |
-| 523 | [A ledger of text versions (XA, D1832)](querying.md#523-a-ledger-of-text-versions-xa-d1832) | querying |
-| 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](querying.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | querying |
-| 525 | [Time-zone-aware attributes (XG, D1838)](querying.md#525-time-zone-aware-attributes-xg-d1838) | querying |
-| 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](querying.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | querying |
-| 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](querying.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | querying |
+| 522 | [Lossy plaintext, SQLite pragma values (XB, D1833)](encryption.md#522-lossy-plaintext-sqlite-pragma-values-xb-d1833) | encryption |
+| 523 | [A ledger of text versions (XA, D1832)](connections-and-schema.md#523-a-ledger-of-text-versions-xa-d1832) | connections-and-schema |
+| 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](associations-loading.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | associations-loading |
+| 525 | [Time-zone-aware attributes (XG, D1838)](models-and-types.md#525-time-zone-aware-attributes-xg-d1838) | models-and-types |
+| 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](connections-and-schema.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | connections-and-schema |
+| 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](associations-loading.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | associations-loading |
 | 528 | [Query-log tags on COMMIT and ROLLBACK (XB, D1941)](connections-and-schema.md#528-query-log-tags-on-commit-and-rollback-xb-d1941) | connections-and-schema |
 | 529 | [update_attribute, toggle!, increment! (XB, D1932)](writes.md#529-update_attribute-toggle-increment-xb-d1932) | writes |
 | 530 | [Blank secure tokens (XB, D2100)](models-and-types.md#530-blank-secure-tokens-xb-d2100) | models-and-types |
@@ -403,9 +403,22 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
 
 | 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 565 | [A partial unique index as the upsert target, and a given `created_at` (XA, D2005)](writes.md#565-a-partial-unique-index-as-the-upsert-target-and-a-given-created_at-xa-d2005) | writes |
 | 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
 | 557 | [`clear_changes()`: Rails' `clear_changes_information` (XI, D2802)](writes.md#557-clear_changes-rails-clear_changes_information-xi-d2802) | writes |
 | 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
 
 | 559 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
 | 560 | [Turning strict loading off, and `strict_loading_mode` (XB, D2114)](associations-loading.md#560-turning-strict-loading-off-and-strict_loading_mode-xb-d2114) | associations-loading |
+| 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |
+| 562 | [Nested transactions and failing callbacks (XB, D2116)](writes.md#562-nested-transactions-and-failing-callbacks-xb-d2116) | writes |
+| 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |
+| 564 | [`DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)](models-and-types.md#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names-xi-d2803) | models-and-types |
+| 566 | [A coded column writes NULL for its default (XB, D2118)](models-and-types.md#566-a-coded-column-writes-null-for-its-default-xb-d2118) | models-and-types |
+
+| 567 | [`counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)](associations-loading.md#567-countercache-with-touch-touches-in-the-counters-update-xc-d2208) | associations-loading |
+
+| 568 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |
+| 569 | [A `has_one` dependent acts only on a row that exists (XC, D2210)](associations-loading.md#569-a-hasone-dependent-acts-only-on-a-row-that-exists-xc-d2210) | associations-loading |
+| 570 | [`allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field-xi-d2805) | callbacks-and-validations |
+| 571 | [Asserting on the statements a block sends: `assert_queries_count` (D2702)](fixtures.md#571-asserting-on-the-statements-a-block-sends-assert_queries_count-d2702) | fixtures |

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/postgresql/connection_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__postgresql__connection__test_encoding"
@@ -164,7 +164,8 @@ area = "adapters"
 ruby = "test_set_session_variable_true"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(pg-session-variables)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_set_session_variable_false"
@@ -173,7 +174,8 @@ area = "adapters"
 ruby = "test_set_session_variable_false"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(pg-session-variables)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_set_session_variable_nil"
@@ -182,7 +184,8 @@ area = "adapters"
 ruby = "test_set_session_variable_nil"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(pg-session-variables)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_set_session_variable_default"
@@ -191,7 +194,8 @@ area = "adapters"
 ruby = "test_set_session_variable_default"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(pg-session-variables)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_set_session_timezone"
@@ -200,7 +204,8 @@ area = "adapters"
 ruby = "test_set_session_timezone"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(pg-session-variables)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_get_and_release_advisory_lock"
@@ -209,7 +214,8 @@ area = "adapters"
 ruby = "test_get_and_release_advisory_lock"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(advisory-lock)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__connection__test_release_non_existent_advisory_lock"
@@ -218,4 +224,5 @@ area = "adapters"
 ruby = "test_release_non_existent_advisory_lock"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(advisory-lock)"
+status = "port"
+decision = "D3203"

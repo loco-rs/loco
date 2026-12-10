@@ -3692,6 +3692,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2106 (XB): the guide no longer says a record an `all_queries` scope hides is NotFound to write "as in Rails": Rails writes nothing and answers true; here the write returns the record, so it is NotFound.
 - D2903 (XJ): corpus app `uuidx2` (uuid keys: batches, polymorphic with `no_from`, through, implicit order ties). No library change.
 - D2107 (XB): `#[column(secure_password(.., reset_token(expires_in = secs)))]` gives a column the Rails 8 password reset token: `ResetsPassword::{reset_token, find_by_reset_token, find_by_reset_token_or_fail}` and `ResetToken<C>`; `reset_token = false` has none; guide §545.
+- D2904 (XJ): corpus app `cpkx2` (composite keys: three columns, through, batches, belongs_to assignment). No library change.
 - D2108 (XB): `after_commit` / `after_rollback` callbacks of one event run in the order written by default (`run_after_transaction_callbacks_in_order_defined`, true in a new Rails 8.1 app); `ConnectOptions` / `Db` setting and `Chain::commit_in_reverse_order()` give the reverse; guide §553.
 - D2206 (XC): in migration DDL a boolean default and a `change_null` backfill are `TRUE` / `FALSE` on SQLite (Rails `quoted_true`), and `change_column_comment` / `change_table_comment` raise there (Rails `NotImplementedError`); a `create_table` or column `comment:` is ignored on SQLite. Corpus `migrationsx2`.
 - D2207 (XC): `Chain::around_{save,create,update,destroy}_or_skip` return `Yield::{Run, Skip}`; a `Skip` leaves the rest of the chain and the statement out, is not a halt (D1944): an update or destroy runs the after halves and `after_*` on the stored row, writes nothing (`around_update` skip is a success, `around_save` skip and a destroy fail); a create has no record yet, so it runs the after halves and ends as a halt (X01-X03 expected diff). A `belongs_to .. touch` runs after the model's own `after_create|update|destroy|touch` callbacks and not for a parent being destroyed. Corpus `callbacksx3`.
@@ -3699,7 +3700,33 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `#[label("red")]` on a text enum variant (D2801, guide §554): the Rails key (`label()`, `from_label`, `LABELS`) differs from the stored text (`#[stored("r")]`).
 - D2110 (XB): `Loading::then(f)` (Rails `Promise#then`): the mapped handle of a background query; `f` runs at the read and not at all when the query failed; guide §554.
 - D2111 (XB): `reload` of a strict-loading loaded record answers a strict record with nothing preloaded (Rails keeps `strict_loading?` across `reload`); guide §556.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
 - D2113 (XB): a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (D2802, guide §556): Rails `clear_changes_information`.
+- D2208 (XC): a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks. Corpus `touchx`.
 
 - D2114 (XB): strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
+- D2906/D2907 (XJ): corpus apps `joinsx2`, `polymorphicx3`; no library change. D2905: `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).
+- D2908 (XJ): corpus app `callbacksorderx`; no library change.
+
+- D2115 (XB): `#[column(stored(k, ..))]` + `Model::stored_attributes()` (Rails `stored_attributes`) and the `Stored` trait (`stored("key")`, `stored_keys()`) for key-name reads of a store; guide §561.
+
+- D2116 (XB): `after_rollback` that raises stops the rollback callbacks of the records after it (Rails `rollback_records`); SQLite isolation errors carry Rails' messages; transactionsx3 corpus app; guide §562.
+
+- D2117 (XB): `Grouped::offset`; calcx3 corpus app (calculations through associations, joins, eager_load, grouped order/limit/offset, empty sets, left-join NULL counts); guide §563.
+
+- D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §565.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
+- `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).
+
+- D2119 (XB): conformance ports of the encryption rows against the Rails recordings (`loco-orm-conformance/tests/encryption`); oracle helpers `check_held` / `check_raised` (opaque and volatile values, `Encryption::Errors` classes mappings.toml does not map); `perturb` now corrupts `__binary`; `Key::derive_from_with(digest)`.
+- D2209 (XC): corpus `nestedattrsx2` (has_one replace, allow_destroy on has_one, `_destroy` with `reject_if`, several `index_errors`, `limit` counting attributes, nested saves in a failing transaction): 0 diffs, no defect.
+- D2210 (XC): a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless. Corpus `dependentx2`.
+- `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
+- `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §570).
+
+- D2121 (XB): encryption ports group 2 (message serializers, JSON and MessagePack): 12 rows -> port; `ErrorKind::Encoding` (Rails `Errors::Encoding`: invalid JSON / base64 in `MessageSerializer#load`, turned into Decryption by the encryptor).
+
+- D2122 (XB): `check_raised` reads oracle/mappings.toml (coordinator D1949/dfd3c5d1b) instead of a class string; ForbiddenClass decision recorded in D2122.
+
+- D2123 (XB): encryption ports group 3 (key providers: static, derived, deterministic, envelope; 18 rows -> port); `key_id` is Rails `Key#id` (first 4 hex digits of the SHA-1 of the secret; was SHA-256).

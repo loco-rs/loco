@@ -1,0 +1,2524 @@
+{
+  "file": "test/cases/adapters/postgresql/geometric_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricLineTest#test_alternative_format_line_type",
+      "class": "PostgreSQLGeometricLineTest",
+      "name": "test_alternative_format_line_type",
+      "line": 282,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{1.5,-1,0}",
+          "value": "{1.5,-1,0}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_lines\" (\"id\" bigserial primary key, \"a_line\" line)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_lines\" (\"a_line\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgreSQLGeometricLineTest::PostgresqlLine Create",
+              "binds": [
+                "(2.0, 3), (4.0, 6.0)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_lines\".* FROM \"postgresql_lines\" WHERE \"postgresql_lines\".\"id\" = $1 LIMIT $2",
+              "name": "PostgreSQLGeometricLineTest::PostgresqlLine Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricLineTest#test_geometric_line_type",
+      "class": "PostgreSQLGeometricLineTest",
+      "name": "test_geometric_line_type",
+      "line": 272,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 279,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{2,3,5.5}",
+          "value": "{2,3,5.5}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_lines\" (\"id\" bigserial primary key, \"a_line\" line)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_lines\" (\"a_line\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgreSQLGeometricLineTest::PostgresqlLine Create",
+              "binds": [
+                "{2.0, 3, 5.5}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_lines\".* FROM \"postgresql_lines\" WHERE \"postgresql_lines\".\"id\" = $1 LIMIT $2",
+              "name": "PostgreSQLGeometricLineTest::PostgresqlLine Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricLineTest#test_schema_dumping_for_line_type",
+      "class": "PostgreSQLGeometricLineTest",
+      "name": "test_schema_dumping_for_line_type",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.line\\s+\"a_line\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_lines\", force: :cascade do |t|\n    t.line \"a_line\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1002
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_lines\" (\"id\" bigserial primary key, \"a_line\" line)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_box_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_box_type",
+      "line": 334,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 339,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_box\" box)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 340,
+          "expected": {
+            "__sym": "box"
+          },
+          "value": {
+            "__sym": "box"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_circle_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_circle_type",
+      "line": 361,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 366,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_circle\" circle)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 367,
+          "expected": {
+            "__sym": "circle"
+          },
+          "value": {
+            "__sym": "circle"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_line_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_line_type",
+      "line": 316,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 321,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_line\" line)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 322,
+          "expected": {
+            "__sym": "line"
+          },
+          "value": {
+            "__sym": "line"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_lseg_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_lseg_type",
+      "line": 325,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 330,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_lseg\" lseg)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 331,
+          "expected": {
+            "__sym": "lseg"
+          },
+          "value": {
+            "__sym": "lseg"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_path_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_path_type",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 348,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_path\" path)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 349,
+          "expected": {
+            "__sym": "path"
+          },
+          "value": {
+            "__sym": "path"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_point_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_point_type",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 312,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_point\" point)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 313,
+          "expected": {
+            "__sym": "point"
+          },
+          "value": {
+            "__sym": "point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgreSQLGeometricTypesTest#test_creating_column_with_polygon_type",
+      "class": "PostgreSQLGeometricTypesTest",
+      "name": "test_creating_column_with_polygon_type",
+      "line": 352,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 357,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo_polygon\" polygon)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 358,
+          "expected": {
+            "__sym": "polygon"
+          },
+          "value": {
+            "__sym": "polygon"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlGeometricTest#test_alternative_format",
+      "class": "PostgresqlGeometricTest",
+      "name": "test_alternative_format",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[(2,3),(5.5,7)]",
+          "value": "[(2,3),(5.5,7)]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_geometrics\" (\"id\" bigserial primary key, \"a_line_segment\" lseg, \"a_box\" box, \"a_path\" path, \"a_polygon\" polygon, \"a_circle\" circle)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_geometrics\" (\"a_line_segment\", \"a_box\", \"a_path\", \"a_polygon\", \"a_circle\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Create",
+              "binds": [
+                "((2.0, 3), (5.5, 7.0))",
+                "(2.0, 3), (5.5, 7.0)",
+                "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
+                "2.0, 3, 5.5, 7.0, 8.5, 11.0",
+                "((5.3, 10.4), 2)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_geometrics\".* FROM \"postgresql_geometrics\" WHERE \"postgresql_geometrics\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(5.5,7),(2,3)",
+          "value": "(5.5,7),(2,3)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "((2,3),(5.5,7),(8.5,11))",
+          "value": "((2,3),(5.5,7),(8.5,11))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "((2,3),(5.5,7),(8.5,11))",
+          "value": "((2,3),(5.5,7),(8.5,11))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "<(5.3,10.4),2>",
+          "value": "<(5.3,10.4),2>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlGeometricTest#test_geometric_function",
+      "class": "PostgresqlGeometricTest",
+      "name": "test_geometric_function",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            true,
+            false
+          ],
+          "value": [
+            true,
+            false
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_geometrics\" (\"id\" bigserial primary key, \"a_line_segment\" lseg, \"a_box\" box, \"a_path\" path, \"a_polygon\" polygon, \"a_circle\" circle)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_geometrics\" (\"a_path\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Create",
+              "binds": [
+                "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_geometrics\" (\"a_path\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Create",
+              "binds": [
+                "((2.0, 3), (5.5, 7.0), (8.5, 11.0))"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT isopen(a_path) FROM postgresql_geometrics ORDER BY id ASC",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Load"
+            }
+          ]
+        },
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            false,
+            true
+          ],
+          "value": [
+            false,
+            true
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT isclosed(a_path) FROM postgresql_geometrics ORDER BY id ASC",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlGeometricTest#test_geometric_types",
+      "class": "PostgresqlGeometricTest",
+      "name": "test_geometric_types",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[(2,3),(5.5,7)]",
+          "value": "[(2,3),(5.5,7)]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_geometrics\" (\"id\" bigserial primary key, \"a_line_segment\" lseg, \"a_box\" box, \"a_path\" path, \"a_polygon\" polygon, \"a_circle\" circle)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_geometrics\" (\"a_line_segment\", \"a_box\", \"a_path\", \"a_polygon\", \"a_circle\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Create",
+              "binds": [
+                "(2.0, 3), (5.5, 7.0)",
+                "2.0, 3, 5.5, 7.0",
+                "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]",
+                "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
+                "<(5.3, 10.4), 2>"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_geometrics\".* FROM \"postgresql_geometrics\" WHERE \"postgresql_geometrics\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlGeometricTest::PostgresqlGeometric Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(5.5,7),(2,3)",
+          "value": "(5.5,7),(2,3)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[(2,3),(5.5,7),(8.5,11)]",
+          "value": "[(2,3),(5.5,7),(8.5,11)]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "((2,3),(5.5,7),(8.5,11))",
+          "value": "((2,3),(5.5,7),(8.5,11))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "<(5.3,10.4),2>",
+          "value": "<(5.3,10.4),2>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlGeometricTest#test_schema_dumping",
+      "class": "PostgresqlGeometricTest",
+      "name": "test_schema_dumping",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.lseg\\s+\"a_line_segment\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_geometrics\", force: :cascade do |t|\n    t.lseg \"a_line_segment\"\n    t.box \"a_box\"\n    t.path \"a_path\"\n    t.polygon \"a_polygon\"\n    t.circle \"a_circle\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1007
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_geometrics\" (\"id\" bigserial primary key, \"a_line_segment\" lseg, \"a_box\" box, \"a_path\" path, \"a_polygon\" polygon, \"a_circle\" circle)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.box\\s+\"a_box\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_geometrics\", force: :cascade do |t|\n    t.lseg \"a_line_segment\"\n    t.box \"a_box\"\n    t.path \"a_path\"\n    t.polygon \"a_polygon\"\n    t.circle \"a_circle\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1035
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.path\\s+\"a_path\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_geometrics\", force: :cascade do |t|\n    t.lseg \"a_line_segment\"\n    t.box \"a_box\"\n    t.path \"a_path\"\n    t.polygon \"a_polygon\"\n    t.circle \"a_circle\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1053
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.polygon\\s+\"a_polygon\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_geometrics\", force: :cascade do |t|\n    t.lseg \"a_line_segment\"\n    t.box \"a_box\"\n    t.path \"a_path\"\n    t.polygon \"a_polygon\"\n    t.circle \"a_circle\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1073
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.circle\\s+\"a_circle\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_geometrics\", force: :cascade do |t|\n    t.lseg \"a_line_segment\"\n    t.box \"a_box\"\n    t.path \"a_path\"\n    t.polygon \"a_polygon\"\n    t.circle \"a_circle\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1099
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_array_assignment",
+      "class": "PostgresqlPointTest",
+      "name": "test_array_assignment",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_array_of_points_round_trip",
+      "class": "PostgresqlPointTest",
+      "name": "test_array_of_points_round_trip",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            },
+            {
+              "__opaque": "ActiveRecord::Point"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_points\" (\"array_of_points\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlPointTest::PostgresqlPoint Create",
+              "binds": [
+                "{\"(1,2)\",\"(2,3)\",\"(3,4)\"}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" WHERE \"postgresql_points\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_column",
+      "class": "PostgresqlPointTest",
+      "name": "test_column",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "point"
+          },
+          "value": {
+            "__sym": "point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "point",
+          "value": "point",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_default",
+      "class": "PostgresqlPointTest",
+      "name": "test_default",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_empty_string_assignment",
+      "class": "PostgresqlPointTest",
+      "name": "test_empty_string_assignment",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_hash_assignment",
+      "class": "PostgresqlPointTest",
+      "name": "test_hash_assignment",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_legacy_column",
+      "class": "PostgresqlPointTest",
+      "name": "test_legacy_column",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "point"
+          },
+          "value": {
+            "__sym": "point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "point",
+          "value": "point",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_legacy_default",
+      "class": "PostgresqlPointTest",
+      "name": "test_legacy_default",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            12.2,
+            13.3
+          ],
+          "value": [
+            12.2,
+            13.3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            12.2,
+            13.3
+          ],
+          "value": [
+            12.2,
+            13.3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            14.4,
+            15.5
+          ],
+          "value": [
+            14.4,
+            15.5
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            14.4,
+            15.5
+          ],
+          "value": [
+            14.4,
+            15.5
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_legacy_mutation",
+      "class": "PostgresqlPointTest",
+      "name": "test_legacy_mutation",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            10.0,
+            25.0
+          ],
+          "value": [
+            10.0,
+            25.0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_points\" (\"legacy_x\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlPointTest::PostgresqlPoint Create",
+              "binds": [
+                "(10,20)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_points\" SET \"legacy_x\" = $1 WHERE \"postgresql_points\".\"id\" = $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Update",
+              "binds": [
+                "(10,25)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" WHERE \"postgresql_points\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_legacy_roundtrip",
+      "class": "PostgresqlPointTest",
+      "name": "test_legacy_roundtrip",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            10,
+            25.2
+          ],
+          "value": [
+            10.0,
+            25.2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_points\" (\"legacy_x\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlPointTest::PostgresqlPoint Create",
+              "binds": [
+                "(10,25.2)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" ORDER BY \"postgresql_points\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlPointTest::PostgresqlPoint",
+            "attributes": {
+              "id": 1,
+              "x": null,
+              "y": {
+                "__opaque": "ActiveRecord::Point"
+              },
+              "z": {
+                "__opaque": "ActiveRecord::Point"
+              },
+              "array_of_points": null,
+              "legacy_x": [
+                1.1,
+                2.2
+              ],
+              "legacy_y": [
+                12.2,
+                13.3
+              ],
+              "legacy_z": [
+                14.4,
+                15.5
+              ]
+            }
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_points\" SET \"legacy_x\" = $1 WHERE \"postgresql_points\".\"id\" = $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Update",
+              "binds": [
+                "(1.1,2.2)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" WHERE \"postgresql_points\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1.1,
+            2.2
+          ],
+          "value": [
+            1.1,
+            2.2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_legacy_schema_dumping",
+      "class": "PostgresqlPointTest",
+      "name": "test_legacy_schema_dumping",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"legacy_x\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1140
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"legacy_y\",\\s+default: \\[12\\.2, 13\\.3\\]$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1163
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"legacy_z\",\\s+default: \\[14\\.4, 15\\.5\\]$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1209
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_mutation",
+      "class": "PostgresqlPointTest",
+      "name": "test_mutation",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_points\" (\"x\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlPointTest::PostgresqlPoint Create",
+              "binds": [
+                "(10,20)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_points\" SET \"x\" = $1 WHERE \"postgresql_points\".\"id\" = $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Update",
+              "binds": [
+                "(10,25)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" WHERE \"postgresql_points\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_roundtrip",
+      "class": "PostgresqlPointTest",
+      "name": "test_roundtrip",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_points\" (\"x\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlPointTest::PostgresqlPoint Create",
+              "binds": [
+                "(10,25.2)"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" ORDER BY \"postgresql_points\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlPointTest::PostgresqlPoint",
+            "attributes": {
+              "id": 1,
+              "x": {
+                "__opaque": "ActiveRecord::Point"
+              },
+              "y": {
+                "__opaque": "ActiveRecord::Point"
+              },
+              "z": {
+                "__opaque": "ActiveRecord::Point"
+              },
+              "array_of_points": null,
+              "legacy_x": null,
+              "legacy_y": [
+                12.2,
+                13.3
+              ],
+              "legacy_z": [
+                14.4,
+                15.5
+              ]
+            }
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_points\" SET \"x\" = $1 WHERE \"postgresql_points\".\"id\" = $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Update",
+              "binds": [
+                "(1.1,2.2)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_points\".* FROM \"postgresql_points\" WHERE \"postgresql_points\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlPointTest::PostgresqlPoint Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_schema_dumping",
+      "class": "PostgresqlPointTest",
+      "name": "test_schema_dumping",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"x\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1003
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"y\",\\s+default: \\[12\\.2, 13\\.3\\]$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1019
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.point\\s+\"z\",\\s+default: \\[14\\.4, 15\\.5\\]$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_points\", force: :cascade do |t|\n    t.point \"x\"\n    t.point \"y\", default: [12.2, 13.3]\n    t.point \"z\", default: [14.4, 15.5]\n    t.point \"array_of_points\", array: true\n    t.point \"legacy_x\"\n    t.point \"legacy_y\", default: [12.2, 13.3]\n    t.point \"legacy_z\", default: [14.4, 15.5]\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1058
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/adapters/postgresql/geometric_test.rb::PostgresqlPointTest#test_string_assignment",
+      "class": "PostgresqlPointTest",
+      "name": "test_string_assignment",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Point"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_points\" (\"id\" bigserial primary key, \"x\" point, \"y\" point DEFAULT '(12.2,13.3)', \"z\" point DEFAULT '(14.4,15.5)', \"array_of_points\" point[], \"legacy_x\" point, \"legacy_y\" point DEFAULT '(12.2,13.3)', \"legacy_z\" point DEFAULT '(14.4,15.5)')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/message_serializer_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__message_serializer__test_serializes_messages"
@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_serializes_messages"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_serializes_messages_with_nested_messages_in_their_headers"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_serializes_messages_with_nested_messages_in_their_headers"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_won_t_load_classes_from_json"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_won't_load_classes_from_JSON"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_detects_random_json_data_and_raises_a_decryption_error"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_detects_random_JSON_data_and_raises_a_decryption_error"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_detects_random_json_hashes_and_raises_a_decryption_error"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_detects_random_JSON_hashes_and_raises_a_decryption_error"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_detects_json_hashes_with_a_p_key_that_is_not_encoded_in_base64"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_detects_JSON_hashes_with_a_'p'_key_that_is_not_encoded_in_base64"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__message_serializer__test_raises_a_typeerror_when_trying_to_deserialize_other_data_types"
@@ -85,4 +85,4 @@ area = "encryption"
 ruby = "test_raises_Decryption_when_trying_to_parse_message_with_more_than_one_nested_message"
 class = "ActiveRecord::Encryption::MessageSerializerTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
