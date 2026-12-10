@@ -2708,6 +2708,22 @@ impl<S, M> Grouped<S, M> {
         }
     }
 
+    /// Add ordering terms (an aggregate or a grouped column), before or after `select`.
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// At most `n` groups.
+    #[must_use]
+    pub const fn limit(mut self, n: u64) -> Self {
+        self.ast.limit = Some(n);
+        self
+    }
+
     /// `HAVING`: a condition over the groups.
     pub fn having<C, I>(mut self, condition: C) -> Self
     where

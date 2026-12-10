@@ -12,6 +12,9 @@ help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
 ...
+   | impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `RawCond` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::RawFragment>`
+...
    | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`
 note: required by a bound in `Query::<M, S, L>::find_by`
@@ -51,6 +54,9 @@ help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
 ...
+   | impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `RawCond` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::RawFragment>`
+...
    | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`
 note: required by a bound in `Query::<M, S, L>::find_by`
@@ -73,6 +79,9 @@ help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
    |
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
+...
+   | impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `RawCond` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::RawFragment>`
 ...
    | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`

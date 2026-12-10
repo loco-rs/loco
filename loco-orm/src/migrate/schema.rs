@@ -301,6 +301,8 @@ column_types! {
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `tsvector`, a full-text search document.
+    tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
@@ -323,6 +325,8 @@ column_types! {
     money => ColType::Pg(PgKind::Money);
     /// PostgreSQL `interval`.
     interval => ColType::Pg(PgKind::Interval);
+    /// PostgreSQL `oid`.
+    oid => ColType::Pg(PgKind::Oid);
     /// PostgreSQL `inet`.
     inet => ColType::Pg(PgKind::Inet);
     /// PostgreSQL `cidr`.
@@ -517,11 +521,14 @@ impl ColumnBuilder {
         if self.def.precision != Precision::Default
             && !matches!(
                 self.def.ty,
-                ColType::Timestamp | ColType::DateTime | ColType::Time
+                ColType::Timestamp
+                    | ColType::DateTime
+                    | ColType::Time
+                    | ColType::Pg(PgKind::Interval)
             )
         {
             errors.push(format!(
-                "column {table}.{}: precision() applies to timestamp, datetime and time columns",
+                "column {table}.{}: precision() applies to timestamp, datetime, time and interval columns",
                 self.def.name
             ));
         }
@@ -2369,19 +2376,26 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
     Op::new(this.0, target, this.1, Some(inverse))
 }
 
+/// Rails runs `validate_*` as-is while a migration reverts (it is not a recorded command),
+/// then the add it follows is undone: so a validate inverts to nothing.
+fn validating(op: Op) -> Op {
+    let inverse = Some((op.recorded.clone(), Vec::new()));
+    Op { inverse, ..op }
+}
+
 fn validate_fk_op(def: ForeignKeyDef) -> Op {
     let spec = ForeignKeySpec::of(&def);
     let target = format!("{}.{}", def.table, def.name);
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateForeignKey(spec),
         target,
         vec![DdlOp::ValidateForeignKey(def)],
         None,
-    )
+    ))
 }
 
 fn validate_constraint_op(table: &str, name: &str) -> Op {
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateConstraint {
             table: table.to_owned(),
             name: name.to_owned(),
@@ -2392,13 +2406,13 @@ fn validate_constraint_op(table: &str, name: &str) -> Op {
             name: name.to_owned(),
         }],
         None,
-    )
+    ))
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
     let name = check_name(table, name);
     let target = format!("{table}.{name}");
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateCheck {
             table: table.to_owned(),
             name: name.clone(),
@@ -2409,7 +2423,7 @@ fn validate_check_op(table: &str, name: &str) -> Op {
             name,
         }],
         None,
-    )
+    ))
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
@@ -2497,20 +2511,32 @@ fn virtual_table_op(name: &str, definition: Option<(String, Vec<String>)>, creat
 }
 
 fn schema_op(name: &str, create: bool) -> Op {
+    create_schema_op(name, false, false, create)
+}
+
+/// `create_schema`/`drop_schema` with Rails' options: `force` / `if_not_exists` for the
+/// create, `if_exists` (carried in `if_not_exists`'s place) for the drop.
+fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) -> Op {
     let made = (
         RecordedOp::CreateSchema {
             name: name.to_owned(),
+            if_not_exists,
+            force,
         },
         vec![DdlOp::CreateSchema {
             name: name.to_owned(),
+            if_not_exists,
+            force,
         }],
     );
     let dropped = (
         RecordedOp::DropSchema {
             name: name.to_owned(),
+            if_exists: if_not_exists,
         },
         vec![DdlOp::DropSchema {
             name: name.to_owned(),
+            if_exists: if_not_exists,
         }],
     );
     if create {
@@ -2518,6 +2544,30 @@ fn schema_op(name: &str, create: bool) -> Op {
     } else {
         Op::new(dropped.0, name, dropped.1, Some(made))
     }
+}
+
+fn rename_schema_op(from: &str, to: &str) -> Op {
+    Op::new(
+        RecordedOp::RenameSchema {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        },
+        from,
+        vec![DdlOp::RenameSchema {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        }],
+        Some((
+            RecordedOp::RenameSchema {
+                from: to.to_owned(),
+                to: from.to_owned(),
+            },
+            vec![DdlOp::RenameSchema {
+                from: to.to_owned(),
+                to: from.to_owned(),
+            }],
+        )),
+    )
 }
 
 /// A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a
@@ -2628,23 +2678,6 @@ fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
         steps,
         Some(rename(to, from)),
     )
-}
-
-fn rename_schema_op(from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameSchema {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameSchema {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(recorded, from, steps, Some(rename(to, from)))
 }
 
 fn rename_enum_op(from: &str, to: &str) -> Op {
@@ -3687,6 +3720,29 @@ impl Schema {
         self.push(type_op(name, fields, false));
     }
 
+    /// `DROP TYPE IF EXISTS` (Rails `drop_enum name, if_exists: true`): nothing happens when
+    /// the type is not there. Inverse `create_enum`.
+    pub fn drop_enum_if_exists<I>(&mut self, name: &str, values: I)
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        let values: Vec<String> = values.into_iter().map(Into::into).collect();
+        self.push(enum_op_with(name, values, false, true));
+    }
+
+    /// A PostgreSQL domain, `CREATE DOMAIN name AS base` (`Error::Unsupported` on SQLite);
+    /// inverse `drop_domain`. Use it as a column with `t.composite(col, name)`, which names
+    /// any PostgreSQL type; the model field takes the base type's Rust type.
+    pub fn create_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, true));
+    }
+
+    /// Drop a domain (give its base type); inverse `create_domain`.
+    pub fn drop_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, false));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -3712,6 +3768,23 @@ impl Schema {
         self.push(schema_op(name, true));
     }
 
+    /// `CREATE SCHEMA IF NOT EXISTS` (PostgreSQL); the inverse is `drop_schema`.
+    pub fn create_schema_if_not_exists(&mut self, name: &str) {
+        self.push(create_schema_op(name, true, false, true));
+    }
+
+    /// `DROP SCHEMA IF EXISTS .. CASCADE`, then `CREATE SCHEMA` (Rails `force: true`).
+    pub fn create_schema_force(&mut self, name: &str) {
+        self.push(create_schema_op(name, false, true, true));
+    }
+
+    /// `create_schema` with both Rails options. `force` and `if_not_exists` are
+    /// exclusive: both set is a validation error when the migration is applied
+    /// (Rails raises `ArgumentError`).
+    pub fn create_schema_with(&mut self, name: &str, force: bool, if_not_exists: bool) {
+        self.push(create_schema_op(name, if_not_exists, force, true));
+    }
+
     /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
     /// in the schema move with it.
     pub fn rename_schema(&mut self, from: &str, to: &str) {
@@ -3721,6 +3794,11 @@ impl Schema {
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema(&mut self, name: &str) {
         self.push(schema_op(name, false));
+    }
+
+    /// `DROP SCHEMA IF EXISTS .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
+    pub fn drop_schema_if_exists(&mut self, name: &str) {
+        self.push(create_schema_op(name, true, false, false));
     }
 
     /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
@@ -3801,6 +3879,25 @@ impl Schema {
     /// Drop a view (give its SQL); inverse `create_view`.
     pub fn drop_view(&mut self, name: &str, sql: &str) {
         self.push(view_op(name, sql, false));
+    }
+
+    /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
+    /// names quoted; the inverse is `SET search_path TO DEFAULT`. Rails'
+    /// `schema_search_path=`. An empty list is ignored. The session keeps the new path, so
+    /// leave the schema that holds `schema_migrations` on it.
+    pub fn set_schema_search_path(&mut self, schemas: &[&str]) {
+        if schemas.is_empty() {
+            return;
+        }
+        let list = schemas
+            .iter()
+            .map(|s| crate::render::ddl::quote(s))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.execute_with_down(
+            &format!("SET search_path TO {list}"),
+            "SET search_path TO DEFAULT",
+        );
     }
 
     /// Raw SQL. Irreversible; `execute_with_down` is reversible.
@@ -3930,6 +4027,10 @@ impl Schema {
 }
 
 fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
+    enum_op_with(name, values, create, false)
+}
+
+fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) -> Op {
     let recorded_create = RecordedOp::CreateEnum {
         name: name.to_owned(),
         values: values.clone(),
@@ -3943,6 +4044,40 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
         values,
     };
     let dropped = DdlOp::DropEnum {
+        name: name.to_owned(),
+        if_exists,
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
+fn domain_op(name: &str, base: ColType, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let recorded_drop = RecordedOp::DropDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let created = DdlOp::CreateDomain {
+        name: name.to_owned(),
+        base,
+    };
+    let dropped = DdlOp::DropDomain {
         name: name.to_owned(),
     };
     if create {
@@ -4084,9 +4219,24 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         }
         DdlOp::EnableExtension { name }
         | DdlOp::DisableExtension { name, .. }
-        | DdlOp::CreateSchema { name }
-        | DdlOp::DropSchema { name } => check_ident(name, errors),
-        DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
+        | DdlOp::DropSchema { name, .. } => check_ident(name, errors),
+        DdlOp::CreateSchema {
+            name,
+            if_not_exists,
+            force,
+        } => {
+            check_ident(name, errors);
+            if *force && *if_not_exists {
+                errors.push(
+                    "options `force` and `if_not_exists` cannot be used simultaneously".to_owned(),
+                );
+            }
+        }
+        DdlOp::RenameSchema { from, to } => {
+            check_ident(from, errors);
+            check_ident(to, errors);
+        }
+        DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
         }
@@ -4099,9 +4249,11 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DropTableCascade { name }
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
-        | DdlOp::DropEnum { name }
+        | DdlOp::DropEnum { name, .. }
         | DdlOp::CreateType { name, .. }
         | DdlOp::DropType { name }
+        | DdlOp::CreateDomain { name, .. }
+        | DdlOp::DropDomain { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),
