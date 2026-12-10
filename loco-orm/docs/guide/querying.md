@@ -3557,3 +3557,7 @@ The stringly forms have no typed counterpart and are not built: `assign_attribut
 typed marker, so a name the model lacks does not compile), `a["age"] = "42"` casting a string (a column takes its own type), and
 `select("name AS shout")` (a partial carries the model's own columns, at most 8). `Model::has_attribute("name")` is the one name-keyed check.
 `tests/xe_partial_attrs.rs` runs it on SQLite and PostgreSQL; the corpus app `attrassign` diffs 14 steps against ActiveRecord.
+
+## 554. Promises chained with `then` (XB, D2110)
+
+`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`with`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
