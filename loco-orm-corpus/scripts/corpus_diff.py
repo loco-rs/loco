@@ -290,7 +290,6 @@ EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite d
                  ("encrypt", "EN13"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "EN14"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)"})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number

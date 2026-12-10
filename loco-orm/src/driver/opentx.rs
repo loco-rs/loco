@@ -11,6 +11,10 @@ macro_rules! open_tx {
         pub struct $name {
             conn: Option<sqlx::pool::PoolConnection<$db>>,
             ended: bool,
+            /// The client deadline and the pool's "a connection failed its deadline" flag: a
+            /// rollback after a drop meets a dead path as the statements did, so it is bounded
+            /// by the same deadline and closes the connection when it is missed.
+            deadline: Option<super::Deadline>,
         }
 
         #[cfg(feature = $feature)]
@@ -18,14 +22,16 @@ macro_rules! open_tx {
             /// Send `sql` (the `BEGIN`) on `conn`. If it fails the connection goes back to the
             /// pool as it was.
             pub(super) async fn begin(
-                mut conn: sqlx::pool::PoolConnection<$db>,
+                conn: sqlx::pool::PoolConnection<$db>,
                 sql: String,
+                deadline: Option<super::Deadline>,
             ) -> Result<Self, sqlx::Error> {
                 // Owned before the `BEGIN` goes out: a caller dropped while it is in flight
                 // still rolls back instead of handing the pool a connection that began.
                 let mut tx = Self {
                     conn: Some(conn),
                     ended: false,
+                    deadline,
                 };
                 if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                     .execute(&mut *tx)
@@ -77,14 +83,26 @@ macro_rules! open_tx {
                 let Some(mut conn) = self.conn.take() else {
                     return;
                 };
+                let deadline = self.deadline.take();
                 match tokio::runtime::Handle::try_current() {
                     Ok(runtime) => {
                         runtime.spawn(async move {
                             // The database answering "no transaction is open" is fine (the
-                            // `BEGIN` never went out); a lost connection is not kept.
-                            match sqlx::raw_sql("ROLLBACK").execute(&mut *conn).await {
-                                Ok(_) | Err(sqlx::Error::Database(_)) => {}
-                                Err(_) => conn.close_on_drop(),
+                            // `BEGIN` never went out); a lost or silent connection is not kept.
+                            let kept = {
+                                let run = sqlx::raw_sql("ROLLBACK").execute(&mut *conn);
+                                match &deadline {
+                                    Some((limit, _)) => tokio::time::timeout(*limit, run)
+                                        .await
+                                        .map_or(false, |r| matches!(r, Ok(_) | Err(sqlx::Error::Database(_)))),
+                                    None => matches!(run.await, Ok(_) | Err(sqlx::Error::Database(_))),
+                                }
+                            };
+                            if !kept {
+                                if let Some((_, lost)) = &deadline {
+                                    lost.store(true, std::sync::atomic::Ordering::Relaxed);
+                                }
+                                conn.close_on_drop();
                             }
                         });
                     }

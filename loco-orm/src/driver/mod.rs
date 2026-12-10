@@ -230,6 +230,9 @@ impl Pool {
     }
 }
 
+/// A client deadline and the flag a missed one sets on the pool (`PgOpts::lost`).
+pub(crate) type Deadline = (Duration, std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 /// Per-pool PostgreSQL settings every call site needs.
 #[cfg(feature = "postgres")]
 #[derive(Clone, Debug)]
@@ -720,7 +723,7 @@ impl Tx {
         match conn {
             #[cfg(feature = "sqlite")]
             Conn::Sqlite(conn) => {
-                let tx = opentx::SqliteTx::begin(conn, sql)
+                let tx = opentx::SqliteTx::begin(conn, sql, None)
                     .await
                     .map_err(|e| begin_error(translate(e, Dialect::Sqlite)))?;
                 *self = Self::Sqlite(tx);
@@ -728,7 +731,7 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
                 let conn = conn.ok_or_else(gone)?;
-                let tx = opentx::PgTx::begin(conn, sql)
+                let tx = opentx::PgTx::begin(conn, sql, copy_at.timeout.map(|d| (d, copy_at.lost.clone())))
                     .await
                     .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
                 *self = Self::Postgres(Some(tx), copy_at);
