@@ -2648,3 +2648,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
 | D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
 | D2115 | XB | storex Z06 checked: `stored_attributes` registry (`#[column(stored(..))]`) and `Stored` key reads | decisions/D2115.md |
+| D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |

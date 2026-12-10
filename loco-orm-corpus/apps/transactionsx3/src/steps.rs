@@ -40,7 +40,9 @@ async fn mk(e: &impl Transact, name: &str) -> Result<()> {
 fn err(e: &Error) -> String {
     match e {
         Error::Configuration(m) => format!("RuntimeError: {m}"),
-        Error::TransactionIsolation(m) if m.starts_with("You need") => format!("StandardError: {m}"),
+        Error::TransactionIsolation(m) if m.starts_with("You need") => {
+            format!("StandardError: {m}")
+        }
         Error::TransactionIsolation(m) => format!("ActiveRecord::TransactionIsolationError: {m}"),
         other => format!("{other:?}"),
     }

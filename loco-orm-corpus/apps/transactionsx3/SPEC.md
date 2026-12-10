@@ -1,22 +1,16 @@
-# txn: transactions and their callbacks (queue 25, D1864)
+# transactionsx3: transactions, third round (D2116)
 
-Nested transactions, `requires_new`, `joinable: false`, `Rollback`, commit/rollback callback order across nesting,
-isolation, `touch` callbacks and transaction return values. Written from the guide against Rails 8.1.4.1.
-Tables: `accounts` (name unique, balance, timestamps), `journal`. Three accounts a, b, c. Account has two
-`after_commit` and one `after_rollback` callback that log `commit1:<name>`, `commit2:<name>`, `rollback:<name>`
-(Rails runs `after_commit` in reverse registration order: commit2 before commit1).
-A record's in-memory state after a rollback (Rails restores `id`/`new_record?`) has no typed twin: a returned row is a
-value, so the steps print whether the row exists.
+Same tables and callbacks as `txn` (`accounts` with two `after_commit` and one `after_rollback` logging callbacks; `journal`), plus `Ledger` over `journal` whose callbacks raise on the memos `raise_commit` / `raise_rollback`.
 
 | step | covers |
 |---|---|
-| X01 | `transaction` returns the block's value; `Rollback` gives nil |
-| X02 | commit and rollback callbacks of a create |
-| X03 | `requires_new` inner failure: inner rolled back, outer commits; callback order |
-| X04 | joined inner block that "rolls back" is swallowed: both rows kept |
-| X05 | `joinable: false` parent: inner `Rollback` rolls the inner back |
-| X06 | commit order across nesting and records |
-| X07 | `touch` inside a transaction runs the commit callbacks |
-| X08 | an error leaves the block: rollback, callbacks, error propagates |
-| X09 | isolation level inside the transaction (PG; n/a on SQLite) |
-| X10 | destroy rolled back keeps the row |
+| T01 | three levels of `requires_new`: the innermost fails, the middle and the outer commit |
+| T02 | a savepoint rolled back, then the outer raises: all gone, each record rolls back once |
+| T03 | `Rollback` swallowed by the block that raised it; the values the blocks return (nil for the rolled-back one) |
+| T04 | isolation levels: what the transaction sees (PG), the SQLite refusals, refused inside a transaction |
+| T05 | `after_rollback` that raises: the error reaches the caller, the records after it run no callback |
+| T06 | `after_commit` that raises: committed, the error reaches the caller |
+| T07 | a transaction after every idle connection was dropped (`disconnect!` is `Db::flush_idle(0)`) |
+
+Rails wins (T04, T05): SQLite refuses a level other than `read_uncommitted` with `TransactionIsolationError: SQLite3 only supports the `read_uncommitted` transaction isolation level` and `read_uncommitted` without shared cache with `You need to enable the shared-cache mode in SQLite mode ..` (messages aligned); a rollback callback that raises stops the callbacks of the records after it (`rollback_records`).
+Result: 7 steps, 0 differences on SQLite and PostgreSQL.
