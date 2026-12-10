@@ -2279,3 +2279,6 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 ## D1614 (CO): infinite range bounds
 `RangeBound` is implemented for `Infinitable<Date>`, `Infinitable<NaiveDateTime>` and `Infinitable<Timestamp>`, so `PgRange<Infinitable<T>>` is a `daterange`/`tsrange`/`tstzrange` column whose bounds may be `-infinity`/`infinity` (binary decode of the `i32`/`i64` sentinels, text encode `infinity`). Combined with `PgRange::{Empty, Bounded{Bound::Included|Excluded|Unbounded}}` this is the typed representation of every PG range shape; round-trips on PG (tests/d1613_range_rows.rs), and a finite `PgRange<T>` still refuses an infinite bound with a decode error. Closes the D1613 gap in GAPS-PP.md.
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
+| D1116 | SX | KPI17 stockroom corpus round: I01..I10 0 diffs on SQLite and PG, no loco-orm defect | decisions/D1116.md |
+| D1117 | SX | insert_many with mixed keys stays lenient: unset column is DEFAULT per row, test on SQLite and PG | decisions/D1117.md |
+| D1118 | SX | KPI17 medrecords app 0 diffs SQLite+PG; fixes: -sis plurals (diagnoses), after_validation runs on failed rules | decisions/D1118.md |

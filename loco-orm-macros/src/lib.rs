@@ -118,6 +118,12 @@ fn rel_hash(name: &str) -> u64 {
 /// looks for on the join model when `source` is not written, the relation's name, singular
 /// (`tags` reads `tag`).
 fn singular(name: &str) -> String {
+    // Rails' `-sis`/`-xis` words (`diagnoses` reads `diagnosis`, `axes` reads `axis`).
+    for stem in SIS_STEMS {
+        if name.strip_suffix("ses").is_some_and(|r| sis_stem(r, stem)) {
+            return format!("{}sis", name.strip_suffix("ses").unwrap_or(name));
+        }
+    }
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
     } else if let Some(stem) = name.strip_suffix("ses") {
@@ -127,6 +133,17 @@ fn singular(name: &str) -> String {
     } else {
         name.to_owned()
     }
+}
+
+/// The stems of Rails' `-sis` -> `-ses` inflections (`diagnosis`/`diagnoses`, `analysis`, `basis`).
+const SIS_STEMS: [&str; 7] = [
+    "analy", "ba", "diagno", "parenthe", "progno", "synop", "the",
+];
+
+/// Whether `root` is `stem`, or a longer word ending in a stem of four or more letters (`databases` is
+/// not `basis`).
+fn sis_stem(root: &str, stem: &str) -> bool {
+    root == stem || (stem.len() > 3 && root.ends_with(stem))
 }
 
 fn pluralize(snake: &str) -> String {
@@ -147,6 +164,11 @@ fn pluralize(snake: &str) -> String {
     for (singular, plural) in irregular {
         if last == singular {
             return format!("{head}{plural}");
+        }
+    }
+    for stem in SIS_STEMS {
+        if last.strip_suffix("sis").is_some_and(|r| sis_stem(r, stem)) {
+            return format!("{head}{}ses", last.strip_suffix("sis").unwrap_or(last));
         }
     }
     let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
