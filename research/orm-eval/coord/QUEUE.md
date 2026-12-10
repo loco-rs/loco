@@ -12,7 +12,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 1. PG triage, associations rows not run on PG since v104 (after verify 122 records PG results: rows with code r/s in associations).
 2. PG triage, querying + arel rows (same).
 3. PG triage, adapters + persistence + misc rows (same).
-4. Corpus app "marketplace": decimal/money precision, rounding, sums, currency columns; SQLite vs PG numeric behaviour as Rails.
+4. [CLAIMED XC 14:31, D1843] Corpus app "marketplace": decimal/money precision, rounding, sums, currency columns; SQLite vs PG numeric behaviour as Rails.
 5. Corpus app "timekeeper": time zones, timestamp precision (6 vs 0), date/time/datetime columns, travel, touch, updated_at on no-op saves.
 6. Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
 7. Corpus app "locks": with_lock, lock!, pessimistic locking SQL, optimistic retries, advisory locks (PG), transaction isolation levels.
