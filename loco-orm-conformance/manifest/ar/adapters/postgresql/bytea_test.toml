@@ -120,6 +120,7 @@ ruby = "test_serialize"
 class = "PostgresqlByteaTest"
 kind = "def"
 status = "na(R11)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_schema_dumping"

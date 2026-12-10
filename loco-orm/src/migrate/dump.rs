@@ -470,7 +470,7 @@ fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
 /// A range default as the Rust value that builds it (Rails `type_cast_for_schema` for ranges:
 /// `1...10`, `nil..10`, `-Float::INFINITY..Float::INFINITY`), or `None` when the text is a
 /// shape the DSL has no literal for (the default then stays `default_sql`).
-pub(crate) fn range_literal(kind: &str, body: &str) -> Option<String> {
+fn range_literal(kind: &str, body: &str) -> Option<String> {
     let elem = match kind {
         "int4range" => "i32",
         "int8range" => "i64",

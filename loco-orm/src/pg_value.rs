@@ -1927,25 +1927,6 @@ impl<T> PgRange<T> {
     }
 }
 
-impl<T: RangeBound> PgRange<T> {
-    /// The Rust expression that builds this range, as the schema dump writes a range default
-    /// (Rails `type_cast_for_schema` for a `Range`): `PgRange::<i32>::from(1_i32..10_i32)`.
-    /// `None` for a range the DSL has no literal for.
-    #[must_use]
-    pub fn schema_literal(&self) -> Option<String> {
-        let kind = match T::RANGE {
-            PgKind::Int4Range => "int4range",
-            PgKind::Int8Range => "int8range",
-            PgKind::NumRange => "numrange",
-            PgKind::DateRange => "daterange",
-            PgKind::TsRange => "tsrange",
-            PgKind::TstzRange => "tstzrange",
-            _ => return None,
-        };
-        crate::migrate::range_literal(kind, &self.to_string())
-    }
-}
-
 impl<T> From<Range<T>> for PgRange<T> {
     fn from(r: Range<T>) -> Self {
         Self::new(Bound::Included(r.start), Bound::Excluded(r.end))

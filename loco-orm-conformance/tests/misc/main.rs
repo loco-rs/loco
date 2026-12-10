@@ -41,3 +41,4 @@ mod sqlite_rake;
 mod sqlite_transaction;
 mod xm_multiple_db;
 mod xo_foxy;
+mod base_attribute_methods;

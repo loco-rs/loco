@@ -62,3 +62,4 @@ mod xm_pg_support;
 mod xm_pg_types;
 mod adapter_explain;
 mod pg_connection_logs;
+mod adapter_query_cache;
