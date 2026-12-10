@@ -373,7 +373,7 @@ area = "fixtures"
 ruby = "test_binary_in_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "port"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_serialized_fixtures"
