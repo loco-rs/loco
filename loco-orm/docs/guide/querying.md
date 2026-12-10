@@ -1023,6 +1023,7 @@ impl Article {
 
 > Not yet implemented — planned (deferred: query-scope).
 ```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
 # fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
