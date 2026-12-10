@@ -1,5 +1,5 @@
 //! A finder on a native `char(n)` column matches on Postgres whatever the key's width (D1361).
-//! The model pads a short key (D788), and the server compares `bpchar` ignoring the padding only
+//! The model pads a short key (D1965), and the server compares `bpchar` ignoring the padding only
 //! when the parameter is not typed `text`. A full-width key has no padding and binds as `text`,
 //! so the same finder SQL runs with two parameter shapes; the prepared-statement cache must not
 //! let the first shape decide the second. SQLite always; Postgres when `ORM_PG_URL` is set.

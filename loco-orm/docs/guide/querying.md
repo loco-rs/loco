@@ -7332,7 +7332,7 @@ Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - ju
 `i64`, nullable, and NULL when either side is NULL. Both sides are cut to the calendar date first (on both
 databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/sr_days_between.rs` (`guide_days_between`).
 
-## 189. Trees, `descendants_of` and `ancestors_of` (SR, D787)
+## 189. Trees, `descendants_of` and `ancestors_of` (SR, D1964)
 
 ```rust,ignore
 let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
@@ -7354,7 +7354,7 @@ key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. 
 filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
 PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
 
-## 190. Blank-padded `char` columns, `char = N` (SR, D788)
+## 190. Blank-padded `char` columns, `char = N` (SR, D1965)
 
 ```rust,ignore
 #[model(table = "parts")]

@@ -1,4 +1,4 @@
-//! `Query::descendants_of` / `ancestors_of` (unit SR, D787): a typed recursive-CTE tree walk
+//! `Query::descendants_of` / `ancestors_of` (unit SR, D1964): a typed recursive-CTE tree walk
 //! over a self-referencing table. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` is `guide_tree`.
 

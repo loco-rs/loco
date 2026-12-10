@@ -185,7 +185,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
-            // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D1965). Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
             Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),

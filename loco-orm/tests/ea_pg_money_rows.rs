@@ -1,4 +1,4 @@
-//! `money` rows of Rails' `postgresql/money_test.rb` (D722): the column's kind and default,
+//! `money` rows of Rails' `postgresql/money_test.rb` (D1956): the column's kind and default,
 //! signed values, create/update, `update_all`, and `SUM`/`pluck` of an expression over a money
 //! column. Rows about string coercion (`type.cast("12.345.678,12")` and the regex-backtracking
 //! guard) have no typed form: `Money` only holds a `Decimal`.

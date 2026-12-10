@@ -1354,7 +1354,7 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
 }
 
 /// A key as `#[column(normalize = ..)]` / `char = N` write it, so a finder compares with what is
-/// stored (Rails normalizes the value of a finder, D788).
+/// stored (Rails normalizes the value of a finder, D1965).
 pub(crate) fn normalize_key_bind<M: Keyed>(bind: Bind) -> Bind {
     match bind {
         Bind::Row(items) => Bind::Row(

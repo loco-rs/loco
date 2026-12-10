@@ -1,4 +1,4 @@
-//! Range columns as the schema reflects them (unit EA, D721): Rails'
+//! Range columns as the schema reflects them (unit EA, D1955): Rails'
 //! `test_data_type_of_range_types`. PostgreSQL only; needs `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

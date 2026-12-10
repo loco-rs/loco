@@ -1,4 +1,4 @@
-//! `infinity_test.rb` and the infinity rows of `date_test.rb` (D722): infinite floats, dates
+//! `infinity_test.rb` and the infinity rows of `date_test.rb` (D1956): infinite floats, dates
 //! and timestamps (with and without a zone) through create/reload, `update_all` and an infinite
 //! `between`. Rows that assign the *string* `"infinity"` or Ruby's `Float::INFINITY` to a
 //! temporal attribute have one typed form here, `Infinitable::Infinity`.

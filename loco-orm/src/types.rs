@@ -1251,7 +1251,7 @@ pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
     Some(value.truncated(N))
 }
 
-/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D788).
+/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D1965).
 #[doc(hidden)]
 #[must_use]
 pub fn pad_char<const N: u32>(value: String) -> String {
