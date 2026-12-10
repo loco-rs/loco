@@ -1290,12 +1290,11 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
                 .logo
                 .unwrap();
             assert_ne!(stored, bytes);
-            assert_eq!(
+            assert!(
                 EncryptedBytes::<Rand>::ciphertext_for(&bytes)
                     .unwrap()
                     .len()
-                    > bytes.len(),
-                true
+                    > bytes.len()
             );
             assert_eq!(
                 BookBinary::find(book.id, &db)

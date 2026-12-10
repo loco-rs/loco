@@ -63,7 +63,8 @@ async fn t02(db: &Db) -> Value {
     let by_price = Window::new()
         .partition_by(Seat::section_id)
         .order_by(Seat::price.desc());
-    let rows: Vec<(Id<Seat>, Id<Section>, Decimal, i64, i64)> = Seat::query()
+    type Row = (Id<Seat>, Id<Section>, Decimal, i64, i64);
+    let rows: Vec<Row> = Seat::query()
         .filter(Seat::event_id.eq(Id::<Event>::new(1)) & Seat::status.eq("open"))
         .select((
             Seat::id,
@@ -87,7 +88,8 @@ async fn t02(db: &Db) -> Value {
 /// T03 running revenue of all orders by id, with the previous order's total.
 async fn t03(db: &Db) -> Value {
     let w = Window::new().order_by(Order::id);
-    let rows: Vec<(Id<Order>, Decimal, Option<Decimal>, Option<Decimal>)> = Order::query()
+    type Row = (Id<Order>, Decimal, Option<Decimal>, Option<Decimal>);
+    let rows: Vec<Row> = Order::query()
         .select((
             Order::id,
             Order::total,
@@ -358,14 +360,6 @@ async fn t09(db: &Db) -> Value {
     let ann = Customer::find(Id::new(1), db).await.unwrap();
     json!({"stats": rows.iter().map(|s| json!([s.event_id.get(), s.section_id.get(), s.views])).collect::<Vec<_>>(), "ann": ann.name,
            "customers": Customer::query().count(db).await.unwrap()})
-}
-
-#[derive(Debug)]
-struct Taken;
-impl From<loco_orm::Error> for Taken {
-    fn from(_: loco_orm::Error) -> Self {
-        Taken
-    }
 }
 
 /// Claim `seat` for the open order `order`: the guarded UPDATE decides, then the ticket row.

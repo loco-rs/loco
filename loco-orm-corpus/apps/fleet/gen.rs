@@ -14,7 +14,17 @@ const CUSTOMERS: &[(i64, &str, &str)] = &[
 ];
 
 /// (id, plate, model, category, seats, daily price in cents, status, specs)
-const VEHICLES: &[(i64, &str, &str, &str, i32, i64, &str, &str)] = &[
+type VehicleRow = (
+    i64,
+    &'static str,
+    &'static str,
+    &'static str,
+    i32,
+    i64,
+    &'static str,
+    &'static str,
+);
+const VEHICLES: &[VehicleRow] = &[
     (
         1,
         "AA-01-AA",

@@ -150,7 +150,8 @@ pub async fn seed_with(
         }
     }
     // reservations (anchors); level.reserved follows the active ones
-    let res: &[(i64, i64, i64, i32, &str, Option<&str>)] = &[
+    type Reservation = (i64, i64, i64, i32, &'static str, Option<&'static str>);
+    let res: &[Reservation] = &[
         (1, 1, 7, 4, "active", Some("SO-1")),
         (2, 1, 7, 2, "active", Some("SO-2")),
         (3, 2, 6, 5, "released", None),

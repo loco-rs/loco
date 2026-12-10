@@ -127,7 +127,7 @@ end
 STEPS["L06"] = lambda do
   [
     [5, 1, { "q1" => "b", "q2" => "z", "q3" => "a" }],
-    [5, 1, { "meta" => { "flags" => [true, nil], "secs" => 61 }, "q1" => "b", "q2" => "c", "q3" => "a" }],
+    [5, 1, { "q1" => "b", "q2" => "c", "q3" => "a", "meta" => { "secs" => 61, "flags" => [true, nil] } }],
     [5, 2, { "q1" => "x" }],
   ].each do |e, m, doc|
     QuizAttempt.create!(enrollment_id: e, module_id: m, answers: doc_in(doc), score: grade(doc), submitted_at: NOW)

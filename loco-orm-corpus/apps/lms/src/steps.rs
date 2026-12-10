@@ -202,7 +202,8 @@ async fn l06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let best: Vec<(Id<Enrollment>, Id<Module>, i64, Option<i32>)> = Attempt::query()
+    type Row = (Id<Enrollment>, Id<Module>, i64, Option<i32>);
+    let best: Vec<Row> = Attempt::query()
         .group_by((Attempt::enrollment_id, Attempt::module_id))
         .select((
             Attempt::enrollment_id,
@@ -225,7 +226,8 @@ async fn l07(db: &Db) -> Value {
     let in_course = Progress::enrollment_id
         .in_query(Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id));
     let by_total = || Window::new().order_by(sum(Progress::points).desc());
-    let rows: Vec<(Id<Enrollment>, Option<i64>, i64, i64)> = Progress::filter(in_course)
+    type Row = (Id<Enrollment>, Option<i64>, i64, i64);
+    let rows: Vec<Row> = Progress::filter(in_course)
         .group_by(Progress::enrollment_id)
         .select((
             Progress::enrollment_id,
@@ -242,26 +244,26 @@ async fn l07(db: &Db) -> Value {
 
 /// L08 top_per_module: the best two scores of each module of course 1 (row_number per partition).
 async fn l08(db: &Db) -> Value {
-    let rows: Vec<(Id<Module>, Id<Enrollment>, i32, i64)> =
-        Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
-            .select((
-                Progress::module_id,
-                Progress::enrollment_id,
-                Progress::points,
-                row_number().over(
-                    Window::new()
-                        .partition_by(Progress::module_id)
-                        .order_by((Progress::points.desc(), Progress::enrollment_id)),
-                ),
-            ))
-            .order_by((
-                Progress::module_id,
-                Progress::points.desc(),
-                Progress::enrollment_id,
-            ))
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (Id<Module>, Id<Enrollment>, i32, i64);
+    let rows: Vec<Row> = Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
+        .select((
+            Progress::module_id,
+            Progress::enrollment_id,
+            Progress::points,
+            row_number().over(
+                Window::new()
+                    .partition_by(Progress::module_id)
+                    .order_by((Progress::points.desc(), Progress::enrollment_id)),
+            ),
+        ))
+        .order_by((
+            Progress::module_id,
+            Progress::points.desc(),
+            Progress::enrollment_id,
+        ))
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
         .filter(|r| r.3 <= 2)
@@ -435,7 +437,8 @@ async fn l13(db: &Db) -> Value {
 
 /// L14 completion_stats: enrollments per course, with conditional counts.
 async fn l14(db: &Db) -> Value {
-    let rows: Vec<(Id<Course>, i64, i64, i64)> = Enrollment::query()
+    type Row = (Id<Course>, i64, i64, i64);
+    let rows: Vec<Row> = Enrollment::query()
         .group_by(Enrollment::course_id)
         .select((
             Enrollment::course_id,

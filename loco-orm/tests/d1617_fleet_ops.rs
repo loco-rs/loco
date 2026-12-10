@@ -48,7 +48,8 @@ fn sql_on_both_dialects() -> Result<()> {
         "{pg}"
     );
     assert!(pg.contains("\"band\" @>"), "{pg}");
-    for dialect in [Dialect::Sqlite] {
+    {
+        let dialect = Dialect::Sqlite;
         assert!(
             matches!(q.to_sql(dialect), Err(loco_orm::Error::Unsupported { .. })),
             "{dialect:?}"

@@ -2624,10 +2624,9 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
             .and_then(|c| c.encryption),
         a,
         b,
-    ) {
-        if let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y)) {
-            return x == y;
-        }
+    ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
+    {
+        return x == y;
     }
     same_bind(a, b)
 }

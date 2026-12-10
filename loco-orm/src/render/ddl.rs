@@ -52,7 +52,9 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
         match c {
             '"' if quoted && chars.peek() == Some(&'"') => {
                 chars.next();
-                parts.last_mut().map(|p| p.push('"'));
+                if let Some(p) = parts.last_mut() {
+                    p.push('"');
+                }
             }
             // A quote inside an unquoted part is part of the name (`hel"lo`), not a delimiter.
             '"' if !quoted && parts.last().is_some_and(|p| !p.is_empty()) => {
@@ -61,7 +63,9 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
             _ => {
-                parts.last_mut().map(|p| p.push(c));
+                if let Some(p) = parts.last_mut() {
+                    p.push(c);
+                }
             }
         }
     }

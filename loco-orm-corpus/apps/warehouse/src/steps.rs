@@ -49,10 +49,6 @@ impl From<Error> for Fail {
     }
 }
 
-fn fail(label: &str) -> Fail {
-    Fail(label.to_string())
-}
-
 fn err_json(f: Fail) -> Value {
     json!({ "error": f.0 })
 }
@@ -220,12 +216,11 @@ async fn racer_decrement(
     loop {
         let out: Result<u64, Error> = db
             .transaction(async |tx| {
-                let won =
-                    StockLevel::filter(StockLevel::id.eq(l.id.clone()) & StockLevel::on_hand.ge(1))
-                        .change()
-                        .on_hand(StockLevel::on_hand - 1)
-                        .update_all(tx)
-                        .await?;
+                let won = StockLevel::filter(StockLevel::id.eq(l.id) & StockLevel::on_hand.ge(1))
+                    .change()
+                    .on_hand(StockLevel::on_hand - 1)
+                    .update_all(tx)
+                    .await?;
                 if won == 1 {
                     StockMove::new()
                         .warehouse_id(l.warehouse_id)
@@ -295,7 +290,7 @@ async fn racer_reserve(
     loop {
         let out: Result<bool, Fail> = db
             .transaction(async |tx| {
-                let cur = StockLevel::filter(StockLevel::id.eq(l.id.clone()))
+                let cur = StockLevel::filter(StockLevel::id.eq(l.id))
                     .for_update()
                     .one(tx)
                     .await?;
@@ -700,7 +695,7 @@ async fn w14(db: &Db) -> Value {
                 .reserved(0)
                 .insert(tx)
                 .await?;
-            let n = Warehouse::filter(Warehouse::id.eq(empty.id.clone()))
+            let n = Warehouse::filter(Warehouse::id.eq(empty.id))
                 .delete_all(tx)
                 .await?;
             Ok(n)
@@ -708,7 +703,7 @@ async fn w14(db: &Db) -> Value {
         .await;
     let blocked: Result<u64, Fail> = db
         .transaction(async |tx| {
-            Ok(Warehouse::filter(Warehouse::id.eq(east.id.clone()))
+            Ok(Warehouse::filter(Warehouse::id.eq(east.id))
                 .delete_all(tx)
                 .await?)
         })
@@ -732,7 +727,7 @@ async fn w15(db: &Db) -> Value {
             );
             let qty = rs.clone().sum(Reservation::qty, tx).await?.unwrap_or(0);
             let n = rs.change().status("released").update_all(tx).await?;
-            StockLevel::filter(StockLevel::id.eq(l.id.clone()))
+            StockLevel::filter(StockLevel::id.eq(l.id))
                 .change()
                 .reserved(StockLevel::reserved - qty as i32)
                 .update_all(tx)
@@ -888,18 +883,18 @@ async fn w20(db: &Db) -> Value {
             loop {
                 let out: Result<(), Error> = db
                     .transaction_with(loco_orm::TxOptions::new(), async |tx| {
-                        for id in [lo.id.clone(), hi.id.clone()] {
-                            StockLevel::filter(StockLevel::id.eq(id.clone()))
+                        for id in [lo.id, hi.id] {
+                            StockLevel::filter(StockLevel::id.eq(id))
                                 .for_update()
                                 .one(tx)
                                 .await?;
                         }
-                        StockLevel::filter(StockLevel::id.eq(src.id.clone()))
+                        StockLevel::filter(StockLevel::id.eq(src.id))
                             .change()
                             .on_hand(StockLevel::on_hand - n)
                             .update_all(tx)
                             .await?;
-                        StockLevel::filter(StockLevel::id.eq(dst.id.clone()))
+                        StockLevel::filter(StockLevel::id.eq(dst.id))
                             .change()
                             .on_hand(StockLevel::on_hand + n)
                             .update_all(tx)

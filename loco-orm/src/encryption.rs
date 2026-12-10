@@ -358,15 +358,16 @@ impl<S: Scheme> Encrypted<S> {
     /// The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with
     /// `FIXED` the oldest deterministic previous one.
     pub fn ciphertext_for(plaintext: &str) -> Res<String> {
-        if S::FIXED && S::DETERMINISTIC {
-            if let Some(prev) = S::previous().iter().find(|p| p.deterministic) {
-                let clear = if prev.downcase {
-                    plaintext.to_lowercase()
-                } else {
-                    plaintext.to_owned()
-                };
-                return (prev.encryptor)().encrypt(&clear, true);
-            }
+        if S::FIXED
+            && S::DETERMINISTIC
+            && let Some(prev) = S::previous().iter().find(|p| p.deterministic)
+        {
+            let clear = if prev.downcase {
+                plaintext.to_lowercase()
+            } else {
+                plaintext.to_owned()
+            };
+            return (prev.encryptor)().encrypt(&clear, true);
         }
         Self::current_ciphertext(plaintext)
     }

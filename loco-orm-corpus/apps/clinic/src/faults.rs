@@ -24,11 +24,12 @@ fn invariants() -> Vec<(String, String)> {
     for line in INVARIANTS.lines() {
         if let Some(id) = line.strip_prefix("-- @id ") {
             out.push((id.trim().to_owned(), String::new()));
-        } else if !line.starts_with("--") && !line.trim().is_empty() {
-            if let Some((_, sql)) = out.last_mut() {
-                sql.push_str(line);
-                sql.push(' ');
-            }
+        } else if !line.starts_with("--")
+            && !line.trim().is_empty()
+            && let Some((_, sql)) = out.last_mut()
+        {
+            sql.push_str(line);
+            sql.push(' ');
         }
     }
     out

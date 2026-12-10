@@ -28,6 +28,10 @@ impl Change for Create {
     }
 }
 
+fn one(r: std::ops::Range<i32>) -> PgMultirange<i32> {
+    mr(&[r])
+}
+
 fn mr(parts: &[std::ops::Range<i32>]) -> PgMultirange<i32> {
     parts.iter().cloned().collect()
 }
@@ -39,7 +43,7 @@ fn sql_snapshots() -> Result<()> {
     assert!(pg.contains("@>"), "{pg}");
     assert!(q.select(Shift::id).to_sql(Dialect::Sqlite).is_err());
 
-    let q = Shift::query().filter(Shift::hours.overlaps(mr(&[1..3])));
+    let q = Shift::query().filter(Shift::hours.overlaps(one(1..3)));
     let pg = q.clone().select(Shift::id).to_sql(Dialect::Postgres)?;
     assert!(
         pg.contains("CAST(CAST($1 AS text) AS int4multirange)"),
@@ -82,7 +86,7 @@ async fn multirange_features() -> Result<()> {
     assert_eq!(a.hours, Some(mr(&[1..6, 10..12])));
     let b = Shift::new()
         .name("b")
-        .hours(mr(&[20..30]))
+        .hours(one(20..30))
         .create(&db)
         .await?;
     let n = Shift::new().name("n").create(&db).await?;
@@ -118,7 +122,7 @@ async fn multirange_features() -> Result<()> {
         .await?;
     assert_eq!(names(rows), ["a", "b"]);
     let rows = Shift::query()
-        .filter(Shift::hours.contained_by(mr(&[0..100])))
+        .filter(Shift::hours.contained_by(one(0..100)))
         .order_by(Shift::id.asc())
         .all(&db)
         .await?;
@@ -133,9 +137,9 @@ async fn multirange_features() -> Result<()> {
     let (u, i, d) = Shift::query()
         .filter(Shift::id.eq(a.id))
         .select((
-            Shift::hours.union(mr(&[6..8])),
-            Shift::hours.intersection(mr(&[4..11])),
-            Shift::hours.difference(mr(&[2..4])),
+            Shift::hours.union(one(6..8)),
+            Shift::hours.intersection(one(4..11)),
+            Shift::hours.difference(one(2..4)),
         ))
         .one(&db)
         .await?;
@@ -159,9 +163,9 @@ async fn multirange_features() -> Result<()> {
     Shift::query()
         .filter(Shift::id.eq(b.id))
         .change()
-        .hours(mr(&[40..50]))
+        .hours(one(40..50))
         .update_all(&db)
         .await?;
-    assert_eq!(Shift::find(b.id, &db).await?.hours, Some(mr(&[40..50])));
+    assert_eq!(Shift::find(b.id, &db).await?.hours, Some(one(40..50)));
     Ok(())
 }

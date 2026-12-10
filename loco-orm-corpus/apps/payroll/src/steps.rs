@@ -447,7 +447,7 @@ async fn p10(db: &Db) -> Value {
             .partition_by(Employee::dept)
             .order_by((Payslip::net.desc(), Employee::id.asc()))
     };
-    let rows: Vec<(
+    type Row = (
         String,
         String,
         Decimal,
@@ -455,7 +455,8 @@ async fn p10(db: &Db) -> Value {
         i64,
         Option<Decimal>,
         Option<Decimal>,
-    )> = Payslip::query()
+    );
+    let rows: Vec<Row> = Payslip::query()
         .join_on::<Employee, _, _>(Payslip::employee_id.eq(Employee::id.raw()))
         .filter(Payslip::period_id.eq(2))
         .order_by((Employee::dept, Payslip::net.desc(), Employee::id.asc()))
@@ -519,7 +520,8 @@ async fn p11(db: &Db) -> Value {
 
 /// P12 year-to-date net per employee with a named window over the closed periods.
 async fn p12(db: &Db) -> Value {
-    let rows: Vec<(i64, String, Decimal, Option<Decimal>, Option<Decimal>)> = Payslip::query()
+    type Row = (i64, String, Decimal, Option<Decimal>, Option<Decimal>);
+    let rows: Vec<Row> = Payslip::query()
         .join_on::<PayPeriod, _, _>(Payslip::period_id.eq(PayPeriod::id.raw()))
         .filter(Payslip::employee_id.le(3))
         .window(
