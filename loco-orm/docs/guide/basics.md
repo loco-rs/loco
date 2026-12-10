@@ -2057,6 +2057,27 @@ chain already in hand, so it skips the stages up to it.
 - `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
   `integrity::check_all_foreign_keys_valid()` fails with `Error::ForeignKeyViolation` if any row
   breaks one.
+  ```rust
+  # use loco_orm::constraints::{set_constraints, ConstraintMode};
+  # use loco_orm::{integrity, raw, Db, Error, Result};
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE owners (id INTEGER PRIMARY KEY)").run(&db).await?;
+  # raw::execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES owners(id))").run(&db).await?;
+  // SQLite has no deferrable-constraint switch.
+  let err = set_constraints(&db, ConstraintMode::Deferred, &[]).await.unwrap_err();
+  assert!(matches!(err, Error::Unsupported { .. }));
+  // A pet with no owner is refused…
+  assert!(raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await.is_err());
+  // …unless the block runs with foreign keys unenforced.
+  let n: u64 = integrity::disable_referential_integrity(&db, async || -> Result<u64> {
+      raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await
+  })
+  .await?;
+  assert_eq!(n, 1);
+  # Ok(()) }
+  ```
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
 

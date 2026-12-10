@@ -357,6 +357,23 @@ let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
 # let _ = (unlinked, removed, now); Ok(()) }
 ```
 
+`set_counted` is `set` for an owner whose has-one target keeps a counter on it: it also answers the
+owner as it is held afterwards, with the in-memory counter moved by the one the new link adds.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_one(badge: Badge)]
+# pub struct Member { pub id: Id<Member>, #[column(default)] pub badges_count: i32 }
+# #[model]
+# #[belongs_to(member: Member, counter_cache = badges_count)]
+# pub struct Badge { pub id: Id<Badge>, pub member_id: Id<Member> }
+# async fn demo(db: &Db, member: Member, badge: Badge) -> Result<()> {
+let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge, db).await?;
+# let _ = (stored, member); Ok(()) }
+```
+
 A child that fails validation is reported to its owner as a `NestedError`
 (`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
 child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
