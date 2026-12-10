@@ -128,3 +128,75 @@ async fn fixtures__test_broken_yaml_exception() {
     std::fs::remove_dir_all(&dir).ok();
     check_err("L355", &r);
 }
+
+// `FixturesResetPkSequenceTest` (`fixtures_test.rb:706`): PostgreSQL only (Rails guards the class
+// with `respond_to?(:reset_pk_sequence!)`); the recording exists for postgres alone.
+fn pg_only() -> bool {
+    oracle::Dialect::current() == oracle::Dialect::Postgres
+}
+
+async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i64 {
+    use loco_orm_conformance::models::{Account, Company};
+    match which {
+        0 => {
+            Account::query().all_rows().delete_all(tx).await.unwrap();
+            tx.schema().reset_pk_sequence("accounts").await.unwrap();
+            Account::new()
+                .credit_limit(50)
+                .create(tx)
+                .await
+                .unwrap()
+                .id
+                .get()
+                .to_owned()
+        }
+        1 => {
+            Company::query().all_rows().delete_all(tx).await.unwrap();
+            tx.schema().reset_pk_sequence("companies").await.unwrap();
+            Company::new()
+                .name("RoR Consulting")
+                .create(tx)
+                .await
+                .unwrap()
+                .id
+                .get()
+                .to_owned()
+        }
+        _ => {
+            Course::query().all_rows().delete_all(tx).await.unwrap();
+            tx.schema().reset_pk_sequence("courses").await.unwrap();
+            Course::new()
+                .name("Test")
+                .create(tx)
+                .await
+                .unwrap()
+                .id
+                .get()
+                .to_owned()
+        }
+    }
+}
+
+#[tokio::test]
+async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
+    let cx = Cx::new(&[]).await;
+    if !pg_only() {
+        return;
+    }
+    let tx = cx.tx().await;
+    for which in 0..3 {
+        check("L725", &reset_then_save(&tx, which).await);
+    }
+}
+
+#[tokio::test]
+async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
+    let cx = Cx::new(&[]).await;
+    if !pg_only() {
+        return;
+    }
+    let tx = cx.tx().await;
+    for which in 0..3 {
+        check("L736", &reset_then_save(&tx, which).await);
+    }
+}
