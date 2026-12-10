@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
 | D2709 | XH | the five connection_swapping_nested rows ported through the typed Registry (names read back from the routed role and shard) | decisions/D2709.md |
 | D1966 | coord | mappings: ActiveRecord::ConnectionNotDefined = Error::Configuration (XH sharding rows) | decisions/D1966.md |
 | D2311 | XD | Codec::NULL_FOR_DEFAULT: NULL for the coder default is the serialize rule only; plain attribute types opt out (rr update_all type casting) | decisions/D2311.md |

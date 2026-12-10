@@ -76,6 +76,13 @@ impl ArrayText {
         out.push('"');
     }
 
+    /// What assigning the string `text` to an array attribute stores (Rails `OID::Array#cast`): the
+    /// elements of the literal, or no elements when `text` is not an array literal.
+    #[must_use]
+    pub fn cast(&self, text: &str) -> Vec<ArrayValue> {
+        self.deserialize(text).unwrap_or_default()
+    }
+
     /// The elements of the array literal `text` (Rails `OID::Array#deserialize`).
     ///
     /// # Errors
