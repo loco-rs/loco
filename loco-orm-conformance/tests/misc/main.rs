@@ -30,4 +30,5 @@ mod r10;
 mod resolver;
 mod small;
 mod sqlite_config;
+mod sqlite_rake;
 mod sqlite_transaction;
