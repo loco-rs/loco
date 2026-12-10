@@ -86,7 +86,7 @@ fn row(code: &str) -> Row {
 }
 
 fn three_chunks() -> [Row; 3] {
-    [row("a"), row("b").note("n"), row("c")]
+    [row("a").note("n"), row("b").note("n"), row("c").note("n")]
 }
 
 /// One chunk is one statement and no `BEGIN`; three chunks are `BEGIN … COMMIT`; a failing
@@ -243,7 +243,7 @@ async fn chunks_at_the_bind_limit(db: &Db, log: &Log) -> Result<()> {
 async fn failed_chunks_roll_back(db: &Db) -> Result<()> {
     let bad = || {
         [
-            row("f1"),
+            row("f1").note("n"),
             row("f2").note("n"),
             Part::new().code("f3").hits(-1),
         ]
