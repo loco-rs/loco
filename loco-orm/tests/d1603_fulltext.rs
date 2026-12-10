@@ -4,8 +4,8 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::pg::{
-    phraseto_tsquery, plainto_tsquery, to_tsquery, to_tsvector, websearch_to_tsquery, TsWeight,
-    Tsquery, TsqueryOps, Tsvector, TsvectorOps,
+    phraseto_tsquery, plainto_tsquery, to_tsquery, to_tsvector, websearch_to_tsquery, TsQuery,
+    TsQueryOps, Tsvector, TsvectorMore, TsvectorOps, Weight,
 };
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -17,7 +17,7 @@ pub struct Article {
     pub title: String,
     pub body: String,
     pub doc: Option<Tsvector>,
-    pub saved: Option<Tsquery>,
+    pub saved: Option<TsQuery>,
 }
 
 #[test]
@@ -49,10 +49,10 @@ fn sql_snapshots() {
             "weight",
             Article::query().filter(
                 Article::doc
-                    .set_weight(TsWeight::A)
-                    .matches(Tsquery::new("'a'")),
+                    .set_weight(Weight::A)
+                    .matches(to_tsquery("simple", "a")),
             ),
-            r#"setweight("d1603_articles"."doc", CAST($1 AS "char"))"#,
+            r#"setweight("d1603_articles"."doc", 'A')"#,
         ),
     ];
     for (name, q, want) in cases {
@@ -156,7 +156,7 @@ async fn full_text_search() -> Result<()> {
     assert_eq!(plain, ["cats"]);
 
     // Rank orders the best match first.
-    let ranked: Vec<(String, f32)> = Article::query()
+    let ranked: Vec<(String, f64)> = Article::query()
         .filter(to_tsvector("english", Article::body).matches(to_tsquery("english", "dog")))
         .select((
             Article::title,
@@ -193,13 +193,13 @@ async fn full_text_search() -> Result<()> {
     // Weights and concatenation.
     let weighted: Vec<(Option<Tsvector>,)> = Article::query()
         .filter(Article::title.eq("birds"))
-        .select((Article::doc.set_weight(TsWeight::A).strip(),))
+        .select((Article::doc.set_weight(Weight::A).strip(),))
         .all(&db)
         .await?;
     assert_eq!(weighted[0].0, Some(Tsvector::new("'bird' 'dawn' 'sing'")));
     let w = Article::query()
         .filter(Article::title.eq("birds"))
-        .select((Article::doc.set_weight(TsWeight::A),))
+        .select((Article::doc.set_weight(Weight::A),))
         .all(&db)
         .await?;
     assert_eq!(w[0].0, Some(Tsvector::new("'bird':1A 'dawn':4A 'sing':2A")));
@@ -228,7 +228,7 @@ async fn full_text_search() -> Result<()> {
         let saved = cat
             .clone()
             .change()
-            .saved(Tsquery::new(text))
+            .saved(TsQuery::new(text))
             .update(&db)
             .await?;
         let back = Article::find(saved.id, &db).await?.saved.unwrap();
@@ -239,13 +239,13 @@ async fn full_text_search() -> Result<()> {
                 .await?;
         assert_eq!(back.as_str(), server.0, "round trip of {text}");
     }
-    let combined: Vec<(Option<Tsquery>,)> = Article::query()
+    let combined: Vec<(Option<TsQuery>,)> = Article::query()
         .filter(Article::title.eq("cats"))
-        .select((Article::saved.and(Tsquery::new("'z'")),))
+        .select((Article::saved.and(to_tsquery("simple", "z")),))
         .all(&db)
         .await?;
     assert!(combined[0].0.as_ref().unwrap().as_str().contains("'z'"));
-    let negated: Vec<(Option<Tsquery>,)> = Article::query()
+    let negated: Vec<(Option<TsQuery>,)> = Article::query()
         .filter(Article::title.eq("cats"))
         .select((Article::saved.negate(),))
         .all(&db)

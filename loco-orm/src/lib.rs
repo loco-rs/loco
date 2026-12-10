@@ -198,7 +198,7 @@ pub mod prelude {
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
         GeometricOps as _, HstoreEdit as _, HstoreOps as _, MacOps as _, NetFuncs as _,
-        NetOps as _, RangeOps as _, TsqueryOps as _, TsvectorOps as _,
+        NetOps as _, RangeOps as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -209,7 +209,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,

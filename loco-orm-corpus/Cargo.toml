@@ -77,3 +77,15 @@ path = "apps/listings/src/main.rs"
 [[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
+
+[[bin]]
+name = "newsroom"
+path = "apps/newsroom/src/main.rs"
+
+[[bin]]
+name = "auditlog"
+path = "apps/auditlog/src/main.rs"
+
+[[bin]]
+name = "payments"
+path = "apps/payments/src/main.rs"

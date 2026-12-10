@@ -8008,6 +8008,103 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
 when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
 one session, and are `Unsupported` on SQLite.
+## 400. Typed full-text search (PY, D679)
+
+`loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
+text-search configuration (a name such as `"english"`).
+
+```text
+use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
+
+let doc = to_tsvector("english", Article::title).set_weight(Weight::A)
+    .concat_vector(to_tsvector("english", Article::body).set_weight(Weight::B));
+let query = websearch_to_tsquery("english", "rust -java");
+let hits: Vec<(Id<Article>, f64)> = Article::query()
+    .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))   // doc @@ query
+    .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
+    .order_by(doc.rank(query).desc())
+    .order_by(Article::id)
+    .all(&db).await?;
+```
+
+Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
+`matches`, `rank`, `rank_cd` (both `f64`), `set_weight`, `concat_vector`; `ts_headline(config, text, query, options)`
+marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
+form, so use it in a condition or a rank, not as a selected column.
+
+## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1550)
+
+An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
+read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
+
+// every window helper takes a Window; build one per use with a macro (Window is generic)
+macro_rules! per_stream { () => { Window::partition_by(Event::stream_id).order_by(Event::seq.asc()) } }
+
+let n   = row_number().over(per_stream!());          // 1, 2, 3 .. per stream
+let prv = lag_by(Event::kind, 2).over(per_stream!()); // Nullable: NULL for the first two rows
+let nxt = lead_or(Event::seq, 1, -1).over(per_stream!()); // NotNull: -1 past the last row
+let q   = ntile(4).over(Window::order_by(Event::id.asc())); // quartile 1..4
+```
+
+`lag_by`/`lead_by` take an offset and return a nullable column; `lag_or`/`lead_or` add a default and
+return a not-null one. `first_value`/`last_value` need an explicit frame, because the default
+frame ends at the current row and `last_value` would just echo it:
+`.frame(Frame::rows(Bound::UnboundedPreceding, Bound::UnboundedFollowing))`.
+
+**Projection rebuild.** "Newest event per stream" is a derived table over `row_number` (a window
+cannot sit in `WHERE`): `Query::<Ranked>::derived(select)` with `.as_(Ranked::rn)`, then filter
+`rn = 1`. Fold the sums with `group_by`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
+
+**Causation chains.** `Query::<Chain>::recursive_cte(base, |q| q.join_on::<Event, _, _>(..).select(..))`
+walks `caused_by` upward (ancestors of one event) or downward (descendants per root, then
+`group_by(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
+
+**Time buckets.** `date_trunc(TruncUnit::Day, Event::occurred_at)` (unit first) with `FILTER`
+sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on SQLite.
+
+**Append-only.** A trigger refusing UPDATE/DELETE surfaces through `Error`; match on the message
+or label, not on a driver code. `seconds_between` on SQLite rounds to the millisecond before
+truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate toward zero, PG floors).
+
+## 402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)
+
+Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
+stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{round, round_mode, sum};
+use loco_orm::sql::RoundMode;
+
+// a join on the currency and one rate date, then Payment::amount * FxRate::usd_per_unit
+let usd = Payment::amount * FxRate::usd_per_unit;
+let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
+    .join_on::<FxRate, _, _>(FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day))
+    .select((Payment::reference, round(usd.clone(), 2),
+             round_mode(usd, 2, RoundMode::HalfEven)))
+    .all(db).await?;
+```
+
+`round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
+`HalfDown`, `HalfEven` (banker's), `TowardZero`, `Floor` and `Ceiling`, built in `render/` for both
+dialects and checked against `rust_decimal`'s strategies on SQLite and PostgreSQL. On SQLite a
+decimal is a double, so a tie that is not exact in binary (12.345) is not seen as a tie: keep
+rates and test amounts binary-exact there, or compare on PostgreSQL.
+
+**Rate at a date with gaps.** "The newest rate on or before the day" is `row_number()` over
+`(partition by currency order by as_of desc)` in a derived table, filtered to `rn = 1`; a weekend
+gets Friday's rate and a day before any rate gets nothing. A currency with no rate at all is a
+`left_join_on` whose conversion is NULL (`Option<Decimal>`), never zero.
+
+**Idempotent capture.** Look up the `idem_key` first (a failed INSERT burns a PostgreSQL sequence
+value), insert on a miss, and answer a `unique_violation` with the winner's row. Rebuild
+`payments.captured` from `sum(captures.amount)` in the same transaction; a CHECK
+(`captured <= amount`) refuses an over-capture, the transaction rolls back whole, and the label is
+`check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
+one the ledger books, and round once.
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
@@ -8056,30 +8153,17 @@ A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `cri
 `number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
 `Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
 
-## 321. Full-text search: `tsvector`, `tsquery`, `@@` and `ts_rank` (CO, D1603)
+## 321. Full-text extras: tsquery columns and operators (CO, D1603)
 
-Search a text column with a document built on the fly, or keep a `Tsvector` column and search that.
-Everything here is PostgreSQL only; on SQLite the query is `Error::Unsupported` and a `tsvector` or
-`tsquery` column cannot be migrated.
+The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
+PY's, in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
+`!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
+returns `Unsupported`.
 
-```rust
-use loco_orm::pg::{plainto_tsquery, to_tsquery, to_tsvector, TsWeight, TsvectorOps, TsqueryOps};
-
-// Stemmed match over an expression: "cats" finds "cat".
-Article::filter(to_tsvector("english", Article::body).matches(to_tsquery("english", "cats & dog")))
-    .order_by(to_tsvector("english", Article::body).rank(to_tsquery("english", "dog")).desc())
-    .all(db).await?;
-
-// A stored `Option<Tsvector>` column, weighted, and a user-typed search box.
-Article::filter(Article::doc.matches(websearch_to_tsquery("english", "cat -mat")))
-Article::doc.set_weight(TsWeight::A)   // 'bird':1A
+```rust,ignore
+Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("english", "cat"))));
 ```
-
-`to_tsquery` takes query syntax (`&`, `|`, `!`, `<->`, `:*`) and the database rejects malformed text;
-`plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery` take free text, the last never fails.
-Queries combine with `.and(..)`, `.or(..)`, `.negate()`; a `Tsquery` value is parsed as is, with no
-stemming, and a `Tsquery` column reads back in the server's own text form (`'a' & 'b'`). Document
-helpers: `concat`, `strip`, `lexeme_count`. The configuration name is a bound `regconfig`.
 
 ## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
 

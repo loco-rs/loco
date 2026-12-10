@@ -35,10 +35,6 @@ pub enum PgKind {
     Citext,
     Tsvector,
     Tsquery,
-    /// A text search configuration name (`'english'`), only ever a function argument.
-    Regconfig,
-    /// The one-letter `"char"` type, only ever a function argument (a weight label).
-    Char1,
     Bits,
     Point,
     Line,
@@ -82,8 +78,6 @@ impl PgKind {
             Self::Citext => "citext",
             Self::Tsvector => "tsvector",
             Self::Tsquery => "tsquery",
-            Self::Regconfig => "regconfig",
-            Self::Char1 => "\"char\"",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
             Self::Point => "point",
@@ -137,9 +131,8 @@ impl PgKind {
             | Self::TstzRange => "range columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
-            Self::Tsvector | Self::Tsquery | Self::Regconfig | Self::Char1 => {
-                "full text search columns"
-            }
+            Self::Tsvector => "tsvector columns",
+            Self::Tsquery => "tsquery values",
             Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
@@ -1247,17 +1240,14 @@ pg_type!(
     |c| { read_tsvector(&mut c) }
 );
 
-// ----- tsquery ---------------------------------------------------------------------------
-
-/// A `tsquery` value (a full-text search query), held in PostgreSQL's text form: `'cat' & 'dog'`,
-/// `!'a' | 'b':*`, `'a' <-> 'b'`. A value written as text is parsed by the server as is, with no
-/// stemming; [`to_tsquery`](crate::pg::to_tsquery) and its siblings build a query from words
-/// under a text search configuration.
+/// A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
+/// `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery`, which build
+/// one in the database; a `tsquery` column reads back as the server's text form.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub struct Tsquery(pub String);
+pub struct TsQuery(pub String);
 
-impl Tsquery {
-    /// A value from tsquery text, such as `'a' & 'b'`.
+impl TsQuery {
+    /// A query from its text form.
     #[must_use]
     pub fn new(text: impl Into<String>) -> Self {
         Self(text.into())
@@ -1269,7 +1259,7 @@ impl Tsquery {
     }
 }
 
-impl From<&str> for Tsquery {
+impl From<&str> for TsQuery {
     fn from(text: &str) -> Self {
         Self(text.to_owned())
     }
@@ -1352,16 +1342,16 @@ fn read_tsquery_node(cur: &mut Cur<'_>) -> Result<(String, u8)> {
 }
 
 /// Decode the binary form: an int32 item count, then the items in prefix order.
-fn read_tsquery(cur: &mut Cur<'_>) -> Result<Tsquery> {
+fn read_tsquery(cur: &mut Cur<'_>) -> Result<TsQuery> {
     let count = cur.i32()?;
     if count == 0 {
-        return Ok(Tsquery(String::new()));
+        return Ok(TsQuery(String::new()));
     }
     let (text, _) = read_tsquery_node(cur)?;
-    Ok(Tsquery(text))
+    Ok(TsQuery(text))
 }
 
-pg_type!(Tsquery, PgKind::Tsquery, "tsquery", |v| v.0.clone(), |c| {
+pg_type!(TsQuery, PgKind::Tsquery, "tsquery", |v| v.0.clone(), |c| {
     read_tsquery(&mut c)
 });
 
