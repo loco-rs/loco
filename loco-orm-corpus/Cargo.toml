@@ -524,3 +524,7 @@ path = "apps/dbdefaults/src/main.rs"
 [[bin]]
 name = "delegatedtype"
 path = "apps/delegatedtype/src/main.rs"
+
+[[bin]]
+name = "enumx2"
+path = "apps/enumx2/src/main.rs"
