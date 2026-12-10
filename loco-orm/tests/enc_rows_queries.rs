@@ -922,3 +922,68 @@ fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_d
         .collect();
     assert_eq!(mine, vec![&("er_queries_listener_books", "isbn")]);
 }
+// ---- string attribute names (D2055) -----------------------------------------------------
+
+/// `UnencryptedBook.create! "name" => "Dune"; EncryptedBook.find_by("name" => "Dune")`: the name
+/// is a string, resolved to the typed column at run time, and finds the clear-text row through
+/// the column's deterministic scheme.
+async fn string_attribute_names(db: &Db) {
+    unencrypted_book(db, "Dune").await;
+    let cond = EncryptedBook::where_attribute("name", "Dune").unwrap();
+    assert!(EncryptedBook::filter(cond)
+        .first(db)
+        .await
+        .unwrap()
+        .is_some());
+    encrypted_book(db, "Arrakis").await;
+    let cond = EncryptedBook::where_attribute("name", "Arrakis").unwrap();
+    assert!(EncryptedBook::filter(cond)
+        .first(db)
+        .await
+        .unwrap()
+        .is_some());
+    let cond = EncryptedBook::where_attribute("name", "Absent").unwrap();
+    assert!(EncryptedBook::filter(cond)
+        .first(db)
+        .await
+        .unwrap()
+        .is_none());
+}
+both!(
+    encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names,
+    string_attribute_names
+);
+
+/// An unknown name is a typed error and sends no SQL; a plain column takes the value as is; the
+/// downcased scheme folds the value like the typed column.
+async fn string_attribute_name_errors(db: &Db) {
+    let Err(e) = EncryptedBook::where_attribute("nope", "Dune") else {
+        panic!("an unknown attribute name must be an error");
+    };
+    assert!(
+        matches!(&e, Error::UnknownAttribute { model: "EncryptedBook", name } if name == "nope")
+    );
+    assert_eq!(e.to_string(), "unknown attribute 'nope' for EncryptedBook.");
+    let Err(e) = EncryptedBook::where_attribute("id", "1") else {
+        panic!("a non-text column takes no string value");
+    };
+    assert!(matches!(e, Error::Configuration(_)));
+    unencrypted_book(db, "Dune").await;
+    let cond = UnencryptedBook::where_attribute("name", "Dune").unwrap();
+    assert_eq!(UnencryptedBook::filter(cond).count(db).await.unwrap(), 1);
+    DowncaseBook::new()
+        .name(Some(Encrypted::new("Frank")))
+        .create(db)
+        .await
+        .unwrap();
+    let cond = DowncaseBook::where_attribute("name", "FRANK").unwrap();
+    assert!(DowncaseBook::filter(cond)
+        .first(db)
+        .await
+        .unwrap()
+        .is_some());
+}
+both!(
+    string_attribute_name_errors_and_plain_columns,
+    string_attribute_name_errors
+);

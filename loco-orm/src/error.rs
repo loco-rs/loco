@@ -735,6 +735,9 @@ pub enum Error {
         model: &'static str,
         table: &'static str,
     },
+    /// A string attribute name no column, alias or attribute of the model answers to (Rails
+    /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
+    UnknownAttribute { model: &'static str, name: String },
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -914,6 +917,7 @@ impl Error {
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
+            Self::UnknownAttribute { .. } => "unknown_attribute",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
             Self::Unsupported { .. } => "unsupported",
@@ -1044,6 +1048,9 @@ impl fmt::Display for Error {
             Self::InvalidSignature(reason) => f.write_str(reason),
             Self::UnknownPrimaryKey { model, table } => {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
+            }
+            Self::UnknownAttribute { model, name } => {
+                write!(f, "unknown attribute '{name}' for {model}.")
             }
             Self::UnfilteredWrite { operation } => write!(
                 f,

@@ -100,6 +100,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::ATTRIBUTES.contains(&name) || Self::ALIASES.iter().any(|(alias, _)| *alias == name)
     }
 
+    /// Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the
+    /// column a *string* attribute name resolves to at run time (an `alias_attribute` name
+    /// included). A name no column answers to is [`Error::UnknownAttribute`]. An encrypted
+    /// column matches every form the value may be stored as (the current scheme, each previous
+    /// deterministic one and the clear text when supported), as `Encrypted::candidates` does for
+    /// the typed column. Only a text column takes a string value.
+    ///
+    /// # Errors
+    /// [`Error::UnknownAttribute`] for an unknown name; [`Error::Configuration`] when the
+    /// column is not a text column.
+    fn where_attribute(name: &str, value: &str) -> Result<crate::expr::Cond<Self>> {
+        crate::expr::where_attribute::<Self>(name, value)
+    }
+
     #[doc(hidden)]
     #[must_use]
     fn __filters() -> Option<&'static [crate::filter::AttrFilter]> {
