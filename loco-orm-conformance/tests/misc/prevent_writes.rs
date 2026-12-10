@@ -11,7 +11,19 @@ use loco_orm_conformance::prelude::*;
 
 const SUBSCRIBER: &str = "INSERT INTO subscribers(nick) VALUES ('138853948594')";
 
+/// The database persists between tests on PostgreSQL (Rails runs each in a transaction it rolls
+/// back): start from an empty table.
+async fn clean(db: &Db) {
+    for t in ["subscribers", "birds"] {
+        raw::execute(&format!("DELETE FROM {t}"))
+            .run(db)
+            .await
+            .unwrap();
+    }
+}
+
 async fn seed(db: &Db) {
+    clean(db).await;
     raw::execute(SUBSCRIBER).run(db).await.unwrap();
 }
 
@@ -311,6 +323,7 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
         return;
     }
     let cx = Cx::new(&[]).await;
+    clean(cx.db()).await;
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.change().name("Robin").update(&g).await;
@@ -324,6 +337,7 @@ async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes
         return;
     }
     let cx = Cx::new(&[]).await;
+    clean(cx.db()).await;
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.delete(&g).await;
@@ -337,13 +351,15 @@ async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventi
         return;
     }
     let cx = Cx::new(&[]).await;
+    clean(cx.db()).await;
     Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let found = Bird::query()
         .filter(Bird::name.eq("Bluejay"))
         .last(&g)
         .await;
-    check("L46", &found);
+    // The id is a sequence's state, which depends on the tests that ran before.
+    check_sequence_ids("L46", &found, "id");
 }
 
 #[tokio::test]
@@ -459,6 +475,7 @@ async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing
         return;
     }
     let cx = Cx::new(&[]).await;
+    clean(cx.db()).await;
     Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
