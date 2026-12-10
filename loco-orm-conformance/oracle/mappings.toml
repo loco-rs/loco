@@ -39,6 +39,12 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::NotNullViolation" = "Error::NotNullViolation"
 # D1952: SQLite3::ConstraintException, recorded as the cause of a translated constraint error (adapter_test.rb).
 "SQLite3::ConstraintException" = "Error::UniqueViolation | Error::NotNullViolation | Error::ForeignKeyViolation | Error::CheckViolation"
+# D1955: PostgreSQL driver classes recorded as the cause of a translated error (adapter_test.rb).
+"PG::UniqueViolation" = "Error::UniqueViolation"
+"PG::NotNullViolation" = "Error::NotNullViolation"
+"PG::ForeignKeyViolation" = "Error::ForeignKeyViolation"
+"PG::StringDataRightTruncation" = "Error::ValueTooLong"
+"PG::NumericValueOutOfRange" = "Error::ValueOutOfRange"
 "ActiveRecord::CheckViolation" = "Error::CheckViolation"
 "ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
 "ActiveRecord::RangeError" = "Error::ValueOutOfRange"
