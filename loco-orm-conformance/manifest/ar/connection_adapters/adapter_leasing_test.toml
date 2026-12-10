@@ -12,6 +12,7 @@ ruby = "test_in_use?"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_lease_twice"
@@ -21,6 +22,7 @@ ruby = "test_lease_twice"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_expire_mutates_in_use"
@@ -30,6 +32,7 @@ ruby = "test_expire_mutates_in_use"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_close"
@@ -39,3 +42,4 @@ ruby = "test_close"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"

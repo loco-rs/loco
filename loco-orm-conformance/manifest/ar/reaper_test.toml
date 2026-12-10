@@ -12,6 +12,7 @@ ruby = "test_nil_time"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_some_time"
@@ -21,6 +22,7 @@ ruby = "test_some_time"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_pool_has_reaper"
@@ -30,6 +32,7 @@ ruby = "test_pool_has_reaper"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_reaping_frequency_configuration"
@@ -39,6 +42,7 @@ ruby = "test_reaping_frequency_configuration"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_connection_pool_starts_reaper"
@@ -48,6 +52,7 @@ ruby = "test_connection_pool_starts_reaper"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_reaper_works_after_pool_discard"
@@ -57,6 +62,7 @@ ruby = "test_reaper_works_after_pool_discard"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_reap_flush_on_discarded_pool"
@@ -66,6 +72,7 @@ ruby = "test_reap_flush_on_discarded_pool"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_connection_pool_starts_reaper_in_fork"
@@ -75,6 +82,7 @@ ruby = "test_connection_pool_starts_reaper_in_fork"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_reaper_does_not_reap_discarded_connection_pools"
@@ -84,6 +92,7 @@ ruby = "test_reaper_does_not_reap_discarded_connection_pools"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_discard_pool_removes_pool_from_registry"
@@ -93,6 +102,7 @@ ruby = "test_discard_pool_removes_pool_from_registry"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_discard_pool_kills_reaper_thread_when_no_pools_remain"
@@ -102,6 +112,7 @@ ruby = "test_discard_pool_kills_reaper_thread_when_no_pools_remain"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "reaper__test_discard_pool_does_not_kill_thread_when_other_pools_remain"
@@ -111,3 +122,4 @@ ruby = "test_discard_pool_does_not_kill_thread_when_other_pools_remain"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
