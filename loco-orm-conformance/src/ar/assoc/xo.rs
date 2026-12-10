@@ -285,7 +285,8 @@ pub mod cpk {
     /// `Cpk::Author`.
     #[model(table = "cpk_authors")]
     pub struct Author {
-        pub id: Id<Author>,
+        #[key]
+        pub id: i64,
         pub name: Option<String>,
     }
     crate::ser_model!(Author);
@@ -301,7 +302,7 @@ pub mod cpk {
         pub title: Option<String>,
         pub revision: Option<i32>,
         pub order_id: Option<i64>,
-        pub shop_id: Option<i32>,
+        pub shop_id: Option<i64>,
     }
     crate::ser_model!(Book);
 
@@ -310,8 +311,8 @@ pub mod cpk {
     #[belongs_to(book: Book, foreign_key = (author_id, number))]
     pub struct Review {
         pub id: Id<Review>,
-        pub author_id: Option<i32>,
-        pub number: Option<i32>,
+        pub author_id: Option<i64>,
+        pub number: Option<i64>,
         pub rating: Option<i32>,
         pub comment: Option<String>,
     }
