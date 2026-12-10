@@ -51,7 +51,7 @@ pub type Built<M> = Box<dyn for<'a> Fn(NewValues<'a, M>) + Send + Sync>;
 pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync>;
 /// The after half of an `around_*` callback.
 #[doc(hidden)]
-pub type Finish<M> = Box<dyn FnOnce(&M) -> Result<()> + Send>;
+pub type Finish<M> = Box<dyn FnOnce(Option<&M>) -> Result<()> + Send>;
 /// An `around_save` / `around_create` / `around_update` callback.
 #[doc(hidden)]
 pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
@@ -886,8 +886,42 @@ impl<M: Model> Chain<M> {
 
     /// `before_save`, `around_save`, `before_create|update`, `around_create|update`, each kind in the order
     /// of its event's list.
+    ///
+    /// A `before_*` that halts (or an `around_*` that fails) after an `around_*` began leaves that around's
+    /// after half to run, innermost first, with `None` (no stored row): Rails' `yield` returns and the code
+    /// after it goes on (`ActiveSupport::Callbacks`, an around callback is a block around the rest of the
+    /// chain). The halt is still the `Err`.
     pub(crate) fn begin(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<Staged<M>> {
         let mut pending = Staged::none();
+        match self.begin_steps(draft, op, &mut pending) {
+            Ok(()) => Ok(pending),
+            Err(error) => {
+                self.unwind(&mut pending);
+                Err(error)
+            }
+        }
+    }
+
+    /// The after halves of the arounds that began, innermost first, called with no row.
+    fn unwind(&self, pending: &mut Staged<M>) {
+        for finish in std::mem::take(&mut pending.write)
+            .into_iter()
+            .rev()
+            .flatten()
+        {
+            let _ = finish(None);
+        }
+        let mut save = std::mem::take(&mut pending.save);
+        for step in self.save_order.iter().rev() {
+            if let Step::Around(i) = *step {
+                if let Some(finish) = save.get_mut(i).and_then(Option::take) {
+                    let _ = finish(None);
+                }
+            }
+        }
+    }
+
+    fn begin_steps(&self, draft: &mut Draft<'_, M>, op: Op, pending: &mut Staged<M>) -> Result<()> {
         pending.save.resize_with(self.around_save.len(), || None);
         for step in &self.save_order {
             match *step {
@@ -915,7 +949,7 @@ impl<M: Model> Chain<M> {
                 }
             }
         }
-        Ok(pending)
+        Ok(())
     }
 
     /// The after half of a write: the around callbacks' after halves, `after_create|update`
@@ -936,7 +970,7 @@ impl<M: Model> Chain<M> {
         } = pending;
         let fresh = op == Op::Create;
         for finish in write.into_iter().rev().flatten() {
-            finish(row)?;
+            finish(Some(row))?;
         }
         let (after, marks) = match op {
             Op::Create => (&self.after_create, &self.marks_create),
@@ -962,7 +996,7 @@ impl<M: Model> Chain<M> {
             match *step {
                 Step::Around(i) => {
                     if let Some(finish) = save.get_mut(i).and_then(Option::take) {
-                        finish(row)?;
+                        finish(Some(row))?;
                     }
                 }
                 Step::After(i) => self.after_save[i](row)?,
@@ -1006,7 +1040,7 @@ impl<M: Model> Chain<M> {
             match *step {
                 Step::Around(i) => {
                     if let Some(finish) = write.get_mut(i).and_then(Option::take) {
-                        finish(row)?;
+                        finish(Some(row))?;
                     }
                 }
                 Step::After(i) => self.after_destroy[i](row)?,

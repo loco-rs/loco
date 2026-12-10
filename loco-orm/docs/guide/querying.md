@@ -14581,3 +14581,8 @@ chain
     });
 # }
 ```
+
+An `around_*` callback returns its after half, a `Finish` that takes `Option<&M>`: the stored row on the way
+out of a write that went through, `None` when an inner `before_*` halted or failed after the around began (Rails'
+`yield` returns and the code after it goes on). The halted write is still the `Err`; the after halves of the
+arounds that began run innermost first (D1848, D1917).

@@ -56,6 +56,13 @@ impl Callbacks for Note {
                 Ok(())
             })
             .around_save(around!("around_save"))
+            .before_create(|d| {
+                log("before_create");
+                if d.get(Self::title).as_deref() == Some("stop") {
+                    return Err(Error::aborted::<Self>(Op::Create));
+                }
+                Ok(())
+            })
             .after_save(|_| {
                 log("after_save_1");
                 Ok(())
@@ -119,6 +126,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             "before_save_prepended",
             "before_save",
             "around_save:before",
+            "before_create",
             "around_save:after",
             // after_save callbacks run in the order written, between the around halves by list position
             "after_save_1",
@@ -147,6 +155,24 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert!(matches!(halted, Error::Validation(_)), "{halted:?}");
     assert_eq!(halted.to_string(), "Validation failed: ");
     take();
+
+    // a `before_*` that halts after an `around_save` began: that around's after half still runs, innermost
+    // first, with no stored row (Rails: the code after `yield` goes on)
+    let stopped = Note::new().title("stop").create(db).await;
+    assert!(stopped.is_err());
+    assert_eq!(
+        take(),
+        [
+            "before_validation_prepended",
+            "before_validation",
+            "around_save_prepended:before",
+            "before_save_prepended",
+            "before_save",
+            "before_create",
+            "around_save:after",
+            "around_save_prepended:after",
+        ]
+    );
 
     // a halted write's message is Rails' `RecordNotSaved`
     let not_saved = Error::aborted::<Note>(Op::Update);

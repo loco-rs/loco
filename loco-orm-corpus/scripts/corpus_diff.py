@@ -263,10 +263,6 @@ EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs 
                  ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump"}
 # XC/D1845: Loco's update_all stamps updated_at, Rails' does not; D1835 removes it. Delete these when D1835 is in.
-# XC/D1848: Rails runs an around callback's after half when an inner before_* halts; Loco's Finish<M> takes the stored
-# row, so it needs a signature change (Finish -> Option<&M>).
-EXPECTED_DIFF.update({("callbackhalt", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("H01", "H02", "H03", "H06", "H12")})
-EXPECTED_DIFF.update({("callbacks", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("C08", "C09")})
 EXPECTED_DIFF.update({("bulkops", s): "D1835: update_all stamps updated_at" for s in ("B08", "B10", "B11", "B16")})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
