@@ -8653,7 +8653,10 @@ impl<'a> Generator<'a> {
                     // `belongs_to(recipe: Recipe)` also reads as `.recipe(parent)` on the
                     // create shape, as the relation's name suggests (the setter is `recipe_id`).
                     let alias = self.relations.iter().find_map(|r| {
-                        let own = r.foreign_key.clone().unwrap_or_else(|| format_ident!("{}_id", r.name));
+                        let own = r
+                            .foreign_key
+                            .clone()
+                            .unwrap_or_else(|| format_ident!("{}_id", r.name));
                         let taken = self.fields.iter().any(|f| f.ident == r.name);
                         (r.kind == RelationKind::BelongsTo
                             && r.foreign_key_rest.is_empty()
