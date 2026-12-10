@@ -811,3 +811,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
+
+## D1611 (CO): multirange deferred (sqlx 0.9.1 cannot resolve multirange types)
+`int4multirange`/`int8multirange`/`nummultirange`/`datemultirange`/`tsmultirange`/`tstzmultirange` are not typed. `sqlx-postgres` 0.9.1 `connection/resolve.rs` maps `pg_type.typtype` through `TypType` (`b`,`c`,`d`,`e`,`p`,`r`) and rejects `m`, so any prepared statement whose parameter or result column is a multirange fails at describe time with `error occurred while decoding column "typtype": unknown type code 109`. Neither a typed bind nor a typed select can work until sqlx adds multirange (or loco-orm text-casts every multirange parameter and result column, which needs a render-level read cast that does not exist). Range types (`int4range` etc.) are unaffected. The manifest row stays deferred (D960).

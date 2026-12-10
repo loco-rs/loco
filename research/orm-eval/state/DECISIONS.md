@@ -2063,3 +2063,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1608 | CO | `bit`/`bit varying` operators and functions (`BitOps`: & \| # ~ << >> concat, bit_length, bit_count, get_bit, set_bit), PG only, `Unsupported` on SQLite; value type, DDL (`t.bit`/`t.bit_varying`) already typed (D794); guide §325 | decisions |
 | D1609 | CO | Geometry beyond point/box: typed `AreaOps`/`LengthOps`/`VertexOps`/`PathOps`/`CenterOps`/`CircleOps`/`BoxOps` functions and `ShapeRelations`/`LineRelations` operators (`?#`, `<<`, `>>`, `~=`, `+`, `?\|\|`, `?-\|`) for lseg/path/polygon/circle/line, each limited to the shapes PostgreSQL defines it for; PG only, `Unsupported` on SQLite; value types and DDL already typed (D971); guide §326 | decisions |
 | D1610 | CO | `xml` queries: typed `XmlOps` (`xpath_exists`, `xpath` -> `Vec<Xml>`, array decode added for `xml[]`) and `XmlText::is_well_formed_xml`; PG only, `Unsupported` on SQLite; value and DDL already typed (D669); guide §327 | decisions |
+
+## D1611 (CO): multirange deferred
+Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops). Live PG fails inside sqlx 0.9.1, whose type resolver rejects `typtype = 'm'`, so no prepared statement can mention a multirange. Reverted; nothing shipped. Recorded as a gap in GAPS-PP.md.
