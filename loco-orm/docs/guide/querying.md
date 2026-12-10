@@ -8555,3 +8555,12 @@ Db::create_database_with(url, &CreateDatabase::new().template("template0").colla
 let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
 println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
 ```
+
+## 305. Schema-qualified models with quoted parts (ST, D1410)
+
+`#[model(table = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
+query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
+(a dot or a capital inside the quotes is part of the name). The migration side (D694) already did this. Qualified
+`has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
+`deferred(pg-schema-qualified)` rows have no trace (D960), so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
+covers the model side and EA's `m2_features` / D694 tests cover the migration side.
