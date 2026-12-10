@@ -15,6 +15,7 @@ use crate::ast::ddl::{
     FkAction, ForeignKeyDef, IndexDef, Precision, TableDef, UniqueDef,
 };
 use crate::error::{Dialect, Error, Result};
+use crate::pg_value::PgKind;
 use crate::types::Bind;
 
 const MAX_NAME: usize = 63;
@@ -276,6 +277,11 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
+        // `interval(p)`: the fractional-second digits of the seconds field.
+        ColType::Pg(PgKind::Interval) if pg => match digits(None) {
+            Some(n) => format!("interval({n})"),
+            None => "interval".to_owned(),
+        },
         ColType::Pg(kind) if pg => kind.cast().to_owned(),
         ColType::Pg(kind) => return Err(unsupported(kind.feature(), dialect)),
         ColType::Bits { varying, length } if pg => {
@@ -1198,7 +1204,23 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("drop_type", dialect)?;
             vec![format!("DROP TYPE {}", quote_table(name))]
         }
-        DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote_table(name))],
+        DdlOp::CreateDomain { name, base } => {
+            pg_only("create_domain", dialect)?;
+            vec![format!(
+                "CREATE DOMAIN {} AS {}",
+                quote_table(name),
+                type_sql(base, Precision::Default, dialect)?
+            )]
+        }
+        DdlOp::DropDomain { name } => {
+            pg_only("drop_domain", dialect)?;
+            vec![format!("DROP DOMAIN {}", quote_table(name))]
+        }
+        DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
+            "DROP TYPE {}{}",
+            if *if_exists { "IF EXISTS " } else { "" },
+            quote_table(name)
+        )],
         DdlOp::AddEnumValue { name, value } if pg => vec![format!(
             "ALTER TYPE {} ADD VALUE {}",
             quote_table(name),
@@ -1229,6 +1251,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
             )]
         }
+        // An extension is unique per database, so a `schema.name` drops by its name.
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name.rsplit('.').next().unwrap_or(name)),

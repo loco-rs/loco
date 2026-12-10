@@ -412,6 +412,8 @@ pub enum DdlOp {
     },
     DropEnum {
         name: String,
+        /// `DROP TYPE IF EXISTS`.
+        if_exists: bool,
     },
     /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
     CreateType {
@@ -419,6 +421,14 @@ pub enum DdlOp {
         fields: Vec<(String, ColType)>,
     },
     DropType {
+        name: String,
+    },
+    /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
+    CreateDomain {
+        name: String,
+        base: ColType,
+    },
+    DropDomain {
         name: String,
     },
     AddEnumValue {

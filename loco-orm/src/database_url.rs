@@ -26,6 +26,9 @@ pub struct DatabaseUrl {
     /// Query parameters, in order, percent-decoded. `user`, `password` and `dbname` set the
     /// matching field instead of being listed here.
     pub params: Vec<(String, String)>,
+    /// A URL with a scheme this crate does not interpret (`jdbc:`, `http(s)://`), kept exactly
+    /// as given, as Rails keeps it under the `url` key. Every other part is then empty.
+    pub verbatim: Option<String>,
 }
 
 fn decode(text: &str) -> String {
@@ -72,6 +75,15 @@ impl DatabaseUrl {
             .split_once(':')
             .filter(|(s, _)| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric()))
             .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
+        if scheme.eq_ignore_ascii_case("jdbc")
+            || ((scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+                && rest.starts_with("//"))
+        {
+            return Ok(Self {
+                verbatim: Some(url.to_owned()),
+                ..Self::default()
+            });
+        }
         let dialect = match scheme {
             "postgres" | "postgresql" => Dialect::Postgres,
             "sqlite" | "sqlite3" => Dialect::Sqlite,
@@ -134,6 +146,9 @@ impl DatabaseUrl {
     /// leaves out keeps the base's (Rails: the `url` key beats `host`, `adapter`, ..).
     #[must_use]
     pub fn over(self, mut base: Self) -> Self {
+        if self.verbatim.is_some() {
+            base.verbatim = self.verbatim;
+        }
         if self.dialect.is_some() {
             base.dialect = self.dialect;
         }

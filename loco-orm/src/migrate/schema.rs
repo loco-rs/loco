@@ -301,6 +301,8 @@ column_types! {
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `tsvector`, a full-text search document.
+    tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
@@ -323,6 +325,8 @@ column_types! {
     money => ColType::Pg(PgKind::Money);
     /// PostgreSQL `interval`.
     interval => ColType::Pg(PgKind::Interval);
+    /// PostgreSQL `oid`.
+    oid => ColType::Pg(PgKind::Oid);
     /// PostgreSQL `inet`.
     inet => ColType::Pg(PgKind::Inet);
     /// PostgreSQL `cidr`.
@@ -517,11 +521,14 @@ impl ColumnBuilder {
         if self.def.precision != Precision::Default
             && !matches!(
                 self.def.ty,
-                ColType::Timestamp | ColType::DateTime | ColType::Time
+                ColType::Timestamp
+                    | ColType::DateTime
+                    | ColType::Time
+                    | ColType::Pg(PgKind::Interval)
             )
         {
             errors.push(format!(
-                "column {table}.{}: precision() applies to timestamp, datetime and time columns",
+                "column {table}.{}: precision() applies to timestamp, datetime, time and interval columns",
                 self.def.name
             ));
         }
@@ -2369,19 +2376,26 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
     Op::new(this.0, target, this.1, Some(inverse))
 }
 
+/// Rails runs `validate_*` as-is while a migration reverts (it is not a recorded command),
+/// then the add it follows is undone: so a validate inverts to nothing.
+fn validating(op: Op) -> Op {
+    let inverse = Some((op.recorded.clone(), Vec::new()));
+    Op { inverse, ..op }
+}
+
 fn validate_fk_op(def: ForeignKeyDef) -> Op {
     let spec = ForeignKeySpec::of(&def);
     let target = format!("{}.{}", def.table, def.name);
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateForeignKey(spec),
         target,
         vec![DdlOp::ValidateForeignKey(def)],
         None,
-    )
+    ))
 }
 
 fn validate_constraint_op(table: &str, name: &str) -> Op {
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateConstraint {
             table: table.to_owned(),
             name: name.to_owned(),
@@ -2392,13 +2406,13 @@ fn validate_constraint_op(table: &str, name: &str) -> Op {
             name: name.to_owned(),
         }],
         None,
-    )
+    ))
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
     let name = check_name(table, name);
     let target = format!("{table}.{name}");
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateCheck {
             table: table.to_owned(),
             name: name.clone(),
@@ -2409,7 +2423,7 @@ fn validate_check_op(table: &str, name: &str) -> Op {
             name,
         }],
         None,
-    )
+    ))
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
@@ -3706,6 +3720,29 @@ impl Schema {
         self.push(type_op(name, fields, false));
     }
 
+    /// `DROP TYPE IF EXISTS` (Rails `drop_enum name, if_exists: true`): nothing happens when
+    /// the type is not there. Inverse `create_enum`.
+    pub fn drop_enum_if_exists<I>(&mut self, name: &str, values: I)
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        let values: Vec<String> = values.into_iter().map(Into::into).collect();
+        self.push(enum_op_with(name, values, false, true));
+    }
+
+    /// A PostgreSQL domain, `CREATE DOMAIN name AS base` (`Error::Unsupported` on SQLite);
+    /// inverse `drop_domain`. Use it as a column with `t.composite(col, name)`, which names
+    /// any PostgreSQL type; the model field takes the base type's Rust type.
+    pub fn create_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, true));
+    }
+
+    /// Drop a domain (give its base type); inverse `create_domain`.
+    pub fn drop_domain(&mut self, name: &str, base: ColType) {
+        self.push(domain_op(name, base, false));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -3990,6 +4027,10 @@ impl Schema {
 }
 
 fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
+    enum_op_with(name, values, create, false)
+}
+
+fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) -> Op {
     let recorded_create = RecordedOp::CreateEnum {
         name: name.to_owned(),
         values: values.clone(),
@@ -4003,6 +4044,40 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
         values,
     };
     let dropped = DdlOp::DropEnum {
+        name: name.to_owned(),
+        if_exists,
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
+fn domain_op(name: &str, base: ColType, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let recorded_drop = RecordedOp::DropDomain {
+        name: name.to_owned(),
+        base: base.clone(),
+    };
+    let created = DdlOp::CreateDomain {
+        name: name.to_owned(),
+        base,
+    };
+    let dropped = DdlOp::DropDomain {
         name: name.to_owned(),
     };
     if create {
@@ -4209,9 +4284,11 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DropTableCascade { name }
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
-        | DdlOp::DropEnum { name }
+        | DdlOp::DropEnum { name, .. }
         | DdlOp::CreateType { name, .. }
         | DdlOp::DropType { name }
+        | DdlOp::CreateDomain { name, .. }
+        | DdlOp::DropDomain { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),

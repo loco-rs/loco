@@ -97,6 +97,15 @@ pub struct BmcJsonDataType {
 }
 crate::ser_model!(BmcJsonDataType);
 
+/// The same table with `payload` read leniently (`LenientJson`): stored text that is not JSON is
+/// `nil` with the text kept, as in Rails.
+#[model(table = "json_data_type")]
+pub struct BmcLenientJsonData {
+    pub id: Id<BmcLenientJsonData>,
+    #[column(default)]
+    pub payload: Option<LenientJson<serde_json::Value>>,
+}
+
 /// `JSONSharedTestCases::MySettings`: the coder class of `serialize :settings`, typed.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BmcMySettings(pub std::collections::BTreeMap<String, String>);

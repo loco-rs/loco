@@ -432,19 +432,18 @@ async fn guide_extensions_and_schemas() {
     .up()
     .await
     .unwrap();
-    assert!(db
-        .schema()
-        .extensions()
-        .await
-        .unwrap()
-        .contains(&"citext".to_owned()));
+    // Installed in a schema other than the test's own, so it is named `schema.citext` (D953).
+    assert!(db.schema().extension_enabled("citext").await.unwrap());
     // The dump names the extension in the DSL.
     let dump = db
         .dump_schema(&loco_orm::migrate::DumpOptions::new())
         .await
         .unwrap()
         .render();
-    assert!(dump.contains(r#"s.enable_extension("citext");"#), "{dump}");
+    assert!(
+        dump.contains(r#"citext");"#) && dump.contains("s.enable_extension("),
+        "{dump}"
+    );
     // `down` undoes the schema and the extension.
     Migrator::new(
         &db,
@@ -465,12 +464,7 @@ async fn guide_extensions_and_schemas() {
     .down(1)
     .await
     .unwrap();
-    assert!(!db
-        .schema()
-        .extensions()
-        .await
-        .unwrap()
-        .contains(&"citext".to_owned()));
+    assert!(!db.schema().extension_enabled("citext").await.unwrap());
 }
 
 // -- 5. validated checks ----------------------------------------------------------------

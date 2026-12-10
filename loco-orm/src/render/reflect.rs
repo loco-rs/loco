@@ -56,9 +56,12 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
-    /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
+    /// PostgreSQL only: one row when the table exists in the named schema. Binds: the schema,
+    /// then the table.
+    HasTableIn,
+    /// PostgreSQL only: `(foreign_table)` in the current schema, by name.
     ForeignTables,
-    /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
+    /// PostgreSQL only: one row when the named foreign table exists. Bind: the name.
     HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
@@ -82,9 +85,13 @@ macro_rules! pg_columns {
             a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
             a.attgenerated::text, col_description(c.oid, a.attnum)::text, \
             EXISTS (SELECT 1 FROM pg_index ix WHERE ix.indrelid = a.attrelid \
-                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)) \
+                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)), \
+            CASE WHEN a.attcollation <> ty.typcollation \
+                 THEN (SELECT co.collname::text FROM pg_collation co WHERE co.oid = a.attcollation) \
+            END \
      FROM pg_attribute a \
      JOIN pg_class c ON c.oid = a.attrelid \
+     JOIN pg_type ty ON ty.oid = a.atttypid \
      JOIN pg_namespace n ON n.oid = c.relnamespace \
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
      WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
@@ -124,7 +131,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             concat!(pg_columns!(), " AND a.attname = $2::text ORDER BY c.relname, a.attnum")
         }
         Reflect::Extensions => {
-            "SELECT extname::text FROM pg_extension WHERE extname <> 'plpgsql' ORDER BY extname"
+            "SELECT CASE WHEN n.nspname = current_schema() THEN e.extname::text \
+                         ELSE n.nspname::text || '.' || e.extname::text END \
+             FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace \
+             WHERE e.extname <> 'plpgsql' ORDER BY e.extname, n.nspname"
         }
         Reflect::Schemas => {
             "SELECT nspname::text FROM pg_namespace \
@@ -248,6 +258,18 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
              AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
         }
+        Reflect::HasTableIn => {
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
+             AND table_type = 'BASE TABLE' AND table_name = $2::text"
+        }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
+        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -335,7 +357,10 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::Extensions
+        Reflect::HasTableIn
+        | Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas
         | Reflect::Uniques

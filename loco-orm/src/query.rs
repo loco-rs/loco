@@ -168,6 +168,16 @@ pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -
 
 pub(crate) use model_columns as model_columns_of;
 
+/// `SELECT COUNT(*) FROM (<ast>) AS "__counted"`, the optimizer hints on the outer select
+/// (Rails `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting
+/// statement).
+fn counted_subquery(mut ast: SelectAst) -> SelectAst {
+    let hints = std::mem::take(&mut ast.optimizer_hints);
+    let mut outer = ast.wrapped("__counted", vec![Node::CountStar]);
+    outer.optimizer_hints = hints;
+    outer
+}
+
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
@@ -175,12 +185,12 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
     }
     let windowed = ast.limit.is_some() || ast.offset.is_some();
     if !ast.set_ops.is_empty() {
-        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+        ast = counted_subquery(ast);
     } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
         // The rows to count are the rows the query returns: count them as a derived
         // table. The order never changes how many rows a window holds, so it goes.
         ast.order.clear();
-        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+        ast = counted_subquery(ast);
     } else {
         // A select list narrowed to one column counts that column (Rails `count` over
         // `select(:name)`: `COUNT("t"."name")`); any other list counts rows.
@@ -1177,6 +1187,31 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: preload.add(self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
+    /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
+    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D1104). The relation
+    /// is the inverse side, `Interest::human`, and it must reach one row.
+    pub fn with_owner<I>(
+        self,
+        _inverse: I,
+        owner: &I::Target,
+    ) -> Query<M, S, (crate::load::Seeded<I>, L)>
+    where
+        I: Relation<Source = M>,
+        I::Card: crate::load::SingleCard,
+    {
+        use crate::load::Cardinality;
+        Query {
+            ast: self.ast,
+            loads: (
+                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone())),
+                self.loads,
+            ),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -2671,6 +2706,22 @@ impl<S, M> Grouped<S, M> {
             create_with: Vec::new(),
             _marker: PhantomData,
         }
+    }
+
+    /// Add ordering terms (an aggregate or a grouped column), before or after `select`.
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// At most `n` groups.
+    #[must_use]
+    pub const fn limit(mut self, n: u64) -> Self {
+        self.ast.limit = Some(n);
+        self
     }
 
     /// `HAVING`: a condition over the groups.

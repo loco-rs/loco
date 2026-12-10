@@ -42,6 +42,10 @@ name = "booking"
 path = "apps/booking/src/main.rs"
 
 [[bin]]
+name = "library"
+path = "apps/library/src/main.rs"
+
+[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
