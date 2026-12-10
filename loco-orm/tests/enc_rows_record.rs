@@ -832,10 +832,11 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_cr
 
 /// `Dune` under this suite's deterministic key, as Rails produces it (D1838): Ruby 3.3.6,
 /// Rails 8.1.4.1, `primary_key "p"`, `deterministic_key "d"`, salt `"s"`, SHA-256,
-/// `Encryptor.new.encrypt("Dune", key_provider: DeterministicKeyProvider.new("d"),
-/// cipher_options: {deterministic: true})`.
+/// `Encryptor.new.encrypt("Dune", key_provider: DerivedSecretKeyProvider.new("d", key_generator:
+/// KeyGenerator.new(hash_digest_class: OpenSSL::Digest::SHA256)), cipher_options: {deterministic:
+/// true})`.
 const DUNE_CIPHERTEXT: &str =
-    r#"{"p":"CM8EgA==","h":{"iv":"UZbmvez1/wFqkLdt","at":"ksSETzR36kQk/FW4dOlo0A=="}}"#;
+    r#"{"p":"1jlstQ==","h":{"iv":"Npbtl+ORpmik5uLv","at":"Jh0rj3Kk2QgPeC9u3Enz6A=="}}"#;
 
 #[tokio::test]
 async fn encryption__encryptable_record__test_deterministic_ciphertexts_remain_constant() {

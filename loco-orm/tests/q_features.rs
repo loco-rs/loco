@@ -1112,7 +1112,12 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                 .name(tx_name)
                 .price(1)
                 .flags(BULK),
-            Item::new().shop_id(shop).name(tx_name).price(2).flags(BULK),
+            Item::new()
+                .id(Id::new(*taken.get() + 1_000_000))
+                .shop_id(shop)
+                .name(tx_name)
+                .price(2)
+                .flags(BULK),
         ]
     };
     let failed: Result<u64> = db
