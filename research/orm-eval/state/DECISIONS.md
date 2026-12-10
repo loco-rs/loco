@@ -2238,6 +2238,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1815 | coord | 12 typed-unrepresentable rows n/a(R17): encryption 11 (non-string/custom-class inputs, closed Header enum, MessagePack on text, string attribute names, Marshal, cast type, declaration listener) + PG set_constraints invalid value (typed ConstraintMode enum); 8 sibling rows already n/a | decisions/D1815.md |
 | D1816 | coord | verify V4 Postgres conformance shards the long binaries through QR's tools/shard.sh (ORM_VERIFY_PG_SHARDS default associations:3 querying:2 migrations:2), each shard its own pg_isolate database, jsonl and `Running <bin> (shard K/N)` chunk, queued first; dormant while shard.sh is absent | decisions/D1816.md |
 | D2010 | AR | change_table block: `remove_timestamps()` and `remove_reference(..)` (reversible, SQLite+PG); the 18 deferred(change-table) rows already had passing named tests but no oracle trace (adapters/), statuses unchanged (D960) | decisions/D2010.md |
+| D1817 | coord | compile-fail for typed rejections: pg active_schema test_remove_index_with_wrong_option and deferred_constraints test_set_constraints_requires_valid_value (was na(R17)), pinned by BE ui cases | decisions/D1817.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2280,6 +2281,10 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1125 | SX | guide: inverse_of / data-step notes un-staled, long-tail and api_scan examples; strict_loading and DynColumn wait on merge | decisions/D1125.md |
 | D1126 | SX | change_default_to (one-value, irreversible change_column_default) built; long-tail migration/basics examples | decisions/D1126.md |
 | D1127 | SX | sx_unsaved custom-PK test ordered by key (rev order dependence); conformance mig_rec follows ChangeDefault.from Option | decisions/D1127.md |
+| D1128 | SX | strict_loading and DynColumn/column_named guide examples (need the b158 base to compile) | decisions/D1128.md |
+| D1129 | SX | encryption.md §6 lower-level pieces (stored_forms, TextCodec, providers, modes); hide-proposal for ContentCodec/encrypt_with/decrypt_with/decrypt_scheme | decisions/D1129.md |
+| D1130 | SX | querying.md §456 the other PostgreSQL operator traits (geometric/net/bit/xml/multirange/money), to_sql-checked doctest | decisions/D1130.md |
+| D1131 | SX | doc(hidden) on ContentCodec, encrypt_with, decrypt_with, decrypt_scheme | decisions/D1131.md |
 
 ## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
 git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.

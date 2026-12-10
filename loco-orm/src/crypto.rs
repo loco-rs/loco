@@ -552,6 +552,7 @@ impl<C: Compressor> ContentEncryptor<C> {
     }
 }
 
+#[doc(hidden)]
 /// What a key provider's key is used with: build a message from clear bytes, open one, and tell
 /// whether a stored text is one. [`ContentEncryptor`] is the implementation, with the
 /// compressor `C`.
