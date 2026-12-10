@@ -166,6 +166,7 @@ impl Change for M02 {
         s.create_table("posts", |t| {
             t.id();
             t.references("account_id", "accounts")
+                .foreign_key(true)
                 .on_delete(OnDelete::Cascade);
             t.string("title");
             t.text("body").null();
@@ -299,7 +300,7 @@ impl Change for M14 {
     fn change(&self, s: &mut Schema) {
         s.create_table("comments", |t| {
             t.id();
-            t.references("post_id", "posts");
+            t.references("post_id", "posts").foreign_key(true);
             t.morph("author").null();
             t.text("body").null();
             t.timestamps();
