@@ -30,10 +30,16 @@ fn names(sql: &str) -> Vec<String> {
     if let Some(rest) = sql.strip_prefix("INSERT INTO ") {
         let open = rest.find('(').unwrap() + 1;
         let close = rest.find(") VALUES").unwrap();
-        return rest[open..close].split(',').map(|c| c.trim().trim_matches('"').to_owned()).collect();
+        return rest[open..close]
+            .split(',')
+            .map(|c| c.trim().trim_matches('"').to_owned())
+            .collect();
     }
     let set = &sql[sql.find(" SET ").unwrap() + 5..sql.find(" WHERE ").unwrap_or(sql.len())];
-    set.split(", ").filter_map(|p| p.split(" = ").next()).map(|c| c.trim_matches('"').to_owned()).collect()
+    set.split(", ")
+        .filter_map(|p| p.split(" = ").next())
+        .map(|c| c.trim_matches('"').to_owned())
+        .collect()
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -64,7 +70,9 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else { return Ok(()) };
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await
 }

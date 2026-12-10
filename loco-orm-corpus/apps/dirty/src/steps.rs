@@ -47,14 +47,23 @@ fn columns(sql: &str) -> Value {
     if let Some(rest) = sql.strip_prefix("INSERT INTO ") {
         let open = rest.find('(').unwrap_or(0) + 1;
         let close = rest.find(") VALUES").unwrap_or(rest.len());
-        let names: Vec<String> = rest[open..close].split(',').map(|c| c.trim().trim_matches('"').to_owned()).collect();
+        let names: Vec<String> = rest[open..close]
+            .split(',')
+            .map(|c| c.trim().trim_matches('"').to_owned())
+            .collect();
         return json!({"insert": names});
     }
     let mut names = Vec::new();
     let mut from = 0;
-    while let Some(at) = ["SET \"", ", \""].iter().filter_map(|p| sql[from..].find(p).map(|i| (i, p.len()))).min() {
+    while let Some(at) = ["SET \"", ", \""]
+        .iter()
+        .filter_map(|p| sql[from..].find(p).map(|i| (i, p.len())))
+        .min()
+    {
         let start = from + at.0 + at.1;
-        let Some(end) = sql[start..].find('"') else { break };
+        let Some(end) = sql[start..].find('"') else {
+            break;
+        };
         let name = &sql[start..start + end];
         if sql[start + end..].starts_with("\" = ") {
             names.push(name.to_owned());
@@ -85,7 +94,12 @@ fn dec(s: &str) -> Decimal {
 /// DY01: assign.
 async fn dy01(db: &Db) -> Value {
     let g = gadget(db, 1).await;
-    let c = g.clone().change().name(Some("rooster".to_owned())).legs(2).color("red");
+    let c = g
+        .clone()
+        .change()
+        .name(Some("rooster".to_owned()))
+        .legs(2)
+        .color("red");
     json!({"changed": names(&c.changed()), "is_changed": c.is_changed(),
            "will_name": c.will_save_change_to(Gadget::name), "will_legs": c.will_save_change_to(Gadget::legs),
            "name_was": c.attribute_was(Gadget::name),
@@ -96,7 +110,11 @@ async fn dy01(db: &Db) -> Value {
 /// DY02: assign and give the original back.
 async fn dy02(db: &Db) -> Value {
     let g = gadget(db, 1).await;
-    let c = g.clone().change().name(Some("x".to_owned())).name(g.name.clone());
+    let c = g
+        .clone()
+        .change()
+        .name(Some("x".to_owned()))
+        .name(g.name.clone());
     let d = g.clone().change().legs(3).color("blue").legs(g.legs);
     json!({"name_back": c.is_changed(), "name_changed": names(&c.changed()), "legs_back": names(&d.changed())})
 }
@@ -105,9 +123,21 @@ async fn dy02(db: &Db) -> Value {
 async fn dy03(db: &Db) -> Value {
     let g = gadget(db, 1).await;
     take();
-    g.clone().change().legs(4).name(Some("hen2".to_owned())).update(db).await.unwrap();
+    g.clone()
+        .change()
+        .legs(4)
+        .name(Some("hen2".to_owned()))
+        .update(db)
+        .await
+        .unwrap();
     let partial = take();
-    gadget(db, 1).await.change().legs(4).update(db).await.unwrap();
+    gadget(db, 1)
+        .await
+        .change()
+        .legs(4)
+        .update(db)
+        .await
+        .unwrap();
     let none = take();
     json!({"partial": partial, "same_value": none})
 }
@@ -115,8 +145,20 @@ async fn dy03(db: &Db) -> Value {
 /// DY04: saved changes.
 async fn dy04(db: &Db) -> Value {
     let g = gadget(db, 1).await;
-    let saved = g.change().color("red").price(dec("2.50")).update_saved(db).await.unwrap();
-    let again = (*saved).clone().change().color("red").update_saved(db).await.unwrap();
+    let saved = g
+        .change()
+        .color("red")
+        .price(dec("2.50"))
+        .update_saved(db)
+        .await
+        .unwrap();
+    let again = (*saved)
+        .clone()
+        .change()
+        .color("red")
+        .update_saved(db)
+        .await
+        .unwrap();
     json!({"saved": saved.has_saved_changes(), "color": saved.saved_change_to_attribute(Gadget::color),
            "color_change": saved.saved_change_to(Gadget::color),
            "price_change": saved.saved_change_to(Gadget::price).map(|(a, b)| json!([a.map(|d| format!("{:.2}", d)), b.map(|d| format!("{:.2}", d))])),
@@ -173,14 +215,27 @@ async fn dy09(db: &Db) -> Value {
 /// DY10: update_columns.
 async fn dy10(db: &Db) -> Value {
     take();
-    Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2))).change().no_touch().color("teal").update_all(db).await.unwrap();
+    Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2)))
+        .change()
+        .no_touch()
+        .color("teal")
+        .update_all(db)
+        .await
+        .unwrap();
     json!(take())
 }
 
 /// DY11: update_all.
 async fn dy11(db: &Db) -> Value {
     take();
-    Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3))).change().no_touch().legs(6).active(false).update_all(db).await.unwrap();
+    Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3)))
+        .change()
+        .no_touch()
+        .legs(6)
+        .active(false)
+        .update_all(db)
+        .await
+        .unwrap();
     json!(take())
 }
 
@@ -197,7 +252,11 @@ async fn dy12(db: &Db) -> Value {
         .await
         .unwrap();
     let insert = take();
-    let mut keys: Vec<&str> = saved.saved_changes().iter().map(|c| c.column().name()).collect();
+    let mut keys: Vec<&str> = saved
+        .saved_changes()
+        .iter()
+        .map(|c| c.column().name())
+        .collect();
     keys.sort_unstable();
     json!({"insert": insert, "saved_change_keys": keys, "has_saved_changes": saved.has_saved_changes()})
 }
@@ -207,8 +266,16 @@ async fn dy13(db: &Db) -> Value {
     let before = gadget(db, 1).await.color;
     let r: Result<(), Error> = db
         .transaction(async |tx| {
-            gadget(tx, 1).await.change().color("rolled").update(tx).await?;
-            Err(Error::NotFound { model: "rollback", lookup: None })
+            gadget(tx, 1)
+                .await
+                .change()
+                .color("rolled")
+                .update(tx)
+                .await?;
+            Err(Error::NotFound {
+                model: "rollback",
+                lookup: None,
+            })
         })
         .await;
     json!({"before": before, "rolled_back": r.is_err(), "after": gadget(db, 1).await.color})
@@ -228,6 +295,11 @@ async fn dy14(db: &Db) -> Value {
 /// DY15: the table.
 async fn dy15(db: &Db) -> Value {
     let all = Gadget::query().order_by(Gadget::id).all(db).await.unwrap();
-    json!(all.iter().map(|g| json!({"id": g.id.into_inner(), "name": g.name, "color": g.color, "legs": g.legs,
-        "price": format!("{:.2}", g.price), "active": g.active})).collect::<Vec<_>>())
+    json!(all
+        .iter()
+        .map(
+            |g| json!({"id": g.id.into_inner(), "name": g.name, "color": g.color, "legs": g.legs,
+        "price": format!("{:.2}", g.price), "active": g.active})
+        )
+        .collect::<Vec<_>>())
 }

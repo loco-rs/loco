@@ -1051,6 +1051,30 @@ pub struct Db {
     /// The query-log context this handle carries (D230); transactions, connections and
     /// replicas taken from it keep it.
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The `no_touching` / `suppress` guards this handle carries: a write that opens its own
+    /// transaction on the pool keeps them (Rails' `no_touching` is class state, so it holds
+    /// inside every transaction the save opens).
+    guards: Option<Arc<Guards>>,
+}
+
+/// The tables a guard covers.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct GuardSet {
+    tables: Vec<&'static str>,
+    all: bool,
+}
+
+impl GuardSet {
+    fn covers(&self, table: &str) -> bool {
+        self.all || self.tables.contains(&table)
+    }
+}
+
+/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Guards {
+    no_touch: GuardSet,
+    suppress: GuardSet,
 }
 
 /// One caller counted as waiting for a connection while it lives.
@@ -1433,6 +1457,7 @@ impl Db {
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
+            guards: None,
             inner: Arc::new(DbInner {
                 pool,
                 replica,
@@ -1672,6 +1697,7 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
             query_context: self.query_context.clone(),
+            guards: self.guards.clone(),
         })
     }
 
@@ -1699,6 +1725,26 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: self.default_isolation,
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
+            guards: self.guards.clone(),
+        }
+    }
+
+    /// A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
+    /// `tables` (or all of them): the transactions it opens keep the guard.
+    pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        let set = if touch {
+            &mut guards.no_touch
+        } else {
+            &mut guards.suppress
+        };
+        set.all |= all;
+        set.tables.extend(tables.iter().copied());
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: Some(Arc::new(guards)),
         }
     }
 
@@ -1954,6 +2000,16 @@ impl sealed::Sealed for Db {}
 impl Executor for Db {
     fn dialect(&self) -> Dialect {
         self.inner.dialect
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.no_touch.covers(table))
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.suppress.covers(table))
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
@@ -3212,6 +3268,12 @@ pub enum TxRef<'a> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __no_touch(&self, table: &str) -> bool {
+        self.core.pool.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.core.pool.__suppressed(table)
+    }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Tx(self))
     }

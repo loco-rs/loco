@@ -134,12 +134,24 @@ pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
         NumCheck::OnlyInteger => (v.as_f64().fract() != 0.0).then_some(ErrorKind::NotAnInteger),
         NumCheck::Odd => (!odd).then_some(ErrorKind::Odd),
         NumCheck::Even => odd.then_some(ErrorKind::Even),
-        NumCheck::Gt => bound.filter(|b| !(v > *b)).map(|_| ErrorKind::GreaterThan { count: count() }),
-        NumCheck::Ge => bound.filter(|b| !(v >= *b)).map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
-        NumCheck::Eq => bound.filter(|b| !(v == *b)).map(|_| ErrorKind::EqualTo { count: count() }),
-        NumCheck::Lt => bound.filter(|b| !(v < *b)).map(|_| ErrorKind::LessThan { count: count() }),
-        NumCheck::Le => bound.filter(|b| !(v <= *b)).map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
-        NumCheck::Ne => bound.filter(|b| *b == v).map(|_| ErrorKind::OtherThan { count: count() }),
+        NumCheck::Gt => bound
+            .filter(|b| !(v > *b))
+            .map(|_| ErrorKind::GreaterThan { count: count() }),
+        NumCheck::Ge => bound
+            .filter(|b| !(v >= *b))
+            .map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
+        NumCheck::Eq => bound
+            .filter(|b| !(v == *b))
+            .map(|_| ErrorKind::EqualTo { count: count() }),
+        NumCheck::Lt => bound
+            .filter(|b| !(v < *b))
+            .map(|_| ErrorKind::LessThan { count: count() }),
+        NumCheck::Le => bound
+            .filter(|b| !(v <= *b))
+            .map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
+        NumCheck::Ne => bound
+            .filter(|b| *b == v)
+            .map(|_| ErrorKind::OtherThan { count: count() }),
     }
 }
 

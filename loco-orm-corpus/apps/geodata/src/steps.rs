@@ -96,10 +96,25 @@ async fn site_ids(db: &Db, c: Cond<Site>) -> Vec<i64> {
 /// GD01: add four regions; count per kind.
 async fn gd01(db: &Db) -> Value {
     for (name, kind, pop, meta) in [
-        ("Greenmoor", Kind::Park, 0, json!({"tier": "silver", "rank": 3})),
-        ("Hollow Lake", Kind::Lake, 40, json!({"tier": "gold", "rank": 4})),
+        (
+            "Greenmoor",
+            Kind::Park,
+            0,
+            json!({"tier": "silver", "rank": 3}),
+        ),
+        (
+            "Hollow Lake",
+            Kind::Lake,
+            40,
+            json!({"tier": "gold", "rank": 4}),
+        ),
         ("Iron Hill", Kind::Peak, 5, json!({"tier": "bronze"})),
-        ("Jadeport", Kind::City, 210000, json!({"tier": "gold", "rank": 1})),
+        (
+            "Jadeport",
+            Kind::City,
+            210000,
+            json!({"tier": "gold", "rank": 1}),
+        ),
     ] {
         Region::new()
             .name(name)
@@ -117,7 +132,10 @@ async fn gd01(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(k, n)| json!([kind_s(k), n])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(k, n)| json!([kind_s(k), n]))
+        .collect::<Vec<_>>())
 }
 
 /// GD02: group by kind having count > 1.
@@ -130,7 +148,10 @@ async fn gd02(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(k, n, s)| json!([kind_s(k), n, s])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(k, n, s)| json!([kind_s(k), n, s]))
+        .collect::<Vec<_>>())
 }
 
 /// GD03: pluck name and population for a band; distinct kinds.
@@ -159,7 +180,10 @@ async fn gd04(db: &Db) -> Value {
     let lo: Option<i32> = q().minimum(Region::pop, db).await.unwrap();
     let hi: Option<i32> = q().maximum(Region::pop, db).await.unwrap();
     let (avg, kinds): (Option<Decimal>, i64) = q()
-        .select((loco_orm::expr::avg_decimal(Region::pop), loco_orm::expr::count_distinct(Region::kind)))
+        .select((
+            loco_orm::expr::avg_decimal(Region::pop),
+            loco_orm::expr::count_distinct(Region::kind),
+        ))
         .first(db)
         .await
         .unwrap()
@@ -196,12 +220,72 @@ async fn gd06(db: &Db) -> Value {
         return n_a();
     }
     let rows: [(i64, &str, &[&str], &[i32], &str, &str, &str, Value, Mood); 6] = [
-        (1, "gate", &["entry", "ticket"], &[3, 5], "10.1.2.7", "10.1.2.0/24", "00000000-0000-4000-8000-000000000003", json!({"tier": "gold", "open": true}), Mood::Calm),
-        (1, "plaza", &["square", "wifi"], &[4], "10.1.3.9", "10.1.3.0/24", "00000000-0000-4000-8000-000000000001", json!({"tier": "gold", "open": false}), Mood::Busy),
-        (2, "dock", &["water", "wifi"], &[5, 5, 1], "192.168.0.20", "192.168.0.0/16", "00000000-0000-4000-8000-000000000002", json!({"tier": "silver"}), Mood::Busy),
-        (3, "trail", &["hike"], &[2], "172.16.5.1", "172.16.0.0/12", "00000000-0000-4000-8000-000000000006", json!({"tier": "bronze", "open": true}), Mood::Closed),
-        (4, "pier", &["water", "ticket"], &[], "10.1.2.200", "10.1.2.0/24", "00000000-0000-4000-8000-000000000005", json!({"tier": "silver", "open": true}), Mood::Calm),
-        (5, "hut", &["hike", "entry"], &[1, 2, 3], "2001:db8::5", "2001:db8::/32", "00000000-0000-4000-8000-000000000004", json!({"tier": "gold"}), Mood::Busy),
+        (
+            1,
+            "gate",
+            &["entry", "ticket"],
+            &[3, 5],
+            "10.1.2.7",
+            "10.1.2.0/24",
+            "00000000-0000-4000-8000-000000000003",
+            json!({"tier": "gold", "open": true}),
+            Mood::Calm,
+        ),
+        (
+            1,
+            "plaza",
+            &["square", "wifi"],
+            &[4],
+            "10.1.3.9",
+            "10.1.3.0/24",
+            "00000000-0000-4000-8000-000000000001",
+            json!({"tier": "gold", "open": false}),
+            Mood::Busy,
+        ),
+        (
+            2,
+            "dock",
+            &["water", "wifi"],
+            &[5, 5, 1],
+            "192.168.0.20",
+            "192.168.0.0/16",
+            "00000000-0000-4000-8000-000000000002",
+            json!({"tier": "silver"}),
+            Mood::Busy,
+        ),
+        (
+            3,
+            "trail",
+            &["hike"],
+            &[2],
+            "172.16.5.1",
+            "172.16.0.0/12",
+            "00000000-0000-4000-8000-000000000006",
+            json!({"tier": "bronze", "open": true}),
+            Mood::Closed,
+        ),
+        (
+            4,
+            "pier",
+            &["water", "ticket"],
+            &[],
+            "10.1.2.200",
+            "10.1.2.0/24",
+            "00000000-0000-4000-8000-000000000005",
+            json!({"tier": "silver", "open": true}),
+            Mood::Calm,
+        ),
+        (
+            5,
+            "hut",
+            &["hike", "entry"],
+            &[1, 2, 3],
+            "2001:db8::5",
+            "2001:db8::/32",
+            "00000000-0000-4000-8000-000000000004",
+            json!({"tier": "gold"}),
+            Mood::Busy,
+        ),
     ];
     for (region, label, tags, scores, addr, net, token, attrs, mood) in rows {
         Site::new()
@@ -283,12 +367,19 @@ async fn gd10(db: &Db) -> Value {
     let rows: Vec<(Mood, i64, i64)> = Site::query()
         .group_by(Site::mood)
         .having(count().ge(2))
-        .select((Site::mood, count(), loco_orm::expr::count_distinct(Site::region_id)))
+        .select((
+            Site::mood,
+            count(),
+            loco_orm::expr::count_distinct(Site::region_id),
+        ))
         .order_by(Site::mood)
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(m, n, r)| json!([mood_s(m), n, r])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(m, n, r)| json!([mood_s(m), n, r]))
+        .collect::<Vec<_>>())
 }
 
 /// GD11: PG: pluck uuid, inet, arrays ordered by uuid.
@@ -302,7 +393,10 @@ async fn gd11(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(t, a, g, s)| json!([t.to_string(), net_s(a), g, s])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(t, a, g, s)| json!([t.to_string(), net_s(a), g, s]))
+        .collect::<Vec<_>>())
 }
 
 /// GD12: PG: replace an array, change an enum, update_all by array predicate.
@@ -311,7 +405,12 @@ async fn gd12(db: &Db) -> Value {
         return n_a();
     }
     let s = Site::find(Id::<Site>::new(1), db).await.unwrap();
-    s.change().scores(vec![9, 9]).mood(Mood::Closed).update(db).await.unwrap();
+    s.change()
+        .scores(vec![9, 9])
+        .mood(Mood::Closed)
+        .update(db)
+        .await
+        .unwrap();
     let n = Site::filter(Site::tags.overlaps(["water"]))
         .change()
         .mood(Mood::Closed)
@@ -335,7 +434,10 @@ async fn gd13(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(r, l, m)| json!([r, l, mood_s(m)])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(r, l, m)| json!([r, l, mood_s(m)]))
+        .collect::<Vec<_>>())
 }
 
 /// GD14: PG: population sum grouped by enum through a join.
@@ -351,7 +453,10 @@ async fn gd14(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(m, p, n)| json!([mood_s(m), p, n])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(m, p, n)| json!([mood_s(m), p, n]))
+        .collect::<Vec<_>>())
 }
 
 /// GD15: PG: delete by array overlap.
@@ -360,7 +465,10 @@ async fn gd15(db: &Db) -> Value {
         return n_a();
     }
     let before = Site::query().count(db).await.unwrap();
-    let gone = Site::filter(Site::tags.overlaps(["hike"])).delete_all(db).await.unwrap();
+    let gone = Site::filter(Site::tags.overlaps(["hike"]))
+        .delete_all(db)
+        .await
+        .unwrap();
     let after = Site::query().count(db).await.unwrap();
     json!({"before": before, "deleted": gone, "after": after})
 }

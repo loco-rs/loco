@@ -3352,6 +3352,13 @@ where
         return touch_record_at(record, named, None, db).await;
     }
     let now = db.now();
+    // Rails ORs the attributes of repeated `touch_later`s into one `UPDATE` stamped with the latest
+    // reading: an earlier ask still waiting is taken and sent again with what this one names.
+    let key = format!("{}:{:?}", M::TABLE, record.key());
+    let mut named = named;
+    if let Some(waiting) = db.__take_later(&key) {
+        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
+    }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
@@ -3379,11 +3386,12 @@ where
         returning: Vec::new(),
     };
     let statement = crate::render::update(&ast, db.dialect())?;
-    db.__later(
-        format!("{}:{:?}", M::TABLE, record.key()),
-        columns,
-        statement,
-    );
+    db.__later(key, columns, statement);
+    // Rails touches the parents at once, as it does not run the save callbacks (`touch_later`
+    // calls `belongs_to` touch with `:touch_later`): they are queued behind this record.
+    if M::TOUCHES {
+        record.__touch_parents(None, false, db).await?;
+    }
     Ok(record.__with_binds(&stamped))
 }
 

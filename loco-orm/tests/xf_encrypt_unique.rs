@@ -30,8 +30,16 @@ fn previous(downcase: bool) -> &'static [Previous] {
     static P: OnceLock<[Previous; 2]> = OnceLock::new();
     &P.get_or_init(|| {
         [
-            Previous { encryptor: keys, deterministic: true, downcase: false },
-            Previous { encryptor: keys, deterministic: true, downcase: true },
+            Previous {
+                encryptor: keys,
+                deterministic: true,
+                downcase: false,
+            },
+            Previous {
+                encryptor: keys,
+                deterministic: true,
+                downcase: true,
+            },
         ]
     })[usize::from(downcase)..=usize::from(downcase)]
 }
@@ -77,7 +85,10 @@ const POSTGRES_DDL: [&str; 2] = [
 
 fn takens(r: Result<Person>, column: &str) -> usize {
     match r {
-        Err(Error::Validation(e)) => e.details().filter(|(c, k, _)| *c == column && k.code() == "taken").count(),
+        Err(Error::Validation(e)) => e
+            .details()
+            .filter(|(c, k, _)| *c == column && k.code() == "taken")
+            .count(),
         Err(other) => panic!("{other}"),
         Ok(_) => 0,
     }
@@ -87,19 +98,47 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    Person::new().ssn(Encrypted::new("111")).email(Encrypted::new("A@x.com")).create(db).await?;
+    Person::new()
+        .ssn(Encrypted::new("111"))
+        .email(Encrypted::new("A@x.com"))
+        .create(db)
+        .await?;
     // The same ciphertext under the current and the previous scheme: reported twice, as Rails does.
-    let dup = Person::new().ssn(Encrypted::new("111")).email(Encrypted::new("b@x.com")).create(db).await;
+    let dup = Person::new()
+        .ssn(Encrypted::new("111"))
+        .email(Encrypted::new("b@x.com"))
+        .create(db)
+        .await;
     assert_eq!(takens(dup, "ssn"), 2);
     // A clear-text row is found by the clean-text query only.
-    raw::execute("INSERT INTO xfe_people (ssn, email) VALUES ('222', 'c@x.com')").run(db).await?;
-    let clear = Person::new().ssn(Encrypted::new("222")).email(Encrypted::new("d@x.com")).create(db).await;
+    raw::execute("INSERT INTO xfe_people (ssn, email) VALUES ('222', 'c@x.com')")
+        .run(db)
+        .await?;
+    let clear = Person::new()
+        .ssn(Encrypted::new("222"))
+        .email(Encrypted::new("d@x.com"))
+        .create(db)
+        .await;
     assert_eq!(takens(clear, "ssn"), 1);
     // A downcased attribute: the previous query lowercases the ciphertext text and finds nothing: one `taken`.
-    let folded = Person::new().ssn(Encrypted::new("333")).email(Encrypted::new("a@X.COM")).create(db).await;
+    let folded = Person::new()
+        .ssn(Encrypted::new("333"))
+        .email(Encrypted::new("a@X.COM"))
+        .create(db)
+        .await;
     assert_eq!(takens(folded, "email"), 1);
     // No match, no error.
-    assert_eq!(takens(Person::new().ssn(Encrypted::new("444")).email(Encrypted::new("e@x.com")).create(db).await, "ssn"), 0);
+    assert_eq!(
+        takens(
+            Person::new()
+                .ssn(Encrypted::new("444"))
+                .email(Encrypted::new("e@x.com"))
+                .create(db)
+                .await,
+            "ssn"
+        ),
+        0
+    );
     Ok(())
 }
 
@@ -111,7 +150,9 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else { return Ok(()) };
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await
 }

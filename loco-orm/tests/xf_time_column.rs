@@ -34,34 +34,76 @@ fn t(s: &str) -> Time {
 }
 
 async fn names(db: &Db, q: Query<Slot, Slot>) -> Vec<String> {
-    q.order_by((Slot::at.asc(), Slot::id.asc())).all(db).await.unwrap().into_iter().map(|s| s.name).collect()
+    q.order_by((Slot::at.asc(), Slot::id.asc()))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.name)
+        .collect()
 }
 
 async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    for (n, at) in [("late", "23:59:59"), ("midnight", "00:00:00"), ("noon", "12:30:45"), ("early", "08:00:00")] {
+    for (n, at) in [
+        ("late", "23:59:59"),
+        ("midnight", "00:00:00"),
+        ("noon", "12:30:45"),
+        ("early", "08:00:00"),
+    ] {
         Slot::new().name(n).at(Some(t(at))).create(db).await?;
     }
     // Round trip and order: the same on both dialects.
     let rows = Slot::query().order_by(Slot::id).all(db).await?;
-    assert_eq!(rows.iter().map(|s| s.at.unwrap().to_string()).collect::<Vec<_>>(), ["23:59:59", "00:00:00", "12:30:45", "08:00:00"]);
-    assert_eq!(names(db, Slot::query()).await, ["midnight", "early", "noon", "late"]);
-    assert_eq!(names(db, Slot::filter(Slot::at.between(t("08:00:00"), t("12:00:00")))).await, ["early"]);
+    assert_eq!(
+        rows.iter()
+            .map(|s| s.at.unwrap().to_string())
+            .collect::<Vec<_>>(),
+        ["23:59:59", "00:00:00", "12:30:45", "08:00:00"]
+    );
+    assert_eq!(
+        names(db, Slot::query()).await,
+        ["midnight", "early", "noon", "late"]
+    );
+    assert_eq!(
+        names(
+            db,
+            Slot::filter(Slot::at.between(t("08:00:00"), t("12:00:00")))
+        )
+        .await,
+        ["early"]
+    );
     if sqlite {
         // The stored text is Rails' spelling.
         let stored = Stored::query().order_by(Stored::id).all(db).await?;
         assert_eq!(stored[0].at.as_deref(), Some("2000-01-01 23:59:59.000000"));
         // A row Rails wrote, and a bare time written by hand, read and sort with ours.
-        raw::execute("INSERT INTO xf_times (name, at) VALUES ('rails', '2000-01-01 09:15:00.500000')").run(db).await?;
-        raw::execute("INSERT INTO xf_times (name, at) VALUES ('bare', '10:00:00')").run(db).await?;
-        let rails = Slot::filter(Slot::name.eq("rails")).first(db).await?.unwrap();
+        raw::execute(
+            "INSERT INTO xf_times (name, at) VALUES ('rails', '2000-01-01 09:15:00.500000')",
+        )
+        .run(db)
+        .await?;
+        raw::execute("INSERT INTO xf_times (name, at) VALUES ('bare', '10:00:00')")
+            .run(db)
+            .await?;
+        let rails = Slot::filter(Slot::name.eq("rails"))
+            .first(db)
+            .await?
+            .unwrap();
         assert_eq!(rails.at.unwrap(), t("09:15:00.5"));
-        let bare = Slot::filter(Slot::name.eq("bare")).first(db).await?.unwrap();
+        let bare = Slot::filter(Slot::name.eq("bare"))
+            .first(db)
+            .await?
+            .unwrap();
         assert_eq!(bare.at.unwrap(), t("10:00:00"));
         // A comparison against Rails-written text: 08:00 <= 09:15:00.5 < 10:00 only for the Rails-spelled rows.
-        let morning = names(db, Slot::filter(Slot::at.between(t("08:00:00"), t("09:30:00")))).await;
+        let morning = names(
+            db,
+            Slot::filter(Slot::at.between(t("08:00:00"), t("09:30:00"))),
+        )
+        .await;
         assert_eq!(morning, ["early", "rails"]);
     }
     Ok(())
@@ -75,7 +117,9 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else { return Ok(()) };
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL, false).await
 }

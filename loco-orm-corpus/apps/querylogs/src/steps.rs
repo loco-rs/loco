@@ -67,7 +67,9 @@ fn describe(sql: &str) -> Option<Value> {
     let mut first_comment_at = None;
     let mut offset = 0;
     while let Some(start) = rest.find("/*") {
-        let Some(end) = rest[start..].find("*/") else { break };
+        let Some(end) = rest[start..].find("*/") else {
+            break;
+        };
         comments.push(rest[start..start + end + 2].to_owned());
         first_comment_at.get_or_insert(offset + start);
         offset += start + end + 2;
@@ -81,18 +83,44 @@ fn describe(sql: &str) -> Option<Value> {
         norm(&s)
     };
     let kind = stripped.split_whitespace().next()?.to_uppercase();
-    let wanted = ["SELECT", "INSERT", "UPDATE", "DELETE", "BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"];
-    if !wanted.contains(&kind.as_str()) || (!sql.contains("\"notes\"") && !["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"].contains(&kind.as_str())) {
+    let wanted = [
+        "SELECT",
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "BEGIN",
+        "COMMIT",
+        "ROLLBACK",
+        "SAVEPOINT",
+        "RELEASE",
+    ];
+    if !wanted.contains(&kind.as_str())
+        || (!sql.contains("\"notes\"")
+            && !["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"].contains(&kind.as_str()))
+    {
         return None;
     }
     let position = match first_comment_at {
         None => json!("none"),
         Some(0) => json!("prefix"),
-        Some(at) if sql.trim_end().ends_with("*/") && at + comments.last().map_or(0, String::len) >= sql.trim_end().len() - 1 => json!("suffix"),
+        Some(at)
+            if sql.trim_end().ends_with("*/")
+                && at + comments.last().map_or(0, String::len) >= sql.trim_end().len() - 1 =>
+        {
+            json!("suffix")
+        }
         Some(at) => {
             let before = norm(&sql[..at]);
             let after = norm(&sql[at + comments[0].len()..]);
-            let tail = |s: &str, n: usize| s.chars().rev().take(n).collect::<Vec<_>>().into_iter().rev().collect::<String>();
+            let tail = |s: &str, n: usize| {
+                s.chars()
+                    .rev()
+                    .take(n)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect::<String>()
+            };
             json!({"inner": [tail(&before, 24), after.chars().take(8).collect::<String>()]})
         }
     };
@@ -147,24 +175,40 @@ async fn with_ops(db: &Db, logs: QueryLogs, ctx: QueryContext, reads_only: bool)
 
 /// QL01: the application tag.
 async fn ql01(db: &Db) -> Value {
-    with(db, QueryLogs::new().application("blog").tag(Tag::Application), QueryContext::new()).await
+    with(
+        db,
+        QueryLogs::new().application("blog").tag(Tag::Application),
+        QueryContext::new(),
+    )
+    .await
 }
 
 /// QL02: application, controller, action.
 async fn ql02(db: &Db) -> Value {
-    let logs = QueryLogs::new().application("blog").tag(Tag::Controller).tag(Tag::Action).tag(Tag::Application);
+    let logs = QueryLogs::new()
+        .application("blog")
+        .tag(Tag::Controller)
+        .tag(Tag::Action)
+        .tag(Tag::Application);
     with(db, logs, QueryContext::request("posts", "show")).await
 }
 
 /// QL03: prepend.
 async fn ql03(db: &Db) -> Value {
-    let logs = QueryLogs::new().application("blog").tag(Tag::Application).prepend(true);
+    let logs = QueryLogs::new()
+        .application("blog")
+        .tag(Tag::Application)
+        .prepend(true);
     with(db, logs, QueryContext::new()).await
 }
 
 /// QL04: sqlcommenter.
 async fn ql04(db: &Db) -> Value {
-    let logs = QueryLogs::new().application("my blog/1").tag(Tag::Application).tag(Tag::Controller).format(TagFormat::SqlCommenter);
+    let logs = QueryLogs::new()
+        .application("my blog/1")
+        .tag(Tag::Application)
+        .tag(Tag::Controller)
+        .format(TagFormat::SqlCommenter);
     with(db, logs, QueryContext::request("posts", "show")).await
 }
 
@@ -177,12 +221,21 @@ async fn ql05(db: &Db) -> Value {
         .tag(Tag::call(PID, || Some(TagValue::Int(4242))))
         .tag(Tag::context(REQUEST_ID))
         .tag(Tag::call(NOTHING, || None));
-    with(db, logs, QueryContext::request("posts", "show").with(REQUEST_ID, "9f2")).await
+    with(
+        db,
+        logs,
+        QueryContext::request("posts", "show").with(REQUEST_ID, "9f2"),
+    )
+    .await
 }
 
 /// QL06: a job context.
 async fn ql06(db: &Db) -> Value {
-    let logs = QueryLogs::new().application("blog").tag(Tag::Application).tag(Tag::Job).tag(Tag::Controller);
+    let logs = QueryLogs::new()
+        .application("blog")
+        .tag(Tag::Application)
+        .tag(Tag::Job)
+        .tag(Tag::Controller);
     with(db, logs, QueryContext::job("MailerJob")).await
 }
 
@@ -191,7 +244,11 @@ async fn ql07(db: &Db) -> Value {
     static N: AtomicI64 = AtomicI64::new(0);
     let counting = |cache: bool| {
         N.store(0, Ordering::SeqCst);
-        QueryLogs::new().tag(Tag::call(COUNTER, || Some(TagValue::Int(N.fetch_add(1, Ordering::SeqCst) + 1)))).cache(cache)
+        QueryLogs::new()
+            .tag(Tag::call(COUNTER, || {
+                Some(TagValue::Int(N.fetch_add(1, Ordering::SeqCst) + 1))
+            }))
+            .cache(cache)
     };
     let uncached = with_ops(db, counting(false), QueryContext::new(), true).await;
     let cached = with_ops(db, counting(true), QueryContext::new(), true).await;
@@ -217,26 +274,68 @@ async fn ql08(db: &Db) -> Value {
 /// QL09: annotate.
 async fn ql09(db: &Db) -> Value {
     take();
-    Note::filter(Note::id.eq(Id::<Note>::new(1))).annotate("select note").all(db).await.unwrap();
-    Note::filter(Note::id.eq(Id::<Note>::new(99))).annotate("update note").change().body("x").update_all(db).await.unwrap();
-    Note::filter(Note::id.eq(Id::<Note>::new(99))).annotate("delete note").delete_all(db).await.unwrap();
+    Note::filter(Note::id.eq(Id::<Note>::new(1)))
+        .annotate("select note")
+        .all(db)
+        .await
+        .unwrap();
+    Note::filter(Note::id.eq(Id::<Note>::new(99)))
+        .annotate("update note")
+        .change()
+        .body("x")
+        .update_all(db)
+        .await
+        .unwrap();
+    Note::filter(Note::id.eq(Id::<Note>::new(99)))
+        .annotate("delete note")
+        .delete_all(db)
+        .await
+        .unwrap();
     take()
 }
 
 /// QL10: annotate escaping and repeats.
 async fn ql10(db: &Db) -> Value {
     take();
-    Note::query().annotate("a */ b /* c").filter(Note::id.eq(Id::<Note>::new(1))).all(db).await.unwrap();
-    Note::query().annotate("/* wrapped */").annotate("second").filter(Note::id.eq(Id::<Note>::new(1))).all(db).await.unwrap();
-    Note::query().annotate("same").annotate("same").filter(Note::id.eq(Id::<Note>::new(1))).all(db).await.unwrap();
+    Note::query()
+        .annotate("a */ b /* c")
+        .filter(Note::id.eq(Id::<Note>::new(1)))
+        .all(db)
+        .await
+        .unwrap();
+    Note::query()
+        .annotate("/* wrapped */")
+        .annotate("second")
+        .filter(Note::id.eq(Id::<Note>::new(1)))
+        .all(db)
+        .await
+        .unwrap();
+    Note::query()
+        .annotate("same")
+        .annotate("same")
+        .filter(Note::id.eq(Id::<Note>::new(1)))
+        .all(db)
+        .await
+        .unwrap();
     take()
 }
 
 /// QL11: optimizer hints.
 async fn ql11(db: &Db) -> Value {
     take();
-    Note::query().optimizer_hints("SeqScan(notes)").filter(Note::id.eq(Id::<Note>::new(1))).all(db).await.unwrap();
-    Note::query().optimizer_hints("NoIndexScan(notes)").annotate("both").filter(Note::id.eq(Id::<Note>::new(1))).all(db).await.unwrap();
+    Note::query()
+        .optimizer_hints("SeqScan(notes)")
+        .filter(Note::id.eq(Id::<Note>::new(1)))
+        .all(db)
+        .await
+        .unwrap();
+    Note::query()
+        .optimizer_hints("NoIndexScan(notes)")
+        .annotate("both")
+        .filter(Note::id.eq(Id::<Note>::new(1)))
+        .all(db)
+        .await
+        .unwrap();
     take()
 }
 
@@ -244,10 +343,23 @@ async fn ql11(db: &Db) -> Value {
 async fn ql12(db: &Db) -> Value {
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     take();
-    Note::filter(Note::id.eq(Id::<Note>::new(1))).annotate("anno").all(db).await.unwrap();
+    Note::filter(Note::id.eq(Id::<Note>::new(1)))
+        .annotate("anno")
+        .all(db)
+        .await
+        .unwrap();
     let a = take();
-    db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application).prepend(true));
-    Note::filter(Note::id.eq(Id::<Note>::new(1))).annotate("anno").all(db).await.unwrap();
+    db.set_query_logs(
+        QueryLogs::new()
+            .application("blog")
+            .tag(Tag::Application)
+            .prepend(true),
+    );
+    Note::filter(Note::id.eq(Id::<Note>::new(1)))
+        .annotate("anno")
+        .all(db)
+        .await
+        .unwrap();
     let b = take();
     db.clear_query_logs();
     json!({"append": a, "prepend": b})
@@ -255,13 +367,17 @@ async fn ql12(db: &Db) -> Value {
 
 /// QL13: escaping inside tag values.
 async fn ql13(db: &Db) -> Value {
-    let logs = QueryLogs::new().application("a */ b /* c").tag(Tag::Application);
+    let logs = QueryLogs::new()
+        .application("a */ b /* c")
+        .tag(Tag::Application);
     with(db, logs, QueryContext::new()).await
 }
 
 /// QL14: no tag has a value.
 async fn ql14(db: &Db) -> Value {
-    let logs = QueryLogs::new().tag(Tag::Controller).tag(Tag::call(NOTHING, || None));
+    let logs = QueryLogs::new()
+        .tag(Tag::Controller)
+        .tag(Tag::call(NOTHING, || None));
     with(db, logs, QueryContext::new()).await
 }
 

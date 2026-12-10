@@ -37,7 +37,10 @@ async fn main() {
         "run" => {
             let opts = loco_orm::ConnectOptions::new(url.clone())
                 .max_connections(8)
-                .clock(loco_orm::FixedClock(chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 12, 10, 0, 0, 0).unwrap()));
+                .clock(loco_orm::FixedClock(
+                    chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 12, 10, 0, 0, 0)
+                        .unwrap(),
+                ));
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await
                 .expect("connect");

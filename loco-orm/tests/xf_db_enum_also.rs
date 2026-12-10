@@ -43,16 +43,39 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    assert_eq!(<Kind as loco_orm::__private::DbEnum>::from_db("Legacy"), Some(Kind::Car));
-    assert_eq!(<Kind as loco_orm::__private::DbEnum>::from_db("Auto"), Some(Kind::Car));
-    assert_eq!(<Kind as loco_orm::__private::DbEnum>::from_db("Lorry"), Some(Kind::Truck));
+    assert_eq!(
+        <Kind as loco_orm::__private::DbEnum>::from_db("Legacy"),
+        Some(Kind::Car)
+    );
+    assert_eq!(
+        <Kind as loco_orm::__private::DbEnum>::from_db("Auto"),
+        Some(Kind::Car)
+    );
+    assert_eq!(
+        <Kind as loco_orm::__private::DbEnum>::from_db("Lorry"),
+        Some(Kind::Truck)
+    );
     assert_eq!(<Kind as loco_orm::__private::DbEnum>::from_db("Boat"), None);
     // Written as the primary text, read from any of them.
-    raw::execute("INSERT INTO xfa_vehicles (kind, name) VALUES ('Legacy', 'old'), ('Auto', 'older')").run(db).await?;
-    let made = Vehicle::new().kind(Some(Kind::Car)).name("new").create(db).await?;
-    assert_eq!(loco_orm::__private::DbEnum::as_db(&made.kind.unwrap()), "Car");
+    raw::execute(
+        "INSERT INTO xfa_vehicles (kind, name) VALUES ('Legacy', 'old'), ('Auto', 'older')",
+    )
+    .run(db)
+    .await?;
+    let made = Vehicle::new()
+        .kind(Some(Kind::Car))
+        .name("new")
+        .create(db)
+        .await?;
+    assert_eq!(
+        loco_orm::__private::DbEnum::as_db(&made.kind.unwrap()),
+        "Car"
+    );
     let rows = Vehicle::query().order_by(Vehicle::id).all(db).await?;
-    assert_eq!(rows.iter().map(|v| v.kind).collect::<Vec<_>>(), [Some(Kind::Car); 3]);
+    assert_eq!(
+        rows.iter().map(|v| v.kind).collect::<Vec<_>>(),
+        [Some(Kind::Car); 3]
+    );
     // A subtype query filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
     assert_eq!(Car::query().count(db).await?, 1);
     Ok(())
@@ -66,7 +89,9 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else { return Ok(()) };
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await
 }

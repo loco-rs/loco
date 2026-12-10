@@ -125,7 +125,12 @@ async fn chain(db: &Db) -> Value {
 async fn tk05(db: &Db) -> Value {
     let before = chain(db).await;
     let d1 = at(180).await;
-    let c = Comment::new().task_id(Id::<Task>::new(1)).body("first").create(&d1).await.unwrap();
+    let c = Comment::new()
+        .task_id(Id::<Task>::new(1))
+        .body("first")
+        .create(&d1)
+        .await
+        .unwrap();
     let after_create = chain(db).await;
     let d2 = at(200).await;
     let same = c.change().body("first").update(&d2).await.unwrap();
@@ -157,7 +162,12 @@ async fn tk06(db: &Db) -> Value {
 /// TK07: date column.
 async fn tk07(db: &Db) -> Value {
     let d = |s: &str| s.parse::<Date>().unwrap();
-    for (n, day) in [("d1", "2026-12-05"), ("d2", "2026-12-07"), ("d3", "2026-12-07"), ("d4", "2026-11-30")] {
+    for (n, day) in [
+        ("d1", "2026-12-05"),
+        ("d2", "2026-12-07"),
+        ("d3", "2026-12-07"),
+        ("d4", "2026-11-30"),
+    ] {
         Event::new()
             .name(n)
             .starts_at(at_s("2026-12-20T00:00:00Z"))
@@ -167,12 +177,13 @@ async fn tk07(db: &Db) -> Value {
             .await
             .unwrap();
     }
-    let between: Vec<(Id<Event>, Option<Date>)> = Event::filter(Event::on_date.between(d("2026-12-05"), d("2026-12-07")))
-        .order_by((Event::on_date.asc(), Event::id.asc()))
-        .select((Event::id, Event::on_date))
-        .all(db)
-        .await
-        .unwrap();
+    let between: Vec<(Id<Event>, Option<Date>)> =
+        Event::filter(Event::on_date.between(d("2026-12-05"), d("2026-12-07")))
+            .order_by((Event::on_date.asc(), Event::id.asc()))
+            .select((Event::id, Event::on_date))
+            .all(db)
+            .await
+            .unwrap();
     let grouped: Vec<(Option<Date>, i64)> = Event::filter(Event::on_date.is_not_null())
         .group_by(Event::on_date)
         .select((Event::on_date, count()))
@@ -194,7 +205,12 @@ fn tm(t: &Option<Time>) -> Value {
 /// TK08: time-only column.
 async fn tk08(db: &Db) -> Value {
     let t = |s: &str| s.parse::<Time>().unwrap();
-    for (n, s) in [("t1", "23:59:59"), ("t2", "00:00:00"), ("t3", "12:30:45"), ("t4", "08:00:00")] {
+    for (n, s) in [
+        ("t1", "23:59:59"),
+        ("t2", "00:00:00"),
+        ("t3", "12:30:45"),
+        ("t4", "08:00:00"),
+    ] {
         Event::new()
             .name(n)
             .starts_at(at_s("2026-12-21T00:00:00Z"))
@@ -210,12 +226,13 @@ async fn tk08(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let morning: Vec<Id<Event>> = Event::filter(Event::at_time.between(t("08:00:00"), t("12:00:00")))
-        .order_by(Event::id)
-        .select(Event::id)
-        .all(db)
-        .await
-        .unwrap();
+    let morning: Vec<Id<Event>> =
+        Event::filter(Event::at_time.between(t("08:00:00"), t("12:00:00")))
+            .order_by(Event::id)
+            .select(Event::id)
+            .all(db)
+            .await
+            .unwrap();
     let min = Event::query().minimum(Event::at_time, db).await.unwrap();
     let max = Event::query().maximum(Event::at_time, db).await.unwrap();
     json!({"ordered": ordered.iter().map(|(i, t)| json!([i.into_inner(), tm(t)])).collect::<Vec<_>>(),
@@ -223,7 +240,12 @@ async fn tk08(db: &Db) -> Value {
 }
 
 async fn ids_in(db: &Db, c: Cond<Event>) -> Vec<i64> {
-    let v: Vec<Id<Event>> = Event::filter(c).order_by(Event::id).select(Event::id).all(db).await.unwrap();
+    let v: Vec<Id<Event>> = Event::filter(c)
+        .order_by(Event::id)
+        .select(Event::id)
+        .all(db)
+        .await
+        .unwrap();
     v.iter().map(|i| i.into_inner()).collect()
 }
 
@@ -256,8 +278,16 @@ async fn tk10(db: &Db) -> Value {
 /// TK11: touch_all.
 async fn tk11(db: &Db) -> Value {
     let later = at(300).await;
-    let n = Event::filter(Event::id.le(Id::<Event>::new(3))).change().touch_all(None, &later).await.unwrap();
-    let rows = Event::filter(Event::id.le(Id::<Event>::new(3))).order_by(Event::id).all(db).await.unwrap();
+    let n = Event::filter(Event::id.le(Id::<Event>::new(3)))
+        .change()
+        .touch_all(None, &later)
+        .await
+        .unwrap();
+    let rows = Event::filter(Event::id.le(Id::<Event>::new(3)))
+        .order_by(Event::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"touched": n, "updated": rows.iter().map(|e| ts(&e.updated_at)).collect::<Vec<_>>()})
 }
 
@@ -273,7 +303,13 @@ async fn tk12(db: &Db) -> Value {
 async fn tk13(db: &Db) -> Value {
     let before = event(db, 2).await;
     let later = at(330).await;
-    let n = Event::filter(Event::id.eq(Id::<Event>::new(2))).change().no_touch().name("standup2").update_all(&later).await.unwrap();
+    let n = Event::filter(Event::id.eq(Id::<Event>::new(2)))
+        .change()
+        .no_touch()
+        .name("standup2")
+        .update_all(&later)
+        .await
+        .unwrap();
     let after = event(db, 2).await;
     json!({"n": n, "name": after.name, "updated_at_moved": after.updated_at != before.updated_at, "updated_at": ts(&after.updated_at)})
 }
@@ -293,14 +329,20 @@ async fn tk14(db: &Db) -> Value {
 
 /// TK15: group by the date of a timestamp.
 async fn tk15(db: &Db) -> Value {
-    let rows: Vec<(Date, i64)> = Event::filter(Event::starts_at.ge(at_s("2026-12-05T00:00:00Z")) & Event::starts_at.lt(at_s("2026-12-12T00:00:00Z")))
-        .group_by(date(Event::starts_at))
-        .select((date(Event::starts_at), count()))
-        .order_by(date(Event::starts_at))
-        .all(db)
-        .await
-        .unwrap();
-    json!(rows.iter().map(|(d, n)| json!([d.to_string(), n])).collect::<Vec<_>>())
+    let rows: Vec<(Date, i64)> = Event::filter(
+        Event::starts_at.ge(at_s("2026-12-05T00:00:00Z"))
+            & Event::starts_at.lt(at_s("2026-12-12T00:00:00Z")),
+    )
+    .group_by(date(Event::starts_at))
+    .select((date(Event::starts_at), count()))
+    .order_by(date(Event::starts_at))
+    .all(db)
+    .await
+    .unwrap();
+    json!(rows
+        .iter()
+        .map(|(d, n)| json!([d.to_string(), n]))
+        .collect::<Vec<_>>())
 }
 
 /// TK16: final tallies.

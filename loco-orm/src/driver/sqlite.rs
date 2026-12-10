@@ -482,7 +482,9 @@ pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
         None => Ok(None),
         // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
         Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
-            .or_else(|_| NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time()))
+            .or_else(|_| {
+                NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
+            })
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
     }

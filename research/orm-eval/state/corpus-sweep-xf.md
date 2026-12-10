@@ -105,3 +105,29 @@ needs `require "erb"` for sqlcommenter and skips `SCHEMA` reads. Real gap: the c
 ## sti (D1872)
 
 16 steps, SQLite 0 / PG 0 differences. One Loco feature added (`#[also("..")]` stored aliases, `find_sti_class`); details in `decisions/D1872.md`.
+
+## touch (D1874)
+
+12 steps (TC01..TC12), 0 diffs on SQLite and PostgreSQL. A frozen clock; a step that moves time runs on a second
+connection (Ruby: `Time.now` stubbed), and the statement hook compares the column list and the number of every
+INSERT/UPDATE. Covers `belongs_to touch: true` and `touch: :edited_at` two levels deep, update / no-op save / destroy,
+`touch(time:)` and extra columns, `touch_later` coalescing and rollback, `no_touching` (model, global),
+`insert_all` / `upsert_all` and `record_timestamps:`, `record_timestamps = false`, `cache_key` /
+`cache_version` / `cache_key_with_version`, `update_all` and `touch_all`.
+
+Loco fixes (regression test `loco-orm/tests/xf_touch.rs`, both dialects):
+
+- **`no_touching` / `suppress` guards were lost inside the transaction a write opens on the pool.** A create with
+  `belongs_to touch` runs as several statements, so it opens its own transaction on `db.__pool()`; the guard wrapper
+  returned the bare pool, and the parents were touched anyway. The guard now hands out a pool handle that carries it
+  (`Db::guarded`), and transactions opened from it answer `__no_touch` / `__suppressed` as the guard does.
+- **`touch_later` ORs repeated asks into one UPDATE and touches the parents.** Rails' `touch_later` accumulates
+  `@_defer_touch_attrs` (one UPDATE with the union, stamped with the last reading) and touches the `belongs_to touch`
+  parents at once (queued behind it). Loco sent one UPDATE per distinct column set and never touched the parents.
+
+Oracle-side notes (not Loco bugs): Rails' `insert_all` / `upsert_all` stamp from the database clock, so TC08 checks
+the stamps are present and then fixes them with an `update_all` on both sides; `Post.no_touching?` is
+`ActiveRecord::NoTouching.applied_to?(Post)`; `touch` mutates its receiver, so TC10 reads the keys first.
+`record_timestamps = false` models here keep NOT NULL timestamp columns (Loco: nullable managed timestamps need
+`#[timestamp(none)]`, which also stops Rails' `touch(:updated_at)` from being matched).
+Documented difference kept: an unfiltered `touch_all` needs `.all_rows()` (Rails runs it on `Post.all`).

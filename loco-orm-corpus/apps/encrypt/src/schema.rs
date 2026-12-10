@@ -58,9 +58,17 @@ pub fn old() -> &'static Encryptor {
 /// previous schemes here use the current encryptor. Only a random scheme (`note`) rotates with `key:`.
 fn prev(det: bool, down: bool) -> Previous {
     if det {
-        Previous { encryptor: current, deterministic: true, downcase: down }
+        Previous {
+            encryptor: current,
+            deterministic: true,
+            downcase: down,
+        }
     } else {
-        Previous { encryptor: old, deterministic: false, downcase: down }
+        Previous {
+            encryptor: old,
+            deterministic: false,
+            downcase: down,
+        }
     }
 }
 

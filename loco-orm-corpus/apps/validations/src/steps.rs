@@ -163,7 +163,10 @@ async fn vl03(db: &Db) -> Value {
 async fn vl04(db: &Db) -> Value {
     let mut out = vec![];
     for e in ["plain", "a@b", "@b.c", "a b@c.d", "a@b@c.d"] {
-        out.push(json!([e, outcome(&S::n(13).email(e).validate_with(db).await)]));
+        out.push(json!([
+            e,
+            outcome(&S::n(13).email(e).validate_with(db).await)
+        ]));
     }
     json!(out)
 }
@@ -172,7 +175,13 @@ async fn vl04(db: &Db) -> Value {
 async fn vl05(db: &Db) -> Value {
     let dup = outcome(&S::n(14).email("ann@example.com").create(db).await);
     let ann = User::find(Id::<User>::new(1), db).await.unwrap();
-    let again = outcome(&ann.change().email("ann@example.com").update(db).await.map(|_| ()));
+    let again = outcome(
+        &ann.change()
+            .email("ann@example.com")
+            .update(db)
+            .await
+            .map(|_| ()),
+    );
     json!({"dup": dup, "self": again})
 }
 
@@ -207,7 +216,10 @@ async fn vl09(db: &Db) -> Value {
 async fn vl10(db: &Db) -> Value {
     let mut out = vec![];
     for age in [None, Some(17), Some(18), Some(119), Some(120), Some(0)] {
-        out.push(json!([age, outcome(&S::n(25).age(age).validate_with(db).await)]));
+        out.push(json!([
+            age,
+            outcome(&S::n(25).age(age).validate_with(db).await)
+        ]));
     }
     json!(out)
 }
@@ -230,10 +242,34 @@ async fn vl12(db: &Db) -> Value {
 async fn vl13(db: &Db) -> Value {
     let no_password = outcome(&S::n(28).password(None).validate_with(db).await);
     let ann = User::find(Id::<User>::new(1), db).await.unwrap();
-    let update_no_note = outcome(&ann.clone().change().bio(Some("hi".to_owned())).update(db).await.map(|_| ()));
-    let update_note = outcome(&ann.change().note(Some("n".to_owned())).update(db).await.map(|_| ()));
-    let import_missing = outcome(&S::n(29).context(UserContext::Import).validate_with(db).await);
-    let import_ok = outcome(&S::n(29).source(Some("csv".to_owned())).context(UserContext::Import).validate_with(db).await);
+    let update_no_note = outcome(
+        &ann.clone()
+            .change()
+            .bio(Some("hi".to_owned()))
+            .update(db)
+            .await
+            .map(|_| ()),
+    );
+    let update_note = outcome(
+        &ann.change()
+            .note(Some("n".to_owned()))
+            .update(db)
+            .await
+            .map(|_| ()),
+    );
+    let import_missing = outcome(
+        &S::n(29)
+            .context(UserContext::Import)
+            .validate_with(db)
+            .await,
+    );
+    let import_ok = outcome(
+        &S::n(29)
+            .source(Some("csv".to_owned()))
+            .context(UserContext::Import)
+            .validate_with(db)
+            .await,
+    );
     json!({"create_no_password": no_password, "update_no_note": update_no_note, "update_with_note": update_note,
            "import_missing": import_missing, "import_ok": import_ok})
 }
@@ -241,8 +277,20 @@ async fn vl13(db: &Db) -> Value {
 /// VL14: required belongs_to and has_many presence.
 async fn vl14(db: &Db) -> Value {
     let no_org = outcome(&Member::new().name("m").org_id(None).create(db).await);
-    let bad_org = outcome(&Member::new().name("m").org_id(Some(Id::<Org>::new(999))).create(db).await);
-    let ok = outcome(&Member::new().name("m").org_id(Some(Id::<Org>::new(1))).create(db).await);
+    let bad_org = outcome(
+        &Member::new()
+            .name("m")
+            .org_id(Some(Id::<Org>::new(999)))
+            .create(db)
+            .await,
+    );
+    let ok = outcome(
+        &Member::new()
+            .name("m")
+            .org_id(Some(Id::<Org>::new(1)))
+            .create(db)
+            .await,
+    );
     let no_players = outcome(&Team::new().name("empty").validate_with(db).await);
     let _ = (Player::query(), Org::query());
     json!({"no_org": no_org, "missing_org": bad_org, "ok": ok, "team_without_players": no_players})
@@ -251,7 +299,14 @@ async fn vl14(db: &Db) -> Value {
 /// VL15: several failures; valid? leaves no row.
 async fn vl15(db: &Db) -> Value {
     let before = users(db).await;
-    let many = S::n(30).email("bad").handle("a").kind("x").role("root").bio(Some("y".repeat(30))).validate_with(db).await;
+    let many = S::n(30)
+        .email("bad")
+        .handle("a")
+        .kind("x")
+        .role("root")
+        .bio(Some("y".repeat(30)))
+        .validate_with(db)
+        .await;
     json!({"many": outcome(&many), "rows_unchanged": users(db).await == before})
 }
 

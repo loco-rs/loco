@@ -9,7 +9,9 @@ use loco_orm::sql::*;
 use loco_orm::Encrypted;
 use serde_json::{json, Value};
 
-use crate::schema::{Bio, Email, EmailFolded, Nick, Note, OldNote, OldPerson, OldSsn, Person, Ssn, Stored};
+use crate::schema::{
+    Bio, Email, EmailFolded, Nick, Note, OldNote, OldPerson, OldSsn, Person, Ssn, Stored,
+};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -42,11 +44,19 @@ fn view(p: &Person) -> Value {
 }
 
 async fn by_name(db: &Db, name: &str) -> Person {
-    Person::filter(Person::name.eq(name)).first(db).await.unwrap().unwrap()
+    Person::filter(Person::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn stored(db: &Db, name: &str) -> Stored {
-    Stored::filter(Stored::name.eq(name)).first(db).await.unwrap().unwrap()
+    Stored::filter(Stored::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 fn names(rows: &[Person]) -> Vec<String> {
@@ -55,7 +65,15 @@ fn names(rows: &[Person]) -> Vec<String> {
     v
 }
 
-async fn add(db: &Db, name: &str, ssn: &str, email: &str, nick: Option<&str>, bio: &str, note: Option<&str>) -> Result<Person, Error> {
+async fn add(
+    db: &Db,
+    name: &str,
+    ssn: &str,
+    email: &str,
+    nick: Option<&str>,
+    bio: &str,
+    note: Option<&str>,
+) -> Result<Person, Error> {
     let (folded, original) = Email::pair(email);
     Person::new()
         .name(name)
@@ -75,9 +93,39 @@ fn long_bio() -> String {
 
 /// EN01: create through the model.
 async fn en01(db: &Db) -> Value {
-    let a = add(db, "alice", "900-00-0001", "Alice@Example.com", Some("al"), "short bio", Some("n1")).await.unwrap();
-    let b = add(db, "bob", "900-00-0002", "bob@example.com", None, &long_bio(), None).await.unwrap();
-    let c = add(db, "cara", "900-00-0003", "CARA@Example.com", Some("cc"), "日本語 ✓ bio", Some("n3")).await.unwrap();
+    let a = add(
+        db,
+        "alice",
+        "900-00-0001",
+        "Alice@Example.com",
+        Some("al"),
+        "short bio",
+        Some("n1"),
+    )
+    .await
+    .unwrap();
+    let b = add(
+        db,
+        "bob",
+        "900-00-0002",
+        "bob@example.com",
+        None,
+        &long_bio(),
+        None,
+    )
+    .await
+    .unwrap();
+    let c = add(
+        db,
+        "cara",
+        "900-00-0003",
+        "CARA@Example.com",
+        Some("cc"),
+        "日本語 ✓ bio",
+        Some("n3"),
+    )
+    .await
+    .unwrap();
     json!({"created": [view(&a), view(&b), view(&c)], "reloaded": [view(&by_name(db, "alice").await), view(&by_name(db, "bob").await)]})
 }
 
@@ -146,8 +194,10 @@ async fn en04(db: &Db) -> Value {
 fn errs(r: &Result<Person, Error>) -> Value {
     match r {
         Ok(_) => json!({"ok": true}),
-        Err(Error::Validation(e)) => json!({"ok": false, "details": e.details().map(|(a, k, _)| json!([a, k.code()])).collect::<Vec<_>>(),
-                                            "full": e.full_messages()}),
+        Err(Error::Validation(e)) => {
+            json!({"ok": false, "details": e.details().map(|(a, k, _)| json!([a, k.code()])).collect::<Vec<_>>(),
+                                            "full": e.full_messages()})
+        }
         Err(other) => json!({"ok": false, "error": other.label()}),
     }
 }
@@ -155,12 +205,36 @@ fn errs(r: &Result<Person, Error>) -> Value {
 /// EN05: uniqueness validations on encrypted attributes.
 async fn en05(db: &Db) -> Value {
     let dup_ssn = add(db, "d1", "900-00-0001", "d1@example.com", None, "b", None).await;
-    let dup_email = add(db, "d2", "900-00-0050", "ALICE@example.COM", None, "b", None).await;
-    let dup_nick = add(db, "d3", "900-00-0051", "d3@example.com", Some("al"), "b", None).await;
+    let dup_email = add(
+        db,
+        "d2",
+        "900-00-0050",
+        "ALICE@example.COM",
+        None,
+        "b",
+        None,
+    )
+    .await;
+    let dup_nick = add(
+        db,
+        "d3",
+        "900-00-0051",
+        "d3@example.com",
+        Some("al"),
+        "b",
+        None,
+    )
+    .await;
     let nil_nick = add(db, "d4", "900-00-0052", "d4@example.com", None, "b", None).await;
     let nil_nick2 = add(db, "d5", "900-00-0053", "d5@example.com", None, "b", None).await;
     let alice = by_name(db, "alice").await;
-    let itself = alice.clone().change().ssn(Encrypted::new("900-00-0001")).update(db).await.map(|_| alice.clone());
+    let itself = alice
+        .clone()
+        .change()
+        .ssn(Encrypted::new("900-00-0001"))
+        .update(db)
+        .await
+        .map(|_| alice.clone());
     json!({"dup_ssn": errs(&dup_ssn), "dup_email_other_case": errs(&dup_email), "dup_nick": errs(&dup_nick),
            "nil_nick": errs(&nil_nick), "nil_nick_again": errs(&nil_nick2), "self": errs(&itself)})
 }
@@ -177,7 +251,16 @@ async fn en06(db: &Db) -> Value {
         .unwrap();
     let vs_old = add(db, "e1", "700-00-0001", "e1@example.com", None, "b", None).await;
     let vs_clear = add(db, "e2", "100-00-0001", "e2@example.com", None, "b", None).await;
-    let vs_clear_email = add(db, "e3", "900-00-0060", "ann.legacy@example.com", None, "b", None).await;
+    let vs_clear_email = add(
+        db,
+        "e3",
+        "900-00-0060",
+        "ann.legacy@example.com",
+        None,
+        "b",
+        None,
+    )
+    .await;
     json!({"vs_previous_key": errs(&vs_old), "vs_clear_text": errs(&vs_clear), "vs_clear_email": errs(&vs_clear_email)})
 }
 
@@ -185,7 +268,10 @@ async fn en06(db: &Db) -> Value {
 async fn en07(db: &Db) -> Value {
     let o = by_name(db, "oldie").await;
     let before = stored(db, "oldie").await;
-    let found = Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates("700-00-0001"))).all(db).await.unwrap();
+    let found = Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates("700-00-0001")))
+        .all(db)
+        .await
+        .unwrap();
     let o = o.encrypt(db).await.unwrap();
     let after = stored(db, "oldie").await;
     json!({"read": view(&o), "found": names(&found), "ssn_rewritten": before.ssn != after.ssn, "note_rewritten": before.note != after.note,
@@ -195,9 +281,22 @@ async fn en07(db: &Db) -> Value {
 /// EN08: dirty tracking.
 async fn en08(db: &Db) -> Value {
     let p = by_name(db, "cara").await;
-    let same = p.clone().change().ssn(Encrypted::new("900-00-0003")).note(Some(Encrypted::new("n3"))).update_saved(db).await.unwrap();
+    let same = p
+        .clone()
+        .change()
+        .ssn(Encrypted::new("900-00-0003"))
+        .note(Some(Encrypted::new("n3")))
+        .update_saved(db)
+        .await
+        .unwrap();
     let p = by_name(db, "cara").await;
-    let changed = p.clone().change().note(Some(Encrypted::new("n3 changed"))).update_saved(db).await.unwrap();
+    let changed = p
+        .clone()
+        .change()
+        .note(Some(Encrypted::new("n3 changed")))
+        .update_saved(db)
+        .await
+        .unwrap();
     json!({"same_value_saved_changes": same.has_saved_changes(), "new_value_saved_changes": changed.has_saved_changes(),
            "note_changed": changed.saved_change_to_attribute(Person::note), "ssn_changed": changed.saved_change_to_attribute(Person::ssn),
            "note": txt(by_name(db, "cara").await.note.as_ref())})
@@ -205,7 +304,16 @@ async fn en08(db: &Db) -> Value {
 
 /// EN09: nil, empty and blank values.
 async fn en09(db: &Db) -> Value {
-    let p = add(db, "blanks", "900-00-0070", "blanks@example.com", Some(""), "", Some(" ")).await;
+    let p = add(
+        db,
+        "blanks",
+        "900-00-0070",
+        "blanks@example.com",
+        Some(""),
+        "",
+        Some(" "),
+    )
+    .await;
     let r = p.as_ref().map(view).ok();
     let s = stored(db, "blanks").await;
     let enc = |v: &Option<String>| v.as_deref().map(Encrypted::<Ssn>::is_encrypted);
@@ -219,7 +327,12 @@ async fn en10(db: &Db) -> Value {
     let is_ct = Encrypted::<Ssn>::is_encrypted(&raw.ssn.0);
     let protected = protecting_encrypted_data(async {
         let p = by_name(db, "alice").await;
-        let write = p.clone().change().note(Some(Encrypted::new("x"))).update(db).await;
+        let write = p
+            .clone()
+            .change()
+            .note(Some(Encrypted::new("x")))
+            .update(db)
+            .await;
         (Encrypted::<Ssn>::is_encrypted(&p.ssn.0), write.is_err())
     })
     .await;
@@ -240,7 +353,17 @@ async fn en11(db: &Db) -> Value {
 /// EN12: equal plaintext.
 async fn en12(db: &Db) -> Value {
     let (a, b) = (stored(db, "alice").await, stored(db, "bob").await);
-    add(db, "twin", "900-00-0080", "twin@example.com", None, "short bio", Some("n1")).await.unwrap();
+    add(
+        db,
+        "twin",
+        "900-00-0080",
+        "twin@example.com",
+        None,
+        "short bio",
+        Some("n1"),
+    )
+    .await
+    .unwrap();
     let t = stored(db, "twin").await;
     json!({"det_same_for_same_plaintext": Encrypted::<Ssn>::ciphertext_for("900-00-0001").unwrap() == a.ssn,
            "det_differs_for_other": a.ssn != b.ssn,

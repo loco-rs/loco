@@ -77,7 +77,9 @@ const POSTGRES_DDL: [&str; 6] = [
 ];
 
 fn kinds(e: &ValidationErrors) -> Vec<(String, String)> {
-    e.details().map(|(a, k, _)| (a.to_owned(), k.code().to_owned())).collect()
+    e.details()
+        .map(|(a, k, _)| (a.to_owned(), k.code().to_owned()))
+        .collect()
 }
 
 async fn errors_of(r: Result<Thing>) -> Option<ValidationErrors> {
@@ -90,7 +92,14 @@ async fn errors_of(r: Result<Thing>) -> Option<ValidationErrors> {
 
 macro_rules! thing {
     ($code:expr, $age:expr, $exact:expr, $odd:expr, $even:expr, $ratio:expr, $tag:expr) => {
-        Thing::new().code($code).age($age).exact($exact).odd_one($odd).even_one($even).ratio($ratio).tag($tag)
+        Thing::new()
+            .code($code)
+            .age($age)
+            .exact($exact)
+            .odd_one($odd)
+            .even_one($even)
+            .ratio($ratio)
+            .tag($tag)
     };
 }
 
@@ -99,15 +108,32 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     // A valid row, and Rails' error types for each option.
-    thing!("a", Some(30), 4, 3, 2, Some(2.0), "ok").create(db).await?;
-    let bad_ages = [(17, "greater_than", "Age must be greater than 17"), (120, "less_than", "Age must be less than 120")];
+    thing!("a", Some(30), 4, 3, 2, Some(2.0), "ok")
+        .create(db)
+        .await?;
+    let bad_ages = [
+        (17, "greater_than", "Age must be greater than 17"),
+        (120, "less_than", "Age must be less than 120"),
+    ];
     for (age, code, message) in bad_ages {
-        let e = errors_of(thing!("b", Some(age), 4, 3, 2, None, "ok").create(db).await).await.unwrap();
+        let e = errors_of(thing!("b", Some(age), 4, 3, 2, None, "ok").create(db).await)
+            .await
+            .unwrap();
         assert_eq!(kinds(&e), [("age".to_owned(), code.to_owned())]);
         assert_eq!(e.full_messages(), [message]);
     }
-    assert!(errors_of(thing!("b", None, 4, 3, 2, None, "ok").create(db).await).await.is_none());
-    let e = errors_of(thing!("c", Some(30), 0, 0, 3, Some(1.5), "ok").create(db).await).await.unwrap();
+    assert!(
+        errors_of(thing!("b", None, 4, 3, 2, None, "ok").create(db).await)
+            .await
+            .is_none()
+    );
+    let e = errors_of(
+        thing!("c", Some(30), 0, 0, 3, Some(1.5), "ok")
+            .create(db)
+            .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         kinds(&e),
         [
@@ -131,13 +157,32 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "Ratio must be an integer"
         ]
     );
-    let e = errors_of(thing!("c", Some(30), 5, 2, 2, None, "ok").create(db).await).await.unwrap();
-    assert_eq!(kinds(&e), [("exact".to_owned(), "equal_to".to_owned()), ("odd_one".to_owned(), "odd".to_owned())]);
-    // Declaration order: the `taken` of `code` comes before the later rules, not after every other rule.
-    let e = errors_of(thing!("a", Some(10), 4, 3, 2, None, "toolong").create(db).await).await.unwrap();
+    let e = errors_of(thing!("c", Some(30), 5, 2, 2, None, "ok").create(db).await)
+        .await
+        .unwrap();
     assert_eq!(
         kinds(&e),
-        [("code", "taken"), ("age", "greater_than"), ("tag", "too_long")].map(|(a, k)| (a.to_owned(), k.to_owned()))
+        [
+            ("exact".to_owned(), "equal_to".to_owned()),
+            ("odd_one".to_owned(), "odd".to_owned())
+        ]
+    );
+    // Declaration order: the `taken` of `code` comes before the later rules, not after every other rule.
+    let e = errors_of(
+        thing!("a", Some(10), 4, 3, 2, None, "toolong")
+            .create(db)
+            .await,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        kinds(&e),
+        [
+            ("code", "taken"),
+            ("age", "greater_than"),
+            ("tag", "too_long")
+        ]
+        .map(|(a, k)| (a.to_owned(), k.to_owned()))
     );
     // A required belongs_to with the implicit foreign key `owner_id`: a NULL or missing parent is `must exist`
     // and Rails' error type is `blank` (belongs_to.rb: `validates_presence_of .., message: :required`).
@@ -151,7 +196,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             other => panic!("expected a validation error, got {other:?}"),
         }
     }
-    Pet::new().owner_id(Some(owner.id)).name("p").create(db).await?;
+    Pet::new()
+        .owner_id(Some(owner.id))
+        .name("p")
+        .create(db)
+        .await?;
     // `validates :players, presence: true`: a new team on its own is `blank`; with a player attached it is saved.
     match Team::new().name("empty").create(db).await {
         Err(Error::Validation(e)) => {
@@ -165,7 +214,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .has_many(Team::players, Player::new().name("zed"))
         .save(db)
         .await?;
-    assert_eq!(Player::filter(Player::team_id.eq(team.id)).count(db).await?, 1);
+    assert_eq!(
+        Player::filter(Player::team_id.eq(team.id))
+            .count(db)
+            .await?,
+        1
+    );
     Ok(())
 }
 
@@ -177,7 +231,9 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else { return Ok(()) };
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await
 }
