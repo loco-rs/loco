@@ -42,6 +42,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3210 | XM | prepared_statements_disabled row ported (1) | decisions/D3210.md |
 | D3211 | XM | multiple_db_test rows ported (5): one test database serves Rails' two; fixtures inserted | decisions/D3211.md |
 | D3212 | XM | composite_test rows ported (4); a composite column read warns `unknown OID ..` as Rails; optimizer_hints (5) cannot be traced without pg_hint_plan | decisions/D3212.md |
+| D3213 | XM | Rails-shaped `inspect` / `full_inspect` / `attribute_inspect` (`loco_orm::inspect`); 4 core_test rows out of na(R09) | decisions/D3213.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
