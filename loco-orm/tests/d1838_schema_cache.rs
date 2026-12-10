@@ -44,7 +44,7 @@ async fn a_loaded_dump_avoids_reflection() {
     let warm = upsert(&db, "b", &seen).await;
     assert!(warm < cold, "the pool remembers: cold {cold}, warm {warm}");
     let dump = db.dump_schema_cache();
-    assert!(dump.contains("d1838_sc"), "{dump}");
+    assert!(dump.contains("code"), "{dump}");
     db.clear_schema_cache();
     let again = upsert(&db, "c", &seen).await;
     assert_eq!(again, cold);

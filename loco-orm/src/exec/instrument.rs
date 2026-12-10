@@ -254,7 +254,15 @@ impl Hooks {
             let map = self.default_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
         };
-        serde_json::json!({"indexes": indexes, "defaults": defaults}).to_string()
+        let targets: std::collections::BTreeSet<String> = self
+            .verified_targets
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .cloned()
+            .collect();
+        serde_json::json!({"indexes": indexes, "defaults": defaults, "verified_targets": targets})
+            .to_string()
     }
 
     /// Rails `schema_cache` loaded from a dump: the tables in `text` are answered without reading
@@ -264,6 +272,8 @@ impl Hooks {
         struct Dump {
             indexes: std::collections::BTreeMap<String, Vec<Vec<String>>>,
             defaults: std::collections::BTreeMap<String, Vec<(String, String)>>,
+            #[serde(default)]
+            verified_targets: Vec<String>,
         }
         let dump: Dump = serde_json::from_str(text)
             .map_err(|e| Error::Configuration(format!("schema cache: {e}")))?;
@@ -273,11 +283,19 @@ impl Hooks {
         for (table, defaults) in dump.defaults {
             self.store_defaults(&table, Arc::new(defaults));
         }
+        self.verified_targets
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(dump.verified_targets);
         Ok(())
     }
 
     /// Rails' `schema_cache.clear!`.
     pub fn clear_schema_cache(&self) {
+        self.verified_targets
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         match self.default_cache.lock() {
             Ok(mut map) => map.clear(),
             Err(poisoned) => poisoned.into_inner().clear(),
