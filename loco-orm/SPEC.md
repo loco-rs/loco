@@ -3740,3 +3740,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
+
+- D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).

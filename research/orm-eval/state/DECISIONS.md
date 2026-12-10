@@ -2724,3 +2724,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
 | D2127 | XB | encryption ports group 7: unencrypted attributes, uniqueness, msgpack binary (10 rows -> port) | decisions/D2127.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
+| D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |

@@ -18,5 +18,6 @@ mod keys;
 mod misc;
 mod models;
 mod providers;
+mod schemes;
 mod queries;
 mod serializers;
