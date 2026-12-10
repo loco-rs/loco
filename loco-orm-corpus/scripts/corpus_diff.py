@@ -61,7 +61,11 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D976: commerce.21 races 32 PLACEs for the last unit; which task wins is scheduling-dependent.
-        "commerce": ({"21"}, {"orders": ["id", "email", "idempotency_key"]})}
+        "commerce": ({"21"}, {"orders": ["id", "email", "idempotency_key"]}),
+        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
+        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
+        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
+                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]})}
 
 
 def dump(path, unordered=(), mask=None):
@@ -78,6 +82,15 @@ def dump(path, unordered=(), mask=None):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
+def _masked(rows, cols, spec):
+    # "!col=1,2" drops the rows whose col is in {1,2} (rows only a race creates); other entries are masked columns.
+    for m in [m for m in spec if m.startswith("!")]:
+        col, vals = m[1:].split("=")
+        i, drop = cols.index(col), {int(v) for v in vals.split(",")}
+        rows = [r for r in rows if r[i] not in drop]
+    return rows, [cols.index(m) for m in spec if not m.startswith("!")]
+
+
 def _dump(path, unordered=(), mask=None):
     mask = mask or {}
     c = sqlite3.connect(path)
@@ -87,7 +100,7 @@ def _dump(path, unordered=(), mask=None):
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
         if t in mask:
-            idx = [cols.index(m) for m in mask[t]]
+            rows, idx = _masked(rows, cols, mask[t])
             rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
         elif t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
@@ -176,7 +189,7 @@ def pg_dump(url, unordered=(), mask=None):
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
             if t in mask:
-                idx = [cols.index(m) for m in mask[t]]
+                rows, idx = _masked(rows, cols, mask[t])
                 rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
             elif t in unordered:
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
