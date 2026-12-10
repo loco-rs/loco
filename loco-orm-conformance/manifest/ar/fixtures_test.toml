@@ -182,8 +182,10 @@ area = "fixtures"
 ruby = "test_nil_raises"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "compile-fail"
+decision = "D1823"
 
+tags = ["d1823:was:deferred(fixtures)", "ui:be_fixture_nil_label"]
 [[test]]
 id = "fixtures__test_inserts"
 src = "fixtures_test.rb:407"
