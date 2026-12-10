@@ -10,6 +10,7 @@ use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 #[cfg(feature = "postgres")]
 mod copy;
+mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
 #[cfg(feature = "sqlite")]
@@ -226,6 +227,9 @@ impl Pool {
     }
 }
 
+/// A client deadline and the flag a missed one sets on the pool (`PgOpts::lost`).
+pub(crate) type Deadline = (Duration, std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 /// Per-pool PostgreSQL settings every call site needs.
 #[cfg(feature = "postgres")]
 #[derive(Clone, Debug)]
@@ -321,9 +325,9 @@ pub enum Conn {
 /// An open transaction. Dropping it rolls back.
 pub enum Tx {
     #[cfg(feature = "sqlite")]
-    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
+    Sqlite(opentx::SqliteTx),
     #[cfg(feature = "postgres")]
-    Postgres(Option<sqlx::Transaction<'static, sqlx::Postgres>>, PgOpts),
+    Postgres(Option<opentx::PgTx>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
     /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
     Pending(Conn),
@@ -735,23 +739,24 @@ impl Tx {
         let Self::Pending(conn) = std::mem::replace(self, Self::Gone) else {
             return Ok(());
         };
-        let statement = sqlx::AssertSqlSafe(sql);
         match conn {
             #[cfg(feature = "sqlite")]
             Conn::Sqlite(conn) => {
-                let tx =
-                    sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
-                        .await
-                        .map_err(|e| begin_error(translate(e, Dialect::Sqlite)))?;
+                let tx = opentx::SqliteTx::begin(conn, sql, None)
+                    .await
+                    .map_err(|e| begin_error(translate(e, Dialect::Sqlite)))?;
                 *self = Self::Sqlite(tx);
             }
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
                 let conn = conn.ok_or_else(gone)?;
-                let tx =
-                    sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
-                        .await
-                        .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
+                let tx = opentx::PgTx::begin(
+                    conn,
+                    sql,
+                    copy_at.timeout.map(|d| (d, copy_at.lost.clone())),
+                )
+                .await
+                .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
         }
@@ -831,19 +836,24 @@ impl Tx {
     }
 
     pub(crate) async fn commit(self) -> Result<()> {
+        self.commit_with("COMMIT".to_owned()).await
+    }
+
+    /// Commit with this statement text (`COMMIT /*application:blog*/`).
+    pub(crate) async fn commit_with(self, sql: String) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx
-                .commit()
+                .end(sql)
                 .await
                 .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::Commit, async move {
                     tx.ok_or_else(gone)?
-                        .commit()
+                        .end(sql)
                         .await
                         .map_err(|e| commit_error(e, Dialect::Postgres))
                 })
@@ -853,19 +863,21 @@ impl Tx {
     }
 
     pub(crate) async fn rollback(self) -> Result<()> {
+        self.rollback_with("ROLLBACK".to_owned()).await
+    }
+
+    /// Roll back with this statement text.
+    pub(crate) async fn rollback_with(self, sql: String) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => tx
-                .rollback()
-                .await
-                .map_err(|e| translate(e, Dialect::Sqlite)),
+            Self::Sqlite(tx) => tx.end(sql).await.map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::InTransaction, async move {
                     tx.ok_or_else(gone)?
-                        .rollback()
+                        .end(sql)
                         .await
                         .map_err(|e| translate(e, Dialect::Postgres))
                 })
