@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_not_compatible_with_serialize_array"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_default"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_default_strings"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_default_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_with_array"
