@@ -1166,7 +1166,8 @@ impl Catalog {
             return;
         };
         for mut index in before {
-            if index.expression.is_some() || !index.columns.iter().any(|c| c == removed) {
+            let reads_it = index.where_.as_deref().is_some_and(|w| mentions(w, removed));
+            if index.expression.is_some() || reads_it || !index.columns.iter().any(|c| c == removed) {
                 continue;
             }
             index.columns.retain(|c| c != removed);

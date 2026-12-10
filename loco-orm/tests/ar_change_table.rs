@@ -183,3 +183,49 @@ async fn change_table_refuses_if_exists_options_like_rails() {
         }
     }
 }
+
+fn three(s: &mut Schema) {
+    s.create_table("things", |t| {
+        t.id();
+        t.integer("a");
+        t.integer("b");
+    });
+    s.add_index("things", ["a", "b"]).unique();
+    s.add_index("things", ["b"]).name("ix_b_only");
+    s.add_index("things", ["a"]).name("ix_a_where_b").where_("b > 0");
+    s.add_index("things", "a").name("ix_expr_b").expression("(b + 1)");
+}
+
+fn drop_b(s: &mut Schema) {
+    s.remove_column("things", "b");
+}
+
+/// SQLite `remove_column` rebuilds the table; Rails' `copy_table_indexes`
+/// (sqlite3_adapter.rb:683-705) keeps an index on the columns that are left, under its
+/// old name and still unique, and drops one with none left. A partial or expression index
+/// that reads the dropped column cannot survive the rebuild and goes too (D1835).
+#[tokio::test]
+async fn sqlite_remove_column_narrows_indexes_like_rails() {
+    for db in dbs("ar_change_table_narrow").await {
+        let m = Migrator::new(&db, two(F(three), F(drop_b)));
+        m.up().await.unwrap();
+        let mut names: Vec<(String, bool)> = db
+            .schema()
+            .indexes("things")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|i| (i.name, i.unique))
+            .collect();
+        names.sort();
+        if db.dialect() == Dialect::Sqlite {
+            assert_eq!(
+                names,
+                [("index_things_on_a_and_b".to_owned(), true)],
+                "{names:?}"
+            );
+        } else {
+            assert!(names.is_empty(), "{names:?}");
+        }
+    }
+}
