@@ -15,10 +15,9 @@ fn quoting_surface() {
         assert_eq!(quote_string("'"), "''");
         assert_eq!(quote_column_name("hel\"lo"), "\"hel\"\"lo\"");
         assert_eq!(quote_table_name("foo.bar"), "\"foo\".\"bar\"");
-        assert_eq!(
-            quote_table_name("hel\"lo.wol\\d"),
-            "\"hel\"\"lo\".\"wol\\d\""
-        );
+        // Rails' `test_quote_table_name` asserts `quote_column_name` here: one identifier, the
+        // dot is not a schema separator and the quote is doubled.
+        assert_eq!(quote_column_name("hel\"lo.wol\\d"), "\"hel\"\"lo.wol\\d\"");
         assert_eq!(quote(&Bind::F64(f64::NAN), d).unwrap(), "'NaN'");
         assert_eq!(quote(&Bind::F64(f64::INFINITY), d).unwrap(), "'Infinity'");
         assert_eq!(
