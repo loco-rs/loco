@@ -2703,3 +2703,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
 | D2122 | XB | check_raised reads the Encryption::Errors mappings; ForbiddenClass rows stay typed-away (decision) | decisions/D2122.md |
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
+| D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |

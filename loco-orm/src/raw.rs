@@ -994,6 +994,8 @@ pub struct RawCond {
     text: String,
     /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
     pieces: Vec<Piece>,
+    /// `Arel.sql(text, retryable: true)`: a read carrying it may be retried after a connection error.
+    retryable: bool,
     /// Values for `:name` markers (Rails `where("a > :min", min: 1)`).
     named: Vec<(String, Piece)>,
 }
@@ -1011,10 +1013,19 @@ pub fn condition(text: &str) -> RawCond {
         text: text.into(),
         pieces: Vec::new(),
         named: Vec::new(),
+        retryable: false,
     }
 }
 
 impl RawCond {
+    /// Rails `Arel.sql(text, retryable: true)`: a read with this condition may be retried after a connection error (a raw
+    /// fragment is not, by default).
+    #[must_use]
+    pub const fn retryable(mut self) -> Self {
+        self.retryable = true;
+        self
+    }
+
     /// Bind the next `?`.
     #[allow(clippy::needless_pass_by_value)]
     #[must_use]
@@ -1082,6 +1093,7 @@ impl RawCond {
             text,
             pieces,
             named,
+            ..
         } = self;
         let mut out = String::with_capacity(text.len());
         let mut binds = Vec::new();
@@ -1172,8 +1184,13 @@ impl RawCond {
     }
 
     pub(crate) fn into_node(self) -> crate::ast::Node {
+        let retryable = self.retryable;
         let (text, binds) = self.expand(", ");
-        crate::ast::Node::Fragment { text, binds }
+        crate::ast::Node::Fragment {
+            text,
+            binds,
+            retryable,
+        }
     }
 
     /// The condition as a [`Cond`](crate::expr::Cond) of scope `S`, to combine with `&` / `|`.
