@@ -995,7 +995,7 @@ impl Change for Migration {
 }
 ```
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
@@ -1993,8 +1993,8 @@ first program most often trips on; each states what the compiler would otherwise
 # async fn run(db: &Db) -> Result<()> {
 let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
-let state: Option<ReviewState> = ReviewState::from_db("hidden");
-let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
+let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
+let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
 ```
@@ -2046,9 +2046,9 @@ let renamed = books[0].clone().change().title("New").update(db).await?;  // a Ve
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-let stored: &str = ReviewState::Hidden.as_db();
-assert_eq!(ReviewState::from_db(stored), Some(ReviewState::Hidden));
-assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
+let stored: &str = OrderStatus::Shipped.as_db();
+assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
+assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
 ```
 
 **`group_by` → `having` → `select`, in that order.**

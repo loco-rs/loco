@@ -2152,3 +2152,5 @@ D1502 (CW). Guide doctest harness already existed; non-querying guide files pass
 | D1323 | AR | basics.md soft-delete pointer §70 -> §115 | decisions/D1323.md |
 | D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
 | D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |
+
+D1503 (CW). Guide files outside querying.md have 0 ignored blocks; PY tip merged; two basics enum blocks fixed (int enum has no from_db); migrations listing uses the text fence. See decisions/D1503.md.
