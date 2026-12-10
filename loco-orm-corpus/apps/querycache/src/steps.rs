@@ -114,13 +114,13 @@ async fn q04(db: &Db) -> Value {
     watch(db);
     db.clear_schema_cache();
     reset();
-    Item::new().code("q4a").create(db).await.unwrap();
+    Item::upsert(Item::new().code("q4a").qty(4)).on_conflict(Item::code).update_all_columns().run(db).await.unwrap();
     let cold = ALL_STATEMENTS.load(Ordering::SeqCst);
     let dump = db.dump_schema_cache();
     db.clear_schema_cache();
     db.load_schema_cache(&dump).unwrap();
     reset();
-    Item::new().code("q4b").create(db).await.unwrap();
+    Item::upsert(Item::new().code("q4b").qty(4)).on_conflict(Item::code).update_all_columns().run(db).await.unwrap();
     let loaded = ALL_STATEMENTS.load(Ordering::SeqCst);
     json!({"loaded_fewer": loaded < cold})
 }

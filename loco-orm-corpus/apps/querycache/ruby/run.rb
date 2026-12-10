@@ -80,7 +80,7 @@ STEPS["Q04"] = lambda do
   pool.schema_reflection.clear!
   Item.reset_column_information
   reset
-  Item.create!(code: "q4a")
+  Item.upsert({ code: "q4a", qty: 4 }, unique_by: :code)
   cold = SCHEMA[0]
   file = Tempfile.new(["sc", ".yml"]).path
   pool.schema_reflection.dump_to(pool, file)
@@ -88,7 +88,7 @@ STEPS["Q04"] = lambda do
   Item.reset_column_information
   pool.schema_reflection = ActiveRecord::ConnectionAdapters::SchemaReflection.new(file)
   reset
-  Item.create!(code: "q4b")
+  Item.upsert({ code: "q4b", qty: 4 }, unique_by: :code)
   loaded = SCHEMA[0]
   { loaded_fewer: loaded < cold }
 end
