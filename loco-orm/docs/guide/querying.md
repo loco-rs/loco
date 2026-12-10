@@ -8192,3 +8192,14 @@ Span::query().filter(Span::len.justify().gt(PgInterval::days(30)));
 Span::query().select((Span::len.epoch_seconds(),));          // f64
 Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestamptz + interval
 ```
+
+## 324. Money arithmetic (CO, D1607)
+
+`Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
+ordering and `SUM` work as for any column.
+
+```rust,ignore
+Price::query().select((Price::cost.plus(Money::from("1.00")), Price::cost.times(1.5f64)));
+Price::query().select((Price::cost.ratio(Money::from("2.50")),));   // money / money -> f64
+Price::query().select((Price::cost.cash_words(),));                 // "Two dollars and ..."
+```

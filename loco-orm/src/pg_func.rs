@@ -544,6 +544,63 @@ pub trait TimestampShift: IntoExpr<Type = crate::types::Timestamp> {
 impl<X: IntoExpr<Type = crate::types::Timestamp>> TimestampShift for X {}
 
 #[doc(hidden)]
+pub trait MoneyType: SqlType {}
+impl MoneyType for Money {}
+
+/// Arithmetic and functions of a `money` expression. PostgreSQL only.
+pub trait MoneyOps: IntoExpr
+where
+    Self::Type: MoneyType,
+{
+    /// `self + other`.
+    fn plus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), other.operand_node().0),
+        )
+    }
+    /// `self - other`.
+    fn minus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+    /// `self * factor`, rounded to whole cents.
+    fn times<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
+        self,
+        factor: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("*"), factor.operand_node().0),
+        )
+    }
+    /// `self / divisor`, rounded to whole cents.
+    fn divided_by<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
+        self,
+        divisor: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("/"), divisor.operand_node().0),
+        )
+    }
+    /// `self / other`: how many times `other` fits, as a double.
+    fn ratio<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, f64, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("/"), other.operand_node().0),
+        )
+    }
+    /// `cash_words(self)`: the amount spelled out, `One hundred dollars and five cents`.
+    fn cash_words(self) -> Expr<Self::Scope, String, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("cash_words"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> MoneyOps for X where X::Type: MoneyType {}
+
+#[doc(hidden)]
 pub trait MacType: SqlType {}
 impl MacType for MacAddr {}
 
