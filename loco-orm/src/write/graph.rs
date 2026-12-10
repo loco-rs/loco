@@ -937,7 +937,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         // A transaction on a pool, a savepoint inside one: a failing child takes the parent
         // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
         // Inside it, every rule (owner and attached, with their reads) runs before any write.
-        db.transaction(async move |tx| self.checked(tx).await).await
+        db.transaction(async move |tx| Box::pin(self.checked(tx)).await).await
     }
 
     /// [`save`](Self::save) inside the transaction `db` already is (nested attributes of nested
@@ -945,7 +945,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     #[doc(hidden)]
     pub async fn __save_in<E: Executor>(self, db: &E) -> Result<M> {
         self.kids.__precheck()?;
-        self.checked(db).await.map(Saved::into_record)
+        Box::pin(self.checked(db)).await.map(Saved::into_record)
     }
 
     /// Validate the owner and what is attached (reading what the attached records need), then
