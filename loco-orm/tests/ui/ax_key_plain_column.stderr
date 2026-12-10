@@ -12,8 +12,8 @@ note: expected this to be `loco_orm::Json<Settings>`
 12 |     pub name: String,
    |               ^^^^^^
    = note: expected struct `loco_orm::Json<Settings>`
-              found struct `String`
-note: required by a bound in `Key::<M, T, V>::new`
+              found struct `std::string::String`
+note: required by a bound in `loco_orm::Key::<M, T, V>::new`
   --> src/write/dirty.rs
    |
    |     pub const fn new<C>(_column: C, read: fn(&T) -> V) -> Self
