@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/encryption__message_pack_message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types.rs:7:41
+  |
+7 |     let _ = MessagePackSerializer::dump("it can only serialize messages!");
+  |             --------------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&Message`, found `&str`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected reference `&loco_orm::crypto::Message`
+             found reference `&'static str`
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/msgpack.rs
+  |
+  |     pub fn dump(message: &Message) -> Vec<u8> {
+  |            ^^^^

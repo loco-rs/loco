@@ -170,7 +170,7 @@ async fn postgres_schemas_flags_env_and_failures() {
     .await
     .unwrap_err();
     assert!(
-        matches!(e, Error::Configuration(ref m) if m.contains("failed to dump the structure")),
+        matches!(e, Error::Configuration(ref m) if m.contains("failed to execute")),
         "{e}"
     );
     dump(StructureDump {
