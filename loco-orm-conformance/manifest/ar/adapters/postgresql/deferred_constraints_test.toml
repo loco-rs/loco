@@ -47,4 +47,6 @@ area = "adapters"
 ruby = "test_set_constraints_requires_valid_value"
 class = "PostgresqlDeferredConstraintsTest"
 kind = "def"
-status = "deferred(pg-deferred-constraints)"
+status = "compile-fail"
+decision = "D1817"
+tags = ["d1815:was:deferred(pg-deferred-constraints)", "d1817:was:na(R17)", "ui:be_set_constraints_mode_text"]
