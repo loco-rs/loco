@@ -106,7 +106,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BE | 1fa511823 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b) | D1985-D1990, D2030-D2031 |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
-| AH | 9fdfb43d9 (stack: c01866016, b384c3c69; D2050-D2052: pg schema rows, quoting audit + in_quoting fix, pool-config audit) | |
+| AH | 229a73f2a (stack: c01866016, b384c3c69, 9fdfb43d9; D2050-D2053: pg schema rows, quoting audit + in_quoting fix, pool-config and sqlite3 transaction audits) | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
@@ -136,7 +136,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
-| AH | sqlite3 transaction_test 8 + create_folder 1 (sqlite-config); pool-config compile-fail proposals pending row ids | D2053-D2059 |
+| AH | encryption: extended_deterministic_queries 13, encryption_schemes 13, encryptor 10, cipher 10 (EA keeps encryptable_record*) | D2054-D2059 |
 | QR, CO | flake sweeps | |
 | CB | KPI8 | |
 | MG | on_unimplemented guide pointers | |
