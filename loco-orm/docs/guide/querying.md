@@ -9431,13 +9431,13 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
 User::filter(User::id.eq(Id::new(1)))
     .change()
     .sign_in_count(User::sign_in_count + 1)
+    .no_touch()
     .update_all(db)
     .await?;
 ```
 
-`update_all` never stamps `updated_at` (Rails' bare UPDATE; D1838, was D941's `.no_touch()` opt-out); setters take
-expressions, so a counter bump needs no raw SQL. `touch_all` is the call that stamps. `no_touch()` still skips the stamp
-of a one-row `update`.
+`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
+needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
 
 ## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
@@ -13147,7 +13147,7 @@ Three things to know when the column text must equal Rails':
 - `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
 - Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
-Keys are derived as Rails does, with PBKDF2-HMAC over 2^16 iterations (SHA-1 for `Key::derive_from`, as `hash_digest_class` defaults; D1838), so a key matches the one Rails derives from the same password and salt (`tests/d1838_key_derivation.rs`). The random IV and the compression threshold are Rails' too.
+Keys are derived as Rails does, with PBKDF2-HMAC over 2^16 iterations (`Key::derive_from` uses SHA-256 as a Rails app on `load_defaults` 7.1+; `Digest::Sha1` is the framework default; D1838), so a key matches the one Rails derives from the same password and salt (`tests/d1838_key_derivation.rs`). The random IV and the compression threshold are Rails' too.
 
 ## 332. Nested, filtered and counted preloads across contexts (CM, D929)
 

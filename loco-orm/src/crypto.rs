@@ -323,10 +323,14 @@ impl Key {
             public_tags: Properties::new(),
         }
     }
-    /// A key whose secret is derived from a password (Rails `Key.derive_from`).
+    /// A key whose secret is derived from a password (Rails `Key.derive_from`), with SHA-256:
+    /// the `hash_digest_class` of a Rails app on `load_defaults` 7.1 or later
+    /// (`railties/lib/rails/application/configuration.rb:288`). The framework's own default,
+    /// for an app with no `load_defaults`, is SHA-1 (`encryption/config.rb:58`): derive with
+    /// `KeyGenerator::new(salt, Digest::Sha1)`.
     pub fn derive_from(password: &str, salt: &str) -> Self {
         Self::new(
-            KeyGenerator::new(salt, Digest::Sha1).derive_key_from(password, Cipher::KEY_LEN),
+            KeyGenerator::new(salt, Digest::Sha256).derive_key_from(password, Cipher::KEY_LEN),
         )
     }
 }

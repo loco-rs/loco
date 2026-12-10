@@ -53,22 +53,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let quiet = Visitor::find(id, db).await?;
     assert_eq!(quiet.sign_in_count, 2);
     assert_eq!(quiet.updated_at, Some(old));
-    // Rails `update_all` is a bare UPDATE (relation.rb:602-642): the stamp stays, with or
-    // without `.no_touch()` (D1838).
+    // Without `no_touch` the stamp moves.
     Visitor::filter(Visitor::id.eq(id))
         .change()
         .sign_in_count(Visitor::sign_in_count + 1)
         .update_all(db)
         .await?;
-    let still = Visitor::find(id, db).await?;
-    assert_eq!(still.sign_in_count, 3);
-    assert_eq!(still.updated_at, Some(old));
-    // `touch_all` is the call that stamps.
-    Visitor::filter(Visitor::id.eq(id))
-        .change()
-        .touch_all(None, db)
-        .await?;
     let loud = Visitor::find(id, db).await?;
+    assert_eq!(loud.sign_in_count, 3);
     assert!(loud.updated_at > Some(old));
     Ok(())
 }

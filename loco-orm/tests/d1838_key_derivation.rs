@@ -1,7 +1,7 @@
 //! D1838: `KeyGenerator::derive_key_from` is Rails' `ActiveSupport::KeyGenerator#generate_key`
 //! (PBKDF2-HMAC, 2^16 iterations, `key_generator.rb`), so a key derived here equals the key
 //! Rails derives from the same password and salt. The expected hex strings come from
-//! `OpenSSL::PKCS5.pbkdf2_hmac("some password", "salt", 65536, n, digest)` in Ruby 3.3.
+//! `ruby -ropenssl -e 'puts OpenSSL::PKCS5.pbkdf2_hmac("some password", "salt", 65536, 32, OpenSSL::Digest::SHA256.new).unpack1("H*")'` (and SHA1 / SHA512 with 70 bytes) in Ruby 3.3.6.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -41,11 +41,11 @@ fn sha512_spans_blocks_like_rails() {
 }
 
 #[test]
-fn key_derive_from_uses_the_rails_default_digest() {
-    // `Key.derive_from` follows `config.hash_digest_class`, SHA-1 unless configured.
+fn key_derive_from_uses_sha256() {
+    // `Key.derive_from` with `hash_digest_class` SHA-256 (a `load_defaults` 7.1+ app).
     let key = Key::derive_from("some password", "salt");
     assert_eq!(
         hex(&key.secret),
-        "f8af9651be699c414fc63364bc1ed315e8fbb0dafbd6512c85e971fcada0106e"
+        "faf49a00708eb9ec7ad65d27047c4a6e762700881a54531a0a142dbd5c99bc50"
     );
 }

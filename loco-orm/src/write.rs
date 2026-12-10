@@ -2713,9 +2713,8 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
     }
 
-    /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails' `update_all` it
-    /// leaves `updated_at` alone (`touch_all` stamps it). With no setter called no statement
-    /// is sent.
+    /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
+    /// too. With no setter called no statement is sent.
     pub async fn update_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -2812,8 +2811,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
-        if touch_only && !no_touch && M::RECORD_TIMESTAMPS {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
