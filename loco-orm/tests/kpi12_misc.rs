@@ -505,7 +505,7 @@ async fn each_db(
     let dir = std::env::temp_dir().join(format!("kpi12m_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
-    if name != "stmt" {
+    if name != "stmt" && name != "tz" {
         // statement_timeout is PostgreSQL-only; SQLite rejects it
         let db = Db::connect_with(opts(ConnectOptions::new(&url)))
             .await
@@ -629,4 +629,121 @@ async fn m_pg_schema() {
     setup(&db, &PG_DDL).await;
     battery(&db).await.unwrap();
     db_only(&db).await.unwrap();
+}
+
+// ---- the remaining contexts of the maturity space (D2026)
+
+async fn full(d: &str, db: &Db) {
+    battery(db).await.unwrap();
+    nest!(db; t s1).unwrap();
+    db_only(db).await.unwrap();
+    if d == "postgres" {
+        pg_array(db).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn m_savepoint_d2() {
+    for (_, db) in each_db("sp2", |o| o).await {
+        nest!(&db; t s1 s2).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn m_savepoint_d5() {
+    for (_, db) in each_db("sp5", |o| o).await {
+        nest!(&db; t s1 s2 s3 s4 s5).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn m_rt_current_thread() {
+    for (d, db) in each_db("rtc", |o| o).await {
+        full(d, &db).await;
+    }
+}
+
+#[tokio::test]
+async fn m_sqlite_wal() {
+    for (d, db) in each_db("wal", |o| o).await {
+        if d != "sqlite" {
+            continue;
+        }
+        let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(mode, "wal");
+        full(d, &db).await;
+    }
+}
+
+#[tokio::test]
+async fn m_sqlite_memory() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    setup(&db, &SQLITE_DDL).await;
+    full("sqlite", &db).await;
+}
+
+#[tokio::test]
+async fn m_tz_non_utc() {
+    let tz = |o: ConnectOptions| {
+        o.session_variable(
+            "TimeZone",
+            loco_orm::SessionValue::Text("Asia/Kolkata".into()),
+        )
+    };
+    for (d, db) in each_db("tz", tz).await {
+        if d != "postgres" {
+            continue;
+        }
+        full(d, &db).await;
+    }
+}
+
+#[tokio::test]
+async fn m_stmt_cache_evict() {
+    for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
+        for i in 0..200i64 {
+            let (n,) = raw::query::<(i64,)>(&format!("SELECT {i}"))
+                .first(&db)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(n, i);
+        }
+        full(d, &db).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn m_cancel() {
+    // a transaction future dropped after k polls rolls back and frees the only connection
+    for (d, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        for k in 0..40u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> { battery(tx).await }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(r) => {
+                        r.unwrap();
+                        std::task::Poll::Ready(())
+                    }
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+        }
+        full(d, &db).await;
+    }
 }

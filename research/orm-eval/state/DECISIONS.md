@@ -2577,3 +2577,5 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2065 | BE | lib clippy clean on 1.98; parse_with alias lookup restored; D1990-AH removed | decisions/D2065.md |
 | D2066 | BE | render lib tests green at 48f25a9fd: ddl golden (PG NaN/inf literals, schema-qualified sequence rename) and two seeded select digests (ad4fb2e31 text[] cast) re-pinned, no code change | decisions/D2066.md |
 | D2067 | BE | Cursor reads (DECLARE/FETCH/MOVE/CLOSE) pass preventing_writes: test-only, closes last prevent-writes PARTIAL | decisions/D2067.md |
+| D2025 | AR | KPI12 FC: extended shared context battery; FC 771->924, 2-way 1935/7650 | decisions/D2025.md |
+| D2026 | AR | KPI12 FC pass 2: rel/preload/soft/misc batteries in remaining contexts; FC 924->1154, 2-way 2165/7650 | decisions/D2026.md |
