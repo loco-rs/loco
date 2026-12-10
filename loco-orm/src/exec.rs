@@ -43,7 +43,7 @@ pub use instrument::{
     TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
-pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
+pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
@@ -1707,6 +1707,17 @@ impl Db {
         options: &TxOptions,
         lazy: bool,
     ) -> Result<Transaction<'_>> {
+        self.begin_planned_on(options, lazy, false).await
+    }
+
+    /// [`Db::begin_planned`] on the replica pool when `replica` (the primary when there is none):
+    /// the transaction of a reading role.
+    pub(crate) async fn begin_planned_on(
+        &self,
+        options: &TxOptions,
+        lazy: bool,
+        replica: bool,
+    ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(
@@ -1717,7 +1728,12 @@ impl Db {
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
-            inner.pool.begin_pending().await?
+            let pool = if replica {
+                inner.replica.as_ref().unwrap_or(&inner.pool)
+            } else {
+                &inner.pool
+            };
+            pool.begin_pending().await?
         };
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -2182,10 +2198,10 @@ impl Executor for RoleDb {
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
-            match self.role {
-                Role::Writing => self.db.__execute(statement).await,
-                Role::Reading => Err(Error::ReadOnly),
+            if routing::refuses_writes(false, self.role) {
+                return Err(Error::ReadOnly);
             }
+            self.db.__execute(statement).await
         }
     }
 }

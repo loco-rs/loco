@@ -159,16 +159,16 @@ async fn r10(_db: &Db) -> Value {
 }
 
 /// R11 a transaction under the reading role (`connected_to(role: :reading) { transaction { .. } }`):
-/// reads pass, a write raises and nothing is stored. Loco has no `transaction` on a role-bound
-/// executor (D1853.md): the block runs on the pool with the write guard.
+/// reads pass, a write raises and nothing is stored.
 async fn r11(db: &Db) -> Value {
+    let r = registry().await;
+    let rd = r.route(APP, &reading()).unwrap();
     let before = Item::query().count(db).await.unwrap();
-    let out = db
+    let out = rd
         .transaction(async |tx| {
-            let g = tx.preventing_writes();
-            let n = Item::query().count(&g).await?;
-            Item::new().name("tx").qty(1).create(&g).await?;
-            Ok(n)
+            let n = Item::query().count(tx).await?;
+            Item::new().name("tx").qty(1).create(tx).await?;
+            Ok::<_, Error>(n)
         })
         .await;
     json!({"error": failed(&out), "added": Item::query().count(db).await.unwrap() - before})

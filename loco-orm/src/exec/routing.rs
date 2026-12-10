@@ -298,6 +298,133 @@ impl Routed {
     pub const fn db(&self) -> &Db {
         &self.db
     }
+
+    /// Whether a write sent through this executor is refused: a reading role or a
+    /// `preventing_writes` scope (Rails `connected_to(role: :reading)` implies `prevent_writes`).
+    #[must_use]
+    pub fn is_preventing_writes(&self) -> bool {
+        refuses_writes(self.prevent, self.role)
+    }
+
+    /// Rails `connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's
+    /// pool (the replica pool for a reading role, the primary pool otherwise). The block gets an
+    /// executor that is the transaction itself, guarded when the role or scope prevents writes: a
+    /// write in it is `Error::ReadOnly` and the block rolls back (the error is the block's result).
+    ///
+    /// # Errors
+    /// The block's own error, or the database's.
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&super::guard::PreventWrites<'_, super::Transaction<'_>>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        let tx = self
+            .db
+            .begin_planned_on(
+                &super::TxOptions::new(),
+                true,
+                self.role == Role::Reading,
+            )
+            .await?;
+        let outcome = {
+            let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
+            f(&guard).await
+        };
+        match outcome {
+            Ok(value) => {
+                tx.finish().await?;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback().await.ok();
+                Err(error)
+            }
+        }
+    }
+}
+
+/// The one rule of which writes a role refuses: a reading role, or any scope that prevents writes.
+/// `Routed` (run-time, `Primary`) and `RoleDb` (compile-time: not `Primary`) both use it; `RoleDb`
+/// exists so `Db::connected_to(role)` rejects a typed write at compile time, `Routed` so a scope
+/// stack of roles, shards and `preventing_writes` can route to the executor Rails would pick.
+pub(crate) const fn refuses_writes(prevent: bool, role: Role) -> bool {
+    prevent || matches!(role, Role::Reading)
+}
+
+/// Rails `ActiveRecord::Middleware::DatabaseSelector` with its `Resolver::Session`, as a value: reads
+/// go to the replica unless this session wrote less than `delay` ago, and a write request records its
+/// time. Nothing is ambient (Rails keeps the time in the session cookie): the caller keeps the value,
+/// as it would the cookie, and passes the clock reading.
+///
+/// ```
+/// # use loco_orm::DatabaseSelector;
+/// # use std::time::Duration;
+/// let at = |s| chrono::DateTime::from_timestamp(s, 0).unwrap();
+/// let session = DatabaseSelector::new(Duration::from_secs(2));
+/// assert!(!session.reads_from_primary(at(100)));
+/// let session = session.after_write(at(100));
+/// assert!(session.reads_from_primary(at(101)));
+/// assert!(!session.reads_from_primary(at(102)));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DatabaseSelector {
+    delay: std::time::Duration,
+    last_write: Option<Timestamp>,
+}
+
+impl DatabaseSelector {
+    /// A session that has not written, with Rails' `delay:` (2 seconds there).
+    #[must_use]
+    pub const fn new(delay: std::time::Duration) -> Self {
+        Self {
+            delay,
+            last_write: None,
+        }
+    }
+
+    /// The session after a write request at `at` (Rails `update_last_write_timestamp`).
+    #[must_use]
+    pub const fn after_write(self, at: Timestamp) -> Self {
+        Self {
+            last_write: Some(at),
+            ..self
+        }
+    }
+
+    /// The time of the last write, if any (Rails `Session#last_write_timestamp`).
+    #[must_use]
+    pub const fn last_write(&self) -> Option<Timestamp> {
+        self.last_write
+    }
+
+    /// Rails `read_from_primary?`: a write less than `delay` ago, so the replica may not have it yet.
+    #[must_use]
+    pub fn reads_from_primary(&self, now: Timestamp) -> bool {
+        self.last_write.is_some_and(|written| {
+            now.signed_duration_since(written)
+                .to_std()
+                .map_or(true, |elapsed| elapsed < self.delay)
+        })
+    }
+
+    /// The role a request runs under: a write request, or a read within the delay of the last write,
+    /// is `Writing`; any other read is `Reading` (Rails `Resolver#read` / `#write`).
+    #[must_use]
+    pub fn role(&self, now: Timestamp, read_request: bool) -> Role {
+        if read_request && !self.reads_from_primary(now) {
+            Role::Reading
+        } else {
+            Role::Writing
+        }
+    }
+
+    /// The [`Scope`] for that role (`prevent_writes: false` for a write request, as Rails' resolver
+    /// sets), to pass to [`Registry::route`].
+    #[must_use]
+    pub fn scope(&self, now: Timestamp, read_request: bool) -> Scope {
+        let role = self.role(now, read_request);
+        Scope::new().role(role).preventing_writes(role == Role::Reading)
+    }
 }
 
 impl sealed::Sealed for Routed {}
@@ -321,7 +448,7 @@ impl Executor for Routed {
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        let refused = self.prevent || self.role == Role::Reading;
+        let refused = refuses_writes(self.prevent, self.role);
         async move {
             if refused && !is_read_statement(statement.sql.as_str()) {
                 return Err(Error::ReadOnly);
