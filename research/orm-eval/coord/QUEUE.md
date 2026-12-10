@@ -64,6 +64,10 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 52. [CLAIMED XD 15:40, D1887] Corpus app "pool": connection pool (size, checkout_timeout error class and message, with_connection, lease/release across threads/tasks, pool stat), reaping, disconnect!/reconnect!, verify! after server restart where testable.
 53. [CLAIMED XG 15:41, D1888] Corpus app "dbcascade": FK on_delete cascade/nullify/restrict and on_update in the database vs dependent: options; deferrable FKs (PG) and deferred constraint errors at COMMIT; disable_referential_integrity.
 54. [CLAIMED XH 15:41, D1889] Corpus app "sqllog": SQL log line format (Model Load (x ms) SELECT ... [["id", 1]]), binds rendering, sql.active_record notification payload fields (name, sql, binds, type_casted_binds, cached, async, row_count), verbose_query_logs.
+55. Corpus app "normalizes": normalizes (apply_to_nil, multiple attrs, normalize_value_for), where/find_by using normalized values, normalization on assignment vs save, interaction with validations and encryption.
+56. Corpus app "whereassoc": where.associated / where.missing (nested), joins with conditions on associated tables via hash, merge of an association scope, where(author: record) / where(author_id:) across belongs_to and polymorphic, exists? through associations.
+57. Corpus app "ordering": in_order_of (with nil, filter: false), order nulls first/last per adapter, order by association column, reverse_order on complex orders, implicit order for first/last/take, order with Arel functions (lower), distinct + order.
+58. Corpus app "findcreate": find_or_create_by / find_or_create_by! / create_or_find_by (unique race semantics) / find_or_initialize_by / first_or_initialize / first_or_create, exists?/any?/none?/one?/many? on relations, find_sole_by/sole.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
