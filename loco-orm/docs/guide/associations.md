@@ -665,6 +665,9 @@ statement until the save:
 ```rust
 # use loco_orm::{prelude::*, write::Graph};
 # fn main() {}
+```rust,no_run
+# fn main() {}
+# use loco_orm::{prelude::*, Graph};
 # #[model]
 # #[has_many(contracts: Contract)]
 # pub struct Company { pub id: Id<Company>, pub name: String }
