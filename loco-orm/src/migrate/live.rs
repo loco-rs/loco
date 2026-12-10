@@ -301,6 +301,7 @@ fn column_def(
     def.null = c.null;
     def.primary_key = c.primary_key && single_key;
     def.identity = c.identity && def.primary_key;
+    def.serial = c.serial && def.identity;
     if def.primary_key && c.auto_increment {
         // A rowid alias holds no NULL.
         def.null = false;

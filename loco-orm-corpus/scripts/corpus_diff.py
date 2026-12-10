@@ -48,7 +48,7 @@ def expected_diff(app, dialect, value):
                     checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
                     out["checks"] = sorted(c for c in checks if not c.startswith(("loco_len_", "loco_range_")))
                 elif k == "cols" and dialect == "postgres":
-                    out[k] = [re.sub(r"\|nextval\('[a-z_0-9]+'::regclass\)$", "|~", c).replace("timestamp with time zone", "timestamp without time zone") for c in x]
+                    out[k] = [c.replace("timestamp with time zone", "timestamp without time zone") for c in x]
                 else:
                     out[k] = walk(x)
             return out
