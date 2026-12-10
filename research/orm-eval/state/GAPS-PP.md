@@ -806,3 +806,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
 | sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
 | kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
+| order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |

@@ -2056,3 +2056,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D921 | CM | b7s_features: all_tables reads every primary key in one statement; SQLite generated-expression expectation updated | decisions/D921.md |
 | D922 | CM | qr_virtual_column: test models use i64 ids to match t.id() bigint | decisions/D922.md |
 | D923 | CM | pg_extensions: tests create hstore in their own schema, independent of other binaries | decisions/D923.md |
+| D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |

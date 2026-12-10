@@ -94,3 +94,7 @@ path = "apps/payroll/src/main.rs"
 [[bin]]
 name = "lms"
 path = "apps/lms/src/main.rs"
+
+[[bin]]
+name = "rentals"
+path = "apps/rentals/src/main.rs"
