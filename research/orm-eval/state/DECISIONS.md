@@ -2358,3 +2358,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1984 | BE | enum_test over a PG enum column via CW's native= (no second attribute); invalid enum value is a ui compile-fail probe | decisions/D1984.md |
 | D1985 | BE | PG timestamp_test: infinity and BC on timestamp/timestamptz (be_pg_timestamp); audit of quoting/datatype/database_statements | decisions/D1985.md |
 | D1986 | BE | type_cast unknown type ui compile-fail probe; PG text column has no length (be_pg_text_limit); quoting tz rows audit | decisions/D1986.md |
+| D1987 | BE | db_warnings: Db::warnings (Ignore/Log/Raise/Report/Custom, allowlists by message and code, notice exempt) via per-call capture dispatcher; 12 PG rows + unknown-OID typed error (be_pg_warnings) | decisions/D1987.md |

@@ -93,6 +93,11 @@ pub mod messages;
 pub mod types;
 pub mod upsert;
 pub mod validate;
+/// Server warnings (`Db::warnings`).
+pub mod warnings {
+    pub use crate::driver::warnings::{WarningAction, WarningPolicy};
+    pub use crate::error::Warning;
+}
 pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};

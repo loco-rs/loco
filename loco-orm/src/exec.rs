@@ -1553,6 +1553,17 @@ impl Db {
         self.inner.shared_cache
     }
 
+    /// Set what happens to server warnings (`RAISE WARNING`) raised while a statement runs,
+    /// and return the previous policy. Pass a [`WarningAction`](crate::driver::warnings::WarningAction)
+    /// or a [`WarningPolicy`](crate::driver::warnings::WarningPolicy) with allowlists. The default is
+    /// `Ignore`, which captures nothing. SQLite has no server warnings, so this is a no-op there.
+    pub fn warnings(
+        &self,
+        policy: impl Into<crate::driver::warnings::WarningPolicy>,
+    ) -> crate::driver::warnings::WarningPolicy {
+        self.inner.pool.set_warnings(policy.into())
+    }
+
     /// The dialect.
     #[must_use]
     pub fn dialect(&self) -> Dialect {

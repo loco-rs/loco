@@ -1,0 +1,215 @@
+//! Rails `PostgresqlAdapterTest` warning rows (D1987), lines 709-843: `warnings_behavior`
+//! ignore/log/raise/report/custom, clearing after non-execute queries, allowlists by message and
+//! by code, and notice-level exemption. Expectations are Rails'.
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::warnings::{Warning, WarningAction, WarningPolicy};
+
+const WARN: &str = "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$";
+
+/// A subscriber that remembers every event's message, to prove Log/Report emit and that the
+/// dispatcher current before the call still sees everything.
+#[derive(Clone, Default)]
+struct Seen(Arc<Mutex<Vec<(tracing::Level, String)>>>);
+
+impl tracing::Subscriber for Seen {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, e: &tracing::Event<'_>) {
+        struct V(String);
+        impl tracing::field::Visit for V {
+            fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
+                if f.name() == "message" {
+                    self.0 = format!("{v:?}");
+                }
+            }
+        }
+        let mut v = V(String::new());
+        e.record(&mut v);
+        self.0.lock().unwrap().push((*e.metadata().level(), v.0));
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+impl Seen {
+    fn ours(&self) -> Vec<(tracing::Level, String)> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, m)| m.contains("[loco_orm::Warning]"))
+            .cloned()
+            .collect()
+    }
+}
+
+async fn connect() -> Option<Db> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("be_pg_warnings: ORM_PG_URL is not set; skipped");
+        return None;
+    };
+    Some(Db::connect(&url).await.unwrap())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn warning_actions() {
+    let Some(db) = connect().await else { return };
+
+    // ignores_warnings_when_behavior_ignore (the default captures nothing).
+    raw::execute(WARN).run(&db).await.unwrap();
+
+    // logs_warnings_when_behavior_log, and the prior dispatcher still gets the event.
+    let seen = Seen::default();
+    let _g = tracing::subscriber::set_default(seen.clone());
+    db.warnings(WarningAction::Log);
+    raw::execute(WARN).run(&db).await.unwrap();
+    let ours = seen.ours();
+    assert_eq!(ours.len(), 1, "{ours:?}");
+    assert_eq!(ours[0].0, tracing::Level::WARN);
+    assert!(ours[0].1.contains("PostgreSQL SQL warning"));
+    assert!(
+        seen.0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(l, m)| *l == tracing::Level::WARN
+                && m.contains("PostgreSQL SQL warning")
+                && !m.contains("[loco_orm::Warning]")),
+        "the app's own subscriber must still see the server notice"
+    );
+
+    // reports_warnings_when_behavior_report.
+    let seen2 = Seen::default();
+    let _g2 = tracing::subscriber::set_default(seen2.clone());
+    db.warnings(WarningAction::Report);
+    raw::execute(WARN).run(&db).await.unwrap();
+    let ours = seen2.ours();
+    assert_eq!(ours.len(), 1, "{ours:?}");
+    assert_eq!(ours[0].0, tracing::Level::ERROR);
+
+    // raises_warnings_when_behavior_raise.
+    db.warnings(WarningAction::Raise);
+    let err = raw::execute(WARN).run(&db).await.unwrap_err();
+    assert!(
+        matches!(&err, loco_orm::Error::Warning(w) if w.message == "PostgreSQL SQL warning"),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("PostgreSQL SQL warning"));
+}
+
+#[tokio::test]
+async fn custom_proc() {
+    let Some(db) = connect().await else { return };
+    // warnings_behavior_can_be_customized_with_a_proc
+    let got: Arc<Mutex<Vec<Warning>>> = Arc::default();
+    let sink = Arc::clone(&got);
+    db.warnings(WarningAction::Custom(Arc::new(move |w| {
+        sink.lock().unwrap().push(w.clone());
+    })));
+    raw::execute(WARN).run(&db).await.unwrap();
+    let got = got.lock().unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].message, "PostgreSQL SQL warning");
+    assert_eq!(got[0].level, "WARNING");
+}
+
+#[tokio::test]
+async fn clearing_and_errors() {
+    let Some(db) = connect().await else { return };
+    db.warnings(WarningAction::Raise);
+
+    // clears_warnings_after_handling_non_execute_query: a clean statement after a raised
+    // warning does not see it again.
+    raw::execute(WARN).run(&db).await.unwrap_err();
+    raw::execute("select 1").run(&db).await.unwrap();
+
+    // clears_warnings_after_non_execute_warning_action_raises: same through a read.
+    raw::execute(WARN).run(&db).await.unwrap_err();
+    let (one,): (i32,) = raw::query("select 1").one(&db).await.unwrap();
+    assert_eq!(one, 1);
+
+    // handles_warnings_after_non_execute_query_raises: a warning raised inside a read raises.
+    raw::execute(
+        "create or replace function bpw_warn() returns int language plpgsql as \
+         $$ begin raise warning 'PostgreSQL SQL warning'; return 1; end $$",
+    )
+    .run(&db)
+    .await
+    .ok();
+    let err = raw::query::<(i32,)>("select bpw_warn()")
+        .one(&db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
+    raw::execute("drop function if exists bpw_warn()")
+        .run(&db)
+        .await
+        .ok();
+
+    // warning_action_does_not_hide_non_execute_query_error: the statement's error wins.
+    raw::execute(
+        "create function bpw_warn_fail() returns int language plpgsql as \
+        $$ begin raise warning 'PostgreSQL SQL warning'; return 1/0; end $$",
+    )
+    .run(&db)
+    .await
+    .ok();
+    let err = raw::query::<(i32,)>("select bpw_warn_fail()")
+        .one(&db)
+        .await
+        .unwrap_err();
+    assert!(!matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
+    raw::execute("drop function if exists bpw_warn_fail()")
+        .run(&db)
+        .await
+        .ok();
+}
+
+#[tokio::test]
+async fn allowlists_and_notice_level() {
+    let Some(db) = connect().await else { return };
+
+    // allowlist_of_warnings_to_ignore
+    db.warnings(WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning"));
+    raw::execute(WARN).run(&db).await.unwrap();
+    // a different message still raises
+    raw::execute("do $$ BEGIN RAISE WARNING 'another'; END; $$")
+        .run(&db)
+        .await
+        .unwrap_err();
+
+    // allowlist_of_warning_codes_to_ignore (WARNING's class-level SQLSTATE, see the module docs)
+    db.warnings(WarningPolicy::new(WarningAction::Raise).ignore_code("01000"));
+    raw::execute(WARN).run(&db).await.unwrap();
+
+    // does_not_raise_notice_level_warnings
+    db.warnings(WarningAction::Raise);
+    raw::execute("DROP TABLE IF EXISTS non_existent_table")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+/// Rails `only_warn_on_first_encounter_of_unrecognized_oid`: loco-orm has no String fallback for
+/// a type it does not know, so there is nothing to warn about; decoding it is a typed error.
+#[tokio::test]
+async fn unrecognized_oid_is_a_typed_error() {
+    let Some(db) = connect().await else { return };
+    // `regclass` has no Rust mapping here.
+    let r = raw::query::<(i64,)>("select 'pg_catalog.pg_class'::regclass")
+        .one(&db)
+        .await;
+    assert!(matches!(r, Err(loco_orm::Error::Decode { .. })), "{r:?}");
+}

@@ -237,17 +237,24 @@ fn prepare(statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
-pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
+pub(super) async fn fetch<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
-    let rows = query
-        .fetch_all(executor)
-        .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
+    let rows = super::warnings::watch(warnings, &sql, async {
+        query
+            .fetch_all(executor)
+            .await
+            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+    })
+    .await?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Postgres(row)))
@@ -391,30 +398,44 @@ pub(super) async fn stream_into<'c, X>(
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
 /// wait for the driver's end-of-results message.
-pub(super) async fn fetch_first<'c, X>(executor: X, statement: Statement) -> Result<Option<Row>>
+pub(super) async fn fetch_first<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<Option<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
-    let row = query
-        .fetch_optional(executor)
-        .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))?;
+    let row = super::warnings::watch(warnings, &sql, async {
+        query
+            .fetch_optional(executor)
+            .await
+            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+    })
+    .await?;
     Ok(row.map(|row| Row::new(RowInner::Postgres(row))))
 }
 
-pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
+pub(super) async fn execute<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<u64>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
-    let done = query
-        .execute(executor)
-        .await
-        .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))?;
+    let done = super::warnings::watch(warnings, &sql, async {
+        query
+            .execute(executor)
+            .await
+            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+    })
+    .await?;
     Ok(done.rows_affected())
 }
 
