@@ -21,6 +21,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D1946 | Create through a skipping around stays a halt: no M before INSERT (Rust-forced) | coordinator |
 | D1945 | Recording Rails traces unparked (owner); XK is the single recorder; pool grows to XA-XN | coordinator |
 | D3000 | XK | Adapter traces recorded (18 files, 173 oracle-trace rows have traces; sqlite+pg); status flip waits for an `adapters` area | decisions/D3000.md |
+| D3001 | XK | adapters, fixtures, encryption added to IN_SCOPE (+2195 rows; KPI 2 sqlite 97.9% -> 96.1% until ports land) | decisions/D3001.md |
 | D3002 | XK | Fixture and connection-pool traces recorded on SQLite (5 files, 379 tests) for XN | decisions/D3002.md |
 | D3003 | XK | Encryption traces recorded (29 files, SQLite+PG) for XM | decisions/D3003.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
