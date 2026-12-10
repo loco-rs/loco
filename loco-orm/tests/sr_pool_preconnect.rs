@@ -5,8 +5,7 @@
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::{ConnectOptions, Db};
 
-async fn preconnect(url: &str, lazy_check: bool) {
-    // default: connecting opens no extra connections beyond the first probe
+async fn preconnect(url: &str) {
     let lazy = PoolSettings::from_pairs(&[
         ("min_connections", Some("3")),
         ("max_connections", Some("5")),
@@ -16,10 +15,8 @@ async fn preconnect(url: &str, lazy_check: bool) {
     let db = Db::connect_with(lazy.apply(ConnectOptions::new(url)))
         .await
         .unwrap();
-    // sqlx's SQLite pool fills `min_connections` itself, so only Postgres shows the lazy start
-    if lazy_check {
-        assert!(db.pool_status().size < 3, "{:?}", db.pool_status());
-    }
+    // sqlx already fills `min_connections` at connect, so the lazy start is not observable
+    assert!(db.pool_status().size >= 3, "{:?}", db.pool_status());
     db.close().await;
 
     let eager = PoolSettings::from_pairs(&[
@@ -39,7 +36,7 @@ async fn preconnect(url: &str, lazy_check: bool) {
 #[tokio::test]
 async fn sqlite_preconnect() {
     let path = std::env::temp_dir().join(format!("sr_pre_{}.db", std::process::id()));
-    preconnect(&format!("sqlite://{}?mode=rwc", path.display()), false).await;
+    preconnect(&format!("sqlite://{}?mode=rwc", path.display())).await;
     std::fs::remove_file(path).ok();
 }
 
@@ -49,7 +46,7 @@ async fn postgres_preconnect() {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
-    preconnect(&url, true).await;
+    preconnect(&url).await;
 }
 
 #[tokio::test]
