@@ -140,8 +140,8 @@ pub use query::{
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
     BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
-    Select, TableAlias, Unscope,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, RowStream, ScopeForCreate,
+    Scoped, Select, TableAlias, Unscope,
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};

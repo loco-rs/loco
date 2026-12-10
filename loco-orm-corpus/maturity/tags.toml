@@ -325,3 +325,317 @@ test = "kpi12_stream::stream_interleaved_pool_size_1"
 D = ["sqlite", "postgres"]
 C = ["stream.interleaved", "pool_size_1"]
 F = ["batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_agg::agg_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "agg.group_by", "agg.having", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_agg::agg_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_pool"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_tx"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved", "pool_size_1"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_current_thread"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_lock::lock_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_savepoint_d1_d2_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1", "savepoint.d2", "savepoint.d5"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["lock.for_update", "lock.for_share", "lock.skip_locked", "lock.nowait", "lock.optimistic", "write.create", "write.update", "write.delete", "find.all", "find.by_key", "agg.count"]
+[[tag]]
+test = "kpi12_lock::lock_contention_pg"
+D = ["postgres"]
+C = ["tx", "conc.2"]
+E = ["lock_timeout"]
+F = ["lock.nowait", "lock.for_update", "lock.for_share"]
+[[tag]]
+test = "kpi12_lock::lock_contention_pg"
+D = ["postgres"]
+C = ["tx", "conc.2"]
+E = ["race.double_claim"]
+F = ["lock.skip_locked"]
+[[tag]]
+test = "kpi12_preload::pre_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+
+# ---- KPI 12 migrate and runner cells (D930)
+[[tag]]
+test = "kpi12_migrate::migrate_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["migrate.create_table", "migrate.drop_table", "migrate.add_column", "migrate.remove_column", "migrate.rename_column", "migrate.add_index", "migrate.remove_index", "migrate.add_reference", "migrate.remove_reference", "migrate.create_enum", "migrate.drop_enum", "migrate.raw_sql", "runner.up", "runner.down", "runner.status", "runner.redo", "runner.reset", "runner.auto_invert"]
+[[tag]]
+test = "kpi12_migrate::migrate_two_runners"
+D = ["sqlite", "postgres"]
+C = ["pool", "conc.2"]
+E = ["migration.concurrent_runner"]
+F = ["runner.up"]
+[[tag]]
+test = "kpi12_migrate::migrate_failed_statement"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["migration.failed_stmt"]
+F = ["migrate.raw_sql", "runner.up"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.not_null"]
+F = ["migrate.add_column"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.unique"]
+F = ["migrate.add_index"]
+[[tag]]
+test = "kpi12_migrate::migrate_violations"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+E = ["violation.fk"]
+F = ["migrate.drop_table"]
+[[tag]]
+test = "kpi12_migrate::migrate_lock_held_pg"
+D = ["postgres"]
+C = ["pool", "conc.2"]
+E = ["migration.concurrent_runner"]
+F = ["runner.lock", "runner.up"]
+
+# ---- KPI 12 filter, order and page cells (D931)
+[[tag]]
+test = "kpi12_query::q_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["filter.eq", "filter.ne", "filter.gt", "filter.gte", "filter.lt", "filter.lte", "filter.between", "filter.in", "filter.not_in", "filter.is_null", "filter.is_not_null", "filter.like", "filter.not_like", "filter.ilike", "filter.starts_with", "filter.ends_with", "filter.contains", "filter.and", "filter.or", "filter.not", "order.by", "order.reverse", "order.nulls", "page.limit", "page.offset", "page.paginate", "page.distinct", "select.columns"]
+[[tag]]
+test = "kpi12_query::q_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_replica"
+D = ["sqlite", "postgres"]
+C = ["replica"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_sqlite_wal"
+D = ["sqlite"]
+C = ["sqlite.wal"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_sqlite_memory"
+D = ["sqlite"]
+C = ["sqlite.memory"]
+F = ["page.paginate"]
+[[tag]]
+test = "kpi12_query::q_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = ["page.paginate"]
+# ---- KPI 12 type cells (D932)
+[[tag]]
+test = "kpi12_types::t_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["type.i16", "type.i32", "type.i64", "type.f32", "type.f64", "type.bool", "type.string", "type.text", "type.bytes", "type.date", "type.time", "type.datetime", "type.decimal", "type.uuid", "type.json", "type.enum", "type.option", "type.id"]
+[[tag]]
+test = "kpi12_types::t_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = []
+[[tag]]
+test = "kpi12_types::t_savepoint"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = []
+[[tag]]
+test = "kpi12_types::t_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = []
+# ---- KPI 12 join cells (D1700)
+[[tag]]
+test = "kpi12_join::j_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["join.inner", "join.left", "join.relation", "join.self"]
+[[tag]]
+test = "kpi12_join::j_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = []
+[[tag]]
+test = "kpi12_join::j_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = []
+[[tag]]
+test = "kpi12_join::j_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = []
+[[tag]]
+test = "kpi12_join::j_replica"
+D = ["sqlite", "postgres"]
+C = ["replica"]
+F = []
+[[tag]]
+test = "kpi12_join::j_sqlite_wal"
+D = ["sqlite"]
+C = ["sqlite.wal"]
+F = []
+[[tag]]
+test = "kpi12_join::j_sqlite_memory"
+D = ["sqlite"]
+C = ["sqlite.memory"]
+F = []
+[[tag]]
+test = "kpi12_join::j_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = []

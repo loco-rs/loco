@@ -148,7 +148,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
-    /// primary executor runs it; SQLite returns `Error::Unsupported`.
+    /// primary executor runs it. SQLite has no row locks and renders no clause (as Rails does).
     pub const fn for_update(self) -> Locked<M, S, L> {
         self.locked(LockStrength::Update)
     }

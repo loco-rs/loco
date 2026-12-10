@@ -145,6 +145,80 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     })
 }
 
+/// The rows of [`Query::stream`], one at a time.
+pub struct RowStream<M: Model> {
+    source: StreamSource<M>,
+    model: PhantomData<fn() -> M>,
+}
+
+enum StreamSource<M> {
+    Rows(crate::driver::RowCursor),
+    Models(std::vec::IntoIter<M>),
+}
+
+impl<M: Model> RowStream<M> {
+    /// The next record; `None` when the query has no more.
+    pub async fn next(&mut self) -> Result<Option<M>> {
+        match &mut self.source {
+            StreamSource::Models(models) => Ok(models.next()),
+            StreamSource::Rows(cursor) => match cursor.next().await? {
+                Some(row) => M::__found(&row, 0).map(Some),
+                None => Ok(None),
+            },
+        }
+    }
+
+    /// Hand every remaining record to `each`; answers how many were handed over.
+    pub async fn each(mut self, mut each: impl AsyncFnMut(M) -> Result<()>) -> Result<u64> {
+        let mut n = 0;
+        while let Some(record) = self.next().await? {
+            each(record).await?;
+            n += 1;
+        }
+        Ok(n)
+    }
+}
+
+impl<M: Model> Query<M, M, ()> {
+    /// The matching records one at a time, read from a database cursor as they are asked for
+    /// (Rails `find_each` without batching, D927). No `LIMIT`/key-order re-queries: one
+    /// statement, in the query's own order.
+    ///
+    /// Over a pool (`Db`, a replica) the statement holds one connection until the stream is
+    /// drained or dropped, so another operation on the same pool needs a second connection (a
+    /// pool of one fails it with `PoolTimeout`). On a transaction or savepoint there is only one
+    /// connection, so its rows are read before the first one is handed over.
+    pub async fn stream<E: Executor>(self, db: &E) -> Result<RowStream<M>> {
+        let mut ast = self.ast;
+        if ast.narrowed {
+            return Err(Error::Configuration(
+                "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
+                    .to_owned(),
+            ));
+        }
+        let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
+        let source = if ast.is_empty_set() {
+            StreamSource::Models(Vec::new().into_iter())
+        } else if let Some(shape) = in_memory {
+            let rows = fetch_models_in::<M, E>(&ast, db).await?;
+            StreamSource::Models(shape.arrange(rows).into_iter())
+        } else {
+            let statement = crate::render::select(&ast, db.dialect())?;
+            StreamSource::Rows(db.__stream(statement).await?)
+        };
+        Ok(RowStream {
+            source,
+            model: PhantomData,
+        })
+    }
+}
+
+async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Result<Vec<M>> {
+    let statement = crate::render::select(ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    rows.iter().map(|row| M::__found(row, 0)).collect()
+}
+
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
 /// Resolve a `disable_joins` chain into the filter the statement carries (D255: cache keys).
