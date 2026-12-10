@@ -60,12 +60,16 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+# D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
+# design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
+MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
         # D976: commerce.21 races 32 PLACEs for the last unit; the order id is scheduling-dependent too.
         "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
         # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
         "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
