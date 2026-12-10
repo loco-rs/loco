@@ -455,7 +455,8 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 `update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
 never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
 `.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
-explicit stamp.
+explicit stamp, and `.touch()` before `.update_all(db)` stamps in the same statement (Rails
+`update_columns(.., touch: true)`).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
