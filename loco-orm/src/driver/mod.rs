@@ -599,6 +599,22 @@ impl Pool {
 }
 
 impl Conn {
+    /// Give a dead connection up now: it leaves the pool's count at once (sqlx `detach`) instead of
+    /// when it is dropped and closed, so its replacement can use the slot. SQLite has no
+    /// connection that dies under the pool; it is only retired.
+    pub(crate) fn discard(&mut self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(conn, _) => {
+                if let Some(conn) = conn.take() {
+                    drop(conn.detach());
+                }
+            }
+        }
+    }
+
     /// Close this connection when it goes back to the pool instead of keeping it (Rails
     /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
     pub(crate) fn retire(&mut self) {

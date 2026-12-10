@@ -119,8 +119,8 @@ STEPS["Q07"] = lambda do
   dead = begin
     a.select_value("SELECT 1")
     "ok"
-  rescue ActiveRecord::ActiveRecordError => e
-    e.class.name
+  rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished
+    "connection_lost"
   end
   a.verify!
   again = a.select_value("SELECT 1").to_i

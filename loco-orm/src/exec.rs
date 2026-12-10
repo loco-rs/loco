@@ -2214,7 +2214,7 @@ impl Connection {
         if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
             return Ok(());
         }
-        conn.retire();
+        conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
             self.home.inner.pool.acquire().await?
