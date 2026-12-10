@@ -14350,3 +14350,24 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 520. Numericality options and the order of validation errors (XF, D1850)
+
+`numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
+failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
+skips a `None`; without it a NULL is `not_a_number`.
+
+```rust,ignore
+#[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
+pub age: Option<i32>,
+```
+
+Errors are listed in declaration order, as Rails lists them: a `unique` failure appears where its rule stands among
+the other rules of the model, not after all of them. `errors.details()` and `errors.full_messages()` therefore
+match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
+implicit (`owner_id`) is checked; its error type is `blank` and its text `must exist`, as Rails' `required`
+(`validates_presence_of`, `message: :required`).
+
+`loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
