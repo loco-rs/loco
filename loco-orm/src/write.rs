@@ -3248,6 +3248,8 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
+// Each step of a delete is boxed: a `dependent` cascade runs `delete_mode` -> `delete_in` -> `delete_body` once per
+// level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
 async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
@@ -3286,7 +3288,13 @@ async fn delete_in<M: Keyed, E: Executor>(
     assoc: Option<bool>,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force, assoc.unwrap_or(false)).await;
+        return Box::pin(delete_body::<M, E>(
+            record,
+            db,
+            force,
+            assoc.unwrap_or(false),
+        ))
+        .await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -3308,7 +3316,7 @@ async fn delete_in<M: Keyed, E: Executor>(
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = delete_body::<M, E>(record, db, force, by_association).await;
+    let done = Box::pin(delete_body::<M, E>(record, db, force, by_association)).await;
     if really {
         lock().pop();
     }
