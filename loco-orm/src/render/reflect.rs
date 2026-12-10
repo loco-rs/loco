@@ -92,7 +92,8 @@ macro_rules! pg_columns {
             CASE WHEN a.attcollation <> ty.typcollation \
                  THEN (SELECT co.collname::text FROM pg_collation co WHERE co.oid = a.attcollation) \
             END, \
-            CASE WHEN ty.typtype = 'd' THEN format_type(ty.typbasetype, ty.typtypmod)::text END \
+            CASE WHEN ty.typtype = 'd' THEN format_type(ty.typbasetype, ty.typtypmod)::text END, \
+            CASE WHEN ty.typtype = 'c' THEN a.atttypid::int8 END \
      FROM pg_attribute a \
      JOIN pg_class c ON c.oid = a.attrelid \
      JOIN pg_type ty ON ty.oid = a.atttypid \

@@ -894,6 +894,14 @@ impl<E: Executor> SchemaReader<'_, E> {
                         .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || draws_sequence;
                 c.serial = serial && identity.is_empty();
+                // A composite type has no cast type of its own: Rails warns and treats the column
+                // as a string (`unknown OID 5653508: failed to recognize type of 'address'`).
+                if let Some(oid) = r.get_i64(11)? {
+                    tracing::warn!(
+                        "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
+                        c.name
+                    );
+                }
                 let kind = st(r, 6)?;
                 if !kind.is_empty() {
                     c.generated = Some(default.unwrap_or_default());

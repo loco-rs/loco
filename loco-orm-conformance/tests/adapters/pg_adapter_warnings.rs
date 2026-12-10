@@ -293,3 +293,62 @@ async fn adapters__postgresql__postgresql_adapter__test_reports_when_behavior_re
         .to_owned();
     check("L752", &message);
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_only_warn_on_first_encounter_of_unrecognized_oid(
+) {
+    if rails_skipped() {
+        return;
+    }
+    // `reset_pool`: a new adapter starts with an empty type map.
+    loco_orm::warnings::forget_unknown_oids();
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let events: Arc<Mutex<Vec<String>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Unknown(Arc::clone(&events)));
+    for _ in 0..3 {
+        raw::select_all("select 'pg_catalog.pg_class'::regclass")
+            .run(db)
+            .await
+            .unwrap();
+    }
+    drop(guard);
+    // What `capture(:stderr)` holds: one line per warning, each ending in a newline.
+    let captured: String = events
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .map(|line| format!("{line}\n"))
+        .collect();
+    check_match(
+        "L650",
+        &captured,
+        r"\Aunknown OID \d+: failed to recognize type of 'regclass'\. It will be treated as String\.\n\z",
+    );
+}
+
+/// A subscriber that keeps the message of every `loco_orm::unknown_oid` event.
+struct Unknown(Arc<Mutex<Vec<String>>>);
+
+impl tracing::Subscriber for Unknown {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        if event.metadata().target() == "loco_orm::unknown_oid" {
+            let mut message = Message(String::new());
+            event.record(&mut message);
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(message.0);
+        }
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
