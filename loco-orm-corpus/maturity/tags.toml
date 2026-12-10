@@ -360,3 +360,23 @@ test = "kpi12_agg::agg_rt_current_thread"
 D = ["sqlite", "postgres"]
 C = ["rt.current_thread"]
 F = ["agg.count", "agg.count_distinct", "agg.sum", "agg.avg", "agg.min", "agg.max", "write.create", "write.delete"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_pool"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_tx"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved", "pool_size_1"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_cursor_current_thread"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.stream", "batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]

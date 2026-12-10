@@ -2034,3 +2034,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D924 | CM | KPI 12 relation battery (belongs_to/has_one/has_many/through/counter_cache/dependent/attach/detach) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG | decisions/D924.md |
 | D925 | CM | KPI 12 stream.interleaved: batch iterators with inner operations on the same executor, the pool and a one-connection pool, SQLite and PG | decisions/D925.md |
 | D926 | CM | KPI 12 aggregate battery (count_distinct/sum/avg/min/max/group_by/having) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG; no src change | decisions/D926.md |
+| D927 | CM | Query::stream(db): typed row stream over a driver cursor (SQLite + PG), bounded read-ahead, drop cancels; stream.interleaved cursor battery | decisions/D927.md |

@@ -342,6 +342,42 @@ pub(super) async fn copy_or_run(
     Ok(done.rows_affected())
 }
 
+/// Run a read and hand its rows over one at a time (D927): the receiver sets the pace, the
+/// connection stays with this task until the cursor is drained or dropped.
+pub(super) async fn stream_into<'c, X>(
+    executor: X,
+    statement: Statement,
+    out: tokio::sync::mpsc::Sender<Result<Row>>,
+) where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let query = match prepare(statement) {
+        Ok(query) => query,
+        Err(error) => {
+            out.send(Err(error)).await.ok();
+            return;
+        }
+    };
+    let mut rows = query.fetch(executor);
+    loop {
+        let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
+        let item = match next {
+            None => return,
+            Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row))),
+            Some(Err(e)) => Err(super::attach(
+                super::translate_for(e, Dialect::Postgres, read),
+                &sql,
+            )),
+        };
+        let failed = item.is_err();
+        if out.send(item).await.is_err() || failed {
+            return;
+        }
+    }
+}
+
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
 /// wait for the driver's end-of-results message.
 pub(super) async fn fetch_first<'c, X>(executor: X, statement: Statement) -> Result<Option<Row>>

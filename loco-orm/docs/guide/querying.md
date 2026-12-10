@@ -117,17 +117,17 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-> Not yet implemented — planned (deferred: batches-stream).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# use futures_util::TryStreamExt;
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = std::pin::pin!(Book::query().order_by(Book::id).stream(db));
-while let Some(book) = rows.try_next().await? {
+let mut rows = Book::query().order_by(Book::id).stream(db).await?;
+while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
 # Ok(()) }
 ```
+
+See §330 for what the cursor holds while it is open.
 
 ## 3. Conditions
 
@@ -8020,3 +8020,24 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 330. A row stream over a driver cursor, `stream(db)` (CM, D927)
+
+`Query::stream(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
+(Rails' `find_each` without the batches). It returns a `RowStream<M>` with `next()` (`Result<Option<M>>`) and
+`each(async |row| ..)` (rows seen). Soft-delete scopes, `readonly` narrowing and in-memory overlays apply as for `all`.
+
+```rust,ignore
+let mut rows = Note::filter(Note::owner.eq("ann")).order_by(Note::qty).stream(&db).await?;
+while let Some(note) = rows.next().await? {
+    // another statement on `&db` is fine while the stream is open
+    let again = Note::find(note.id, &db).await?;
+}
+```
+
+- On a `Db` or `Replica` the stream owns one pooled connection until it is drained or dropped; a driver task
+  reads ahead at most 16 rows. Dropping the stream half read cancels the task and returns the connection.
+- With a pool of one connection, a second pool call while the stream is open (and the read-ahead is full) fails
+  `Error::PoolTimeout`; it does not hang. A second `stream` fails at the call.
+- On a `Transaction` or `Savepoint` one connection cannot serve two statements, so the rows are read first and then
+  iterated; writes made on the transaction inside the loop work.
