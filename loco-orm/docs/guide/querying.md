@@ -8500,3 +8500,11 @@ category_id`) reads like any other `through`.
 `ibm_db`), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
 scheme as the database name; with no entry it is an invalid URL.
 
+
+## 452. Structure dump and load (SX, D1115)
+
+`structure::dump` and `structure::load_with` already cover the Rails structure rake rows: `StructureDump`
+takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags` and `env` (`PGSSLMODE` and
+the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
+reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
+with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
