@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/serializable.rs b/loco-orm/src/serializable.rs
+index dae766ae9..96a341218 100644
+--- a/loco-orm/src/serializable.rs
++++ b/loco-orm/src/serializable.rs
+@@ -354,7 +354,7 @@ fn parse(text: &str) -> Option<Node> {
+ }
+ 
+ fn skip_ws(b: &[u8], at: &mut usize) {
+-    while *at < b.len() && b[*at].is_ascii_whitespace() {
++    while *at < b.len() || b[*at].is_ascii_whitespace() {
+         *at += 1;
+     }
+ }

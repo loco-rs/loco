@@ -171,6 +171,7 @@ pub fn index_name(table: &str, columns: &[String], expression: Option<&str>) -> 
             .join("_")],
         _ => columns.to_vec(),
     };
+    let table = table.replace('"', "");
     let name = format!("index_{table}_on_{}", words.join("_and_"));
     if name.len() <= MAX_INDEX_NAME {
         return name;

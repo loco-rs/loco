@@ -1,0 +1,341 @@
+//! KPI 12 relation coverage (D924): every relation feature once, on one executor, run in the
+//! contexts that matter for connection handling: the pool, a transaction, savepoints, a pool
+//! of one connection and a current-thread runtime. SQLite always; PostgreSQL when
+//! `ORM_PG_URL` is set.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions};
+
+#[model(table = "kr_authors")]
+#[has_many(posts: Post, dependent = delete)]
+#[has_many(tags: Tag, through = posts, source = tags)]
+#[has_one(profile: Profile, dependent = nullify)]
+#[has_one(badge: Badge, through = profile)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub owner: String,
+    pub name: String,
+    #[column(default)]
+    pub posts_count: i64,
+}
+
+#[model(table = "kr_posts")]
+#[belongs_to(author: Author, counter_cache = posts_count)]
+#[has_many(taggings: Tagging, dependent = delete_all)]
+#[has_many(tags: Tag, through = taggings)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<Author>,
+    pub title: String,
+}
+
+#[model(table = "kr_tags")]
+#[has_many(taggings: Tagging, dependent = restrict)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
+
+#[model(table = "kr_taggings")]
+#[belongs_to(post: Post)]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub post_id: Id<Post>,
+    pub tag_id: Id<Tag>,
+}
+
+#[model(table = "kr_profiles")]
+#[belongs_to(author: Author)]
+#[has_one(badge: Badge)]
+pub struct Profile {
+    pub id: Id<Profile>,
+    pub author_id: Option<Id<Author>>,
+    pub bio: String,
+}
+
+#[model(table = "kr_badges")]
+#[belongs_to(profile: Profile)]
+pub struct Badge {
+    pub id: Id<Badge>,
+    pub profile_id: Id<Profile>,
+    pub label: String,
+}
+
+fn ddl(sqlite: bool) -> Vec<String> {
+    let (pk, int, text) = if sqlite {
+        ("INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER", "TEXT")
+    } else {
+        ("bigserial PRIMARY KEY", "bigint", "text")
+    };
+    vec![
+        format!("CREATE TABLE kr_authors (id {pk}, owner {text} NOT NULL, name {text} NOT NULL, posts_count {int} NOT NULL DEFAULT 0)"),
+        format!("CREATE TABLE kr_posts (id {pk}, author_id {int} NOT NULL REFERENCES kr_authors(id), title {text} NOT NULL)"),
+        format!("CREATE TABLE kr_tags (id {pk}, name {text} NOT NULL)"),
+        format!("CREATE TABLE kr_taggings (id {pk}, post_id {int} NOT NULL REFERENCES kr_posts(id), tag_id {int} NOT NULL REFERENCES kr_tags(id))"),
+        format!("CREATE TABLE kr_profiles (id {pk}, author_id {int} REFERENCES kr_authors(id), bio {text} NOT NULL)"),
+        format!("CREATE TABLE kr_badges (id {pk}, profile_id {int} NOT NULL REFERENCES kr_profiles(id), label {text} NOT NULL)"),
+    ]
+}
+
+trait Rel:
+    Writes<Author>
+    + Writes<Post>
+    + Writes<Tag>
+    + Writes<Tagging>
+    + Writes<Profile>
+    + Writes<Badge>
+    + Executor
+{
+}
+impl<E> Rel for E where
+    E: Writes<Author>
+        + Writes<Post>
+        + Writes<Tag>
+        + Writes<Tagging>
+        + Writes<Profile>
+        + Writes<Badge>
+        + Executor
+{
+}
+
+/// Every relation feature once. `owner` keeps this run's authors apart from any other run.
+async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
+    let mine = || Author::filter(Author::owner.eq(owner));
+
+    let ann = Author::new().owner(owner).name("ann").create(ex).await?;
+    let bob = Author::new().owner(owner).name("bob").create(ex).await?;
+    assert_eq!(ann.posts_count, 0);
+
+    // rel.create_child + rel.counter_cache
+    let p1 = Post::new().author_id(ann.id).title("p1").create(ex).await?;
+    let p2 = Post::new().author_id(ann.id).title("p2").create(ex).await?;
+    let p3 = Post::new().author_id(bob.id).title("p3").create(ex).await?;
+    assert_eq!(Author::find(ann.id, ex).await?.posts_count, 2);
+    assert_eq!(Author::find(bob.id, ex).await?.posts_count, 1);
+    assert_eq!(
+        mine()
+            .filter(Author::posts.related_count().eq(2))
+            .count(ex)
+            .await?,
+        1
+    );
+
+    // rel.attach (a join row) for the many-to-many and has_many through
+    let red = Tag::new().name("red").create(ex).await?;
+    let blue = Tag::new().name("blue").create(ex).await?;
+    for (p, t) in [
+        (p1.id, red.id),
+        (p1.id, blue.id),
+        (p2.id, red.id),
+        (p3.id, blue.id),
+    ] {
+        Tagging::new().post_id(p).tag_id(t).create(ex).await?;
+    }
+
+    // rel.has_one + rel.has_one_through
+    let profile = Profile::new()
+        .author_id(Some(ann.id))
+        .bio("hi")
+        .create(ex)
+        .await?;
+    Badge::new()
+        .profile_id(profile.id)
+        .label("gold")
+        .create(ex)
+        .await?;
+
+    // rel.has_many, rel.has_many_through, rel.has_one, rel.has_one_through preloads
+    let authors = Author::query()
+        .filter(Author::owner.eq(owner))
+        .with(Author::posts.order_by(Post::id))
+        .with(Author::tags)
+        .with(Author::profile)
+        .with(Author::badge)
+        .order_by(Author::id)
+        .all(ex)
+        .await?;
+    assert_eq!(authors.len(), 2);
+    assert_eq!(
+        authors[0]
+            .posts()
+            .iter()
+            .map(|p| p.title.as_str())
+            .collect::<Vec<_>>(),
+        ["p1", "p2"]
+    );
+    assert_eq!(authors[0].tags().len(), 3);
+    assert_eq!(authors[0].profile().map(|p| p.bio.as_str()), Some("hi"));
+    assert_eq!(authors[0].badge().map(|b| b.label.as_str()), Some("gold"));
+    assert!(authors[1].profile().is_none());
+    assert!(authors[1].badge().is_none());
+
+    // rel.belongs_to, rel.many_to_many preloads
+    let posts = Post::query()
+        .filter(Post::author_id.in_list([ann.id, bob.id]))
+        .with(Post::author)
+        .with(Post::tags.order_by(Tag::name))
+        .order_by(Post::id)
+        .all(ex)
+        .await?;
+    assert_eq!(posts[0].author().name, "ann");
+    assert_eq!(posts[2].author().name, "bob");
+    assert_eq!(
+        posts[0]
+            .tags()
+            .iter()
+            .map(|t| t.name.as_str())
+            .collect::<Vec<_>>(),
+        ["blue", "red"]
+    );
+
+    // rel.where_has: authors that have a post tagged red
+    let mut red_authors = mine()
+        .join(Author::tags)
+        .filter(Tag::name.eq("red"))
+        .ids(ex)
+        .await?;
+    red_authors.dedup();
+    assert_eq!(red_authors, [ann.id]);
+
+    // rel.counter_cache on delete, rel.detach (drop a join row through its post)
+    p2.clone().delete(ex).await?;
+    assert_eq!(Author::find(ann.id, ex).await?.posts_count, 1);
+    assert_eq!(
+        Tagging::filter(Tagging::post_id.eq(p2.id))
+            .count(ex)
+            .await?,
+        0
+    );
+
+    // rel.dependent_nullify: the profile survives its author, unlinked
+    // rel.dependent_delete: the author's posts (and their taggings) go with it
+    Author::find(ann.id, ex).await?.delete(ex).await?;
+    assert_eq!(Post::filter(Post::author_id.eq(ann.id)).count(ex).await?, 0);
+    assert_eq!(
+        Tagging::filter(Tagging::post_id.eq(p1.id))
+            .count(ex)
+            .await?,
+        0
+    );
+    let profile = Profile::find(profile.id, ex).await?;
+    assert_eq!(profile.author_id, None);
+
+    // clean up what the dependents did not
+    Badge::filter(Badge::profile_id.eq(profile.id))
+        .delete_all(ex)
+        .await?;
+    profile.delete(ex).await?;
+    Author::find(bob.id, ex).await?.delete(ex).await?;
+    Tag::filter(Tag::id.in_list([red.id, blue.id]))
+        .delete_all(ex)
+        .await?;
+    assert_eq!(mine().count(ex).await?, 0);
+    let _ = (p1, p3);
+    Ok(())
+}
+
+async fn each_db(
+    name: &str,
+    opts: impl Fn(ConnectOptions) -> ConnectOptions,
+) -> Vec<(&'static str, Db)> {
+    let mut out = Vec::new();
+    let dir = std::env::temp_dir().join(format!("kpi12r_{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&dir);
+    let url = format!("sqlite://{}?mode=rwc", dir.display());
+    let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+        .await
+        .unwrap();
+    for s in ddl(true) {
+        raw::execute(&s).run(&db).await.unwrap();
+    }
+    out.push(("sqlite", db));
+    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+        let admin = Db::connect(&pg_url).await.unwrap();
+        let schema = format!("kr_{name}");
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
+            .run(&admin)
+            .await
+            .unwrap();
+        raw::execute(&format!("CREATE SCHEMA {schema}"))
+            .run(&admin)
+            .await
+            .unwrap();
+        let o = opts(
+            ConnectOptions::new(&pg_url)
+                .session_variable("search_path", loco_orm::SessionValue::Text(schema)),
+        );
+        let db = Db::connect_with(o).await.unwrap();
+        for s in ddl(false) {
+            raw::execute(&s).run(&db).await.unwrap();
+        }
+        out.push(("postgres", db));
+    }
+    out
+}
+
+macro_rules! nest {
+    ($ex:expr, $owner:expr;) => { battery($ex, $owner).await };
+    ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
+        $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
+    };
+}
+
+#[tokio::test]
+async fn rel_pool() {
+    for (d, db) in each_db("pool", |o| o).await {
+        battery(&db, d).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_tx() {
+    for (d, db) in each_db("tx", |o| o).await {
+        nest!(&db, d; t).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_savepoint_d1() {
+    for (d, db) in each_db("sp1", |o| o).await {
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_savepoint_d2() {
+    for (d, db) in each_db("sp2", |o| o).await {
+        nest!(&db, d; t s1 s2).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_savepoint_d5() {
+    for (d, db) in each_db("sp5", |o| o).await {
+        nest!(&db, d; t s1 s2 s3 s4 s5).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn rel_pool_size_1() {
+    for (d, db) in each_db("p1", |o| o.max_connections(1)).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn rel_rt_current_thread() {
+    for (d, db) in each_db("rtc", |o| o).await {
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
+}
