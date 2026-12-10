@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1412 | ST | PG stress tests (N+1 count, EXPLAIN, deadlock retry, counters, unique race, lock_version, write skew, cancelled tx); 11 green, no library bug | decisions/D1412.md |
 | D1411 | ST | corpus app `newsdesk` (newsroom name taken): multi-schema, collation, generated cols, deadlock/statement_timeout, error classes; 10 steps 0 diffs sqlite+pg | decisions/D1411.md |
 | D1410 | ST | pg-schema-qualified: model/query table names keep pre-quoted parts whole (`render::expr::table_ref` uses `split_table_name`); qualified habtm + non-ASCII table test; rows stay deferred | decisions/D1410.md |
 | D1408 | ST | Database tasks: typed `CreateDatabase` + `Db::create_database_with`, `DatabaseTasks::create_reported`/`drop_reported` (`TaskMessage`), `DbConfig::root`/`sqlite_path`, forced PG purge; the 36 deferred(database-tasks) rows have no trace, each mapped to a behaviour test | decisions/D1408.md |
