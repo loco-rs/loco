@@ -2107,7 +2107,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1550 | PY | Audit-log/event-sourcing KPI 16 round: `auditlog` corpus app (14 steps, 0 differences SQLite+PG), typed `first_value`/`last_value`/`ntile`/`lag`/`lead` offset+default, SQLite `seconds_between` rounding fix; guide 401 | decisions/D1550.md |
 | D1551 | PY | Multi-currency payments KPI 16 round: `payments` corpus app (12 steps, 0 differences SQLite+PG), typed SQL `round_mode` (HalfDown/HalfEven/TowardZero/Floor/Ceiling); guide 402 | decisions/D1551.md |
 | D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
-| D700 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D700.md |
+| D720 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D924 | CM | KPI 12 relation battery (belongs_to/has_one/has_many/through/counter_cache/dependent/attach/detach) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG | decisions/D924.md |
 | D925 | CM | KPI 12 stream.interleaved: batch iterators with inner operations on the same executor, the pool and a one-connection pool, SQLite and PG | decisions/D925.md |
 | D1600 | CO | built the missing typed `lies_in` (point <@ box/circle/polygon) on GeometricOps, test point_lies_in_box in d971_pg_kinds.rs on PG; the rest of KPI16 listings (ranges, &&, exclusion, point/box, jsonb) was already typed | - |
