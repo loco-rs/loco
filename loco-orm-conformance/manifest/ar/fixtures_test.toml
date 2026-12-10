@@ -119,7 +119,7 @@ area = "fixtures"
 ruby = "test_broken_yaml_exception"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_create_fixtures"

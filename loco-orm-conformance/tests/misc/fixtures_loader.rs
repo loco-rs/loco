@@ -103,3 +103,28 @@ async fn fixtures__test_create_symbol_fixtures() {
         .unwrap();
     check("L379", &found);
 }
+
+#[tokio::test]
+async fn fixtures__test_binary_in_fixtures() {
+    let cx = Cx::new(&["binaries"]).await;
+    let tx = cx.tx().await;
+    use loco_orm_conformance::fixtures::binaries;
+    let flowers = Binary::find(Id::new(binaries::FLOWERS), &tx).await.unwrap();
+    let helper = Binary::find(Id::new(binaries::BINARY_HELPER), &tx)
+        .await
+        .unwrap();
+    check("L596", &flowers.data);
+    check("L597", &helper.data);
+}
+
+#[tokio::test]
+async fn fixtures__test_broken_yaml_exception() {
+    let _cx = Cx::new(&[]).await;
+    let dir = std::env::temp_dir().join(format!("xa_broken_yaml_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("foo.yml");
+    std::fs::write(&path, "a: : ").unwrap();
+    let r = Fixtures::new().table_file::<Topic>(&path).map(|_| ());
+    std::fs::remove_dir_all(&dir).ok();
+    check_err("L355", &r);
+}
