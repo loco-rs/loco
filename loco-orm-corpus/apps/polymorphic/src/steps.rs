@@ -22,6 +22,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("P06", |db| Box::pin(p06(db))),
     ("P07", |db| Box::pin(p07(db))),
     ("P08", |db| Box::pin(p08(db))),
+    ("P09", |db| Box::pin(p09(db))),
 ];
 
 static SELECTS: AtomicU64 = AtomicU64::new(0);
@@ -171,4 +172,25 @@ async fn p08(db: &Db) -> Value {
            "articles": Article::query().count(db).await.unwrap(),
            "badges": Badge::query().count(db).await.unwrap(),
            "entries": Entry::query().count(db).await.unwrap()})
+}
+
+/// P09 `inverse_of`: the owner is set on the loaded children without a query.
+async fn p09(db: &Db) -> Value {
+    let a2 = Article::find(2, db).await.unwrap();
+    watch(db);
+    let comments = a2
+        .related(Article::comments)
+        .with_owner(Comment::subject, &a2)
+        .order_by(Comment::id)
+        .all(db)
+        .await
+        .unwrap();
+    let titles: Vec<String> = comments
+        .iter()
+        .map(|c| match c.subject() {
+            SubjectRecord::Article(a) => a.title.clone(),
+            other => subject_label(&other),
+        })
+        .collect();
+    json!({"selects": selects(), "titles": titles})
 }

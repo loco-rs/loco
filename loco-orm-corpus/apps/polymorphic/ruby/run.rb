@@ -11,15 +11,15 @@ require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 
 class Article < ActiveRecord::Base
-  has_many :comments, as: :subject, dependent: :delete_all
+  has_many :comments, as: :subject, inverse_of: :subject, dependent: :delete_all
   has_one :badge, as: :holder, foreign_type: "holder_kind", dependent: :delete
 end
 class Video < ActiveRecord::Base
-  has_many :comments, as: :subject, dependent: :delete_all
+  has_many :comments, as: :subject, inverse_of: :subject, dependent: :delete_all
   has_one :badge, as: :holder, foreign_type: "holder_kind", dependent: :delete
 end
 class Photo < ActiveRecord::Base
-  has_many :comments, as: :subject, dependent: :delete_all
+  has_many :comments, as: :subject, inverse_of: :subject, dependent: :delete_all
   def self.polymorphic_name = "Pic"
 end
 class Comment < ActiveRecord::Base
@@ -107,6 +107,14 @@ end
 
 STEPS["P08"] = lambda do
   { comments: Comment.count, articles: Article.count, badges: Badge.count, entries: Entry.count }
+end
+
+STEPS["P09"] = lambda do
+  a2 = Article.find(2)
+  SELECTS[0] = 0
+  comments = a2.comments.order(:id).to_a
+  titles = comments.map { |c| c.subject.title }
+  { selects: SELECTS[0], titles: titles }
 end
 
 STEPS.each do |id, f|
