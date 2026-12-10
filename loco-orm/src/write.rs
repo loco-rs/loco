@@ -1898,6 +1898,7 @@ pub(crate) fn plan_statements<M: Model>(
     for given in rows {
         let explicit: Vec<&'static str> = M::UPDATED_AT
             .iter()
+            .chain(M::CREATED_AT)
             .copied()
             .filter(|c| given.iter().any(|(name, _)| name == c))
             .collect();

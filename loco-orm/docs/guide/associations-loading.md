@@ -3336,7 +3336,7 @@ The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode 
 
 A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `with(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 565. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
+## 567. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
 
 A `belongs_to` with both `counter_cache` and `touch` sends one `UPDATE parent SET count = count + 1, updated_at = .. [, lock_version = ..]`
 (Rails `update_counters(touch:)`). Nothing else runs on the parent: not its `after_touch`, not its `after_commit` / `after_commit_in`,
@@ -3344,7 +3344,7 @@ and its own `belongs_to .. touch` parents are not touched. A `belongs_to` with `
 parent's `after_touch` runs, then its commit callbacks, and its parents are touched in turn. `no_touching` leaves the stamps out of
 the counter's `UPDATE` and the counter still moves.
 
-## 566. A `has_one` dependent acts only on a row that exists (XC, D2210)
+## 569. A `has_one` dependent acts only on a row that exists (XC, D2210)
 
 `#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
 when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A

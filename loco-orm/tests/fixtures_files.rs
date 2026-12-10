@@ -60,10 +60,12 @@ fn wrong_formats_are_errors() {
 
 #[tokio::test]
 async fn erb_is_refused_not_evaluated() -> Result<()> {
-    let db = Db::connect("sqlite::memory:").await?;
-    let fx = thing("a:\n  name: <%= 1 + 1 %>\n  tags: []\n")?;
-    let e = fx.load(&db).await.unwrap_err();
+    // Only loop forms, loop variables and `with_template` tags are expanded; Ruby is not run.
+    let e = thing("a:\n  name: <%= Time.now %>\n  tags: []\n").unwrap_err();
     assert!(e.to_string().contains("ERB is not supported"), "{e}");
+    // A loop expands, as in Rails' developers.yml.
+    let fx = thing("<% (3..4).each do |i| %>\ndev_<%= i %>:\n  name: fixture_<%= i + 1 %>\n  tags: []\n<% end %>\n")?;
+    assert_eq!(fx.labels::<Thing>(), vec!["dev_3", "dev_4"]);
     Ok(())
 }
 

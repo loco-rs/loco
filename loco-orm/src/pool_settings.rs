@@ -71,12 +71,12 @@ impl PoolSettings {
             && count("pool", p)? != count("max_connections", m)?
         {
             return Err(bad(format!(
-                    "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
+                    "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Prefer just 'max_connections'."
                 )));
         }
         if pool.is_some() && get("min_connections").is_some() {
             return Err(bad(
-                "Ambiguous configuration: 'pool' and 'min_connections' are both set; use 'max_connections' and 'min_connections' instead.".into(),
+                "Ambiguous configuration: when setting 'min_connections', use 'max_connections' instead of 'pool'.".into(),
             ));
         }
         let max_connections = match max.or(pool) {
@@ -112,10 +112,6 @@ impl PoolSettings {
             Some(None) => None,
             Some(Some(text)) => Some(duration(secs("reaping_frequency", text)?)),
         };
-        let reaping_frequency = match (get("reaping_frequency"), reaping_frequency, keepalive) {
-            (None, Some(r), Some(k)) if k < r => Some(k),
-            _ => reaping_frequency,
-        };
         let idle_timeout = match get("idle_timeout") {
             None => Some(Duration::from_secs(300)),
             Some(None) => None,
@@ -123,6 +119,15 @@ impl PoolSettings {
                 let v = secs("idle_timeout", text)?;
                 (v > 0.0).then(|| duration(v))
             }
+        };
+        // Rails `default_reaping_frequency`: `[20, idle_timeout, max_age, keepalive].compact.min`.
+        let reaping_frequency = if get("reaping_frequency").is_none() {
+            [reaping_frequency, idle_timeout, max_age, keepalive]
+                .into_iter()
+                .flatten()
+                .min()
+        } else {
+            reaping_frequency
         };
         let threads = match get("max_threads").flatten() {
             None => None,
