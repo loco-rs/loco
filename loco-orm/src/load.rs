@@ -204,6 +204,15 @@ pub trait Cardinality: Send + Sync + 'static {
     fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R>
     where
         Self: Sized;
+    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`
+    /// (D1907): a collection's rows come back strict (Rails `Association#set_strict_loading`), a
+    /// single row's are as ever.
+    #[doc(hidden)]
+    type RowsInN<R: Relation<Card = Self>>;
+    #[doc(hidden)]
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R>
+    where
+        Self: Sized;
     /// The wrapped form of exactly one item.
     #[doc(hidden)]
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
@@ -243,6 +252,10 @@ impl Cardinality for One {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query)
+    }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
     fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
@@ -270,6 +283,10 @@ impl Cardinality for OptionalOne {
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query)
     }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
     fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
@@ -312,6 +329,10 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
         query.readonly()
     }
+    type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+        query.readonly()
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
         C::single(crate::query::Readonly::new(item))
@@ -341,6 +362,13 @@ impl Cardinality for Many {
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, (StrictMark, LazyLoads<R>)>;
+    fn rows_in_n<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsInN<R> {
+        query.with_loads((
+            StrictMark,
+            <R::Inv as Inverse<R>>::lazy(<R::Target as Model>::__default_loads()),
+        ))
     }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
     fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
@@ -2258,30 +2286,6 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
-/// The mark `strict_loading_n_plus_one` puts in a load list (Rails `strict_loading(mode:
-/// :n_plus_one_only)`, D1343): it loads nothing but records, per row, whether the row came from a
-/// load of more than one row. Only such a row refuses `related(..)`; a row read alone (`first`,
-/// `find`, a one-row page) may lazy-load, since that is one statement and not N+1.
-#[doc(hidden)]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NPlusOneMark;
-
-impl<M: Model> Load<M> for NPlusOneMark {
-    /// Whether the row was one of several.
-    type Value = bool;
-    fn strict_value(value: &bool) -> bool {
-        *value
-    }
-    fn load<E: Executor>(
-        &self,
-        parents: &[M],
-        _db: &E,
-    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
-        let count = parents.len();
-        async move { Ok(vec![count > 1; count]) }
-    }
-}
-
 /// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
 /// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
 #[doc(hidden)]
@@ -2319,13 +2323,6 @@ where
 }
 
 impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
-    }
-}
-
-impl<M: Model, Mk> MarkHead<M, Mk> for NPlusOneMark {
     type Out = Self;
     fn mark_head(self, _mark: &Mk) -> Self {
         self
@@ -2437,13 +2434,6 @@ impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
     type Out = X::Out;
     fn adopt(&self, added: X) -> X::Out {
         added.mark_head(&StrictMark)
-    }
-}
-
-impl<M: Model, X: MarkHead<M, NPlusOneMark>> AdoptHead<M, X> for NPlusOneMark {
-    type Out = X::Out;
-    fn adopt(&self, added: X) -> X::Out {
-        added.mark_head(&NPlusOneMark)
     }
 }
 
@@ -2859,8 +2849,8 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
-    /// Whether the row carrying `value` is strict at run time (`strict_loading_n_plus_one`, D1343):
-    /// only [`NPlusOneMark`], whose value says the row came from a multi-row load.
+    /// Whether the row carrying `value` is strict at run time (D1343):
+    /// a mark whose value is decided at run time.
     #[doc(hidden)]
     fn strict_value(_value: &Self::Value) -> bool {
         false
@@ -2937,7 +2927,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STRICT: bool;
     /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
-    /// set, or an [`NPlusOneMark`] whose row came from a multi-row load (D1326, D1343).
+    /// set (D1326, D1343).
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
     #[doc(hidden)]
@@ -3618,15 +3608,6 @@ impl<R: Relation, N> Include<R, N> {
         self.with_loads((StrictMark, nested))
     }
 
-    /// As [`Include::strict_loading`] in `n_plus_one_only` mode (D1343): only a child read as one
-    /// of several refuses a lazy read.
-    pub fn strict_loading_n_plus_one(self) -> Include<R, (NPlusOneMark, N::Out)>
-    where
-        N: MarkSet<R::Target, NPlusOneMark>,
-    {
-        let nested = self.nested.clone().mark_set(&NPlusOneMark);
-        self.with_loads((NPlusOneMark, nested))
-    }
 
     /// Order the loaded rows of each parent.
     pub fn order_by<O, I>(mut self, order: O) -> Self
@@ -5173,10 +5154,6 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().strict_loading()
     }
 
-    /// [`strict_loading`](RelationOps::strict_loading) in `n_plus_one_only` mode (D1343).
-    fn strict_loading_n_plus_one(self) -> Include<Self, (NPlusOneMark, ())> {
-        Include::<Self, ()>::new().strict_loading_n_plus_one()
-    }
 
     /// Order the loaded rows of each parent.
     fn order_by<O, I>(self, order: O) -> Include<Self, ()>

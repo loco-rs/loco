@@ -20,6 +20,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("S05", |db| Box::pin(s05(db))),
     ("S06", |db| Box::pin(s06(db))),
     ("S07", |db| Box::pin(s07(db))),
+    ("S08", |db| Box::pin(s08(db))),
 ];
 
 /// `ok`, or the violation as `[owner, association]` (Rails: the owner class and the association's name).
@@ -104,4 +105,15 @@ async fn s07(db: &Db) -> Value {
         .into_iter().map(|b| b.strict_loading()).collect();
     json!({"author": loaded[0].author().name, "still_strict": loaded[0].is_strict_loading(),
            "reviews_lazy": outcome(loaded[0].related(Book::reviews).all(db).await)})
+}
+
+/// S08 `strict_loading!(mode: :n_plus_one_only)` on a record: it may lazy-load anything, and the rows a
+/// lazily read has_many returns are strict, so the N+1 one level down is the violation.
+async fn s08(db: &Db) -> Value {
+    let book = Book::find(Id::new(1), db).await.unwrap().strict_loading_n_plus_one();
+    let author = book.related(Book::author).one(db).await.map(|a| a.name);
+    let reviews = book.related(Book::reviews).all(db).await.unwrap();
+    let child = outcome(reviews[0].related(Review::book).one(db).await);
+    json!({"strict?": book.is_strict_loading(), "author": author.ok(), "reviews": reviews.len(),
+           "children_strict": reviews.iter().map(|r| r.is_strict_loading()).collect::<Vec<_>>(), "child_lazy": child})
 }

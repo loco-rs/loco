@@ -83,15 +83,6 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(posts[0].comments()[0].is_strict_loading());
     assert!(posts[0].comments()[0].post().is_strict_loading());
 
-    // The n_plus_one mark is adopted the same way.
-    let posts = Post::query()
-        .strict_loading_n_plus_one()
-        .with(Post::comments)
-        .all(db)
-        .await?;
-    assert!(!posts[0].is_strict_loading(), "one row reads as alone");
-    assert!(!posts[0].comments()[0].is_strict_loading());
-
     // On an include: the mark reaches an include nested after it.
     let posts = Post::query()
         .with(Post::comments.strict_loading().with(Comment::post))

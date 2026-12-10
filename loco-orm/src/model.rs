@@ -1884,10 +1884,56 @@ pub trait Record: Keyed {
         Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
     }
 
+    /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907): see [`NPlusOneRecord`].
+    fn strict_loading_n_plus_one(self) -> NPlusOneRecord<Self::Loaded<()>> {
+        NPlusOneRecord(Self::__loaded::<()>(self, ()))
+    }
+
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
         Self::STRICT_BY_DEFAULT
+    }
+}
+
+/// A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). It may lazy-load any
+/// association; the rows a lazily read `has_many` returns come back strict, so the N+1 one level down
+/// (reading an association of each of them) is the violation. Rails has no query-level form of this
+/// mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
+#[derive(Clone, Debug)]
+pub struct NPlusOneRecord<T>(pub T);
+
+impl<T> std::ops::Deref for NPlusOneRecord<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T, M> NPlusOneRecord<T>
+where
+    T: std::ops::Deref<Target = M>,
+    M: Model,
+{
+    /// The record is strict-loading (Rails `strict_loading?`) though its own reads are allowed.
+    #[must_use]
+    pub const fn is_strict_loading(&self) -> bool {
+        true
+    }
+
+    /// [`Record::related`] for this mode: a collection comes back with every row strict.
+    pub fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
+    where
+        R: Relation<Source = M>,
+    {
+        use crate::load::Cardinality;
+        let model: &M = &self.0;
+        let query = match R::source_key(model) {
+            Some(key) => crate::query::related_query_of::<R>(model, &key),
+            None => Query::<R::Target>::new().none(),
+        };
+        let _ = relation;
+        R::Card::rows_in_n::<R>(query)
     }
 }
 

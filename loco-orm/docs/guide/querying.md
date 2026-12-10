@@ -14009,30 +14009,31 @@ for post in &posts {
 statements and the rows.
 
 
-## 358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)
+## 358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes (AR, D1343, D1907)
 
-`strict_loading()` refuses every lazy association read. `strict_loading_n_plus_one()` is a loco-orm form, not Rails'
-`mode: :n_plus_one_only` (which lets a row lazy-load anything and marks only the records a lazily read `has_many` returns, as strict):
-it refuses only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
-`Error::StrictLoading` on a row that came with others. `strict_loading_n_plus_one()` is that form, on the query
-and on an include:
+`strict_loading()` refuses every lazy association read. Rails' `strict_loading!(mode: :n_plus_one_only)` is
+`record.strict_loading_n_plus_one()`: the record may lazy-load anything, and the rows a lazily read `has_many`
+returns come back strict, so the N+1 one level down (reading an association of each of them) is the violation.
+It is a form of one record, as in Rails (there is no query-level mode):
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn f(db: &Db) -> Result<(), Error> {
-let books = Book::query().strict_loading_n_plus_one().all(db).await?;   // several rows: strict
-let one = Book::query().strict_loading_n_plus_one().first(db).await?;   // one row: may read lazily
-let authors = Book::query()
-    .with(Book::author.strict_loading_n_plus_one())                      // only a multi-row preload is strict
-    .all(db).await?;
+# async fn f(db: &Db, author: Author) -> Result<(), Error> {
+let author = author.strict_loading_n_plus_one();
+assert!(author.is_strict_loading());                       // Rails `strict_loading?`
+let books = author.related(Author::books).all(db).await?;  // allowed; the rows are strict
+assert!(books[0].is_strict_loading());
+assert!(matches!(
+    books[0].related(Book::reviews).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
 # Ok(()) }
 ```
 
-The row decides when it is read: a query that returns more than one row marks them all, one that returns one row
-marks none. A single-row `all()` counts as alone, as in Rails. The record-level `strict_loading()` has no
-`n_plus_one` form, because one record is never an N+1.
+A `belongs_to` or `has_one` read is as ever. `strict_loading_n_plus_one()` replaced a query-level form of the same
+name that marked the rows of a multi-row read (not Rails; removed, D1907).
 
-**Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
+**Propagation.** `Query::strict_loading()` also marks the nested includes the
 query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
 the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter
 (D1346): an include added after the mark, `.strict_loading().with(..)`, adopts it, and so does one nested after

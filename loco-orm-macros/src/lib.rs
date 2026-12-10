@@ -6933,15 +6933,6 @@ impl<'a> Generator<'a> {
                     }
                 }
 
-                impl __ser_head for #p::NPlusOneMark {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
                 /// Every loaded thing of a load list, as fields.
                 #[doc(hidden)]
                 pub trait __ser_set: #p::LoadSet<#model> {
@@ -10276,6 +10267,12 @@ impl<'a> Generator<'a> {
                 #[must_use]
                 pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
                     #loaded { model: self.model, values: ((), self.values) }
+                }
+
+                /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907).
+                #[must_use]
+                pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
+                    #p::NPlusOneRecord(self)
                 }
 
                 /// A query over the rows a relation reaches from this record (`Record::related`);

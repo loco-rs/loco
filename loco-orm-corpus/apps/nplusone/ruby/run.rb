@@ -16,7 +16,7 @@ class Author < ActiveRecord::Base
 end
 class Book < ActiveRecord::Base
   belongs_to :author
-  has_many :reviews
+  has_many :reviews, inverse_of: false  # no automatic inverse: a lazily read review does not already hold its book
 end
 class Review < ActiveRecord::Base
   belongs_to :book
@@ -95,6 +95,16 @@ STEPS["S07"] = lambda do
   books = Book.strict_loading.order(:id).to_a
   ActiveRecord::Associations::Preloader.new(records: books, associations: :author).call
   { author: books[0].author.name, still_strict: books[0].strict_loading?, reviews_lazy: outcome { books[0].reviews.to_a } }
+end
+
+STEPS["S08"] = lambda do
+  book = Book.find(1)
+  book.strict_loading!(mode: :n_plus_one_only)
+  author = book.author&.name
+  reviews = book.reviews.to_a
+  child = outcome { reviews[0].book }
+  { "strict?": book.strict_loading?, author: author, reviews: reviews.size,
+    children_strict: reviews.map(&:strict_loading?), child_lazy: child }
 end
 
 travel_to(NOW) do
