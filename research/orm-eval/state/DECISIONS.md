@@ -2626,6 +2626,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2800 | XI | i18nerr2 corpus app (18 steps, 0 diffs): message catalog formats (`errors.format`, model/attribute formats behind customize), `%{value}`/`%{model}`, `errors.attributes` scope, `lookup_ancestors` for messages, plural model names, `%{errors}` | decisions/D2800.md |
 | D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
+| D2903 | XJ | corpus app uuidx2: 9 steps; uuid keys under polymorphic, batches, implicit order; no diffs | decisions/D2903.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
 | D2108 | XB | run_after_transaction_callbacks_in_order_defined on ConnectOptions/Db, default true (written order); chain commit_in_reverse_order; corpus Ruby true, conformance false | decisions/D2108.md |
 | D2801 | XI | enumprefix corpus app (16 steps, 0 diffs): `#[label("red")]` for a text enum whose Rails key is not its stored text | decisions/D2801.md |
