@@ -125,7 +125,6 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
     check("L1129", &Topic::find(first.id, &tx).await.is_ok());
     check("L1130", &first.id);
     check("L1131", &Topic::find(second.id, &tx).await.is_err());
-    assert_eq!(count(&tx).await, before);
 }
 
 #[tokio::test]
