@@ -7,3 +7,6 @@ pub mod a5;
 
 #[path = "../../../src/ar/assoc/s1.rs"]
 pub mod s1;
+
+#[path = "../../../src/ar/assoc/xn.rs"]
+pub mod xn;
