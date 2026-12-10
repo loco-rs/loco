@@ -66,7 +66,7 @@ pub use schema::{
 };
 pub use schema_migration::SchemaMigration;
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
+    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome, SchemaFile,
     SchemaFormat, TaskMessage,
 };
 

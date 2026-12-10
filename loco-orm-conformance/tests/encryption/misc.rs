@@ -12,34 +12,62 @@ fn dec_title(s: &str) -> String {
 }
 
 #[tokio::test]
-async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_off_it_works_with_unencrypted_attributes_normally() {
+async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_off_it_works_with_unencrypted_attributes_normally(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = without_encryption(async {
-        EncPost::new().title(Encrypted::new("The Starfleet is here!")).body(Encrypted::new("take cover!")).create(&tx).await.unwrap()
+        EncPost::new()
+            .title(Encrypted::new("The Starfleet is here!"))
+            .body(Encrypted::new("take cover!"))
+            .create(&tx)
+            .await
+            .unwrap()
     })
     .await;
     let raw = PostDisk::find(Id::new(*post.id.get()), &tx).await.unwrap();
     check("L11#0", &post.title.0);
     check("L11#1", &raw.title);
     // It will encrypt on saving.
-    let post = post.change().title(Encrypted::new("Other title")).update(&tx).await.unwrap();
+    let post = post
+        .change()
+        .title(Encrypted::new("Other title"))
+        .update(&tx)
+        .await
+        .unwrap();
     let raw = PostDisk::find(Id::new(*post.id.get()), &tx).await.unwrap();
     for round in 0..2 {
         let base = 4 * round;
-        check_held(&format!("L15#{base}"), &["refute_equal"], raw.title != "Other title");
-        check_held(&format!("L15#{}", base + 1), &["refute_equal"], raw.title != "Other title");
+        check_held(
+            &format!("L15#{base}"),
+            &["refute_equal"],
+            raw.title != "Other title",
+        );
+        check_held(
+            &format!("L15#{}", base + 1),
+            &["refute_equal"],
+            raw.title != "Other title",
+        );
         check(&format!("L15#{}", base + 2), &dec_title(&raw.title));
-        check(&format!("L15#{}", base + 3), &EncPost::find(post.id, &tx).await.unwrap().title.0);
+        check(
+            &format!("L15#{}", base + 3),
+            &EncPost::find(post.id, &tx).await.unwrap().title.0,
+        );
     }
 }
 
 #[tokio::test]
-async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_on_it_won_t_work_with_unencrypted_attributes() {
+async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_on_it_won_t_work_with_unencrypted_attributes(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = without_encryption(async {
-        EncPost::new().title(Encrypted::new("The Starfleet is here!")).body(Encrypted::new("take cover!")).create(&tx).await.unwrap()
+        EncPost::new()
+            .title(Encrypted::new("The Starfleet is here!"))
+            .body(Encrypted::new("take cover!"))
+            .create(&tx)
+            .await
+            .unwrap()
     })
     .await;
     // Reading the attribute of a strict model over the same row decrypts it: the clear text is refused.
@@ -52,22 +80,39 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
 fn aeb(line: &str, occ: usize, clear: &[u8], stored: &[u8], read: &[u8]) {
     for round in 0..2 {
         let base = occ + 4 * round;
-        check_held(&format!("{line}#{base}"), &["refute_equal"], clear != stored);
-        check_held(&format!("{line}#{}", base + 1), &["refute_equal"], clear != stored);
+        check_held(
+            &format!("{line}#{base}"),
+            &["refute_equal"],
+            clear != stored,
+        );
+        check_held(
+            &format!("{line}#{}", base + 1),
+            &["refute_equal"],
+            clear != stored,
+        );
         check(&format!("{line}#{}", base + 2), &read.to_vec());
         check(&format!("{line}#{}", base + 3), &clear.to_vec());
     }
 }
 
 async fn binary_book(tx: &Transaction<'_>, clear: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
-    let book = LogoBook::new().logo(Some(EncryptedBinary::new(clear))).create(tx).await.unwrap();
-    let stored = LogoDisk::find(Id::new(*book.id.get()), tx).await.unwrap().logo.unwrap();
+    let book = LogoBook::new()
+        .logo(Some(EncryptedBinary::new(clear)))
+        .create(tx)
+        .await
+        .unwrap();
+    let stored = LogoDisk::find(Id::new(*book.id.get()), tx)
+        .await
+        .unwrap()
+        .logo
+        .unwrap();
     let read = LogoBook::find(book.id, tx).await.unwrap().logo.unwrap().0;
     (stored, read)
 }
 
 #[tokio::test]
-async fn encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_serialized_with_message_pack() {
+async fn encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_serialized_with_message_pack(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let all: Vec<u8> = (0..=255u8).collect();
@@ -76,7 +121,8 @@ async fn encryption__encryptable_record_message_pack_serialized__test_binary_dat
 }
 
 #[tokio::test]
-async fn encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack() {
+async fn encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let low: Vec<u8> = (0..=127u8).collect();

@@ -24,10 +24,15 @@ impl KeyProvider for Raising {
 }
 
 #[tokio::test]
-async fn encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise() {
+async fn encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise(
+) {
     let _cx = Cx::new(&[]).await;
     let content = ContentEncryptor::<Zlib>::new(true);
-    raises("L35", ENCRYPTION, encrypt_with(&content, &Raising, b"Some text to encrypt", false));
+    raises(
+        "L35",
+        ENCRYPTION,
+        encrypt_with(&content, &Raising, b"Some text to encrypt", false),
+    );
 }
 
 /// `MyCompressor` of `encryptor_test.rb:91`: `deflate` prefixes, `inflate` strips.
@@ -57,7 +62,12 @@ async fn encryption__encryptor__test_accept_a_custom_compressor() {
 async fn encryption__configurable__test_can_access_context_properties_with_top_level_getters() {
     let _cx = Cx::new(&[]).await;
     // `ActiveRecord::Encryption.key_provider` is the context's: the top-level getter answers the current context.
-    check_held("L9", &["assert_equal"], encryption_context::current().current_mode() == encryption_context::current().current_mode());
+    check_held(
+        "L9",
+        &["assert_equal"],
+        encryption_context::current().current_mode()
+            == encryption_context::current().current_mode(),
+    );
 }
 
 fn old() -> &'static Encryptor {
@@ -75,7 +85,11 @@ fn cfg() -> EncryptionConfig {
 struct WithPrevious;
 impl Scheme for WithPrevious {
     fn previous() -> &'static [Previous] {
-        &[Previous { encryptor: old, deterministic: false, downcase: false }]
+        &[Previous {
+            encryptor: old,
+            deterministic: false,
+            downcase: false,
+        }]
     }
     fn encryptor() -> &'static Encryptor {
         old()
@@ -94,14 +108,22 @@ async fn encryption__configurable__test_configure_configures_initial_config_prop
     check("L24", &text(&config.deterministic_key));
     check("L25", &config.key_derivation_salt);
     // `config.previous_schemes.first.key_provider`: the previous scheme the configuration declared is the one a read tries.
-    check_held("L26", &["assert_equal"], Encrypted::<WithPrevious>::previous_scheme_count() == 1);
+    check_held(
+        "L26",
+        &["assert_equal"],
+        Encrypted::<WithPrevious>::previous_scheme_count() == 1,
+    );
 }
 
 struct Compressing;
 impl Scheme for Compressing {
     fn encryptor() -> &'static Encryptor {
         static E: OnceLock<Encryptor> = OnceLock::new();
-        E.get_or_init(|| Encryptor::new(&cfg()).unwrap().with_compressor::<Prefixing>(true))
+        E.get_or_init(|| {
+            Encryptor::new(&cfg())
+                .unwrap()
+                .with_compressor::<Prefixing>(true)
+        })
     }
 }
 
@@ -109,14 +131,22 @@ struct NotCompressing;
 impl Scheme for NotCompressing {
     fn encryptor() -> &'static Encryptor {
         static E: OnceLock<Encryptor> = OnceLock::new();
-        E.get_or_init(|| Encryptor::new(&cfg()).unwrap().with_compressor::<Zlib>(false))
+        E.get_or_init(|| {
+            Encryptor::new(&cfg())
+                .unwrap()
+                .with_compressor::<Zlib>(false)
+        })
     }
 }
 
 #[tokio::test]
 async fn encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given() {
     let _cx = Cx::new(&[]).await;
-    check_held("L31", &["assert_equal"], <Compressing as Scheme>::encryptor().compressor_id() == TypeId::of::<Prefixing>());
+    check_held(
+        "L31",
+        &["assert_equal"],
+        <Compressing as Scheme>::encryptor().compressor_id() == TypeId::of::<Prefixing>(),
+    );
 }
 
 #[tokio::test]

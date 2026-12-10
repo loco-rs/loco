@@ -72,11 +72,15 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (_, raw) = loaded(&tx, "awdr").await;
-    check("L12", &Encrypted::<DetDown>::is_encrypted(raw.name.as_deref().unwrap()));
+    check(
+        "L12",
+        &Encrypted::<DetDown>::is_encrypted(raw.name.as_deref().unwrap()),
+    );
 }
 
 #[tokio::test]
-async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically() {
+async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (book, raw) = loaded(&tx, "rfr").await;
@@ -85,12 +89,27 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
     let stored = raw.name.as_deref().unwrap();
     for round in 0..2 {
         let base = 4 * round;
-        check_held(&format!("L18#{base}"), &["refute_equal"], stored != "Ruby for Rails");
-        check_held(&format!("L18#{}", base + 1), &["refute_equal"], stored != "Ruby for Rails");
-        check(&format!("L18#{}", base + 2), &Encrypted::<DetDown>::decrypt_text(stored).unwrap());
+        check_held(
+            &format!("L18#{base}"),
+            &["refute_equal"],
+            stored != "Ruby for Rails",
+        );
+        check_held(
+            &format!("L18#{}", base + 1),
+            &["refute_equal"],
+            stored != "Ruby for Rails",
+        );
+        check(
+            &format!("L18#{}", base + 2),
+            &Encrypted::<DetDown>::decrypt_text(stored).unwrap(),
+        );
         check(&format!("L18#{}", base + 3), &name);
     }
-    let hit = FxBook::filter(FxBook::name.in_list(Encrypted::<DetDown>::candidates("Ruby for Rails"))).first(&tx).await.unwrap();
+    let hit =
+        FxBook::filter(FxBook::name.in_list(Encrypted::<DetDown>::candidates("Ruby for Rails")))
+            .first(&tx)
+            .await
+            .unwrap();
     check_held("L20", &["assert"], hit.is_some());
 }
 

@@ -202,7 +202,11 @@ pub struct Old;
 impl Scheme for Old {
     const DETERMINISTIC: bool = true;
     fn previous() -> &'static [loco_orm::encryption::Previous] {
-        &[loco_orm::encryption::Previous { encryptor: lenient, deterministic: true, downcase: true }]
+        &[loco_orm::encryption::Previous {
+            encryptor: lenient,
+            deterministic: true,
+            downcase: true,
+        }]
     }
     fn encryptor() -> &'static Encryptor {
         lenient()
