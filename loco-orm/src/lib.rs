@@ -263,7 +263,7 @@ pub mod __private {
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
+        load_by_keys, load_by_keys_scoped, morph_hop, morph_hop_base, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
         uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
         Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
@@ -277,6 +277,7 @@ pub mod __private {
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
     pub use crate::model::{related_of, related_through_of, related_unscoped_of};
+    pub use crate::query::LazyReads;
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
@@ -310,7 +311,7 @@ pub mod __private {
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
         retarget_unkeyed_row, run_dependent, run_dependent_habtm, run_dependent_through,
-        touch_children, touch_parent, touch_parent_on, unique_taken, valid_record_in, validate_new,
+        touch_children, touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in, validate_new,
         validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
         Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
         HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,
@@ -343,3 +344,24 @@ pub mod guide_fixtures {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/encryption.md")]
 pub mod guide_encryption {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/associations-loading.md")]
+pub mod guide_associations_loading {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/writes.md")]
+pub mod guide_writes {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/callbacks-and-validations.md")]
+pub mod guide_callbacks_and_validations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/models-and-types.md")]
+pub mod guide_models_and_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/pg-types.md")]
+pub mod guide_pg_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/connections-and-schema.md")]
+pub mod guide_connections_and_schema {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/differential-tests.md")]
+pub mod guide_differential_tests {}

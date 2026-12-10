@@ -4,6 +4,7 @@
 use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
 use crate::types::Value;
+use crate::error::Dialect;
 
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
@@ -164,23 +165,158 @@ pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
     names
 }
 
-fn show(value: &Value) -> String {
+/// A bind as Rails' log shows it (`type_casted_binds`): text, dates and times as quoted strings
+/// (`"2026-03-02"`, `"2026-03-01 12:00:00"`, a fraction only when it is not zero), a decimal without
+/// trailing zeros (`1.5`), a boolean as `1`/`0` on SQLite and `true`/`false` on PostgreSQL.
+fn show(value: &Value, dialect: Dialect) -> String {
     match value {
         Value::Null => "nil".into(),
         Value::Bytes(bytes) => format!("\"<{} bytes of binary data>\"", bytes.len()),
-        Value::Text(text) => format!("{text:?}"),
-        other => {
-            let shown = format!("{other:?}");
-            // `I64(3)` → `3`; keep the payload of the variant.
-            match (shown.find('('), shown.rfind(')')) {
-                (Some(open), Some(close)) if close > open => shown[open + 1..close].to_string(),
-                _ => shown,
+        Value::Text(text) => match array_text(text).filter(|_| dialect == Dialect::Postgres) {
+            Some(shown) => format!("{shown:?}"),
+            None => format!("{text:?}"),
+        },
+        Value::Bool(b) => match dialect {
+            Dialect::Sqlite => i32::from(*b).to_string(),
+            _ => b.to_string(),
+        },
+        Value::I16(n) => n.to_string(),
+        Value::I32(n) => n.to_string(),
+        Value::I64(n) => n.to_string(),
+        Value::F32(n) => n.to_string(),
+        Value::F64(n) => n.to_string(),
+        Value::Date(d) => format!("\"{d}\""),
+        Value::Timestamp(t) => format!("\"{}\"", rails_time(&t.naive_utc())),
+        Value::NaiveDateTime(t) => format!("\"{}\"", rails_time(t)),
+        Value::Time(t) => format!("\"{}\"", t.format("%H:%M:%S")),
+        Value::Uuid(u) => format!("\"{u}\""),
+        Value::Decimal(d) => {
+            let mut text = d.normalize().to_string();
+            if !text.contains('.') {
+                text.push_str(".0");
             }
+            // PostgreSQL's driver sends a `numeric` as text, which Rails logs as a string.
+            if dialect == Dialect::Postgres {
+                format!("{text:?}")
+            } else {
+                text
+            }
+        }
+        Value::Numeric(text) => text.clone(),
+        Value::Json(j) => format!("{:?}", j.to_string()),
+        Value::Array(items) => {
+            let inner: Vec<String> = items
+                .iter()
+                .map(|v| match v {
+                    Value::Text(t) if t.contains([' ', ',', '"', '{', '}']) => format!("{t:?}"),
+                    Value::Text(t) => t.clone(),
+                    other => show(other, dialect),
+                })
+                .collect();
+            format!("\"{{{}}}\"", inner.join(","))
         }
     }
 }
 
+/// A one-dimensional PostgreSQL array literal written with every element quoted (`{"a","b c"}`),
+/// as Rails writes it: an element is quoted only when it has to be (`{a,"b c"}`).
+fn array_text(text: &str) -> Option<String> {
+    let inner = text.strip_prefix('{')?.strip_suffix('}')?;
+    if !inner.starts_with('"') {
+        return None;
+    }
+    let mut items = Vec::new();
+    let mut chars = inner.chars().peekable();
+    while chars.peek().is_some() {
+        if chars.next()? != '"' {
+            return None;
+        }
+        let mut item = String::new();
+        loop {
+            match chars.next()? {
+                '\\' => item.push(chars.next()?),
+                '"' => break,
+                c => item.push(c),
+            }
+        }
+        items.push(item);
+        match chars.next() {
+            None => break,
+            Some(',') => {}
+            Some(_) => return None,
+        }
+    }
+    let shown: Vec<String> = items
+        .iter()
+        .map(|item| {
+            let plain = !item.is_empty()
+                && !item.eq_ignore_ascii_case("null")
+                && !item.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}' | '"' | '\\'));
+            if plain {
+                item.clone()
+            } else {
+                format!("\"{}\"", item.replace('\\', "\\\\").replace('"', "\\\""))
+            }
+        })
+        .collect();
+    Some(format!("{{{}}}", shown.join(",")))
+}
+
+/// `2026-03-01 12:00:00`, with `.ffffff` when the microseconds are not zero (Rails `quoted_date`).
+fn rails_time(t: &chrono::NaiveDateTime) -> String {
+    let micros = t.and_utc().timestamp_subsec_micros();
+    if micros == 0 {
+        t.format("%Y-%m-%d %H:%M:%S").to_string()
+    } else {
+        format!("{}.{micros:06}", t.format("%Y-%m-%d %H:%M:%S"))
+    }
+}
+
 impl StatementEvent<'_> {
+    /// The binds as Rails' `payload[:type_casted_binds]`: what the driver is given, one per
+    /// placeholder, as JSON (dates and times as strings, a boolean `1`/`0` on SQLite, a decimal a
+    /// string, binary as its size in the log and a hex string here).
+    #[must_use]
+    pub fn type_casted_binds(&self) -> Vec<serde_json::Value> {
+        let dialect = self.dialect();
+        self.binds()
+            .iter()
+            .map(|value| match value {
+                Value::Null => serde_json::Value::Null,
+                Value::Bool(b) => match dialect {
+                    Dialect::Sqlite => serde_json::json!(i32::from(*b)),
+                    _ => serde_json::json!(b),
+                },
+                Value::I16(n) => serde_json::json!(n),
+                Value::I32(n) => serde_json::json!(n),
+                Value::I64(n) => serde_json::json!(n),
+                Value::F32(n) => serde_json::json!(n),
+                Value::F64(n) => serde_json::json!(n),
+                Value::Text(t) => serde_json::json!(t),
+                Value::Bytes(b) => serde_json::json!(b.iter().map(|x| format!("{x:02x}")).collect::<String>()),
+                Value::Date(d) => serde_json::json!(d.to_string()),
+                Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
+                Value::NaiveDateTime(t) => serde_json::json!(rails_time(t)),
+                Value::Time(t) => serde_json::json!(t.format("%H:%M:%S").to_string()),
+                Value::Uuid(u) => serde_json::json!(u.to_string()),
+                // SQLite has no decimal: Rails casts a BigDecimal to a float there.
+                Value::Decimal(d) if dialect == Dialect::Sqlite => {
+                    serde_json::json!(d.to_string().parse::<f64>().unwrap_or(0.0))
+                }
+                Value::Decimal(d) => {
+                    let mut text = d.normalize().to_string();
+                    if !text.contains('.') {
+                        text.push_str(".0");
+                    }
+                    serde_json::json!(text)
+                }
+                Value::Numeric(t) => serde_json::json!(t),
+                Value::Json(j) => serde_json::json!(j.to_string()),
+                Value::Array(_) => serde_json::json!(show(value, dialect)),
+            })
+            .collect()
+    }
+
     /// The column each bind belongs to, in bind order (`None` where the SQL does not say).
     #[must_use]
     pub fn bind_names(&self) -> Vec<Option<String>> {
@@ -209,7 +345,7 @@ impl StatementEvent<'_> {
                     Some(column) if !matches!(value, Value::Null) && masks_bind(column) => {
                         format!("{:?}", MASK)
                     }
-                    _ => show(value),
+                    _ => show(value, self.dialect()),
                 };
                 format!("[{name}, {shown}]")
             })
@@ -289,10 +425,10 @@ mod tests {
     #[test]
     fn binary_values_show_their_size_only() {
         assert_eq!(
-            show(&Value::Bytes(vec![0; 16])),
+            show(&Value::Bytes(vec![0; 16]), Dialect::Sqlite),
             "\"<16 bytes of binary data>\""
         );
-        assert_eq!(show(&Value::Null), "nil");
-        assert_eq!(show(&Value::Text("x".into())), "\"x\"");
+        assert_eq!(show(&Value::Null, Dialect::Sqlite), "nil");
+        assert_eq!(show(&Value::Text("x".into()), Dialect::Sqlite), "\"x\"");
     }
 }

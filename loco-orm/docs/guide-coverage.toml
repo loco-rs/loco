@@ -1264,7 +1264,7 @@ na = ""
 [[heading]]
 guide = "association_basics"
 path = "Association References > Options > `:strict_loading`"
-anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
 na = ""
 
 [[heading]]
@@ -1450,37 +1450,37 @@ na = ""
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record > `find_or_create_by`"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record > `find_or_create_by!`"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record > `find_or_initialize_by`"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record > `create_or_find_by`"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Finding or Building a New Record > `create_or_find_by!`"
-anchor = "querying.md#19-find-or-create"
+anchor = "writes.md#19-find-or-create"
 na = ""
 
 [[heading]]
@@ -1774,61 +1774,61 @@ na = ""
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > N + 1 Queries Problem"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > N + 1 Queries Problem > Solution to N + 1 Queries Problem"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `includes`"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `includes` > Eager Loading Multiple Associations"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `preload`"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `eager_load`"
-anchor = "querying.md#14-eager-loading"
+anchor = "associations-loading.md#14-eager-loading"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading`"
-anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading!`"
-anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading` option on an association"
-anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
 na = ""
 
 [[heading]]
@@ -1888,7 +1888,7 @@ na = "R06"
 [[heading]]
 guide = "active_record_querying"
 path = "Enums"
-anchor = "querying.md#17-enums"
+anchor = "models-and-types.md#17-enums"
 na = ""
 
 [[heading]]
@@ -1948,7 +1948,7 @@ na = ""
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "What are Composite Primary Keys?"
-anchor = "querying.md#89-composite-primary-keys-ck-d187"
+anchor = "models-and-types.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]
@@ -1960,13 +1960,13 @@ na = ""
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models"
-anchor = "querying.md#89-composite-primary-keys-ck-d187"
+anchor = "models-and-types.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models > Using `#find`"
-anchor = "querying.md#89-composite-primary-keys-ck-d187"
+anchor = "models-and-types.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]

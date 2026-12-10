@@ -157,6 +157,46 @@ name = "conference"
 path = "apps/conference/src/main.rs"
 
 [[bin]]
+name = "json"
+path = "apps/json/src/main.rs"
+
+[[bin]]
+name = "collections"
+path = "apps/collections/src/main.rs"
+
+[[bin]]
+name = "sqllog"
+path = "apps/sqllog/src/main.rs"
+
+[[bin]]
+name = "readonlyx"
+path = "apps/readonlyx/src/main.rs"
+
+[[bin]]
+name = "stiassoc"
+path = "apps/stiassoc/src/main.rs"
+
+[[bin]]
+name = "largedata"
+path = "apps/largedata/src/main.rs"
+
+[[bin]]
+name = "bulkwrites"
+path = "apps/bulkwrites/src/main.rs"
+
+[[bin]]
+name = "txcallbacks"
+path = "apps/txcallbacks/src/main.rs"
+
+[[bin]]
+name = "finders"
+path = "apps/finders/src/main.rs"
+
+[[bin]]
+name = "uniqueness"
+path = "apps/uniqueness/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 

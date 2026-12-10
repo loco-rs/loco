@@ -2230,9 +2230,9 @@ impl Executor for Replica {
                 .await
         }
     }
-    fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         // Nothing that changes rows is sent through a replica.
-        async move { Err(Error::ReadOnly) }
+        async move { Err(Error::read_only(statement.sql.as_str())) }
     }
 }
 
@@ -2297,7 +2297,7 @@ impl Executor for RoleDb {
         async move {
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,
-                Role::Reading => Err(Error::ReadOnly),
+                Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
     }

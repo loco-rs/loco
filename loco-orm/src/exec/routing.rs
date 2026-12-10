@@ -312,7 +312,7 @@ impl Executor for Routed {
         let refused = self.prevent && !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             match self.role {
                 Role::Writing => self.db.__fetch(statement).await,
@@ -324,7 +324,7 @@ impl Executor for Routed {
         let refused = self.prevent || self.role == Role::Reading;
         async move {
             if refused && !is_read_statement(statement.sql.as_str()) {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,

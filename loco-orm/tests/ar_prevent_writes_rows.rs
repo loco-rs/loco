@@ -39,7 +39,7 @@ async fn pg() -> Option<Db> {
 async fn refused(db: &Db, sql: &str) {
     let g = db.preventing_writes();
     let out = raw::execute(sql).run(&g).await;
-    assert!(matches!(out, Err(Error::ReadOnly)), "{sql}: {out:?}");
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
 }
 
 async fn allowed(db: &Db, sql: &str) {
@@ -158,7 +158,7 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
                 .map(|_| ())
         })
         .await;
-    assert!(matches!(out, Err(Error::ReadOnly)), "{out:?}");
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ar_pw")
         .one(&db)
         .await
@@ -240,7 +240,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_re
         "DELETE FROM ar_pw",
     ] {
         let out = raw::execute(sql).run(&db).await;
-        assert!(matches!(out, Err(Error::ReadOnly)), "{sql}: {out:?}");
+        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     let _ = std::fs::remove_dir_all(dir);
 }
