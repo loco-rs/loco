@@ -874,6 +874,18 @@ where
     } else {
         record.__with_binds(&kept)
     };
+    // Rails' SQLite adapter does not read a generated column back after an insert (its value is
+    // nil until the record is reloaded); PostgreSQL returns it.
+    let record = if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+        let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+            .iter()
+            .filter(|c| c.generated)
+            .map(|c| (c.name, Bind::Null(c.logical)))
+            .collect();
+        record.__with_binds(&nulls)
+    } else {
+        record
+    };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -2595,6 +2607,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
+        };
+        // A generated column is not refreshed by an update (Rails reads it again only on
+        // `reload`): the record keeps the value it was loaded with.
+        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+            let held: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .zip(record.__binds())
+                .filter(|(c, _)| c.generated)
+                .map(|(c, bind)| (c.name, bind))
+                .collect();
+            stored.__with_binds(&held)
+        } else {
+            stored
         };
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;

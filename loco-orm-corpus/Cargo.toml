@@ -186,3 +186,7 @@ path = "apps/tenancy/src/main.rs"
 [[bin]]
 name = "explain"
 path = "apps/explain/src/main.rs"
+
+[[bin]]
+name = "defaults"
+path = "apps/defaults/src/main.rs"

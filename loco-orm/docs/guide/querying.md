@@ -14381,3 +14381,6 @@ names no variant, where Rails' plain assignment raises `ArgumentError` (`from_la
 `ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`.
 `Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
 sends several statements (`with(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.
+
+A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
+(Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.

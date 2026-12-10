@@ -3628,3 +3628,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1876 (XB): `EnumLabels` on `#[db_enum]` (`label`, `from_label`, `LABELS`) and `validate::enum_label` (Rails `validate: true`); guide §515.
 - D1883 (XB): `expr::avg_distinct_decimal`; a SQLite `REAL` read as `Decimal` keeps 16 significant digits (Ruby `Float#to_d`); guide §515.
 - D1899 (XB): `ExplainOptions`, `Query::explain_with`, `explain_collected_with` (Rails `explain(:analyze, ..)`, PostgreSQL; SQLite ignores); guide §515.
+- D1904 (XB): a `#[column(generated)]` field is not refreshed by `update` (kept as loaded) and reads NULL after an insert on SQLite, as Rails; guide §515.
