@@ -330,6 +330,7 @@ ruby = "test_disable_extension_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["g2:was:na(R16)"]
 
 [[test]]

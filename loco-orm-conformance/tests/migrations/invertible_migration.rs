@@ -208,6 +208,7 @@ async fn invertible_migration__test_migrate_revert_change_column_default() {
 
 #[tokio::test]
 async fn invertible_migration__test_migrate_enable_and_disable_extension() {
+    // Rails guard: invertible_migration_test.rb:418 `if current_adapter?(:PostgreSQLAdapter)` around the test (extensions are a PostgreSQL feature); the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }

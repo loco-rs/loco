@@ -203,6 +203,7 @@ async fn migration__change_table__test_string_creates_string_column() {
 #[tokio::test]
 async fn migration__change_table__test_xml_creates_xml_column() {
     // PostgreSQL only in Rails (`current_adapter?(:PostgreSQLAdapter)`).
+    // Rails guard: migration/change_table_test.rb:149 `if current_adapter?(:PostgreSQLAdapter)` around the json/xml/... tests; the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }

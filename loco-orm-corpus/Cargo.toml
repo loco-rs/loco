@@ -255,3 +255,51 @@ path = "apps/dupclone/src/main.rs"
 [[bin]]
 name = "pagination"
 path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "locks"
+path = "apps/locks/src/main.rs"
+
+[[bin]]
+name = "attributes"
+path = "apps/attributes/src/main.rs"
+
+[[bin]]
+name = "scopes"
+path = "apps/scopes/src/main.rs"
+
+[[bin]]
+name = "advquery"
+path = "apps/advquery/src/main.rs"
+
+[[bin]]
+name = "cpk"
+path = "apps/cpk/src/main.rs"
+
+[[bin]]
+name = "tokens"
+path = "apps/tokens/src/main.rs"
+
+[[bin]]
+name = "fixtures"
+path = "apps/fixtures/src/main.rs"
+
+[[bin]]
+name = "asyncq"
+path = "apps/asyncq/src/main.rs"
+
+[[bin]]
+name = "ordering"
+path = "apps/ordering/src/main.rs"
+
+[[bin]]
+name = "predicates"
+path = "apps/predicates/src/main.rs"
+
+[[bin]]
+name = "attrtypes"
+path = "apps/attrtypes/src/main.rs"
+
+[[bin]]
+name = "joinsx"
+path = "apps/joinsx/src/main.rs"

@@ -1,6 +1,8 @@
 //! Ledger, Loco side (PLAN 5A.3). `ledger setup <sqlite-path>` runs the migrations and gen.rs;
 //! `ledger run <sqlite-path> [G01 ..]` prints one `{"step","value"}` line per step.
 
+#[path = "../../stats.rs"]
+mod stats;
 #[path = "../gen.rs"]
 mod r#gen;
 mod posting;
@@ -46,10 +48,16 @@ async fn main() {
                 .await
                 .expect("connect");
             let _ = steps_c::URL.set(url.clone());
+            let stats = stats::install(&db);
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                    let started = stats.as_ref().map(stats::Stats::start);
+                    let value = f(&db).await;
+                    if let (Some(s), Some(t)) = (&stats, started) {
+                        s.report(id, t);
+                    }
+                    println!("{}", serde_json::json!({"step": id, "value": value}));
                 }
             }
             for (id, f, pg_only) in steps_c::ALL {

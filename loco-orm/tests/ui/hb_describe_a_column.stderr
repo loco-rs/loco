@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `post::id: Relation` is not satisfied
+error[E0277]: `post::id` is not a relation
  --> tests/ui/hb_describe_a_column.rs:6:46
   |
 6 |     let _ = loco_orm::RelationInfo::describe(Post::id);
-  |             -------------------------------- ^^^^^^^^ unsatisfied trait bound
+  |             -------------------------------- ^^^^^^^^ not a relation constant
   |             |
   |             required by a bound introduced by this call
   |
@@ -11,6 +11,8 @@ help: the trait `Relation` is not implemented for `post::id`
   |
   | #[model]
   | ^^^^^^^^
+  = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+  = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
   = help: the following other types implement trait `Relation`:
             comment::author
             comment::post

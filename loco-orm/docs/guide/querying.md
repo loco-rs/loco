@@ -3284,7 +3284,7 @@ let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
 let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db);
+let mut count = Post::query().count_async(db)?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
@@ -9379,6 +9379,12 @@ same walk over rows already in memory (`LoadedBatches`): no executor is taken, s
 Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
 rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
 
+**Attribute types decide changes and read expressions (D1909).** `AttributeType::changed(old, new)` is Rails' `Type#changed?`: a changeset that sets an `Attr<T>` column asks it (default `old != new`), so a case-blind type sees `"ABC"` over `"abc"` as no change. Rails reads a plucked column or select alias by the attribute named like it; here `sql::typed_as::<CentsAttr, _>(expr)` reads an expression of the stored type as the attribute, and `sql::as_db(Item::price)` is the stored value to do arithmetic on: `Item::query().select(typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2))`. Rails' `Type.register` has no Rust form: the type is the `AttributeType` type.
+
+**Ranges and lists with nil (D1905).** Rails' `where(a: range)` is `Compare::in_range(range)` with any Rust range: `2..=5` is `BETWEEN 2 AND 5`, `2..5` is `>= 2 AND < 5`, `3..` is `>= 3`, `..=3` is `<= 3`, `..3` is `< 3`, and `..` (write `in_range::<_, i32>(..)`) has no bound. `where(a: [1, nil])` is `in_list_nullable([Some(1), None])`: `IN (1) OR a IS NULL`. `!cond` is `where.not`: `!(a.is_null() & b.eq(1))` is `NOT (a IS NULL AND b = 1)`, and a NULL row is neither in a range nor out of it, so `!a.in_range(..)` leaves NULL rows out.
+
+**Async inside a transaction (D1886).** `count_async`, `sum_async`, `minimum_async`, `maximum_async`, `average_async`, `ids_async`, `exists_async` and `Select::{load,first}_async` return `Result<Loading>`. On a pool that runs statements concurrently they fail at the call with `Error::AsynchronousQueryInsideTransaction` ("Asynchronous queries are not allowed inside transactions") when the executor is a joinable transaction or savepoint, as Rails' `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` (`database_statements.rb:701`). A harness's fixture transaction (not joinable) and an in-memory SQLite pool (not async-enabled) allow them. `Query::load_async` is the exception, as in Rails (`relation.rb:1171`): in a transaction it runs in the foreground and never fails at the call.
+
 **Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
 nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
 `right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
@@ -14539,3 +14545,21 @@ On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789
 `column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).
 
 An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
+
+## 514. A ledger of text versions (XA, D1832)
+
+`SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
+`version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
+table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
+numeric ledger; use this one for tools that read or write versions as text.
+
+```rust,ignore
+use loco_orm::migrate::SchemaMigration;
+
+let ledger = SchemaMigration::new();
+let tx = db.begin().await?;
+ledger.create_table(&tx).await?;
+assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
+tx.rollback().await?;                        // the table goes with it
+assert!(!ledger.table_exists(&db).await?);
+```

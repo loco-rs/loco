@@ -2380,7 +2380,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )
@@ -2757,6 +2759,13 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
     {
         return x == y;
+    }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS.iter().find(|c| c.name == name).and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
     }
     same_bind(a, b)
 }

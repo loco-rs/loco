@@ -1603,6 +1603,119 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
     }
 }
 
+/// Rails' `assert_equal expected, actual` where both sides come from a clock reading
+/// (`Time.now`): the trace marks them volatile, so `check` skips. The recorded instant is still
+/// in the trace: it is handed to `produce`, which builds the same instant and returns the text
+/// loco-orm writes for it; that text is compared with the recorded `value` on its own key.
+/// Perturbed, the recorded value is corrupted, so a port that quotes the wrong text fails.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal` of texts, or the produced text differs.
+#[track_caller]
+pub fn check_quoted_instant(key: &str, produce: impl FnOnce(&str) -> String) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let recorded = rec["value"].as_str().map(str::to_owned);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && recorded.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal of a text",
+        st.id
+    );
+    let recorded = recorded.unwrap_or_default();
+    let got = produce(&recorded);
+    let want = if perturb_on() {
+        format!("{recorded} PERTURBED")
+    } else {
+        recorded
+    };
+    if got == want {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: quoted instant differs in `{id}` at {key}: Rails {want:?}, loco-orm {got:?}");
+    }
+}
+
+/// Rails' `assert_equal expected, actual` where only the `actual` side is an object Rails could
+/// record as opaque (`InspectionMask`, whose `==` is the text it stands for): `check` skips it.
+/// The recorded `expected` is stable text; the port's `actual` text must equal it. Perturbed, the
+/// expected text is corrupted, so a port that shows the unfiltered value fails.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal` with a text `expected`, or the texts differ.
+#[track_caller]
+pub fn check_equals_recorded_expected(key: &str, actual: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let want = rec["expected"].as_str().map(str::to_owned);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && want.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal with a text expected value",
+        st.id
+    );
+    let want = want.unwrap_or_default();
+    let want = if perturb_on() {
+        format!("{want} PERTURBED")
+    } else {
+        want
+    };
+    if want == actual {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: value differs in `{id}` at {key}: Rails expected {want:?}, got {actual:?}");
+    }
+}
+
+/// `assert_nothing_raised { .. }` whose block value Rails could only record as opaque (an
+/// `IndexDefinition`): `check` skips it. The recorded row must be a passing
+/// `assert_nothing_raised` and `held` (the step returned `Ok`) must be true. Perturbed, the
+/// requirement flips.
+///
+/// # Panics
+/// When the recorded assertion is another kind, or `held` is not what Rails asserted.
+#[track_caller]
+pub fn check_holds(key: &str, held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        kind == "assert_nothing_raised",
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert_nothing_raised",
+        st.id
+    );
+    let want = true;
+    assert!(
+        rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key}: the Rails assertion itself failed",
+        st.id
+    );
+    let ok = held == want;
+    let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics
@@ -1690,7 +1803,7 @@ pub fn check_sql_head(key: &str, sql: &Sql) {
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
-/// compared with the relation's SQL text.
+/// compared with the relation's SQL text (or, for a list of texts, each statement with its text).
 pub fn check_relation_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, true, Part::All, false);
 }
@@ -1759,6 +1872,15 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
             return;
         }
         vec![(s.to_owned(), None)]
+    } else if unloaded && a["value"].as_array().is_some_and(|l| l.iter().all(Value::is_string)) {
+        // `assert_equal expected_sql, loaded_sql`: the value is the list of SQL texts a
+        // `capture_sql` block collected (stable, where the whole test window is not).
+        a["value"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.as_str().map(|t| (t.to_owned(), None)))
+            .collect()
     } else if unloaded {
         let Some(text) = a["value"]["unloaded_sql"]
             .as_str()

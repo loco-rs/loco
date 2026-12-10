@@ -254,6 +254,7 @@ ruby = "test_add_index_with_included_column"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__index__test_add_index_with_multiple_included_columns"
@@ -263,6 +264,7 @@ ruby = "test_add_index_with_multiple_included_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__index__test_add_index_with_included_column_and_where_clause"
@@ -272,6 +274,7 @@ ruby = "test_add_index_with_included_column_and_where_clause"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values"

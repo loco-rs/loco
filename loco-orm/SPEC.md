@@ -1114,7 +1114,7 @@ is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
-`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
 the call (Rails' null executor). The executor is an argument, so there is no ambient connection
@@ -3083,6 +3083,7 @@ One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_ta
 | `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
 | `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
 | `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
+| `ActiveRecord::SchemaMigration` (`create_table`, `create_version("foo")`, `delete_version`, `versions`; D1832) | `SchemaMigration` (text versions, executor-taking value like `InternalMetadata`) |
 
 The inverse of a conditional call does only what the call did (a skipped `add_column_if_not_exists` is
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
@@ -3157,7 +3158,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
 | `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |

@@ -204,6 +204,7 @@ pub mod prelude {
         RowCompare as _, Text as _,
     };
     pub use crate::integration::{CacheKey as _, ToParam as _};
+    pub use crate::model::hints::{QueryMethods as _, RailsMethods as _};
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{
@@ -229,7 +230,7 @@ pub mod prelude {
 pub mod sql {
     pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
-        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
+        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast, as_db, typed_as,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
         cube, date, date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined,
         json_text, lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round,

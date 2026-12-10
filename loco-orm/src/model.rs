@@ -17,6 +17,7 @@ use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 mod signed;
+pub mod hints;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
 /// What Loco knows about one column.
@@ -41,6 +42,8 @@ pub struct ColumnInfo {
     pub generated: bool,
     /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
     pub encryption: Option<EncryptedColumn>,
+    /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
+    pub changed: Option<crate::types::ChangedFn>,
 }
 
 pub use crate::types::EncryptedColumn;

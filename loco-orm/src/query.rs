@@ -58,6 +58,14 @@ pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
 
 /// Order by the primary key when the query has no order of its own, so that
 /// `first`, `last` and `paginate` are deterministic.
+/// Keep the model's implicit order on a query that is about to stop being one: `Select::reverse_order`
+/// reverses it when the select has no order (Rails reverses `implicit_order_column`, then the key).
+fn stash_reverse_fallback<M: Model>(ast: &mut SelectAst) {
+    let mut probe = SelectAst::new(M::TABLE, Vec::new());
+    default_order::<M>(&mut probe);
+    ast.reverse_fallback = Some((M::NAME, probe.order));
+}
+
 pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
     if ast.order.is_empty() {
         // `implicit_order_column` terms first, then the key's columns not already named.
@@ -1464,6 +1472,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         M: Model,
     {
         let mut ast = self.ast;
+        stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if nodes.is_empty() {
@@ -1485,6 +1494,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
     {
         let mut ast = self.ast;
+        stash_reverse_fallback::<M>(&mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if ast.narrowed {

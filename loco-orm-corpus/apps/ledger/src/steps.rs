@@ -1163,8 +1163,9 @@ async fn g33(db: &Db) -> Value {
 async fn g34(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let code = |c: &'static str| Account::filter(Account::book_id.eq(book) & Account::code.eq(c));
-    let before_5000 = code("5000").first(db).await.unwrap().unwrap().balance;
-    let before_1000 = code("1000").first(db).await.unwrap().unwrap().balance;
+    let acct_5000 = code("5000").first(db).await.unwrap().unwrap();
+    let acct_1000 = code("1000").first(db).await.unwrap().unwrap();
+    let (before_5000, before_1000) = (acct_5000.balance, acct_1000.balance);
     let (r, delta) = db
         .transaction(async |tx| {
             let period = *Period::filter(
@@ -1177,10 +1178,8 @@ async fn g34(db: &Db) -> Value {
             .unwrap()
             .id
             .get();
-            let (a5000, a1000) = (
-                *code("5000").first(tx).await?.unwrap().id.get(),
-                *code("1000").first(tx).await?.unwrap().id.get(),
-            );
+            // The ids are the ones the two reads above already hold (no second lookup).
+            let (a5000, a1000) = (*acct_5000.id.get(), *acct_1000.id.get());
             let mut journals = 0;
             for chunk in (1..=5000_i64).collect::<Vec<_>>().chunks(1000) {
                 let rows: Vec<_> = chunk

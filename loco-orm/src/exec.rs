@@ -593,7 +593,26 @@ pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clon
         .cloned()
 }
 
+/// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
+/// `async_enabled?` (the pool runs statements concurrently) and `current_transaction.joinable?`.
+pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
+    let (joinable, enabled) = match db.__tx_ref() {
+        Some(TxRef::Tx(t)) => (t.is_joinable(), t.core.pool.supports_concurrent_connections()),
+        Some(TxRef::Savepoint(s)) => (s.is_joinable(), s.core.pool.supports_concurrent_connections()),
+        None => return Ok(()),
+    };
+    if joinable && enabled {
+        return Err(Error::AsynchronousQueryInsideTransaction);
+    }
+    Ok(())
+}
+
 /// Something statements can be run on. Sealed.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not something statements can run on",
+    label = "not an executor",
+    note = "pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)"
+)]
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.
     fn dialect(&self) -> Dialect;
