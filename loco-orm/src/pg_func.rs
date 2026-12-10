@@ -315,7 +315,8 @@ impl crate::expr::Summable for Money {
 }
 
 /// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-/// the value is `false` when another session holds it (D1064). Run it with
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
 /// [`select`](crate::query::select) on one connection: the lock belongs to that
 /// session. PostgreSQL only.
 pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
@@ -336,41 +337,4 @@ pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
         Func::Pg("pg_advisory_unlock"),
         vec![key.into_node()],
     ))
-}
-
-impl crate::exec::Connection {
-    /// Try to take the session-level advisory lock `key` without waiting; `false` when another
-    /// session holds it (Rails `get_advisory_lock`). PostgreSQL only: `Error::Unsupported`
-    /// elsewhere. The lock belongs to this connection: [`Self::release_advisory_lock`] or closing
-    /// it frees it. Runs [`try_advisory_lock`] through `select`.
-    pub async fn advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
-        self.advisory_call(false, key).await
-    }
-
-    /// Release a session-level advisory lock taken on this connection; `false` when this
-    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
-    pub async fn release_advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
-        self.advisory_call(true, key).await
-    }
-
-    async fn advisory_call(&self, unlock: bool, key: i64) -> crate::error::Result<bool> {
-        use crate::exec::Executor;
-        use crate::expr::val;
-        if self.dialect() != crate::error::Dialect::Postgres {
-            return Err(crate::error::Error::Unsupported {
-                feature: "advisory_lock",
-                dialect: self.dialect(),
-            });
-        }
-        let (held,) = if unlock {
-            crate::query::select((advisory_unlock(val(key)),))
-                .one(self)
-                .await?
-        } else {
-            crate::query::select((try_advisory_lock(val(key)),))
-                .one(self)
-                .await?
-        };
-        Ok(held)
-    }
 }

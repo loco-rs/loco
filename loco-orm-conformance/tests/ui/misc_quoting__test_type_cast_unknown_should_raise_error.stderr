@@ -6,18 +6,18 @@ error[E0277]: the trait bound `Unknown: loco_orm::expr::Assign<topic::title, loc
    |                  |
    |                  required by a bound introduced by this call
    |
-help: the trait `loco_orm::expr::Value<topic::title, String>` is not implemented for `Unknown`
+help: the trait `loco_orm::expr::Value<topic::title, std::string::String>` is not implemented for `Unknown`
   --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:12:1
    |
 12 | struct Unknown;
    | ^^^^^^^^^^^^^^
    = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
-             `&String` implements `loco_orm::expr::Value<X, String>`
-             `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
              `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
              `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
              `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
-             `&str` implements `loco_orm::expr::Value<X, String>`
+             `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Value<X, std::string::String>`
              `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
              `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
            and $N others
