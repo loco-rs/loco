@@ -78,3 +78,42 @@ async fn remove_timestamps_and_references_run_and_revert() {
         assert_eq!(back, want, "{:?}", db.dialect());
     }
 }
+
+fn strict(s: &mut Schema) {
+    s.change_table("posts", |t| t.remove("nope"));
+}
+
+fn guarded(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.remove_if_exists("nope");
+        t.remove_if_exists("title");
+        t.string("slug").null().if_not_exists();
+        t.string("title2").null().if_not_exists();
+    });
+}
+
+#[tokio::test]
+async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
+    for db in dbs("ar_change_table_guard").await {
+        let m = Migrator::new(&db, two(F(base), F(guarded)));
+        m.up_to(1).await.unwrap();
+        // `nope` is not there, `title` is: no error, and `title` goes.
+        m.up().await.unwrap();
+        let cols = columns(&db).await;
+        assert!(!cols.contains(&"title".to_owned()), "{cols:?}");
+        assert!(cols.contains(&"slug".to_owned()), "{cols:?}");
+        // Without `if_exists`, removing a missing column fails (below).
+    }
+    for db in dbs("ar_change_table_strict").await {
+        // SQLite rebuilds the table, which does not look at what it drops.
+        if db.dialect() != loco_orm::Dialect::Postgres {
+            continue;
+        }
+        Migrator::new(&db, two(F(base), F(strict)))
+            .up_to(1)
+            .await
+            .unwrap();
+        let r = Migrator::new(&db, two(F(base), F(strict))).up().await;
+        assert!(r.is_err(), "{:?} {:?}", db.dialect(), columns(&db).await);
+    }
+}

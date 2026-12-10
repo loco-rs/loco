@@ -2456,3 +2456,6 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1176 | HP | sqlite3_adapter_test 6 DDL/primary-key rows ported, pass; raw-SQL tables not rebuildable (SPEC 10.6) | decisions/D1176.md |
 | D1177 | HP | sqlite3_adapter_test 6 index/AUTOINCREMENT/FK rows ported, pass | decisions/D1177.md |
 | D1178 | HP | SQLite rebuild reflects tables unknown to the catalog live (raw-SQL / execute); ColType::Raw; plan stays offline | decisions/D1178.md |
+| D2016 | AR | adapter alias registry: `Adapters`, `DatabaseUrl::parse_with` (D205 gap from D2015) | decisions/D2016.md |
+| D2017 | AR | change-table audit (18 rows): `remove_if_exists`, column `if_not_exists` in change_table | decisions/D2017.md |
+| D2018 | AR | generated-columns (17) + collation (8) audit: covered by existing tests, no gap; PG18 VIRTUAL unverifiable on PG16 | decisions/D2018.md |

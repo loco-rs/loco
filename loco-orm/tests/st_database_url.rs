@@ -231,3 +231,16 @@ fn sqlite_authority_and_typed_params() {
     assert_eq!(u.param_as::<u32>("missing").unwrap(), None);
     assert!(u.param_as::<u32>("bad").is_err());
 }
+
+#[test]
+fn adapter_aliases_map_a_scheme_to_a_builtin_adapter() {
+    use loco_orm::database_url::Adapters;
+    let adapters = Adapters::new().alias("Postgres-Extended", Dialect::Postgres);
+    let u = DatabaseUrl::parse_with("postgres-extended://h:5/d", &adapters).unwrap();
+    assert_eq!(
+        (u.dialect, u.host.as_deref(), u.port),
+        (Some(Dialect::Postgres), Some("h"), Some(5))
+    );
+    assert!(DatabaseUrl::parse_with("other://h/d", &adapters).is_err());
+    assert!(DatabaseUrl::parse("postgres-extended://h/d").is_err());
+}
