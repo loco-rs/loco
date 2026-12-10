@@ -174,8 +174,8 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
             "{down:?}"
         );
     } else {
-        // BUG: SQLite promotes `i64::MAX + 1` to a REAL and the write reports success; the row
-        // then reads back clamped to i64::MAX. The expected outcome is a typed ValueOutOfRange.
+        // Documented (D1712): SQLite promotes `i64::MAX + 1` to a REAL and the write reports
+        // success, as Rails' identical SQL does; the row reads back clamped to i64::MAX.
         assert!(matches!(up, Ok(1)), "{up:?}");
         assert!(matches!(down, Ok(1)), "{down:?}");
     }
@@ -188,8 +188,8 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
     if d == "postgres" {
         assert!(total.is_err(), "{d}: sum wrapped to {total:?}");
     } else {
-        // BUG: SQLite sums past i64 in floating point and the result reads back clamped to
-        // i64::MAX with no error; the expected outcome is an error.
+        // Documented (D1712): the rows are REALs after the promotion above, so SQLite sums
+        // them in floating point and the result reads back clamped to i64::MAX.
         assert_eq!(total.unwrap(), Some(i64::MAX), "{d}");
     }
     // a narrow column rejects out-of-range input from the database side

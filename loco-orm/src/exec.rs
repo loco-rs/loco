@@ -2095,6 +2095,14 @@ impl Connection {
     pub async fn retire(&self) {
         self.conn.lock().await.retire();
     }
+
+    /// `retire` for a caller that cannot await (a `Drop`): a connection a dropped future still
+    /// holds is free by then; one that is not is left to the pool.
+    pub(crate) fn retire_now(&self) {
+        if let Ok(mut conn) = self.conn.try_lock() {
+            conn.retire();
+        }
+    }
 }
 
 impl sealed::Sealed for Connection {}

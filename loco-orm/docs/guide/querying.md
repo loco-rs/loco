@@ -9826,3 +9826,8 @@ the driver's variable limit no longer fails (`Query::filter_keys` is one stateme
 list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
 longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
 the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.
+
+SQLite and `i64` overflow (documented behaviour, same as Rails): `update_all` with `n + 1` at
+`i64::MAX` stores a REAL and the write reports success; the row reads back clamped, and a `sum` over such
+rows clamps too. PostgreSQL returns `ValueOutOfRange`. To refuse overflow on SQLite, add a `CHECK`
+constraint to the column or use checked math in Rust before the write.
