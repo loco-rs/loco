@@ -69,6 +69,8 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups-ea-d704)
 - [421. A scoped link read twice by a `through` chain (EA, D705)](#421-a-scoped-link-read-twice-by-a-through-chain-ea-d705)
 - [427. A counter cache over a composite foreign key (EA, D711)](#427-a-counter-cache-over-a-composite-foreign-key-ea-d711)
+- [524. Association corpus findings: guild, estate, archive (XI, D1841)](#524-association-corpus-findings-guild-estate-archive-xi-d1841)
+- [527. Association extensions through the proxy, `size` of any collection (XG, D1927)](#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927)
 
 ## 14. Eager loading
 
@@ -3313,3 +3315,28 @@ no video tagging at all and not one with any other type. To filter on the join t
 join model is in that query's scope. A nested through (`Country::pets`) reads and joins; it has no write methods (Rails raises
 `HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
+
+## 524. Association corpus findings: guild, estate, archive (XI, D1841)
+
+Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
+SQLite and PostgreSQL. What they added:
+
+- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
+  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
+  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
+  (`tests/xi_self_exists.rs`).
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
+  `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
+  on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
+  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
+- **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
+  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
+- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().with(Document::reviews).find_each(500, db,
+  async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
+  (`tests/xi_find_each_includes.rs`).
+- **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
+  nothing (`tests/xi_strict_assoc_option.rs`).
+
+## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
+
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.

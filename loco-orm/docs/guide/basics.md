@@ -1792,7 +1792,7 @@ impl Callbacks for Timed {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.around_create(|_| {
             let started = Instant::now();
-            Ok(Box::new(move |row| { took(row.id, started); Ok(()) }))
+            Ok(Box::new(move |row| { if let Some(row) = row { took(row.id, started); } Ok(()) }))
         });
     }
 }
