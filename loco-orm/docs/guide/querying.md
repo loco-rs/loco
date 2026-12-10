@@ -14525,3 +14525,7 @@ pub enum Kind {
 `db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
 
 `loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
+
+## 531. Association extensions through the proxy, `size` of any collection (XG, D1927)
+
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.

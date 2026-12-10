@@ -259,3 +259,7 @@ path = "apps/statements/src/main.rs"
 [[bin]]
 name = "schemacache"
 path = "apps/schemacache/src/main.rs"
+
+[[bin]]
+name = "assocext"
+path = "apps/assocext/src/main.rs"
