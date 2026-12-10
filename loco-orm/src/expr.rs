@@ -1344,9 +1344,11 @@ impl From<&String> for LikePattern {
     }
 }
 
-/// Text matching, available on every text expression. `like`, `not_like`,
-/// `contains`, `starts_with` and `ends_with` are case-sensitive on both dialects;
-/// `ilike` and `not_ilike` are not.
+/// Text matching, available on every text expression. `contains`, `starts_with` and
+/// `ends_with` are case-sensitive on both dialects. `like` and `not_like` are the database's
+/// own `LIKE`, as in Rails (`arel_table[:c].matches(..)` is a plain `LIKE` on SQLite): case-sensitive
+/// on PostgreSQL, ASCII-case-insensitive on SQLite. `ilike` and `not_ilike` are
+/// case-insensitive on both.
 pub trait Text: IntoExpr<Type = String> {
     /// `self LIKE pattern`; `%` and `_` are wildcards.
     fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
@@ -1900,7 +1902,97 @@ where
                 .binary(BinOp::AnyOf, self.into_node()),
         )
     }
+
+    /// `value = ALL(self)`: every element of the array equals the value (true for an empty
+    /// array). The value is one element, or an expression of the element type.
+    #[allow(clippy::type_complexity)]
+    fn all<V>(self, value: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Cond::from_node(
+            value
+                .operand_node()
+                .0
+                .binary(BinOp::AllOf, self.into_node()),
+        )
+    }
 }
+
+/// `array_append`, `array_prepend`, `array_remove`, `array_cat` and `cardinality`, on every
+/// `Vec<T>` array expression (PostgreSQL only; on SQLite each is `Error::Unsupported`). Rails
+/// spells them in SQL, `update_all("tags = array_append(tags, 'x')")`; here the result is an
+/// array expression a setter takes.
+pub trait ArrayFuncs: IntoExpr
+where
+    Self::Type: ArrayType,
+{
+    /// `array_append(self, value)`.
+    #[allow(clippy::type_complexity)]
+    fn array_append<V>(self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Expr::from_node(Node::Func(
+            Func::Pg("array_append"),
+            vec![self.into_node(), value.operand_node().0],
+        ))
+    }
+
+    /// `array_prepend(value, self)`.
+    #[allow(clippy::type_complexity)]
+    fn array_prepend<V>(self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Expr::from_node(Node::Func(
+            Func::Pg("array_prepend"),
+            vec![value.operand_node().0, self.into_node()],
+        ))
+    }
+
+    /// `array_remove(self, value)`: every element equal to the value goes.
+    #[allow(clippy::type_complexity)]
+    fn array_remove<V>(self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Expr::from_node(Node::Func(
+            Func::Pg("array_remove"),
+            vec![self.into_node(), value.operand_node().0],
+        ))
+    }
+
+    /// `array_cat(self, other)`.
+    fn array_cat<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("array_cat"),
+            vec![self.into_node(), other.operand_node().0],
+        ))
+    }
+
+    /// `cardinality(self)`: the number of elements (0 for an empty array).
+    fn cardinality(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![self.into_node()]))
+    }
+}
+
+impl<X: IntoExpr> ArrayFuncs for X where X::Type: ArrayType {}
 
 impl<X: IntoExpr> Array for X where X::Type: ArrayType {}
 

@@ -35,6 +35,8 @@ pub enum BinOp {
     ArrayOverlaps,
     /// `value = ANY(array)`: the value is an element of the array (PostgreSQL).
     AnyOf,
+    /// `value = ALL(array)`: every element of the array equals the value (PostgreSQL).
+    AllOf,
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
     /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written

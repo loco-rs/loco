@@ -81,8 +81,12 @@ assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
 
-An update checks the columns it sets, so a rule on an unchanged column does not run; the one
-exception is `unique`, which looks again when a scope column changed or the value is `NULL`.
+An update through `change()` on a loaded record validates the whole merged record, as Rails does
+on every `save`: the stored values and the ones the changeset sets, every rule of the update context
+(`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
+rule cannot be saved until it is fixed. The one query rule, `unique`, still looks again only when the
+value, a scope column or a condition changed (Rails `validation_needed?`), or the value is `NULL`. A bulk
+write with no record in hand (`update_all`) validates nothing.
 
 ## 62. Callback chains
 
@@ -697,7 +701,7 @@ implicit (`owner_id`) is checked; its error type is `blank` and its text `must e
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
 
-## 527. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
+## 530. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
 
 **Saved changes.** `after_create_changes`, `after_update_changes` and `after_save_changes` take a second argument, the
 `SavedChanges` of the write (Rails `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save`,

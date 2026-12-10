@@ -360,7 +360,7 @@ async fn exhausted_pool_times_out_typed_and_recovers() {
         .collect();
     for w in waiters {
         let err = w.await.unwrap().unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
         assert!(err.is_retryable());
     }
     assert!(

@@ -128,7 +128,7 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
         .collect();
     for w in waiters {
         let err = w.await.unwrap().unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
         assert!(err.is_retryable());
         assert!(!err.outcome_unknown());
     }

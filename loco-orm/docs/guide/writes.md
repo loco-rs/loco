@@ -1094,3 +1094,7 @@ Finding through a loaded owner keeps the back-reference: `human.related(Human::i
 .with_owner(Interest::human, &human).find(id, &db)` returns a child whose `human()` is the owner with no
 read. A `through` whose source key is the join model's own `id` (`foreign_key = id, primary_key =
 category_id`) reads like any other `through`.
+
+## 529. update_attribute, toggle!, increment! (XB, D1932)
+
+`save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.

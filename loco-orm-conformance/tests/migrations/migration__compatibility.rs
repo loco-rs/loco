@@ -107,8 +107,8 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_1() {
     m.apply(|s| {
         s.create_table("sub_testings", |t| {
             t.id();
-            t.references("testing_id", "testings");
-            t.references("experiment_id", "testings");
+            t.references("testing_id", "testings").foreign_key(true);
+            t.references("experiment_id", "testings").foreign_key(true);
         });
     })
     .await
@@ -327,6 +327,7 @@ async fn migration__compatibility__test_add_reference_allows_if_exists_option_on
     let mut m = setup().await;
     m.apply(|s| {
         s.add_reference("testings", "widget_id", "widgets")
+            .foreign_key(true)
             .foreign_key(false)
             .if_not_exists();
     })
