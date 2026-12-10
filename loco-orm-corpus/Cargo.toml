@@ -184,6 +184,10 @@ name = "bulkwrites"
 path = "apps/bulkwrites/src/main.rs"
 
 [[bin]]
+name = "txcallbacks"
+path = "apps/txcallbacks/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
