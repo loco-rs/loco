@@ -101,7 +101,7 @@ Items 2 and 3 are design decisions older than this unit; item 1 is a plain diver
 ## findcreate (D1893)
 
 findcreate: 16 steps, 0 differences (SQLite and PostgreSQL). One Loco divergence fixed: `create_or_find_by` / `find_or_create_by` read the row back
-after a failed `unique` validation, where Rails returns the invalid record (`xe_find_create.rs`, guide §548). `Select::exactly_one` added.
+after a failed `unique` validation, where Rails returns the invalid record (`xe_find_create.rs`, guide §547). `Select::exactly_one` added.
 
 ## attrassign (D1915)
 
