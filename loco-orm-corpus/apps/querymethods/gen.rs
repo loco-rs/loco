@@ -6,7 +6,15 @@ use sqlx::{Connection, SqliteConnection};
 const AUTHORS: &[(i64, &str)] = &[(1, "Ann"), (2, "bob"), (3, "Cleo")];
 
 /// (id, author, title, format, rating, status, position)
-type BookRow = (i64, i64, &'static str, Option<&'static str>, Option<i64>, &'static str, i64);
+type BookRow = (
+    i64,
+    i64,
+    &'static str,
+    Option<&'static str>,
+    Option<i64>,
+    &'static str,
+    i64,
+);
 const BOOKS: &[BookRow] = &[
     (1, 1, "alpha", Some("ebook"), Some(5), "draft", 4),
     (2, 1, "Bravo", None, Some(3), "published", 9),
@@ -22,10 +30,16 @@ const BOOKS: &[BookRow] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in AUTHORS {
-        sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, author, title, format, rating, status, position) in BOOKS {
         sqlx::query("INSERT INTO books (id, author_id, title, format, rating, status, position) VALUES (?,?,?,?,?,?,?)")

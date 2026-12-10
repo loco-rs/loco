@@ -5,7 +5,12 @@ use sqlx::{Connection, SqliteConnection};
 
 const COUNTRIES: &[(i64, &str)] = &[(1, "NL"), (2, "BR")];
 /// (id, name, country)
-const AUTHORS: &[(i64, &str, Option<i64>)] = &[(1, "Ann", Some(1)), (2, "Bob", Some(2)), (3, "Cleo", None), (4, "Dan", Some(1))];
+const AUTHORS: &[(i64, &str, Option<i64>)] = &[
+    (1, "Ann", Some(1)),
+    (2, "Bob", Some(2)),
+    (3, "Cleo", None),
+    (4, "Dan", Some(1)),
+];
 /// (id, author, title, status)
 const POSTS: &[(i64, i64, &str, &str)] = &[
     (1, 1, "p1", "published"),
@@ -28,20 +33,45 @@ const COMMENTS: &[(i64, i64, i64, &str, i64)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in COUNTRIES {
-        sqlx::query("INSERT INTO countries (id, name) VALUES (?,?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO countries (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, name, country) in AUTHORS {
-        sqlx::query("INSERT INTO authors (id, name, country_id) VALUES (?,?,?)").bind(id).bind(name).bind(country).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO authors (id, name, country_id) VALUES (?,?,?)")
+            .bind(id)
+            .bind(name)
+            .bind(country)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, author, title, status) in POSTS {
-        sqlx::query("INSERT INTO posts (id, author_id, title, status) VALUES (?,?,?,?)").bind(id).bind(author).bind(title).bind(status).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO posts (id, author_id, title, status) VALUES (?,?,?,?)")
+            .bind(id)
+            .bind(author)
+            .bind(title)
+            .bind(status)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, post, commenter, body, spam) in COMMENTS {
-        sqlx::query("INSERT INTO comments (id, post_id, commenter_id, body, spam) VALUES (?,?,?,?,?)")
-            .bind(id).bind(post).bind(commenter).bind(body).bind(spam).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO comments (id, post_id, commenter_id, body, spam) VALUES (?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(post)
+        .bind(commenter)
+        .bind(body)
+        .bind(spam)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

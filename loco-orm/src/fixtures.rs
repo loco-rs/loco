@@ -1327,7 +1327,9 @@ fn parse(
                     "ignore" => {
                         // Rails: `ignore: base` or `ignore: [base, other]`.
                         match &value {
-                            Yaml::Sequence(list) => ignore.extend(list.iter().filter_map(scalar_text)),
+                            Yaml::Sequence(list) => {
+                                ignore.extend(list.iter().filter_map(scalar_text))
+                            }
                             one => ignore.extend(scalar_text(one)),
                         }
                     }
@@ -2010,12 +2012,14 @@ mod tests {
 async fn disable_referential_integrity<E: Primary>(db: &E) -> Result<()> {
     match db.dialect() {
         Dialect::Sqlite => {
-            db.__execute(plain("PRAGMA defer_foreign_keys = ON")).await?;
+            db.__execute(plain("PRAGMA defer_foreign_keys = ON"))
+                .await?;
         }
         Dialect::Postgres => {
             db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
             if superuser(db).await? {
-                db.__execute(plain("SET LOCAL session_replication_role = replica")).await?;
+                db.__execute(plain("SET LOCAL session_replication_role = replica"))
+                    .await?;
             }
         }
     }
@@ -2025,12 +2029,15 @@ async fn disable_referential_integrity<E: Primary>(db: &E) -> Result<()> {
 /// The foreign-key triggers back on once the rows are written.
 async fn restore_referential_integrity<E: Primary>(db: &E) -> Result<()> {
     if db.dialect() == Dialect::Postgres && superuser(db).await? {
-        db.__execute(plain("SET LOCAL session_replication_role = DEFAULT")).await?;
+        db.__execute(plain("SET LOCAL session_replication_role = DEFAULT"))
+            .await?;
     }
     Ok(())
 }
 
 async fn superuser<E: Primary>(db: &E) -> Result<bool> {
-    let rows = crate::raw::query::<(String,)>("SHOW is_superuser").all(db).await?;
+    let rows = crate::raw::query::<(String,)>("SHOW is_superuser")
+        .all(db)
+        .await?;
     Ok(rows.first().is_some_and(|r| r.0 == "on"))
 }

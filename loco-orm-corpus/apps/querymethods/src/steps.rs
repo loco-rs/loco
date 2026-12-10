@@ -29,7 +29,13 @@ async fn ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
-    q.order_by(Book::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect()
+    q.order_by(Book::id)
+        .ids(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Id::into_inner)
+        .collect()
 }
 
 /// The ids in the order the query itself gives them (no order added).
@@ -37,7 +43,12 @@ async fn raw_ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
-    q.ids(db).await.unwrap().into_iter().map(Id::into_inner).collect()
+    q.ids(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Id::into_inner)
+        .collect()
 }
 
 fn bid(n: i64) -> Id<Book> {
@@ -51,13 +62,27 @@ fn aid(n: i64) -> Id<Author> {
 /// Q01 `or` between two relations with the same join.
 async fn q01(db: &Db) -> Value {
     let a = || Book::query().join(Book::author);
-    json!(ids(a().filter(Author::name.eq("Ann")).or(a().filter(Book::status.eq("draft"))), db).await)
+    json!(
+        ids(
+            a().filter(Author::name.eq("Ann"))
+                .or(a().filter(Book::status.eq("draft"))),
+            db
+        )
+        .await
+    )
 }
 
 /// Q02 `or` with a left join and an IS NULL.
 async fn q02(db: &Db) -> Value {
     let a = || Book::query().left_join(Book::author);
-    json!(ids(a().filter(Book::rating.is_null()).or(a().filter(Author::name.eq("bob"))), db).await)
+    json!(
+        ids(
+            a().filter(Book::rating.is_null())
+                .or(a().filter(Author::name.eq("bob"))),
+            db
+        )
+        .await
+    )
 }
 
 /// Q03 `rewhere` replaces the condition on the same column and keeps the others.
@@ -85,13 +110,20 @@ async fn q05(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let titles: Vec<String> = Book::filter(Book::author_id.eq(aid(2))).order_by(Book::id).select(Book::title).all(db).await.unwrap();
+    let titles: Vec<String> = Book::filter(Book::author_id.eq(aid(2)))
+        .order_by(Book::id)
+        .select(Book::title)
+        .all(db)
+        .await
+        .unwrap();
     json!({"reselect": rows.into_iter().map(|(i, r)| json!([i.into_inner(), r])).collect::<Vec<_>>(), "select": titles})
 }
 
 /// Q06 `unscope` of the whole where, of one column, of the order.
 async fn q06(db: &Db) -> Value {
-    let q = || Book::filter(Book::status.eq("draft") & Book::author_id.eq(aid(1))).order_by(Book::title);
+    let q = || {
+        Book::filter(Book::status.eq("draft") & Book::author_id.eq(aid(1))).order_by(Book::title)
+    };
     json!({
         "where": ids(q().unscope(Clause::Where), db).await,
         "column": ids(q().unscope(Book::status), db).await,
@@ -102,7 +134,11 @@ async fn q06(db: &Db) -> Value {
 
 /// Q07 `only` and `except`.
 async fn q07(db: &Db) -> Value {
-    let q = || Book::filter(Book::status.eq("draft")).order_by(Book::id.desc()).limit(2);
+    let q = || {
+        Book::filter(Book::status.eq("draft"))
+            .order_by(Book::id.desc())
+            .limit(2)
+    };
     let mut except_order = raw_ids(q().unscope(Clause::Order), db).await;
     except_order.sort_unstable();
     json!({
@@ -158,7 +194,15 @@ async fn q11(db: &Db) -> Value {
 
 /// Q12 `invert_where` after `or`.
 async fn q12(db: &Db) -> Value {
-    json!(ids(Book::filter(Book::status.eq("draft")).or(Book::filter(Book::author_id.eq(aid(3)))).invert_where(), db).await)
+    json!(
+        ids(
+            Book::filter(Book::status.eq("draft"))
+                .or(Book::filter(Book::author_id.eq(aid(3))))
+                .invert_where(),
+            db
+        )
+        .await
+    )
 }
 
 /// Q13 `merge` replaces a condition on the same column.
@@ -171,7 +215,13 @@ async fn q13(db: &Db) -> Value {
 
 /// Q14 `and` of two relations.
 async fn q14(db: &Db) -> Value {
-    json!(ids(Book::filter(Book::status.eq("draft")).and(Book::filter(Book::author_id.eq(aid(1)))), db).await)
+    json!(
+        ids(
+            Book::filter(Book::status.eq("draft")).and(Book::filter(Book::author_id.eq(aid(1)))),
+            db
+        )
+        .await
+    )
 }
 
 /// Q15 `none` with `or`.
@@ -209,6 +259,10 @@ async fn q17(db: &Db) -> Value {
 
 /// Q18 `or` between relations that differ in more than their conditions is refused.
 async fn q18(db: &Db) -> Value {
-    let refused = Book::query().limit(1).or(Book::filter(Book::status.eq("draft"))).ids(db).await;
+    let refused = Book::query()
+        .limit(1)
+        .or(Book::filter(Book::status.eq("draft")))
+        .ids(db)
+        .await;
     json!(refused.is_err())
 }

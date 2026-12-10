@@ -51,16 +51,17 @@ impl AttributeType for MoneyAttr {
             AttributeInput::Nil => None,
             AttributeInput::Int(n) => Some(n),
             AttributeInput::Text(s) => {
-                let d: rust_decimal::Decimal = s.trim().parse().map_err(|_| {
-                    Error::Configuration(format!("`{s}` is not a money amount"))
-                })?;
+                let d: rust_decimal::Decimal = s
+                    .trim()
+                    .parse()
+                    .map_err(|_| Error::Configuration(format!("`{s}` is not a money amount")))?;
                 use rust_decimal::prelude::ToPrimitive;
-                (d * rust_decimal::Decimal::from(100))
-                    .round()
-                    .to_i64()
+                (d * rust_decimal::Decimal::from(100)).round().to_i64()
             }
             other => {
-                return Err(Error::Configuration(format!("cannot cast {other:?} to money")))
+                return Err(Error::Configuration(format!(
+                    "cannot cast {other:?} to money"
+                )))
             }
         })
     }

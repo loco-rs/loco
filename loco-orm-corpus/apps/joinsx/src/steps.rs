@@ -42,7 +42,10 @@ async fn j01(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(a, p, c)| [n(a), n(p), n(c)]).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(a, p, c)| [n(a), n(p), n(c)])
+        .collect::<Vec<_>>())
 }
 
 /// J02 two associations side by side: `Post.joins(:author, :comments)`.
@@ -55,7 +58,10 @@ async fn j02(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(p, a, c)| json!([n(p), a, n(c)])).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(p, a, c)| json!([n(p), a, n(c)]))
+        .collect::<Vec<_>>())
 }
 
 /// J03 three levels, the last back to `authors`: `Author.joins(posts: { comments: :commenter })`.
@@ -65,11 +71,19 @@ async fn j03(db: &Db) -> Value {
         .join(Post::comments)
         .join_alias::<Commenter, _, _>(Comment::commenter)
         .order_by(Comment::id)
-        .select((Author::id, Post::id, Comment::id, Commenter::col(Author::name)))
+        .select((
+            Author::id,
+            Post::id,
+            Comment::id,
+            Commenter::col(Author::name),
+        ))
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(a, p, c, who)| json!([n(a), n(p), n(c), who])).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(a, p, c, who)| json!([n(a), n(p), n(c), who]))
+        .collect::<Vec<_>>())
 }
 
 /// J04 `left_joins` to find the missing: authors without posts, and (author, post) without comments.
@@ -144,7 +158,10 @@ async fn j07(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(p, a)| json!([n(p), a])).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(p, a)| json!([n(p), a]))
+        .collect::<Vec<_>>())
 }
 
 /// J08 an association's own scope goes into the join: `joins(:visible_comments)`, and left.
@@ -180,7 +197,10 @@ async fn j09(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(a, c)| [n(a), n(c)]).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(a, c)| [n(a), n(c)])
+        .collect::<Vec<_>>())
 }
 
 /// J10 `Post.joins(:comments).merge(Comment.spammy)`.
@@ -193,7 +213,10 @@ async fn j10(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(p, c)| [n(p), n(c)]).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(p, c)| [n(p), n(c)])
+        .collect::<Vec<_>>())
 }
 
 /// J11 the same merge on a left join: the WHERE makes it an inner join.
@@ -212,7 +235,13 @@ async fn j11(db: &Db) -> Value {
 /// J12 `distinct` with joins, and what `count` says about it.
 async fn j12(db: &Db) -> Value {
     let q = || Post::query().join(Post::comments);
-    let ids: Vec<Id<Post>> = q().distinct().order_by(Post::id).select(Post::id).all(db).await.unwrap();
+    let ids: Vec<Id<Post>> = q()
+        .distinct()
+        .order_by(Post::id)
+        .select(Post::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "ids": ids.into_iter().map(n).collect::<Vec<_>>(),
         "rows": q().count(db).await.unwrap(),

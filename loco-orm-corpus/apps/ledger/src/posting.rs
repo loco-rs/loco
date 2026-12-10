@@ -86,7 +86,8 @@ pub async fn post<E: Primary + InTransaction>(
         c
     };
     let mut accts: BTreeMap<String, Account> = Account::filter(
-        Account::book_id.eq(book) & Account::code.in_list(codes.iter().map(String::as_str).collect::<Vec<_>>()),
+        Account::book_id.eq(book)
+            & Account::code.in_list(codes.iter().map(String::as_str).collect::<Vec<_>>()),
     )
     .all(tx)
     .await?

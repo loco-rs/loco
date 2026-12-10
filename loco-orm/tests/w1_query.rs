@@ -560,7 +560,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let by_key = Book::query().reverse_order().first(db).await?;
     assert_eq!(by_key.map(|b| b.title), Some("Fiasco".to_string()));
     // Rails reverses the key for a select with no order too.
-    let titles = Book::query().select(Book::title).reverse_order().all(db).await?;
+    let titles = Book::query()
+        .select(Book::title)
+        .reverse_order()
+        .all(db)
+        .await?;
     assert_eq!(titles.first().map(String::as_str), Some("Fiasco"));
 
     // Row locks.

@@ -65,11 +65,17 @@ fn errors_json(errors: Vec<(&'static str, &'static str)>) -> Value {
 
 /// Validate a new record that is given `password` (and optionally a confirmation).
 fn check_new(password: Option<&str>, confirmation: Option<&str>) -> (bool, Value) {
-    let digest = password.filter(|p| !p.is_empty() && p.len() <= 72).map(digest_of);
+    let digest = password
+        .filter(|p| !p.is_empty() && p.len() <= 72)
+        .map(digest_of);
     let errors = validate_password(
         digest.as_deref(),
         None,
-        PasswordInput { password, confirmation, challenge: None },
+        PasswordInput {
+            password,
+            confirmation,
+            challenge: None,
+        },
     );
     (errors.is_empty(), errors_json(errors))
 }
@@ -98,7 +104,11 @@ async fn t02(_db: &Db) -> Value {
 async fn t03(db: &Db) -> Value {
     let blank = check_new(None, None);
     let u = make("t03c@x", "abc123", db).await;
-    let still = validate_password(u.password_digest.as_deref(), u.password_digest.as_deref(), PasswordInput::default());
+    let still = validate_password(
+        u.password_digest.as_deref(),
+        u.password_digest.as_deref(),
+        PasswordInput::default(),
+    );
     json!({"blank": [blank.0, blank.1], "empty": check_new(Some(""), None).0, "updated_without": still.is_empty()})
 }
 
@@ -108,7 +118,10 @@ async fn t04(_db: &Db) -> Value {
         let errors = validate_password(
             Some("$2b$04$x"),
             None,
-            PasswordInput { password: Some(p), ..PasswordInput::default() },
+            PasswordInput {
+                password: Some(p),
+                ..PasswordInput::default()
+            },
         );
         (errors.is_empty(), errors_json(errors))
     };
@@ -126,7 +139,11 @@ async fn t05(db: &Db) -> Value {
     let u = make("t05@x", "abc123", db).await;
     let by = |email: &'static str, pw: Option<&'static str>| async move {
         User::query()
-            .authenticate_by(User::email.eq(email), password(User::password_digest, pw), db)
+            .authenticate_by(
+                User::email.eq(email),
+                password(User::password_digest, pw),
+                db,
+            )
             .await
             .unwrap()
             .map(|u| u.email)
@@ -146,7 +163,9 @@ async fn t06(db: &Db) -> Value {
     let u = User::new()
         .email("t06@x")
         .password_digest(Some(digest_of("abc123")))
-        .recovery_password_digest(Some(User::recovery_password_digest.digest("recover").unwrap()))
+        .recovery_password_digest(Some(
+            User::recovery_password_digest.digest("recover").unwrap(),
+        ))
         .created_at(now())
         .updated_at(now())
         .create(db)
@@ -168,7 +187,11 @@ async fn t07(db: &Db) -> Value {
         let errors = validate_password(
             Some(&digest),
             u.password_digest.as_deref(),
-            PasswordInput { password: Some("newpass"), challenge: Some(challenge), ..PasswordInput::default() },
+            PasswordInput {
+                password: Some("newpass"),
+                challenge: Some(challenge),
+                ..PasswordInput::default()
+            },
         );
         (errors.is_empty(), errors_json(errors), digest)
     };
@@ -176,7 +199,11 @@ async fn t07(db: &Db) -> Value {
     let right = check("abc123");
     let saved = right.0;
     if saved {
-        u.change().password_digest(Some(right.2.clone())).update(db).await.unwrap();
+        u.change()
+            .password_digest(Some(right.2.clone()))
+            .update(db)
+            .await
+            .unwrap();
     }
     let now_user = User::find(u.id, db).await.unwrap();
     json!({
@@ -248,10 +275,17 @@ async fn t10(db: &Db) -> Value {
 /// T11 signed id purposes.
 async fn t11(db: &Db) -> Value {
     let u = make("t11@x", "abc123", db).await;
-    let sid = u.signed_id_with(db, Signing::new().purpose::<Invite>()).unwrap();
+    let sid = u
+        .signed_id_with(db, Signing::new().purpose::<Invite>())
+        .unwrap();
     let with = |s: Signing| {
         let sid = sid.clone();
-        async move { User::find_signed_with(&sid, s, db).await.unwrap().map(|u| u.email) }
+        async move {
+            User::find_signed_with(&sid, s, db)
+                .await
+                .unwrap()
+                .map(|u| u.email)
+        }
     };
     json!({
         "plain": signed(&sid, db).await,
@@ -265,7 +299,10 @@ async fn t11(db: &Db) -> Value {
 async fn t12(db: &Db) -> Value {
     let u = make("t12@x", "abc123", db).await;
     let sid = u
-        .signed_id_with(db, Signing::new().expires_in(std::time::Duration::from_secs(3600)))
+        .signed_id_with(
+            db,
+            Signing::new().expires_in(std::time::Duration::from_secs(3600)),
+        )
         .unwrap();
     let now_found = signed(&sid, db).await;
     travel(1800);
@@ -306,7 +343,12 @@ async fn t14(db: &Db) -> Value {
 async fn t15(db: &Db) -> Value {
     let u = make("t15@x", "abc123", db).await;
     let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
-    let find = || async { User::find_by_token_for::<PasswordReset, _>(&tok, db).await.unwrap().map(|u| u.email) };
+    let find = || async {
+        User::find_by_token_for::<PasswordReset, _>(&tok, db)
+            .await
+            .unwrap()
+            .map(|u| u.email)
+    };
     let now_found = find().await;
     travel(600);
     let ten = find().await;
@@ -321,9 +363,15 @@ async fn t16(db: &Db) -> Value {
     let u = make("t16@x", "abc123", db).await;
     let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let u = u.change().email("t16-new@x").update(db).await.unwrap();
-    let changed = User::find_by_token_for::<EmailConfirmation, _>(&tok, db).await.unwrap().map(|u| u.email);
+    let changed = User::find_by_token_for::<EmailConfirmation, _>(&tok, db)
+        .await
+        .unwrap()
+        .map(|u| u.email);
     u.change().email("t16@x").update(db).await.unwrap();
-    let restored = User::find_by_token_for::<EmailConfirmation, _>(&tok, db).await.unwrap().map(|u| u.email);
+    let restored = User::find_by_token_for::<EmailConfirmation, _>(&tok, db)
+        .await
+        .unwrap()
+        .map(|u| u.email);
     json!({"changed": changed, "restored": restored})
 }
 
@@ -331,8 +379,16 @@ async fn t16(db: &Db) -> Value {
 async fn t17(db: &Db) -> Value {
     let u = make("t17@x", "abc123", db).await;
     let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
-    let before = User::find_by_token_for::<PasswordReset, _>(&tok, db).await.unwrap().map(|u| u.email);
-    let u = u.change().password_digest(Some(digest_of("another"))).update(db).await.unwrap();
+    let before = User::find_by_token_for::<PasswordReset, _>(&tok, db)
+        .await
+        .unwrap()
+        .map(|u| u.email);
+    let u = u
+        .change()
+        .password_digest(Some(digest_of("another")))
+        .update(db)
+        .await
+        .unwrap();
     let fresh_token = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     json!({
         "before": before,

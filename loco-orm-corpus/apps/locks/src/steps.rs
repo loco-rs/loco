@@ -112,12 +112,7 @@ async fn k03(db: &Db) -> Value {
         .unwrap();
     let before = a.balance;
     let locked = db
-        .transaction(async |tx| {
-            Query::<Account>::new()
-                .for_update()
-                .find(a.id, tx)
-                .await
-        })
+        .transaction(async |tx| Query::<Account>::new().for_update().find(a.id, tx).await)
         .await
         .unwrap();
     json!({"before": before, "locked": acct(&locked)})
@@ -139,7 +134,13 @@ async fn k05(db: &Db) -> Value {
         attempts += 1;
         let a = find(4, db).await;
         if attempts == 1 {
-            find(4, db).await.change().balance(410).update(db).await.unwrap();
+            find(4, db)
+                .await
+                .change()
+                .balance(410)
+                .update(db)
+                .await
+                .unwrap();
         }
         match a.change().balance(a.balance + 5).update(db).await {
             Ok(_) => break,
@@ -180,7 +181,10 @@ async fn k08(db: &Db) -> Value {
     let h2 = find(2, db).await;
     h1.change().balance(1).update(db).await.unwrap();
     let lost = h2.delete(db).await;
-    let exists = Account::filter(Account::id.eq(aid(2))).exists(db).await.unwrap();
+    let exists = Account::filter(Account::id.eq(aid(2)))
+        .exists(db)
+        .await
+        .unwrap();
     json!({"lost": label(&lost), "exists": exists, "now": acct(&find(2, db).await)})
 }
 

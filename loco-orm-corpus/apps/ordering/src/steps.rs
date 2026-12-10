@@ -35,26 +35,54 @@ async fn ids<S>(q: Query<Book, S>, db: &Db) -> Vec<i64> {
 
 /// O01 `in_order_of` on a string column: only the listed values, in the listed order.
 async fn o01(db: &Db) -> Value {
-    json!(ids(Book::query().in_order_of(Book::status, ["published", "draft"]).order_by(Book::id), db).await)
+    json!(
+        ids(
+            Book::query()
+                .in_order_of(Book::status, ["published", "draft"])
+                .order_by(Book::id),
+            db
+        )
+        .await
+    )
 }
 
 /// O02 `in_order_of` with nil among the values: the NULL rows have their place in the list.
 async fn o02(db: &Db) -> Value {
-    json!(ids(
-        Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]).order_by(Book::id),
-        db
+    json!(
+        ids(
+            Book::query()
+                .in_order_of(Book::format, [Some("ebook"), None, Some("paperback")])
+                .order_by(Book::id),
+            db
+        )
+        .await
     )
-    .await)
 }
 
 /// O03 `in_order_of(.., filter: false)`: unlisted rows stay and come after.
 async fn o03(db: &Db) -> Value {
-    json!(ids(Book::query().in_order_of_unfiltered(Book::status, ["draft", "archived"]).order_by(Book::id), db).await)
+    json!(
+        ids(
+            Book::query()
+                .in_order_of_unfiltered(Book::status, ["draft", "archived"])
+                .order_by(Book::id),
+            db
+        )
+        .await
+    )
 }
 
 /// O04 `in_order_of` with no values matches no row.
 async fn o04(db: &Db) -> Value {
-    json!(ids(Book::query().in_order_of(Book::status, Vec::<&str>::new()).order_by(Book::id), db).await)
+    json!(
+        ids(
+            Book::query()
+                .in_order_of(Book::status, Vec::<&str>::new())
+                .order_by(Book::id),
+            db
+        )
+        .await
+    )
 }
 
 /// O05 `in_order_of` on the key, with a value no row has.
@@ -65,7 +93,13 @@ async fn o05(db: &Db) -> Value {
 
 /// O06 NULLs first, ascending: the placement is written into the ORDER BY.
 async fn o06(db: &Db) -> Value {
-    json!(ids(Book::query().order_by((Book::rating.asc().nulls_first(), Book::id)), db).await)
+    json!(
+        ids(
+            Book::query().order_by((Book::rating.asc().nulls_first(), Book::id)),
+            db
+        )
+        .await
+    )
 }
 
 /// O07 NULLs last, ascending, and both placements descending.
@@ -95,7 +129,12 @@ async fn o09(db: &Db) -> Value {
 
 /// O10 a joined column with a filter on the other side, then `reorder` replaces the order.
 async fn o10(db: &Db) -> Value {
-    let q = || Book::query().join(Book::author).filter(Author::id.ne(Id::from(2))).order_by((Author::name.desc(), Book::id));
+    let q = || {
+        Book::query()
+            .join(Book::author)
+            .filter(Author::id.ne(Id::from(2)))
+            .order_by((Author::name.desc(), Book::id))
+    };
     json!({
         "joined": ids(q(), db).await,
         "reordered": ids(q().reorder(Book::title), db).await,
@@ -121,7 +160,12 @@ async fn o12(db: &Db) -> Value {
 
 /// O13 `reverse_order` with no order: the implicit order column, then the key, descending.
 async fn o13(db: &Db) -> Value {
-    let titles: Vec<String> = Book::query().select(Book::title).reverse_order().all(db).await.unwrap();
+    let titles: Vec<String> = Book::query()
+        .select(Book::title)
+        .reverse_order()
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "model": ids(Book::query().reverse_order(), db).await,
         "select": titles,
@@ -156,10 +200,20 @@ async fn o16(db: &Db) -> Value {
 
 /// O17 `distinct` with an order.
 async fn o17(db: &Db) -> Value {
-    let formats: Vec<Option<String>> =
-        Book::query().distinct().select(Book::format).order_by(Book::format).all(db).await.unwrap();
-    let statuses: Vec<String> =
-        Book::query().distinct().select(Book::status).order_by(Book::status.desc()).all(db).await.unwrap();
+    let formats: Vec<Option<String>> = Book::query()
+        .distinct()
+        .select(Book::format)
+        .order_by(Book::format)
+        .all(db)
+        .await
+        .unwrap();
+    let statuses: Vec<String> = Book::query()
+        .distinct()
+        .select(Book::status)
+        .order_by(Book::status.desc())
+        .all(db)
+        .await
+        .unwrap();
     json!({"formats": formats, "statuses": statuses})
 }
 

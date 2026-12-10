@@ -47,7 +47,11 @@ fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
             }
         }
         if ast.order.is_empty() {
-            ast.irreversible = Some(ast.reverse_fallback.as_ref().map_or("the model", |(m, _)| *m));
+            ast.irreversible = Some(
+                ast.reverse_fallback
+                    .as_ref()
+                    .map_or("the model", |(m, _)| *m),
+            );
             return;
         }
     }

@@ -21,9 +21,16 @@ async fn schema_migration_text_versions_roll_back_with_the_transaction() {
             assert!(ledger.table_exists(&tx).await.unwrap());
             assert_eq!(ledger.create_version(&tx, version).await.unwrap(), version);
             assert!(ledger.version_exists(&tx, version).await.unwrap());
-            assert_eq!(ledger.versions(&tx).await.unwrap(), vec![version.to_owned()]);
+            assert_eq!(
+                ledger.versions(&tx).await.unwrap(),
+                vec![version.to_owned()]
+            );
             tx.rollback().await.unwrap();
-            assert!(!ledger.table_exists(&db).await.unwrap(), "{:?}", db.dialect());
+            assert!(
+                !ledger.table_exists(&db).await.unwrap(),
+                "{:?}",
+                db.dialect()
+            );
         }
         ledger.create_table(&db).await.unwrap();
         ledger.create_version(&db, "20240101000000").await.unwrap();

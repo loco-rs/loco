@@ -20,12 +20,21 @@ const POSTS: &[(i64, i64, &str, i64, i64)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, author, title, views, published) in POSTS {
-        sqlx::query("INSERT INTO posts (id, author_id, title, views, published) VALUES (?,?,?,?,?)")
-            .bind(id).bind(author).bind(title).bind(views).bind(published)
-            .execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO posts (id, author_id, title, views, published) VALUES (?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(author)
+        .bind(title)
+        .bind(views)
+        .bind(published)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

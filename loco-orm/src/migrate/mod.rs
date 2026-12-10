@@ -49,7 +49,6 @@ pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
 pub use internal_metadata::InternalMetadata;
-pub use schema_migration::SchemaMigration;
 pub use names::TableNames;
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,
@@ -64,6 +63,7 @@ pub use schema::{
     IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
     UniqueBuilder,
 };
+pub use schema_migration::SchemaMigration;
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
     SchemaFormat, TaskMessage,

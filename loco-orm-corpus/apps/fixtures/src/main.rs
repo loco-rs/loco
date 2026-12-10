@@ -2,11 +2,11 @@
 //! `fixtures schema <pg-url>` runs the migrations only (PG tier);
 //! `fixtures run <sqlite-path> [G01 ..]` prints one `{"step","value"}` line per step.
 
-#[path = "../../stats.rs"]
-mod stats;
 #[path = "../gen.rs"]
 mod r#gen;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 
 #[tokio::main]

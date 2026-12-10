@@ -1638,7 +1638,9 @@ pub fn check_quoted_instant(key: &str, produce: impl FnOnce(&str) -> String) {
     } else {
         let id = st.id.clone();
         drop(guard);
-        panic!("oracle: quoted instant differs in `{id}` at {key}: Rails {want:?}, loco-orm {got:?}");
+        panic!(
+            "oracle: quoted instant differs in `{id}` at {key}: Rails {want:?}, loco-orm {got:?}"
+        );
     }
 }
 
@@ -1872,7 +1874,11 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
             return;
         }
         vec![(s.to_owned(), None)]
-    } else if unloaded && a["value"].as_array().is_some_and(|l| l.iter().all(Value::is_string)) {
+    } else if unloaded
+        && a["value"]
+            .as_array()
+            .is_some_and(|l| l.iter().all(Value::is_string))
+    {
         // `assert_equal expected_sql, loaded_sql`: the value is the list of SQL texts a
         // `capture_sql` block collected (stable, where the whole test window is not).
         a["value"]

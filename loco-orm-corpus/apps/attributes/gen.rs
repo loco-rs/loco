@@ -7,14 +7,40 @@ pub const NOW: &str = "2025-01-01 00:30:00.000000";
 
 /// (id, name, sku, price cents, tags json text, settings json, status, kind, code, stock)
 const PRODUCTS: &[(i64, &str, &str, i64, &str, &str, &str, i64, &str, i64)] = &[
-    (1, "Anvil", "AN-1", 1999, "[\"heavy\"]", "{\"color\":\"black\",\"size\":\"xl\"}", "live", 0, "C-001", 5),
-    (2, "Balloon", "BA-2", 250, "[]", "{}", "draft", 0, "C-002", 0),
-    (3, "Course", "CO-3", 4900, "[\"online\",\"video\"]", "{\"color\":\"blue\"}", "retired", 1, "C-003", 9),
+    (
+        1,
+        "Anvil",
+        "AN-1",
+        1999,
+        "[\"heavy\"]",
+        "{\"color\":\"black\",\"size\":\"xl\"}",
+        "live",
+        0,
+        "C-001",
+        5,
+    ),
+    (
+        2, "Balloon", "BA-2", 250, "[]", "{}", "draft", 0, "C-002", 0,
+    ),
+    (
+        3,
+        "Course",
+        "CO-3",
+        4900,
+        "[\"online\",\"video\"]",
+        "{\"color\":\"blue\"}",
+        "retired",
+        1,
+        "C-003",
+        9,
+    ),
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name, sku, price, tags, settings, status, kind, code, stock) in PRODUCTS {
         sqlx::query("INSERT INTO products (id, name, sku, price, tags, settings, status, kind, code, stock, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")

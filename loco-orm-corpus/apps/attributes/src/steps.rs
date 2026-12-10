@@ -50,10 +50,12 @@ fn prod(p: &Product) -> Value {
 }
 
 async fn raw_text(id: i64, col: &str, db: &Db) -> String {
-    let row: (String,) = raw::query(&format!("SELECT CAST({col} AS TEXT) FROM products WHERE id = {id}"))
-        .one(db)
-        .await
-        .unwrap();
+    let row: (String,) = raw::query(&format!(
+        "SELECT CAST({col} AS TEXT) FROM products WHERE id = {id}"
+    ))
+    .one(db)
+    .await
+    .unwrap();
     row.0
 }
 
@@ -176,7 +178,10 @@ async fn a09(db: &Db) -> Value {
 /// A10 enum with suffix: predicates, scopes and bang setters.
 async fn a10(db: &Db) -> Value {
     let c = find(3, db).await;
-    let digital_count = Product::filter(Product::kind.eq(Kind::Digital)).count(db).await.unwrap();
+    let digital_count = Product::filter(Product::kind.eq(Kind::Digital))
+        .count(db)
+        .await
+        .unwrap();
     let a = find(1, db).await;
     let a = a.change().kind(Kind::Digital).update(db).await.unwrap();
     let after_bang = json!([a.kind.name(), raw_int(1, "kind", db).await]);
@@ -218,8 +223,14 @@ async fn a14(db: &Db) -> Value {
     let mut changes = serde_json::Map::new();
     for c in change.changes() {
         match c.column().name() {
-            "name" => changes.insert("name".to_owned(), json!([c.was(Product::name), c.now(Product::name)])),
-            "stock" => changes.insert("stock".to_owned(), json!([c.was(Product::stock), c.now(Product::stock)])),
+            "name" => changes.insert(
+                "name".to_owned(),
+                json!([c.was(Product::name), c.now(Product::name)]),
+            ),
+            "stock" => changes.insert(
+                "stock".to_owned(),
+                json!([c.was(Product::stock), c.now(Product::stock)]),
+            ),
             _ => None,
         };
     }
@@ -247,8 +258,14 @@ async fn a15(db: &Db) -> Value {
     let mut previous = serde_json::Map::new();
     for c in saved.saved_changes() {
         match c.column().name() {
-            "name" => previous.insert("name".to_owned(), json!([c.was(Product::name), c.now(Product::name)])),
-            "stock" => previous.insert("stock".to_owned(), json!([c.was(Product::stock), c.now(Product::stock)])),
+            "name" => previous.insert(
+                "name".to_owned(),
+                json!([c.was(Product::name), c.now(Product::name)]),
+            ),
+            "stock" => previous.insert(
+                "stock".to_owned(),
+                json!([c.was(Product::stock), c.now(Product::stock)]),
+            ),
             _ => None,
         };
     }
@@ -281,7 +298,13 @@ async fn a17(db: &Db) -> Value {
 /// A18 saved changes of an enum and a custom-typed column.
 async fn a18(db: &Db) -> Value {
     let p = find(2, db).await;
-    let saved = p.change().status(Status::Live).price(money("3.00")).update_saved(db).await.unwrap();
+    let saved = p
+        .change()
+        .status(Status::Live)
+        .price(money("3.00"))
+        .update_saved(db)
+        .await
+        .unwrap();
     let status = saved
         .saved_change_to(Product::status)
         .map(|(was, now)| json!([was.map(Status::name), now.map(Status::name)]));

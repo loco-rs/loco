@@ -2,11 +2,11 @@
 //! `attrtypes schema <pg-url>` runs the migrations only (PG tier);
 //! `attrtypes run <sqlite-path> [O01 ..]` prints one `{"step","value"}` line per step.
 
-#[path = "../../stats.rs"]
-mod stats;
 #[path = "../gen.rs"]
 mod r#gen;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 
 #[tokio::main]

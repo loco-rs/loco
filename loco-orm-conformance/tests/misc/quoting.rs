@@ -13,7 +13,9 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_quoted_instant, check_holds, check_instants, check_relation_sql, check_today, Instants};
+use loco_orm_conformance::oracle::{
+    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, Instants,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -375,7 +377,9 @@ async fn reserved_word__test_change_columns() {
         })
         .await;
     check_holds("L72", column.is_ok());
-    let renamed = m.apply(|s| s.rename_column("group", "order", "values")).await;
+    let renamed = m
+        .apply(|s| s.rename_column("group", "order", "values"))
+        .await;
     check_holds("L73", renamed.is_ok());
 }
 

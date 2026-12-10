@@ -34,12 +34,9 @@ fn nums(ids: Vec<Id<Employee>>) -> Vec<i64> {
     ids.into_iter().map(Id::into_inner).collect()
 }
 
-
 /// Q01 a common table expression joined to the model.
 async fn q01(db: &Db) -> Value {
-    let rich = Query::<Rich>::cte(
-        Employee::filter(Employee::salary.ge(100)).select(Employee::id),
-    );
+    let rich = Query::<Rich>::cte(Employee::filter(Employee::salary.ge(100)).select(Employee::id));
     let ids: Vec<Id<Employee>> = Employee::query()
         .with_cte(&rich)
         .join_on::<Rich, _, _>(Rich::id.eq(Employee::id))
@@ -55,7 +52,13 @@ async fn q01(db: &Db) -> Value {
 async fn q02(db: &Db) -> Value {
     let eng = || Dept::filter(Dept::name.eq("eng")).select(Dept::id);
     let list = |q: Query<Employee>| async move {
-        nums(q.order_by(Employee::id).select(Employee::id).all(db).await.unwrap())
+        nums(
+            q.order_by(Employee::id)
+                .select(Employee::id)
+                .all(db)
+                .await
+                .unwrap(),
+        )
     };
     json!({
         "in": list(Employee::filter(Employee::dept_id.in_query(eng()))).await,
@@ -94,7 +97,10 @@ async fn tree_rows(q: Query<Tree>, db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.into_iter().map(|(i, d)| json!([i.into_inner(), d])).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(i, d)| json!([i.into_inner(), d]))
+        .collect::<Vec<_>>())
 }
 
 /// Q04 a recursive CTE: the management tree with depths.
@@ -123,7 +129,11 @@ async fn q06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    pair_rows(rows.into_iter().map(|(d, r, n)| (d.into_inner(), r, n)).collect())
+    pair_rows(
+        rows.into_iter()
+            .map(|(d, r, n)| (d.into_inner(), r, n))
+            .collect(),
+    )
 }
 
 /// Q07 having over a grouped count.
@@ -135,13 +145,20 @@ async fn q07(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    pair_rows(rows.into_iter().map(|(d, r, n)| (d.into_inner(), r, n)).collect())
+    pair_rows(
+        rows.into_iter()
+            .map(|(d, r, n)| (d.into_inner(), r, n))
+            .collect(),
+    )
 }
 
 /// Q08 grouped aggregates.
 async fn q08(db: &Db) -> Value {
     let agg = |rows: Vec<(Id<Dept>, Option<i64>)>| {
-        let mut v: Vec<Value> = rows.into_iter().map(|(d, n)| json!([d.into_inner(), n])).collect();
+        let mut v: Vec<Value> = rows
+            .into_iter()
+            .map(|(d, n)| json!([d.into_inner(), n]))
+            .collect();
         v.sort_by_key(ToString::to_string);
         json!(v)
     };
@@ -196,15 +213,28 @@ async fn q09(db: &Db) -> Value {
 
 /// Q10 pick and ids.
 async fn q10(db: &Db) -> Value {
-    let pick = Employee::query().order_by(Employee::id).select(Employee::name).first(db).await.unwrap();
+    let pick = Employee::query()
+        .order_by(Employee::id)
+        .select(Employee::name)
+        .first(db)
+        .await
+        .unwrap();
     let pick2 = Employee::query()
         .order_by(Employee::salary.desc())
         .select((Employee::name, Employee::salary))
         .first(db)
         .await
         .unwrap();
-    let ids = Employee::filter(Employee::dept_id.eq(Id::from(1))).order_by(Employee::id).ids(db).await.unwrap();
-    let none = Employee::filter(Employee::id.eq(eid(0))).select(Employee::name).first(db).await.unwrap();
+    let ids = Employee::filter(Employee::dept_id.eq(Id::from(1)))
+        .order_by(Employee::id)
+        .ids(db)
+        .await
+        .unwrap();
+    let none = Employee::filter(Employee::id.eq(eid(0)))
+        .select(Employee::name)
+        .first(db)
+        .await
+        .unwrap();
     json!({"pick": pick, "pick2": pick2, "ids": nums(ids), "none": none})
 }
 
@@ -315,7 +345,10 @@ async fn q16(db: &Db) -> Value {
 
 /// Q17 the shape of explain.
 async fn q17(db: &Db) -> Value {
-    let ex = Employee::filter(Employee::id.eq(eid(1))).explain(db).await.unwrap();
+    let ex = Employee::filter(Employee::id.eq(eid(1)))
+        .explain(db)
+        .await
+        .unwrap();
     json!({
         "prefix": ex.starts_with("EXPLAIN for: "),
         "select": ex.contains("SELECT"),

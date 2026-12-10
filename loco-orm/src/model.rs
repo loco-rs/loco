@@ -16,8 +16,8 @@ use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
-mod signed;
 pub mod hints;
+mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
 /// What Loco knows about one column.

@@ -23,11 +23,16 @@ const ARTICLES: &[(i64, i64, &str, &str, i64, i64)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in AUTHORS {
         sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)")
-            .bind(id).bind(name).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, author, title, status, views, deleted) in ARTICLES {
         sqlx::query("INSERT INTO articles (id, author_id, title, status, views, deleted, created_at) VALUES (?,?,?,?,?,?,?)")

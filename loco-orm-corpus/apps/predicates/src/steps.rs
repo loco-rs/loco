@@ -26,7 +26,13 @@ steps! {
 }
 
 async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
-    q.order_by(Item::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect()
+    q.order_by(Item::id)
+        .ids(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Id::into_inner)
+        .collect()
 }
 
 fn f(c: Cond<Item>) -> Query<Item> {
@@ -103,7 +109,15 @@ async fn p09(db: &Db) -> Value {
 
 /// P10 an `or` followed by `where`: the OR is grouped.
 async fn p10(db: &Db) -> Value {
-    json!(ids(f(Item::a.eq(2)).or(f(Item::a.eq(3))).filter(Item::b.is_null()), db).await)
+    json!(
+        ids(
+            f(Item::a.eq(2))
+                .or(f(Item::a.eq(3)))
+                .filter(Item::b.is_null()),
+            db
+        )
+        .await
+    )
 }
 
 /// P11 `where.not` after an `or`, and `or` of a negated relation.

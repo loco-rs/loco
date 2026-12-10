@@ -35,10 +35,12 @@ async fn find(n: i64, db: &Db) -> Item {
 }
 
 async fn raw_text(id: i64, col: &str, db: &Db) -> Option<String> {
-    let row: (Option<String>,) = raw::query(&format!("SELECT CAST({col} AS TEXT) FROM items WHERE id = {id}"))
-        .one(db)
-        .await
-        .unwrap();
+    let row: (Option<String>,) = raw::query(&format!(
+        "SELECT CAST({col} AS TEXT) FROM items WHERE id = {id}"
+    ))
+    .one(db)
+    .await
+    .unwrap();
     row.0
 }
 
@@ -77,7 +79,11 @@ async fn t02(_db: &Db) -> Value {
 /// T03 a row is read through the types, whole and plucked.
 async fn t03(db: &Db) -> Value {
     let i = find(1, db).await;
-    let plucked: Vec<(Attr<CentsAttr>, Attr<CsvAttr>, Option<Attr<IntegerAttr<f64>>>)> = Item::query()
+    let plucked: Vec<(
+        Attr<CentsAttr>,
+        Attr<CsvAttr>,
+        Option<Attr<IntegerAttr<f64>>>,
+    )> = Item::query()
         .order_by(Item::id)
         .limit(3)
         .select((Item::price, Item::tags, Item::weight))
@@ -95,7 +101,9 @@ async fn t04(db: &Db) -> Value {
     let i = Item::new()
         .price(cents("12.34"))
         .tags(Attr::<CsvAttr>::cast("a,b").unwrap().unwrap())
-        .weight(Some(Attr::<IntegerAttr<f64>>::cast("2.7").unwrap().unwrap()))
+        .weight(Some(
+            Attr::<IntegerAttr<f64>>::cast("2.7").unwrap().unwrap(),
+        ))
         .code(Attr::<CaselessAttr>::cast("Zed").unwrap().unwrap())
         .create(db)
         .await
@@ -109,7 +117,13 @@ async fn t04(db: &Db) -> Value {
 }
 
 async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
-    q.order_by(Item::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect()
+    q.order_by(Item::id)
+        .ids(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Id::into_inner)
+        .collect()
 }
 
 /// T05 where values are cast and serialized by the attribute's type.
@@ -126,11 +140,21 @@ async fn t05(db: &Db) -> Value {
 /// T06 an assignment that casts to the stored value is no change.
 async fn t06(db: &Db) -> Value {
     let i = find(1, db).await;
-    let same = i.change().price(cents("12.34")).will_save_change_to(Item::price);
+    let same = i
+        .change()
+        .price(cents("12.34"))
+        .will_save_change_to(Item::price);
     let c = i.change().price(cents("12.35"));
     let changes: Vec<Value> = c
-        .changes().iter()
-        .map(|ch| json!([ch.column().name(), ch.was(Item::price).map(|a| a.0), ch.now(Item::price).map(|a| a.0)]))
+        .changes()
+        .iter()
+        .map(|ch| {
+            json!([
+                ch.column().name(),
+                ch.was(Item::price).map(|a| a.0),
+                ch.now(Item::price).map(|a| a.0)
+            ])
+        })
         .collect();
     json!({"same": same, "different": c.will_save_change_to(Item::price), "changes": changes})
 }
@@ -138,8 +162,14 @@ async fn t06(db: &Db) -> Value {
 /// T07 `changed?` is the type's to decide (case-blind).
 async fn t07(db: &Db) -> Value {
     let i = find(1, db).await;
-    let blind = i.change().code(Attr::<CaselessAttr>::cast("ABC").unwrap().unwrap()).will_save_change_to(Item::code);
-    let different = i.change().code(Attr::<CaselessAttr>::cast("xyz").unwrap().unwrap()).will_save_change_to(Item::code);
+    let blind = i
+        .change()
+        .code(Attr::<CaselessAttr>::cast("ABC").unwrap().unwrap())
+        .will_save_change_to(Item::code);
+    let different = i
+        .change()
+        .code(Attr::<CaselessAttr>::cast("xyz").unwrap().unwrap())
+        .will_save_change_to(Item::code);
     json!({"blind": blind, "different": different})
 }
 
@@ -158,8 +188,16 @@ async fn t08(db: &Db) -> Value {
 async fn t09(db: &Db) -> Value {
     let i = find(2, db).await;
     let before = i.weight.as_ref().map(|w| w.0);
-    i.change().weight(Some(Attr::<IntegerAttr<f64>>::cast("4.8").unwrap().unwrap())).update(db).await.unwrap();
-    let nil_cast = Attr::<IntegerAttr<f64>>::cast(Option::<String>::None).unwrap().map(|w| w.0);
+    i.change()
+        .weight(Some(
+            Attr::<IntegerAttr<f64>>::cast("4.8").unwrap().unwrap(),
+        ))
+        .update(db)
+        .await
+        .unwrap();
+    let nil_cast = Attr::<IntegerAttr<f64>>::cast(Option::<String>::None)
+        .unwrap()
+        .map(|w| w.0);
     json!({
         "before": before, "after": find(2, db).await.weight.map(|w| w.0),
         "stored": raw_text(2, "weight", db).await, "nil_cast": nil_cast,
@@ -200,11 +238,27 @@ async fn t12(db: &Db) -> Value {
 /// T13 plucked expressions typed by the attribute of the same name.
 async fn t13(db: &Db) -> Value {
     let doubled = || as_db::<CentsAttr, _>(Item::price) * 2;
-    let cents: Vec<Attr<CentsAttr>> =
-        Item::query().order_by(Item::id).limit(2).select(typed_as::<CentsAttr, _>(doubled())).all(db).await.unwrap();
-    let as_text: Vec<String> =
-        Item::query().order_by(Item::id).limit(2).select(cast::<String, _>(doubled())).all(db).await.unwrap();
-    let untyped: Vec<i64> = Item::query().order_by(Item::id).limit(2).select(doubled()).all(db).await.unwrap();
+    let cents: Vec<Attr<CentsAttr>> = Item::query()
+        .order_by(Item::id)
+        .limit(2)
+        .select(typed_as::<CentsAttr, _>(doubled()))
+        .all(db)
+        .await
+        .unwrap();
+    let as_text: Vec<String> = Item::query()
+        .order_by(Item::id)
+        .limit(2)
+        .select(cast::<String, _>(doubled()))
+        .all(db)
+        .await
+        .unwrap();
+    let untyped: Vec<i64> = Item::query()
+        .order_by(Item::id)
+        .limit(2)
+        .select(doubled())
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "cents": cents.into_iter().map(|c| c.0).collect::<Vec<_>>(),
         "virtual_string": as_text,
@@ -216,7 +270,10 @@ async fn t13(db: &Db) -> Value {
 async fn t14(db: &Db) -> Value {
     let (price, note): (Attr<CentsAttr>, String) = Item::query()
         .order_by(Item::id)
-        .select((typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2), cast::<String, _>(as_db::<CentsAttr, _>(Item::price))))
+        .select((
+            typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2),
+            cast::<String, _>(as_db::<CentsAttr, _>(Item::price)),
+        ))
         .first(db)
         .await
         .unwrap()

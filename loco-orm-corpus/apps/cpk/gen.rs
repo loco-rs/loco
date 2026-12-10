@@ -29,19 +29,38 @@ const ITEMS: &[(i64, i64, &str)] = &[(1, 1, "i1"), (2, 1, "i2"), (3, 2, "i3")];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (shop, id, status, total) in ORDERS {
         sqlx::query("INSERT INTO orders (shop_id, id, status, total) VALUES (?,?,?,?)")
-            .bind(shop).bind(id).bind(status).bind(total).execute(&mut *tx).await?;
+            .bind(shop)
+            .bind(id)
+            .bind(status)
+            .bind(total)
+            .execute(&mut *tx)
+            .await?;
     }
     for (author, id, title, shop, order) in BOOKS {
-        sqlx::query("INSERT INTO books (author_id, id, title, shop_id, order_id) VALUES (?,?,?,?,?)")
-            .bind(author).bind(id).bind(title).bind(shop).bind(order).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO books (author_id, id, title, shop_id, order_id) VALUES (?,?,?,?,?)",
+        )
+        .bind(author)
+        .bind(id)
+        .bind(title)
+        .bind(shop)
+        .bind(order)
+        .execute(&mut *tx)
+        .await?;
     }
     for (id, shop, name) in ITEMS {
         sqlx::query("INSERT INTO items (id, shop_id, name) VALUES (?,?,?)")
-            .bind(id).bind(shop).bind(name).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(shop)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())
