@@ -12,7 +12,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::driver::slots::{Clock, PoolOps};
+use crate::driver::slots::{Clock, LeaseOps, PoolOps};
+use crate::error::Result;
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
 #[derive(Clone, Debug, PartialEq)]
@@ -108,6 +109,32 @@ impl PoolHandle {
         }
     }
 
+    /// Rails `pool.checkout`: a slot, not yet connected ([`PoolConnection::connect`] connects it). Waits up to the
+    /// pool's `checkout_timeout`, then `Error::PoolTimeout`. Dropping the connection checks it in.
+    ///
+    /// # Errors
+    /// `Error::PoolTimeout` when no slot frees in time, `Error::PoolClosed` on a closed pool.
+    pub async fn checkout(&self) -> Result<PoolConnection> {
+        Ok(PoolConnection {
+            lease: Some(self.ops().checkout().await?),
+        })
+    }
+
+    /// [`checkout`](Self::checkout) with its own timeout (Rails `pool.checkout(timeout)`).
+    ///
+    /// # Errors
+    /// As [`checkout`](Self::checkout).
+    pub async fn checkout_within(&self, timeout: Duration) -> Result<PoolConnection> {
+        Ok(PoolConnection {
+            lease: Some(self.ops().checkout_within(timeout).await?),
+        })
+    }
+
+    /// Rails `pool.checkin(conn)`: give the slot back (dropping the connection does the same).
+    pub fn checkin(&self, conn: PoolConnection) {
+        drop(conn);
+    }
+
     /// Rails `pool.flush(minimum_idle)`: close the slots idle at least `minimum_idle` seconds, keeping
     /// `min_connections` slots unless `minimum_idle` is zero or less. Returns how many closed. `None` does nothing.
     pub async fn flush(&self, minimum_idle: Option<f64>) -> usize {
@@ -187,6 +214,78 @@ impl std::fmt::Debug for PoolHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PoolHandle")
             .field("stat", &self.stat())
+            .finish()
+    }
+}
+
+/// A slot checked out of the pool (Rails: a leased adapter). Dropping it checks it in.
+pub struct PoolConnection {
+    lease: Option<Box<dyn LeaseOps>>,
+}
+
+impl PoolConnection {
+    fn lease(&self) -> &dyn LeaseOps {
+        self.lease.as_deref().expect("a pool connection holds its lease until it is dropped")
+    }
+
+    /// The slot's number in [`PoolHandle::connections`].
+    #[must_use]
+    pub fn id(&self) -> u64 {
+        self.lease().id()
+    }
+
+    /// Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while.
+    ///
+    /// # Errors
+    /// The connection error, or `Error::PoolTimeout` when it cannot connect in time.
+    pub async fn connect(&mut self) -> Result<()> {
+        self.lease
+            .as_mut()
+            .expect("a pool connection holds its lease until it is dropped")
+            .connect()
+            .await
+    }
+
+    /// Rails `connected?`.
+    #[must_use]
+    pub fn connected(&self) -> bool {
+        self.lease().connected()
+    }
+
+    /// Rails `allow_preconnect`.
+    #[must_use]
+    pub fn allow_preconnect(&self) -> bool {
+        self.info().is_some_and(|i| i.allow_preconnect)
+    }
+
+    /// The slot as the pool lists it now.
+    #[must_use]
+    pub fn info(&self) -> Option<ConnectionInfo> {
+        self.lease().info().map(|s| ConnectionInfo {
+            id: s.id,
+            in_use: s.in_use,
+            connected: s.connected,
+            connection_age: s.connection_age,
+            seconds_since_last_activity: s.seconds_since_last_activity,
+            seconds_idle: s.seconds_idle,
+            allow_preconnect: s.allow_preconnect,
+            verified: s.verified,
+            pool_jitter: s.pool_jitter,
+        })
+    }
+
+    /// Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it.
+    pub fn remove(mut self) {
+        if let Some(mut lease) = self.lease.take() {
+            lease.discard();
+        }
+    }
+}
+
+impl std::fmt::Debug for PoolConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PoolConnection")
+            .field("id", &self.id())
             .finish()
     }
 }

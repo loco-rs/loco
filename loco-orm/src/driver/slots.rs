@@ -1162,6 +1162,8 @@ pub(crate) trait PoolOps: Send + Sync {
     fn set_idle_since(&self, id: u64, at: f64);
     fn set_clock(&self, clock: Clock);
     fn now(&self) -> f64;
+    fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
+    fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
 }
 
 impl<C: SlotConn> PoolOps for SlotPool<C> {
@@ -1216,7 +1218,46 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     fn now(&self) -> f64 {
         Self::now(self)
     }
+    fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
+        Box::pin(async move {
+            Ok(Box::new(self.checkout_lazy().await?) as Box<dyn LeaseOps>)
+        })
+    }
+    fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
+        Box::pin(async move {
+            Ok(Box::new(self.checkout_lazy_within(timeout, Instant::now()).await?)
+                as Box<dyn LeaseOps>)
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests;
+
+
+/// A lease without its connection type, for the public pool handle.
+pub(crate) trait LeaseOps: Send {
+    fn id(&self) -> u64;
+    fn connect(&mut self) -> Fut<'_, Result<()>>;
+    fn connected(&self) -> bool;
+    fn discard(&mut self);
+    fn info(&self) -> Option<SlotInfo>;
+}
+
+impl<C: SlotConn> LeaseOps for Lease<C> {
+    fn id(&self) -> u64 {
+        self.id
+    }
+    fn connect(&mut self) -> Fut<'_, Result<()>> {
+        Box::pin(Self::connect(self))
+    }
+    fn connected(&self) -> bool {
+        Self::connected(self)
+    }
+    fn discard(&mut self) {
+        Self::discard(self);
+    }
+    fn info(&self) -> Option<SlotInfo> {
+        self.pool.slots().into_iter().find(|s| s.id == self.id)
+    }
+}
