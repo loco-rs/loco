@@ -2026,6 +2026,36 @@ let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
 # Ok(()) }
 ```
 
+**A helper that must work inside a transaction takes an executor bound, not `&Db`.** `&Db`
+accepts only the pool; `&impl Primary` accepts the pool, a `Transaction` and a `Savepoint`, but
+only for one-statement writes. A write that sends several statements (a model with
+`dependent = delete` children, or callbacks that write) needs `&impl Transact`, which the pool,
+a `Transaction` and a `Savepoint` all satisfy.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+async fn seed(db: &impl Primary, title: &str) -> Result<Author> {
+    Author::new().first_name(title).last_name("x").create(db).await
+}
+# async fn run(db: &Db) -> Result<()> {
+seed(db, "a").await?;
+db.transaction(async |tx| { seed(tx, "b").await?; Ok(()) }).await?;
+# Ok(()) }
+```
+
+**`Draft::get` answers `Option`** (`None` when the write does not set the column), so a
+`before_create` that normalises a value reads it as `Option`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn normalise(new: &mut Draft<'_, Author>) -> Result<()> {
+    if let Some(name) = new.get(Author::first_name) {
+        new.set(Author::first_name, name.trim().to_string());
+    }
+    Ok(())
+}
+```
+
 **Time.** A `Timestamp` is `chrono::DateTime<Utc>`; `chrono::Utc::now()` makes one, and
 `ConnectOptions::new(url).clock(FixedClock(at))` pins the clock (it never advances). A stored
 timestamp is rounded to the database's precision, so compare a value you read back with

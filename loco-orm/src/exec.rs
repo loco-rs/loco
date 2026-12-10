@@ -820,7 +820,7 @@ pub trait Primary: Executor {}
 /// is `Send`. Through a generic `E: Transact` it is not known to be `Send`; generic
 /// code that must be `Send` takes `&(impl InTransaction + Primary)` and lets its caller open
 /// the block.
-pub trait Transact: Primary {
+pub trait Transact: Primary + Suits<MultiStatement> {
     /// What the block receives.
     type Tx<'a>: InTransaction + Primary;
 
@@ -896,7 +896,8 @@ impl WriteKind for MultiStatement {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run this write",
     label = "writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)",
-    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`"
+    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`",
+    note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)"
 )]
 #[doc(hidden)]
 pub trait Suits<W> {}
