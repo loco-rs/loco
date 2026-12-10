@@ -490,3 +490,81 @@ async fn rel_conc_8() {
 async fn rel_conc_32() {
     concurrent(32, "c32").await;
 }
+
+// ---- D2027: the relation battery after a failed statement, and under a cancelled transaction
+
+#[tokio::test]
+async fn rel_tx_failed() {
+    for (d, db) in each_db("txf", |o| o).await {
+        // a failing statement inside a savepoint is isolated; the outer transaction carries on
+        db.transaction(async |tx| -> Result<()> {
+            let inner: Result<()> = tx
+                .transaction(async |sp| {
+                    raw::execute("SELECT * FROM kr_no_such_table")
+                        .run(sp)
+                        .await?;
+                    Ok(())
+                })
+                .await;
+            assert!(inner.is_err());
+            battery(tx, d).await
+        })
+        .await
+        .unwrap();
+        // and a failure that is not isolated rolls the whole transaction back
+        let before = Author::all(&db).await.unwrap().len();
+        let outcome: Result<()> = db
+            .transaction(async |tx| {
+                Author::new().owner("kr-gone").name("x").create(tx).await?;
+                raw::execute("SELECT * FROM kr_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            })
+            .await;
+        assert!(outcome.is_err());
+        assert_eq!(Author::all(&db).await.unwrap().len(), before);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rel_cancel() {
+    for (d, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        for k in 0..20u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
+                battery(tx, &format!("{d}c")).await?;
+                raw::execute("SELECT * FROM kr_no_such_table")
+                    .run(tx)
+                    .await?;
+                Ok(())
+            }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(_) => std::task::Poll::Ready(()),
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+            // the single connection is back and nothing half-written survives
+            assert_eq!(
+                Author::filter(Author::owner.eq(&format!("{d}c")))
+                    .count(&db)
+                    .await
+                    .unwrap(),
+                0,
+                "{d} k={k}"
+            );
+        }
+        battery(&db, d).await.unwrap();
+    }
+}
