@@ -23,6 +23,7 @@ mod i18n;
 mod inherited;
 mod instrumentation;
 mod pg_database_tasks;
+mod pg_prevent_writes;
 mod prevent_writes;
 mod quoting;
 mod r10;
