@@ -632,3 +632,7 @@ path = "apps/nested/src/main.rs"
 [[bin]]
 name = "replicas"
 path = "apps/replicas/src/main.rs"
+
+[[bin]]
+name = "i18nerr2"
+path = "apps/i18nerr2/src/main.rs"
