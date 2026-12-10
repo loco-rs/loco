@@ -67,4 +67,10 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     assert_eq!(x.hstores.0[0].as_ref().unwrap().get("a"), Some("c"));
     assert_eq!(x.hstores.0[1].as_ref().unwrap().get("b"), Some("b"));
     assert!(!x.change().is_changed());
+
+    // Leave the shared database as found (D1401): a leftover hstore[] column
+    // blocks `DROP EXTENSION hstore` in the extension tests of later runs.
+    for sql in ["DROP TABLE IF EXISTS st_arr_mut", "DROP EXTENSION IF EXISTS hstore"] {
+        raw::execute(sql).run(&db).await.unwrap();
+    }
 }
