@@ -343,3 +343,24 @@ pub mod guide_fixtures {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/encryption.md")]
 pub mod guide_encryption {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/associations-loading.md")]
+pub mod guide_associations_loading {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/writes.md")]
+pub mod guide_writes {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/callbacks-and-validations.md")]
+pub mod guide_callbacks_and_validations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/models-and-types.md")]
+pub mod guide_models_and_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/pg-types.md")]
+pub mod guide_pg_types {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/connections-and-schema.md")]
+pub mod guide_connections_and_schema {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/differential-tests.md")]
+pub mod guide_differential_tests {}

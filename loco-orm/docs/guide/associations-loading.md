@@ -1,0 +1,3300 @@
+# Associations and loading
+
+Associations beyond the basics: through and nested through, scopes on links, polymorphic references, preloading, eager loading, strict loading, collections and their writers.
+
+Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+
+**Contents**
+
+- [14. Eager loading](#14-eager-loading)
+- [40. Through, nested joins, grouping over a join](#40-through-nested-joins-grouping-over-a-join)
+- [42. A has_one through a polymorphic join](#42-a-hasone-through-a-polymorphic-join)
+- [43. Association scopes, many-to-many, dependent through, nested through](#43-association-scopes-many-to-many-dependent-through-nested-through)
+- [44. Dependents and counter caches across a relation](#44-dependents-and-counter-caches-across-a-relation)
+- [46. Preloading through a has_one, and a missing owner](#46-preloading-through-a-hasone-and-a-missing-owner)
+- [48. Reading the other side without a query: inverse_of](#48-reading-the-other-side-without-a-query-inverseof)
+- [49. Association writers](#49-association-writers)
+- [52. Collection operations: reading, batching, a loaded collection](#52-collection-operations-reading-batching-a-loaded-collection)
+- [57. Association scopes: limits, joins and the owner](#57-association-scopes-limits-joins-and-the-owner)
+- [58. Singular writers: reload, build and habtm assignment](#58-singular-writers-reload-build-and-habtm-assignment)
+- [61. Single-table inheritance, second pass: associations, `widen`, bulk writes](#61-single-table-inheritance-second-pass-associations-widen-bulk-writes)
+- [63. Collection writes and many-to-many](#63-collection-writes-and-many-to-many)
+- [66. Deprecated associations, scoping blocks and events](#66-deprecated-associations-scoping-blocks-and-events)
+- [70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)](#70-autosave-graphs-collections-stored-children-unsaved-parents-a5-d164)
+- [74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)](#74-belongsto-with-dependent-and-preloads-over-many-keys-e3-d170)
+- [78. `eager_load`: one JOINed statement (E4, D174)](#78-eagerload-one-joined-statement-e4-d174)
+- [80. `destroy` on a has_many collection (H4, D176)](#80-destroy-on-a-hasmany-collection-h4-d176)
+- [82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)](#82-through-collections-the-key-a-join-row-stores-and-a-scope-over-a-default-scope-t4-d179)
+- [85. Counting and listing over an eager load (C3, D183)](#85-counting-and-listing-over-an-eager-load-c3-d183)
+- [86. A delete with dependents is all or nothing (B2, D184)](#86-a-delete-with-dependents-is-all-or-nothing-b2-d184)
+- [87. Preloading rows you already hold (A6, D185)](#87-preloading-rows-you-already-hold-a6-d185)
+- [88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)](#88-bulk-writes-through-a-relation-recordtimestamps-and-shared-parents-i3-d186)
+- [90. Dependent cascades that come back, and batches with a bound (G2, D188)](#90-dependent-cascades-that-come-back-and-batches-with-a-bound-g2-d188)
+- [91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)](#91-an-explicit-lock-version-touch-on-a-polymorphic-reference-stamps-before-hooks-lt-d189)
+- [96. A through writer reads its link with the link's scope (NA, D194)](#96-a-through-writer-reads-its-link-with-the-links-scope-na-d194)
+- [99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)](#99-counters-on-a-polymorphic-reference-merged-from-and-aliased-joins-cd-d197)
+- [104. A relation scope that removes the default scope (HM, D201)](#104-a-relation-scope-that-removes-the-default-scope-hm-d201)
+- [105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)](#105-a-through-that-keeps-a-count-writes-a-polymorphic-source-and-unscopes-ht-d202)
+- [107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)](#107-preloading-rows-you-already-hold-and-what-a-preloader-here-does-not-do-as-d204)
+- [109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)](#109-a-preloader-over-rows-you-hold-and-an-optional-polymorphic-reference-pl-d207)
+- [114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)](#114-a-table-read-twice-by-eagerload-and-joins-inside-relation-scopes-js-d214)
+- [122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)](#122-nested-habtm-setids-in-the-update-polymorphic-columns-aggregates-hc-d223)
+- [127. `disable_joins`: a `through` read one statement per link (DJ, D231)](#127-disablejoins-a-through-read-one-statement-per-link-dj-d231)
+- [133. Composite keys end to end: key order and `through` writers (CK, D243)](#133-composite-keys-end-to-end-key-order-and-through-writers-ck-d243)
+- [135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)](#135-partial-records-a-common-table-or-a-select-read-as-the-models-table-loaded-pluck-ms-d247)
+- [136. Eager loading and preload statement shape (EP, D248)](#136-eager-loading-and-preload-statement-shape-ep-d248)
+- [140. Association writers over a held target (AW, D252)](#140-association-writers-over-a-held-target-aw-d252)
+- [145. Reading a graph before it is saved](#145-reading-a-graph-before-it-is-saved)
+- [147. `dependent = restrict_with_error` (AG, D392)](#147-dependent--restrictwitherror-ag-d392)
+- [148. A scope on one link of a `through` (AH, D393)](#148-a-scope-on-one-link-of-a-through-ah-d393)
+- [154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)](#154-unsaved-records-translated-names-and-belongsto-default-sr-d403)
+- [156. A morph over a string id column (`id_text`, AH, D415)](#156-a-morph-over-a-string-id-column-idtext-ah-d415)
+- [157. Preloading over rows that already carry the relation (`Row`, AH, D431)](#157-preloading-over-rows-that-already-carry-the-relation-row-ah-d431)
+- [158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)](#158-nested-attributes-through-createwith-querycreatewithnested-cw-d495)
+- [159. Reading a built row (`Built::read`, CW, D459)](#159-reading-a-built-row-builtread-cw-d459)
+- [161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)](#161-naming-the-second-visit-of-an-eager-loaded-table-readsalias-ea-d525)
+- [162. A polymorphic reference's changes (PY, D530)](#162-a-polymorphic-references-changes-py-d530)
+- [163. Through relations: a link-table filter and `inverse_of`](#163-through-relations-a-link-table-filter-and-inverseof)
+- [164. Reporting `build` of a deprecated association (`build_on`, HP, D540)](#164-reporting-build-of-a-deprecated-association-buildon-hp-d540)
+- [168. An extra value beside each record, with `eager_load` (AR, D567)](#168-an-extra-value-beside-each-record-with-eagerload-ar-d567)
+- [176. Reference: batches, loaded rows, aliased joins and query flags](#176-reference-batches-loaded-rows-aliased-joins-and-query-flags)
+- [197. Preloading a scope that reads the owner (AH, D448)](#197-preloading-a-scope-that-reads-the-owner-ah-d448)
+- [220. Collections of an unsaved owner (SA, D950)](#220-collections-of-an-unsaved-owner-sa-d950)
+- [350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)](#350-composite-through-dependent--nullify-and-a-singular-set-ar-d1314)
+- [352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)](#352-limitperparent-the-first-n-rows-of-each-parent-in-one-preload-ar-d1325)
+- [353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)](#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326)
+- [356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)](#356-defaulteagerload-the-association-comes-from-the-scopes-own-join-ar-d1340)
+- [357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)](#357-countfor-a-filtered-withcount-and-a-nested-withcount-ar-d1341-d1342)
+- [358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)](#358-strictloadingnplusone-and-the-mark-reaching-nested-includes-ar-d1343)
+- [420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups-ea-d704)
+- [421. A scoped link read twice by a `through` chain (EA, D705)](#421-a-scoped-link-read-twice-by-a-through-chain-ea-d705)
+- [427. A counter cache over a composite foreign key (EA, D711)](#427-a-counter-cache-over-a-composite-foreign-key-ea-d711)
+
+## 14. Eager loading
+
+The N+1 problem in Rails:
+
+```ruby
+books = Book.limit(10)
+books.each { |book| puts book.author.last_name }   # 11 queries
+```
+
+The same loop cannot be written in Loco: a `Book` has no `author` method. Ask for
+the relation and the type gains it:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query().with(Book::author).limit(10).all(db).await?;    // 2 statements
+for book in &books {
+    println!("{} — {}", book.title, book.author().last_name);
+}
+# Ok(()) }
+```
+
+Several relations, nested relations, and refinements of what is loaded:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::author)
+    .with(Book::reviews
+        .filter(Review::state.eq(ReviewState::Published))
+        .order_by(Review::created_at.desc())
+        .with(Review::customer))
+    .all(db).await?;
+
+for book in &books {
+    for review in book.reviews() {
+        println!("  {} by {}", review.rating, review.customer().email);
+    }
+}
+# Ok(()) }
+```
+
+Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
+count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
+statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
+counter cache (`counter_cache`).
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::author)
+    .with(Book::reviews
+        .filter(Review::state.eq(ReviewState::Published))
+        .order_by(Review::created_at.desc())
+        .with(Review::customer))
+    .all(db).await?;
+
+for book in &books {
+    println!("{}", book.title);
+    for review in book.reviews() {
+        println!("  {} by {}", review.rating, review.customer().email);
+    }
+}
+# Ok(()) }
+```
+
+Rails has three methods — `includes`, `preload`, `eager_load` — because it can load
+either with separate queries or with one big `LEFT OUTER JOIN`, and `includes`
+picks. Loco always uses one extra statement per relation; `join` is for filtering,
+`with` is for loading, and combining them is the answer to "filter by one thing,
+load another":
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let authors = Author::query()
+    .filter(Author::books.any(Book::out_of_print.eq(true)))
+    .with(Author::books)          // all of each author's books, not only the matching ones
+    .all(db).await?;
+# let _ = authors;
+# Ok(()) }
+```
+
+Rows you already hold can be loaded after the fact. `Query::preload(rows, db)` is Rails'
+`ActiveRecord::Associations::Preloader`: it loads what the query names onto rows already in hand
+(`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
+let loaded = Book::query().with(Book::author).preload(books, db).await?;   // loaded books
+# let _ = loaded;
+# Ok(()) }
+```
+
+Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards against cannot be
+written by accident: a relation that was not named in `with` has no accessor. For code that still
+calls `related(..)` on a loaded row, the strict mark (§353) turns that call into an
+`Error::StrictLoading`. Taking the loaded type (below) in a function's signature makes the caller load.
+
+The loaded row has a name, for function signatures: `book::With<(book::author,)>`
+is what `Book::query().with(Book::author)` yields, and
+`book::With<(book::author, book::reviews)>` what two `with` calls yield. A nested
+or filtered load is spelled with `Include`, the same value `Book::reviews.with(..)`
+builds: `book::With<(Include<book::reviews, (Include<review::customer>, ())>,)>`.
+
+## 40. Through, nested joins, grouping over a join
+
+A `through` relation reaches across a join model; `join` follows every link, and
+`join(A::b).join(B::c)` chains. `group_by` takes a column of any joined table, and a
+grouped select can ask `exists` whether a group survives its `HAVING`.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
+# #[model(table = "g40_shops")]
+# #[has_many(items: Item, dependent = delete_all)]
+# #[has_many(sales: Sale, through = items, source = sales)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "g40_items")]
+# #[belongs_to(shop: Shop)]
+# #[has_many(sales: Sale)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# #[model(table = "g40_sales")]
+# #[belongs_to(item: Item)]
+# pub struct Sale { pub id: Id<Sale>, pub item_id: Id<Item>, pub amount: i64 }
+# async fn guide_through(db: &Db) -> Result<()> {
+// Every sale of a shop, without naming the items.
+let sales_of_north = Shop::query()
+    .join(Shop::sales)
+    .filter(Shop::name.eq("North"))
+    .select(Sale::amount)
+    .all(db)
+    .await?;
+// The same chain written link by link, and grouped by a joined column.
+let per_item: Vec<(String, i64)> = Shop::query()
+    .join(Shop::items)
+    .join(Item::sales)
+    .group_by(Item::name)
+    .select((Item::name, count()))
+    .all(db)
+    .await?;
+// Is any item sold more than twice?
+let busy = Item::query()
+    .join(Item::sales)
+    .group_by(Item::name)
+    .having(count().gt(2))
+    .select((Item::name, count()))
+    .exists(db)
+    .await?;
+# let _ = (sales_of_north, per_item, busy);
+# Ok(()) }
+```
+
+## 42. A has_one through a polymorphic join
+
+`has_one … through` takes `source_type` like `has_many` does: the join model's
+polymorphic reference is read as one declared target, and `related`, `join`, `exists`
+and `.with` all follow it.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g41_members")]
+# pub struct Member { pub id: Id<Member>, pub name: String }
+# #[model(table = "g41_banners")]
+# pub struct Banner { pub id: Id<Banner>, pub label: String }
+# #[model(table = "g41_clubs")]
+# #[has_one(sponsor: Sponsor)]
+# #[has_one(sponsored_member: Member, through = sponsor, source = sponsorable, source_type = Member)]
+# #[has_one(sponsored_banner: Banner, through = sponsor, source = sponsorable, source_type = Banner)]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "g41_sponsors")]
+# #[belongs_to(club: Club)]
+# pub struct Sponsor {
+#     pub id: Id<Sponsor>,
+#     pub club_id: Id<Club>,
+#     #[morph_to(Member, Banner)]
+#     pub sponsorable: Sponsorable,
+# }
+# async fn guide_has_one_through_source_type(db: &Db, club: &Club) -> Result<()> {
+// The member behind the club's sponsor, never a banner.
+let member = club.related(Club::sponsored_member).first(db).await?;
+// Clubs sponsored by a banner, and the preload of the member.
+let banner_clubs = Club::filter(Club::sponsored_banner.exists()).all(db).await?;
+let clubs = Club::query().with(Club::sponsored_member).all(db).await?;
+# let _ = (member, banner_clubs, clubs);
+# Ok(()) }
+```
+
+## 43. Association scopes, many-to-many, dependent through, nested through
+
+A relation can carry a typed scope. It is a closure or a named function over the target's query,
+and it applies wherever the relation is read: `related`, `.with`, `join` (in the `ON`),
+`exists` and `dependent`.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g43_authors")]
+# #[has_many(posts: Post)]
+# #[has_many(live_posts: Post, scope = Post::only_live)]
+# #[has_many(recent_posts: Post, scope = |q| q.order_by(Post::id.desc()))]
+# #[has_many(taggings: Tagging, through = posts, source = taggings)]
+# #[has_many(tags: Tag, through = posts, source = tags)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "g43_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(taggings: Tagging, as = taggable)]
+# #[has_many(tags: Tag, through = taggings, source = tag)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub live: bool }
+# impl Post { pub fn only_live(q: Query<Self>) -> Query<Self> { q.filter(Post::live.eq(true)) } }
+# #[model(table = "g43_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# #[model(table = "g43_taggings")]
+# #[belongs_to(tag: Tag)]
+# pub struct Tagging {
+#     pub id: Id<Tagging>,
+#     pub tag_id: Id<Tag>,
+#     #[morph_to(Post)]
+#     pub taggable: Taggable,
+# }
+# async fn guide_scopes(db: &Db, ann: &Author) -> Result<()> {
+let live = ann.related(Author::live_posts).all(db).await?;
+let authors = Author::query().with(Author::recent_posts).all(db).await?;
+// A left join keeps authors with no live post: the scope is in the `ON`.
+let any_live: Vec<String> = Author::query().left_join(Author::live_posts).select(Author::name).all(db).await?;
+// A `through` over a `through` over a polymorphic `as`: one statement.
+let tags = ann.related(Author::tags).all(db).await?;
+let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking")).all(db).await?;
+# let _ = (live, authors, any_live, tags, cooking);
+# Ok(()) }
+```
+
+`has_and_belongs_to_many` names its join table by a string and has no join model. `attach` and
+`detach` write the join rows, and deleting a record deletes its own join rows.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g43_students")]
+# #[has_and_belongs_to_many(courses: Course, join_table = "g43_courses_students")]
+# pub struct Student { pub id: Id<Student>, pub name: String }
+# #[model(table = "g43_courses")]
+# #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
+# pub struct Course { pub id: Id<Course>, pub title: String }
+# async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
+ann.assoc(Student::courses).push(math, db).await?;
+let courses = ann.related(Student::courses).all(db).await?;
+let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
+ann.assoc(Student::courses).delete(math, db).await?;
+# let _ = (courses, taking);
+# Ok(()) }
+```
+
+`dependent` on a `has_many … through` removes the join rows that reach the targets (never the
+targets): `has_many(patients: Patient, through = appointments, source = patient, dependent = delete_all)`.
+
+## 44. Dependents and counter caches across a relation
+
+`Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_delete` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "topics")]
+# #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model(table = "replies")]
+# #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub parent_id: Id<Topic> }
+# #[model(table = "cars")]
+# #[has_many(funky_bulbs: FunkyBulb, foreign_key = car_id)]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table = "funky_bulbs")]
+# pub struct FunkyBulb { pub id: Id<FunkyBulb>, pub car_id: Option<Id<Car>> }
+# async fn run(db: &Db) -> Result<()> {
+# let car: Car = any();
+# let reply: Reply = any();
+# let other: Topic = any();
+# let tx = db.begin().await?;
+// One DELETE, the FunkyBulb hook never runs.
+let n = car.related(Car::funky_bulbs).delete_all(&tx).await?;
+// Moving a reply moves `replies_count` from the old topic to the new one.
+reply.change().parent_id(other.id).update(&tx).await?;
+// A belongs_to without `counter_cache` leaves the parent's `*_count` column alone.
+# Ok(()) }
+```
+
+## 46. Preloading through a has_one, and a missing owner
+
+`includes(author: :posts)` over a `has_one` is a nested `.with(..)`: one statement per level, and the loaded accessors read without a query.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_addressed_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct AddressedAuthor { pub id: Id<AddressedAuthor>, pub name: String }
+# #[model(table = "g46_posts")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<AddressedAuthor>, pub title: String }
+# #[model(table = "g46_author_addresses")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress>, pub author_id: Id<AddressedAuthor>, pub city: String }
+# async fn run(tx: &Transaction<'_>) -> Result<()> {
+let address = AuthorAddress::query()
+    .with(AuthorAddress::author.with(AddressedAuthor::posts))
+    .find(1, tx)
+    .await?;
+let posts = address.author().posts().len();
+# let _ = posts;
+# Ok(()) }
+```
+
+A `belongs_to` whose key points at no row preloads to `None`, and `through` over it preloads to an empty slice; neither runs a further statement.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_firms")]
+# #[has_many(accounts: Account)]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# #[model(table = "g46_accounts")]
+# #[belongs_to(firm: Firm)]
+# pub struct Account { pub id: Id<Account>, pub firm_id: Id<Firm> }
+# #[model(table = "g46_clients")]
+# #[belongs_to(firm: Firm)]
+# #[has_many(accounts: Account, through = firm, source = accounts)]
+# pub struct Client { pub id: Id<Client>, pub firm_id: Id<Firm> }
+# async fn run(tx: &Transaction<'_>, id: Id<Client>) -> Result<()> {
+let client = Client::query().with(Client::accounts).find(id, tx).await?;
+assert!(client.accounts().is_empty());
+# Ok(()) }
+```
+
+## 48. Reading the other side without a query: inverse_of
+
+`inverse_of = relation` names the relation on the other model that points back. Rows loaded
+through the relation then carry the row they came from, and `comment.post()` reads it from
+memory: no statement is sent for it.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g48_posts")]
+# #[has_many(comments: Comment, inverse_of = post)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "g48_comments")]
+# #[belongs_to(post: Post, inverse_of = comments)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn guide_inverse_of(db: &Db) -> Result<()> {
+let posts = Post::query().with(Post::comments).all(db).await?;
+for post in &posts {
+    for comment in post.comments() {
+        // The same title, and no third statement.
+        assert_eq!(comment.post().title, post.title);
+    }
+}
+# Ok(()) }
+```
+
+Only an inverse that reaches one row is filled: a `belongs_to` or `has_one` read back from a
+`has_many` or `has_one`. The other way round (`comment.post()` then `post.comments()`) is
+declared and introspectable (`has_inverse(Comment::post)`) but not filled, as in Rails
+without `has_many_inversing`. The slot and a `.with(..)` of the same relation on one query
+are ambiguous; ask for one of them.
+
+## 49. Association writers
+
+`record.assoc(Rel)` answers the writer proxy of a relation (Rails `post.comments.create`,
+`author.profile = ..`). It is explicit in the connection and never loads anything: each call
+is its own statement, in one transaction when it is more than one. The connection is the
+last argument of every writer, as everywhere in loco-orm.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "w1g_authors")]
+# #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "w1g_books")]
+# #[belongs_to(author: Author)]
+# #[has_many(taggings: Tagging, foreign_key = book_id)]
+# #[has_many(tags: Tag, through = taggings)]
+# pub struct Book { pub id: Id<Book>, pub author_id: Option<Id<Author>>, pub title: String }
+# #[model(table = "w1g_taggings")]
+# #[belongs_to(book: Book)]
+# #[belongs_to(tag: Tag)]
+# pub struct Tagging { pub id: Id<Tagging>, pub book_id: Id<Book>, pub tag_id: Id<Tag> }
+# #[model(table = "w1g_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# async fn guide_assoc(db: &Db) -> Result<()> {
+let author = Author::new().name("Dee").create(db).await?;
+// `author.books.create(title: ..)`: the key of the owner is filled in.
+let book = author.assoc(Author::books).create(Book::new().title("Typed"), db).await?;
+// `book.tags.create(..)` through the join model: the tag, then its join row.
+let tag = book.assoc(Book::tags).create(Tag::new().name("new"), db).await?;
+// `author.books.clear`: `dependent: :nullify` sets the key to NULL.
+author.assoc(Author::books).clear(db).await?;
+# let _ = tag; Ok(()) }
+```
+
+- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
+  `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
+  many children were added; read the collection with `related` afterwards. To destroy a child
+  with its callbacks write `child.delete(db)` (unlike the old proxy `destroy`, it does not check that
+  the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
+  (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
+  `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
+  a `delete` or `delete_all` relation deletes, any other nulls the key.
+- `has_one`: `create` (insert, then the old row goes by `dependent`), `set` (the old row goes,
+  then the new one takes the key), `clear`.
+- `belongs_to`: `set`, `create` and, for an optional key, `clear`; each answers the updated owner.
+- `has_many … through`: `create`, `push`, `delete`, `destroy`, `clear`, `replace`, `set_ids`
+  over the join model (keyed or keyless); `delete` removes the join rows. `has_one … through`:
+  `set` updates the join row, `create`, `clear`.
+- A new child need not carry the key: the key is injected and any other required column it
+  lacks is the database's `NotNullViolation`. Counter caches and touches of the child's own
+  `belongs_to` run as for a plain write.
+
+## 52. Collection operations: reading, batching, a loaded collection
+
+`record.assoc(Rel)` keeps the reads that need the owner's key (`load`, `contains`, `ids`,
+`collection`) and the writes `first_or_create`, `find_or_create_by`, `delete_all`. Every other
+read of a collection (`count`, `exists`, `first`, `last`, `find_each`, ..) is a query:
+`post.related(Post::comments).count(&db)`. Everything takes the connection last and runs one
+statement; **nothing is loaded, cached or counted behind your back**. When you want the rows in
+memory, say so: `load(&db)` answers a `Collection<R>` value.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "c1g_authors")]
+# #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "c1g_books")]
+# #[belongs_to(author: Author)]
+# pub struct Book { pub id: Id<Book>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn guide_collection(db: &Db) -> Result<()> {
+let author = Author::new().name("Guide").create(db).await?;
+let books = author.assoc(Author::books);
+books.create(Book::new().title("One"), db).await?;
+
+let n = author.related(Author::books).count(db).await?;   // `size` of an unloaded collection: a COUNT
+let any = author.related(Author::books).exists(db).await?; // `any?` / `exists?`
+let ids = books.ids(db).await?;                // `book_ids`
+let (first, _created) = books.first_or_create(Book::new().title("Fallback"), db).await?;
+let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().title("Two"), db).await?;
+let inside = books.contains(&made, db).await?; // `include?`: one SELECT by key within the owner
+
+// A loaded collection is a value, a snapshot: it never refreshes itself.
+let mut loaded = books.load(db).await?;        // `load_target`
+loaded.append(books.create(Book::new().title("Three"), db).await?);
+let size = loaded.size(db).await?;             // from memory: no statement
+loaded.reset();                                // `reset`: forget the rows
+let again = loaded.reload(db).await?.len();    // `reload`: read them again
+
+// Batches walk the primary key, `batch_size` rows per statement.
+author.related(Author::books).find_each(100, db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
+author.related(Author::books).find_in_batches(100, db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
+
+// `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
+books.delete_all(Dependent::Delete, db).await?;
+# let _ = (n, any, ids, first, inside, size, again); Ok(()) }
+```
+
+- **Reads** on `has_many`, `has_many … through` and habtm proxies: `load`, `collection`,
+  `contains`, `ids`; the rest is `record.related(Rel)` (`count`, `exists`, `first`, `last`,
+  `first_n`, `last_n`, `find_each`, `find_in_batches`). `Query::find_each` / `find_in_batches`
+  exist on every keyed query: key
+  order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
+- **`Collection<R>`**: `is_loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
+  `size(db)` (memory when loaded, a `COUNT` otherwise), `load(db)`, `reload(db)`, `reset`,
+  `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
+  `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
+- **Writes added**: `first_or_create(new, db)`, `find_or_create_by(condition, new, db)` (the
+  condition is a typed filter, the shape is separate; both answer `(row, created)`),
+  `delete_all(Dependent::.., db)`. The through and habtm proxies have `first_or_create` and
+  `find_or_create_by`; the through proxy `delete_all` over the join rows.
+- **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
+  `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
+  `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
+
+## 57. Association scopes: limits, joins and the owner
+
+A relation's `scope = |q| ..` (Rails `has_many :x, -> { .. }`) is a typed function from the
+target's query to a query. `filter`, `order_by` and `distinct` apply wherever the relation is
+read: `related`, `join`, `with`, `exists` and `dependent`. A scope may also `limit`, `offset`
+and `join` / `left_join`; those shape the rows **one owner** reaches, so they apply to
+`record.related(..)` and are refused (`Unsupported`) by `join`, `with` and `exists`, which
+read every owner at once.
+
+`scope_with = |q, owner| ..` is Rails' `->(owner) { .. }`: the function also receives the
+owner record. It is read through `record.related(..)` only.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "shops")]
+# #[has_many(items: Item, foreign_key = shop_id)]
+# #[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
+# #[has_many(own_items: Item, foreign_key = shop_id,
+#     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_scopes(db: &Db, shop: &Shop) -> Result<()> {
+let first: Vec<Item> = shop.related(Shop::top_item).all(db).await?;      // LIMIT 1
+let mine: i64 = shop.related(Shop::own_items).count(db).await?;           // name LIKE '<shop>%'
+# let _ = (first, mine);
+# Ok(()) }
+```
+
+## 58. Singular writers: reload, build and habtm assignment
+
+The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+`has_one … through`. Two reads and one build complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+is a create shape for the target that writes nothing.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "teams")]
+# #[has_one(captain: Player, foreign_key = team_id, dependent = nullify)]
+# pub struct Team { pub id: Id<Team>, pub name: String }
+# #[model(table = "players")]
+# #[belongs_to(team: Team)]
+# pub struct Player { pub id: Id<Player>, pub team_id: Option<Id<Team>>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let team: Team = any();
+# let player: Player = any();
+let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), db).await?;
+let fresh = team.assoc(Team::captain).reload(db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(db).await?;
+let player = player.assoc(Player::team).set(&green, db).await?;   // store the key
+# Ok(()) }
+```
+
+`developer.projects = [..]` and `developer.project_ids = [..]` over a
+`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+exactly those targets are linked. The join rows of the targets that left go in one
+`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+row is `NotFound` and nothing changes.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "teams")]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "tags_teams")]
+# pub struct Team { pub id: Id<Team>, pub name: String }
+# #[model(table = "tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let team: Team = any();
+# let a: Tag = any();
+# let b: Tag = any();
+team.assoc(Team::tags).replace(&[a.clone(), b.clone()], db).await?;
+team.assoc(Team::tags).set_ids([a.id], db).await?;
+# Ok(()) }
+```
+
+## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+
+A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
+preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
+a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
+and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
+
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Beast>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Hound>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Mutt>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Loud>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Keeper>(&db).await?; run(&db).await }
+# #[db_enum]
+# pub enum Kind { #[stored("Hound")] Hound, #[stored("Mutt")] Mutt }
+# #[model(table = "beasts", sti(column = kind))]
+# pub struct Beast { pub id: Id<Beast>, pub kind: Option<Kind>, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind, kinds = [Kind::Hound], within = [Beast, Loud]))]
+# #[belongs_to(keeper: Keeper)]
+# pub struct Hound { pub id: Id<Hound>, pub kind: Kind, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Beast]))]
+# pub struct Mutt { pub id: Id<Mutt>, pub kind: Kind, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind))]
+# pub struct Loud { pub id: Id<Loud>, pub kind: Option<Kind>, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "keepers")]
+# #[has_many(hounds: Hound, foreign_key = keeper_id)]
+# pub struct Keeper { pub id: Id<Keeper>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let tx = db.begin().await?;
+let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
+let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
+let rows = Beast::query()
+    .filter(Beast::id.eq(Id::<Beast>::new(1)))
+    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
+    .all(db)
+    .await?;
+Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+# Ok(()) }
+```
+
+`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
+version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+
+## 63. Collection writes and many-to-many
+
+`has_and_belongs_to_many` has no join model, so its writer proxy writes the join table by column.
+`dev.assoc(Dev::projects)` is the same proxy shape as `has_many … through`:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "devs")]
+# #[has_and_belongs_to_many(projects: Project, join_table = "devs_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model(table = "projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let dev: Dev = any();
+# let a: Project = any();
+# let b: Project = any();
+let projects = dev.assoc(Dev::projects);
+projects.push(&a, db).await?;                         // dev.projects << a
+projects.create(Project::new().name("c"), db).await?; // the target, then its join row
+projects.replace(&[b.clone()], db).await?;            // dev.projects = [b]
+projects.set_ids([a.id, b.id], db).await?;            // dev.project_ids = [..]
+projects.clear(db).await?;                            // join rows go, the projects stay
+# Ok(()) }
+```
+
+A through link's scope is written on the join row (`club.assoc(Club::favorites).push(&m, db)`
+inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
+`create_with` / `push_with` take the join row's other attributes explicitly:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "clubs")]
+# #[has_many(memberships: Membership, foreign_key = club_id)]
+# #[has_many(members: Member, through = memberships, source = member)]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "members")]
+# #[has_one(membership: Membership, foreign_key = member_id)]
+# pub struct Member { pub id: Id<Member>, pub name: String }
+# #[model(table = "memberships")]
+# #[belongs_to(club: Club)]
+# #[belongs_to(member: Member)]
+# pub struct Membership {
+#     pub id: Id<Membership>, pub club_id: Id<Club>, pub member_id: Id<Member>,
+#     #[column(default)] pub note: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let club: Club = any();
+club.assoc(Club::members)
+    .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
+    .await?;
+# Ok(()) }
+```
+
+On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
+`delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
+tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
+
+## 66. Deprecated associations, scoping blocks and events
+
+`deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not
+a block; transactions and explainable statements are events you subscribe to. The tested version is
+`guide_section_66` in `loco-orm/tests/z1_features.rs`.
+
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use std::sync::Arc;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+#[model(table = "shops")]
+#[has_many(items: Item)]
+#[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
+pub struct Shop { pub id: Id<Shop>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let shop: Shop = any();
+# let id: Id<Shop> = any();
+// What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
+db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+db.on_deprecated_association(|used, message| eprintln!("{message} ({:?})", used.context));
+shop.related(Shop::old_items).all(db).await?;          // Method("old_items")
+Shop::query().join(Shop::old_items).count(db).await?;   // Join
+Shop::query().with(Shop::old_items).all(db).await?;     // Preload
+
+// `Shop.where(name: "North").scoping { .. }`: the scope is a value you pass on.
+let scope = Shop::filter(Shop::name.eq("North")).scoping();
+let north = scope.all().first(db).await?;                // Shop.first inside the block
+let nested = scope.scoping(Shop::query().limit(1));      // inner scope wins
+let everyone = scope.unscoped().count(db).await?;        // Shop.unscoped { Shop.count }
+
+// Transactions report once a statement ran in them, and how they ended.
+db.on_transaction(|e| match e {
+    TransactionEvent::Started { id, .. } => println!("tx {id} started"),
+    TransactionEvent::Finished { id, outcome, .. } => println!("tx {id}: {outcome:?}"),
+});
+
+// Explainable statements, collected from `start()` on.
+let registry = Arc::new(ExplainRegistry::new());
+db.collect_explainable(&registry);
+registry.set_collect(true);
+Shop::find(id, db).await?;
+for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
+// Or send `EXPLAIN` for every collected statement (Rails `Shop.all.explain.count`):
+registry.set_collect(false);
+let plan = loco_orm::explain_collected(&registry, db).await?;
+# Ok(()) }
+```
+
+## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
+
+`Graph::habtm` attaches a record to a `has_and_belongs_to_many`. The record is saved as the
+relation's `autosave` says (new records always; a stored record's changes with `autosave`; a
+`Destroy(record)` removes the join row and keeps the record, as Rails does for a habtm), then
+linked through the join table once. A collection validates by default.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "crews")]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "crews_tags")]
+# pub struct Crew { pub id: Id<Crew>, pub name: Option<String> }
+# #[model(table = "tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let crew: Crew = any();
+# let tag: Tag = any();
+// crew.tags.build(name: "salty"); crew.save
+Graph::create(Crew::new().name("Hook"))
+    .habtm(Crew::tags, Tag::new().name("salty"))
+    .save(db)
+    .await?;
+// tags autosave: the stored tag's change is written, and it is linked once
+Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().name("briny"))).save(db).await?;
+# Ok(()) }
+```
+
+Rails' other rules this unit made typed:
+
+- **A new owner saves the stored records attached to it.** `firm.clients = [stored, Client.new]` on a
+  new firm links and saves the stored client even without `autosave`; under a stored owner a
+  stored child is left alone unless the relation says `autosave`.
+- **An invalid new record the relation does not validate is left unsaved**, not an error: a
+  `belongs_to` parent without `autosave`, a `has_many` with `validate = false`.
+- **`full_messages` humanizes a nested key**: `ship.name` reads `Ship name can't be blank`.
+- **Several levels** are one graph per level: `Graph::of(&pirate).has_one(Pirate::ship,
+  Graph::of(&ship).has_many(Ship::parts, Graph::of(&part).nested(ShipPart::trinkets, params)))`.
+
+## 74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)
+
+A `belongs_to` may name `dependent = delete` (Rails `dependent: :destroy`: the target goes
+through its own delete, callbacks included) or `dependent = delete_all` (Rails `dependent:
+:delete`: one `DELETE`, no callbacks). It runs **after** the owner's own `DELETE`, so a foreign key
+from the owner to the target is already gone. `nullify` and `restrict` are not forms here: the
+owner is the one that holds the key.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "author_addresses")]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress> }
+#[model(table = "authors")]
+#[belongs_to(author_address: AuthorAddress, dependent = delete)]
+#[belongs_to(author_address_extra: AuthorAddress, foreign_key = author_address_extra_id, dependent = delete_all)]
+pub struct Author { /* .. */
+#   pub id: Id<Author>,
+#   pub author_address_id: Option<Id<AuthorAddress>>,
+#   pub author_address_extra_id: Option<Id<AuthorAddress>>,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
+// david.destroy: the author row, then both addresses
+author.delete(db).await?;
+# Ok(()) }
+```
+
+A preload (`.with(Post::comments)`) binds the parents' keys in an `IN (..)` list. Past 10 000
+distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite),
+and a parent's rows are the rows of its own key's statement.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Citation>(&db).await?; run(&db).await }
+# #[model(table = "citations")]
+# #[belongs_to(reference_of: Book)]
+# pub struct Citation { pub id: Id<Citation>, pub reference_of_id: Option<Id<Book>> }
+# async fn run(db: &Db) -> Result<()> {
+// Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
+let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+# Ok(()) }
+```
+
+`primary_key = field` on a relation names the column the link compares on the other side, as Rails'
+`primary_key:`. On a `belongs_to` it is a column of the target (the owner's `foreign_key` field then
+holds that column's type); on a `has_one` / `has_many` it is a field of the owner. Preloads, joins,
+the writers (`set`, `create`, `clear`), `counter_cache` and `Relation::is` all follow it.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "essays")]
+# pub struct Essay { pub id: Id<Essay>, pub name: String }
+# #[model(table = "authors")]
+# #[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id)]
+# pub struct Author { pub id: Id<Author>, pub owned_essay_id: Option<Id<Essay>> }
+#[model(table = "accounts")]
+#[belongs_to(firm: Company, foreign_key = firm_name, primary_key = name, counter_cache = clients_count)]
+pub struct Account { pub id: Id<Account>, pub firm_name: String }
+
+#[model(table = "companies")]
+#[has_one(account: Account, foreign_key = firm_name, primary_key = name)]
+pub struct Company { /* .. */
+#   pub id: Id<Company>,
+#   pub name: String,
+#   #[column(default)] pub clients_count: i32,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let essay: Essay = any();
+// Author.where(owned_essay: essay)
+Author::query().filter(Author::owned_essay.is(&essay)?).all(db).await?;
+# Ok(()) }
+```
+
+A polymorphic preload that tolerates a target that is gone is `.with(Tagging::taggable.optional())`:
+the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::NotFound`.
+
+`has_one(.., touch)` / `has_many(.., touch)` (Rails `touch: true` on the owning side) moves the
+owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
+touches the parents of its `belongs_to(.., touch)` relations.
+
+```rust
+#[has_one(membership: Membership, foreign_key = club_id, touch)]
+```
+
+## 78. `eager_load`: one JOINed statement (E4, D174)
+
+`with(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
+the target is `LEFT JOIN`ed into the parent statement and read from the same rows, so the result
+carries the accessor with no further statement. The target's columns are in scope (nullable), so a
+condition or an order on them reads the same statement. A parent the join repeats is one record,
+and a parent with no match has an empty (or absent) relation.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)                 // LEFT JOIN items, one statement
+    .filter(Item::name.eq("Tea"))            // a condition on the joined table
+    .order_by(Shop::id)
+    .all(db)
+    .await?;
+let tea_shops: Vec<usize> = shops.iter().map(|s| s.items().len()).collect();
+
+// `first` (or `limit`/`offset`) over a `has_many` windows the shops, not the joined rows:
+// the shops' keys are picked in a `GROUP BY` subquery first.
+let first = Shop::query().eager_load(Shop::items).first(db).await?;
+```
+
+Limits: `eager_load` does not nest (`.with(..)` on the loaded rows is a preload), a table joined
+to itself needs an alias (`eager_load` has none), and an order on a joined column under a
+`limit` over a `has_many` is refused by Postgres (use `with`). `tests/e4_features.rs` runs this page
+on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
+
+## 80. `destroy` on a has_many collection (H4, D176)
+
+Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
+and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
+callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
+set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
+value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
+member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
+`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "firms")]
+# #[has_many(clients: Client, foreign_key = firm_id)]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# #[model(table = "clients")]
+# pub struct Client { pub id: Id<Client>, pub firm_id: Option<Id<Firm>>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let firm: Firm = any();
+# let client: Client = any();
+# let a: Client = any();
+# let b: Client = any();
+# let tx = db.begin().await?;
+let clients = firm.assoc(Firm::clients);
+let gone: Vec<Client> = clients.destroy(&client, &tx).await?;   // DELETE FROM clients WHERE id = ?
+clients.destroy_many(&[a.clone(), b.clone()], &tx).await?;            // one transaction, one DELETE per row
+let all: Vec<Client> = clients.destroy_all(&tx).await?;
+clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
+# Ok(()) }
+```
+
+A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+`tests/d176_features.rs` runs this page on SQLite and Postgres.
+
+## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
+
+A `has_many … through` whose source is a `belongs_to` with `primary_key = column`
+(`belongs_to :named_category, primary_key: :name`) links by that column: `create`, `push`,
+`push_with`, `create_with`, `delete`, `destroy` and `replace` write and look up the join row by the
+target's `name`, not its id. A relation's own scope replaces a condition of the target's default
+scope on the same column (Rails `scope.merge!`), so `-> { where(skimmer: [true, false]) }` reads past
+`default_scope { where(skimmer: true) }`; a column the default scope does not test is added as before.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "writers")]
+# #[has_many(marks: Mark, foreign_key = writer_id)]
+# #[has_many(topics: Topic, through = marks, source = topic)]
+# pub struct Writer { pub id: Id<Writer>, pub name: String }
+# #[model(table = "topics")]
+# pub struct Topic { pub id: Id<Topic>, pub name: String }
+# #[model(table = "entries", default_scope = skimmers_only)]
+# pub struct Entry { pub id: Id<Entry>, pub board_id: i64, pub skimmer: bool }
+# fn skimmers_only(q: Query<Entry>) -> Query<Entry> { q.filter(Entry::skimmer.eq(true)) }
+#[model(table = "marks")]
+#[belongs_to(topic: Topic, foreign_key = topic_name, primary_key = name)]
+pub struct Mark { /* .. */
+#   pub id: Id<Mark>,
+#   pub writer_id: Id<Writer>,
+#   pub topic_name: String,
+}
+
+#[model(table = "boards")]
+#[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
+pub struct Board { /* .. */
+#   pub id: Id<Board>,
+#   pub name: String,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let writer: Writer = any();
+# let topic: Topic = any();
+# let board: Board = any();
+// writer.topics.create(name: "Primary"): the mark stores topic_name = "Primary"
+writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
+writer.assoc(Writer::topics).delete(&topic, db).await?;
+
+let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
+# Ok(()) }
+```
+
+`set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
+column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
+
+`tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
+
+## 85. Counting and listing over an eager load (C3, D183)
+
+Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
+`Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
+join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
+`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_join` without `eager_load` keeps the joined rows:
+
+```rust,ignore
+let shops = || Shop::query().eager_load(Shop::items);
+shops().count(db).await?;                                   // 2 shops, not 3 joined rows
+shops().ids(db).await?;                                      // each key once
+Shop::query().left_join(Shop::items).count(db).await?;       // 3: the joined rows
+Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
+```
+
+`tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
+
+## 86. A delete with dependents is all or nothing (B2, D184)
+
+Rails' `destroy` runs the owner's `DELETE` and its `dependent:` children in one transaction: a
+parent that halts (`before_destroy { throw :abort }`) takes the book's delete back, and `destroy`
+returns false. Here `delete` does the same inside an open transaction: it runs in a savepoint, and
+the error (`aborted`) comes back with every row as it was; the transaction itself goes on.
+
+```rust,ignore
+// `book.destroy` over `belongs_to :author, dependent: :destroy` whose author halts
+db.transaction(async |tx| {
+    let halted = book.delete(tx).await.unwrap_err();
+    assert_eq!(halted.label(), "aborted");
+    assert_eq!(Book::query().count(tx).await?, 1);   // the book's own DELETE was taken back
+    Ok::<_, Error>(())
+}).await?;
+```
+
+`tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
+
+## 87. Preloading rows you already hold (A6, D185)
+
+`Query::preload(rows, db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
+relations named with `with(..)` are loaded for rows already in hand. The query's own conditions
+are not run (only its loads are), one statement per relation reads the targets, and the rows come
+back wrapped with them, in the order given. A filter on the include is the preload's scope.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
+let loaded = Author::query()
+    .with(Author::books.filter(Book::title.eq("Dune")))   // `scope: Book.where(title: "Dune")`
+    .preload(authors, db)
+    .await?;
+# let _ = loaded;
+# Ok(()) }
+```
+
+A through relation preloads as one joined statement (Rails reads one statement per hop and shares
+a hop between preloads of the same scope), so a statement count over several through relations
+differs from Rails' (GAPS `preload-grouped-statements`).
+
+## 88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)
+
+`author.books.insert_all!(rows)` is `insert_many` on the has_many proxy: every row carries the owner's
+key, and it wins over a key a row names. `Book.create_with(format: "X").insert_all!(rows)` is
+`insert_many` on the query: the rows start with the query's scope, and a value a row sets wins. Both
+have an `upsert_many` twin. A has-many-through proxy has neither method, where Rails raises
+`ArgumentError`.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "authors")]
+# #[has_many(books: Book)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "books")]
+# #[belongs_to(author: Author)]
+# pub struct Book {
+#     pub id: Id<Book>,
+#     pub author_id: Option<Id<Author>>,
+#     pub name: String,
+#     pub format: Option<String>,
+#     pub status: i32,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
+author.assoc(Author::books).insert_many([Book::new().name("My little book")]).run(db).await?;
+Book::query().create_with(Book::new().format("X")).insert_many([Book::new().name("A")]).run(db).await?;
+# Ok(()) }
+```
+
+`Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create, a bulk write or an
+update leaves `created_at` / `updated_at` alone); `record_timestamps: true | false` on one bulk write is
+`.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
+`upsert`'s conflict moves `updated_at`:
+
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# async fn run(db: &Db) -> Result<()> {
+# let row = Ship::new().name("Pearl");
+Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
+# Ok(()) }
+```
+
+`on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `set` with `greatest` (SQLite's
+scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
+# use loco_orm::sql::greatest;
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub name: String, pub format: Option<String>, pub status: i32 }
+# async fn run(db: &Db) -> Result<()> {
+# let rows = [Book::new().name("A").status(1)];
+Book::upsert_many(rows).on_conflict(Book::id).set(Book::status, greatest(Book::status, 1)).run(db).await?;
+# Ok(()) }
+```
+
+One new record assigned to two relations (`order.billing = order.shipping = Customer.new`) is
+`belongs_to_both`, saved once; a polymorphic parent is `belongs_to_morph(field, parent)`, saved first
+with the field's kind and key written:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Customer>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Order>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<DrinkDesigner>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Chef>(&db).await?; run(&db).await }
+# #[model(table = "customers")]
+# pub struct Customer { pub id: Id<Customer>, pub name: Option<String> }
+# #[model(table = "orders")]
+# #[belongs_to(billing: Customer, foreign_key = billing_id)]
+# #[belongs_to(shipping: Customer, foreign_key = shipping_id)]
+# pub struct Order { pub id: Id<Order>, pub billing_id: Option<Id<Customer>>, pub shipping_id: Option<Id<Customer>> }
+# #[model(table = "drink_designers")]
+# pub struct DrinkDesigner { pub id: Id<DrinkDesigner>, pub name: Option<String> }
+# #[model(table = "chefs")]
+# pub struct Chef {
+#     pub id: Id<Chef>,
+#     #[morph_to(DrinkDesigner)]
+#     pub employable: ChefEmployable,
+# }
+# async fn run(db: &Db) -> Result<()> {
+Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save(db).await?;
+Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save(db).await?;
+# Ok(()) }
+```
+
+`tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
+`greatest_and_least`, `graph_parents`).
+
+## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
+
+A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
+the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
+dependent: :destroy`). A delete keeps the `(table, key)` pairs it is working on; a cascade that reaches
+one of them again leaves it to the delete that started it. So the walk ends (also for a `has_one` that
+points at itself both ways), every hook runs once, and a row that is not there is still
+`Error::NotFound`. A cascade that fails rolls the whole delete back.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+#[model(table = "users")]
+#[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
+pub struct User { pub id: Id<User>, pub name: String }
+
+#[model(table = "rooms")]
+#[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
+pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let landlord: User = any();
+landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
+landlord.delete(db).await;            // Err(NotFound { model: "User" })
+# Ok(()) }
+```
+
+`tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
+
+Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
+the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
+`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
+
+## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
+
+Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
+here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
+another version is `Error::Stale`. A `#[morph_to(A, B, touch)]` field touches its target the way
+`belongs_to(.., touch)` does, and a move to another target (or another class) touches both. And
+a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
+can read them (`self.born_at = created_at`).
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "cars")]
+# pub struct Car {
+#     pub id: Id<Car>,
+#     pub name: String,
+#     #[lock_version]
+#     pub lock_version: i32,
+#     #[timestamp(updated)]
+#     pub updated_at: NaiveDateTime,
+# }
+# #[model(table = "toys")]
+# pub struct Toy {
+#     pub id: Id<Toy>,
+#     #[timestamp(updated)]
+#     pub updated_at: NaiveDateTime,
+# }
+# #[model(table = "people", callbacks)]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub born_at: Option<NaiveDateTime>,
+#     #[timestamp(created)]
+#     pub created_at: NaiveDateTime,
+# }
+#[model(table = "wheels")]
+pub struct Wheel {
+    pub id: Id<Wheel>,
+    #[morph_to(Car, Toy, touch)]
+    pub wheelable: WheelWheelable,
+}
+
+impl Callbacks for Person {
+    // `before_create { self.born_at = created_at }`
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        if let Some(created_at) = new.get(Self::created_at) {
+            new.set(Self::born_at, created_at);
+        }
+        Ok(())
+    }
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let tx_owned = db.begin().await?;
+# let tx = &tx_owned;
+# let car: Car = any();
+# let wheel: Wheel = any();
+# let toy: Toy = any();
+// `car.lock_version = 42; car.save`
+let stale = car.change().name("zyke").expect_lock_version(42).update(tx).await.unwrap_err();
+assert_eq!(stale.label(), "stale");
+
+// `belongs_to :wheelable, polymorphic: true, touch: true`
+wheel.change().wheelable(WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
+# Ok(()) }
+```
+
+A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+
+## 96. A through writer reads its link with the link's scope (NA, D194)
+
+`has_one :club, through: :current_membership` where `current_membership` is `has_one
+:current_membership, -> { where(type: 1) }` reaches one of a member's several membership
+rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
+does: `member.assoc(Member::club).set(&club, &db)` retargets the `kind = 1` row (or inserts one
+that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
+read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
+`delete`, `replace`) over a scoped first link.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "clubs")]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "memberships")]
+# #[belongs_to(club: Club)]
+# #[belongs_to(member: Member)]
+# pub struct Membership { pub id: Id<Membership>, pub club_id: Id<Club>, pub member_id: Id<Member>, pub kind: i32 }
+#[model(table = "members")]
+#[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]
+#[has_one(club: Club, through = current, source = club)]
+pub struct Member { pub id: Id<Member>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let member: Member = any();
+# let b: Club = any();
+// member has a kind-0 row and a kind-1 row
+member.assoc(Member::club).set(&b, db).await?;   // the kind-1 row now points at b
+member.assoc(Member::club).clear(db).await?;     // the kind-1 row is gone, the kind-0 row stays
+# Ok(()) }
+```
+
+A nested child of a relation declared with `inverse_of` already has its owner when its rules
+run (Rails sets the inverse while building), so `#[validate(presence)]` on the child's
+foreign key holds although the owner has no key yet; the same relation without `inverse_of`
+fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+
+`tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+
+## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
+
+A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
+`#[morph_to]` field. Every target carries the column (a model without it is a compile error).
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "cars")]
+# pub struct Car { pub id: Id<Car>, pub wheels_count: Option<i32> }
+#[model(table = "wheels")]
+pub struct Wheel {
+    pub id: Id<Wheel>,
+    #[morph_to(Aircraft, Car, counter_cache = wheels_count)]
+    pub wheelable: WheelWheelable,
+}
+
+#[model(table = "aircraft")]
+#[has_many(wheels: Wheel, as = wheelable, counter_cache = wheels_count)]   // names the column for `reset`
+pub struct Aircraft { /* .. */
+#   pub id: Id<Aircraft>,
+    #[column(default)] pub wheels_count: i32,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let aircraft: Aircraft = any();
+# let car: Car = any();
+# let wheel: Wheel = any();
+Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
+wheel.clone().change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+wheel.delete(db).await?;                                                      // car - 1
+Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
+# Ok(()) }
+```
+
+`Query::merge` takes the merged query's `from_query` when the left side has none (Rails
+`Post.all.merge(Post.from(..))`); `merge_joined`, which merges another model's query, never does.
+
+A merged join to a table the query already reads is read under an alias, the way Rails names it:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Categorization>(&db).await?; run(&db).await }
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(categorizations: Categorization, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>> }
+# #[model(table = "categorizations")]
+# #[belongs_to(author: Author)]
+# pub struct Categorization { pub id: Id<Categorization>, pub post_id: Option<Id<Post>>, pub author_id: Option<Id<Author>> }
+# async fn run(db: &Db) -> Result<()> {
+Post::query()
+    .join(Post::author)
+    .join(Post::categorizations)
+    .merge_joined(Categorization::query().join(Categorization::author));
+// ... INNER JOIN "authors" ON ..  INNER JOIN "categorizations" ON ..
+//     INNER JOIN "authors" AS "authors_categorizations" ON "authors_categorizations"."id" = "categorizations"."author_id"
+# Ok(()) }
+```
+
+A condition the merged query brings on the aliased table (`Categorization::query().join(..).filter(Author::id.eq(1))`)
+cannot be moved to the alias, so the query reports `Error::Unsupported` when it runs, never a wrong statement.
+
+An aggregate-only select over a set that is empty by construction (an empty `IN`, `none`) still runs: it is one
+row (`COUNT(*)` is `0`). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
+over an empty set.
+
+`tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
+`a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
+
+## 104. A relation scope that removes the default scope (HM, D201)
+
+A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+fn defaulty(q: Query<Bulb>) -> Query<Bulb> { q.filter(Bulb::name.eq("defaulty")) }
+
+#[model(table = "cars")]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]                                   // WHERE name = 'defaulty' AND car_id = ?
+#[has_many(all_bulbs: Bulb, foreign_key = car_id, scope = |q| q.unscope(Bulb::name))]   // WHERE car_id = ?
+#[has_many(other_bulbs: Bulb, foreign_key = car_id,
+           scope = |q| q.unscope(Bulb::name).filter(Bulb::name.eq("other")))]    // WHERE car_id = ? AND name = ?
+#[has_many(old_bulbs: Bulb, foreign_key = car_id, scope = |q| q.rewhere(Bulb::name.eq("old")))]
+pub struct Car { pub id: Id<Car> }
+
+#[model(table = "bulbs", default_scope = defaulty)]
+#[belongs_to(car: Car)]
+pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>>, pub name: Option<String> }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let car: Car = any();
+car.related(Car::all_bulbs).all(db).await?;                    // every bulb, the default scope's condition is gone
+Car::query().with(Car::all_bulbs).first(db).await?;            // the preload reads the same scope
+# Ok(()) }
+```
+
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+
+## 105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)
+
+`has_many :tags, through: :taggings` moves the counters the way Rails does when its join rows go.
+A plain unlink (`delete`, `clear`, `replace`) takes the join model's own counter caches down
+(`Tagging belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`). A through that
+names `counter_cache = col` and a `dependent` keeps its own count as well: `dependent = delete`
+(Rails `dependent: :destroy`) and `dependent = nullify` take the removed rows off `col`.
+
+A through over a polymorphic source writes the target's type with its key, so `create`, `push`,
+`replace` and `delete` work and find only the join rows of that type.
+
+```rust,ignore
+#[has_many(taggings: Tagging, as = taggable, counter_cache = tags_count)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(tags_with_destroy: Tag, through = taggings, source = tag, dependent = delete,
+    counter_cache = tags_with_destroy_count)]
+#[has_many(all_readers: Reader, foreign_key = post_id, scope = |q| q.unscope(Reader::skimmer))]
+pub struct Post { /* .. */ }
+#[has_many(tagged_posts: Post, through = taggings, source = taggable, source_type = Post)]
+pub struct Tag { /* .. */ }
+
+post.assoc(Post::tags).delete(&tag, db).await?;              // tags_count - 1
+post.assoc(Post::tags_with_destroy).delete(&tag, db).await?; // tags_count - 1 and tags_with_destroy_count - 1
+tag.assoc(Tag::tagged_posts).create(Post::new(), db).await?; // taggable_type = 'Post', taggable_id = the post
+tag.assoc(Tag::tagged_posts).replace(&[], db).await?;        // every post's tags_count - 1
+post.related(Post::all_readers).all(db).await?;              // reads past `default_scope { where(skimmer: true) }`
+Num::query().distinct().sum(Num::n, db).await?;              // SUM(DISTINCT n)
+```
+
+A relation scope that unscopes a column takes the target's default-scope conditions on it off the
+link; one that unscopes `Clause::Order` drops the order of the links before it (a `DISTINCT`
+through over an ordered first link would otherwise sort by a column that is not selected).
+
+`tests/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
+`a_scope_that_unscopes_reads_past_the_default_scope`).
+
+## 107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)
+
+`Query::preload(rows, db)` runs a query's `.with(..)` relations over rows already read, one
+statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
+one model is `Model::query().with(a).with(b).preload(rows, &db)`. A nested include is
+`.with(Author::published_author.with(PublishedAuthor::books))`, and each relation reads its
+target's own type: two models over one table stay two types.
+
+A preloader that groups statements across record classes, takes an `available_records` pool, or
+reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
+`preload-available-records`, `persistence-composite-key`).
+
+## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
+
+`Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let posts: Vec<Post> = any();
+# let authors: Vec<Author> = any();
+let posts = Preloader::on(posts)                              // rows you hold
+    .with(Post::author.available(authors))                    // authors you already hold: no statement for their keys
+    .with(Post::comments)
+    .run(db).await?;
+posts[0].author();                                            // the loaded rows come back in the order given
+# Ok(()) }
+```
+
+`available` takes the target rows of a `belongs_to` or `has_one` (a `has_many` has no such method: a collection is always read). A parent whose key a pool row carries gets that row, and its key leaves the `IN` list; when every key is covered no statement is sent. The pool is not used when the link has a relation scope, a polymorphic type test or goes `through` another table, or when the include has a `filter` or `order_by`: the statement is sent as usual (Rails "queries when scoped"). A pool is per relation, so rows of two classes (`Essay::category` and `Essay::author`) are two `available` calls.
+
+Rows of several models load together with `also`: includes that read the same target, key and scope are one statement over the union of their keys (Rails' grouped preloader).
+
+```rust,ignore
+let (books, posts) = Preloader::on(books).with(Book::author)
+    .also(Preloader::on(posts).with(Post::author))
+    .run(db).await?;                                          // one statement for the authors of both
+```
+
+Only the first level of each preloader is grouped, and a `through` relation is never grouped. The result of `also` is the pair of the two results (nested for more: `((a, b), c)`).
+
+A polymorphic reference can be optional (Rails `belongs_to :target, polymorphic: true, optional: true`): declare the field `Option<..>`; both columns are then nullable together.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub title: String }
+#[model(table = "pins")]
+pub struct Pin {
+    pub id: Id<Pin>,
+    #[morph_to(Post, Book)]
+    pub target: Option<Subject>,
+    pub note: String,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
+# let pin: Pin = any();
+Pin::new().note("loose").create(db).await?;                   // both columns NULL: `target` is None
+Pin::new().note("on a post").target(post.id).create(db).await?;
+pin.change().target(None).update(db).await?;                  // clears kind and key together
+Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
+Pin::query().with(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
+# Ok(()) }
+```
+
+A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
+
+## 114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)
+
+`eager_load(rel)` joins the target under its own table name, so a relation whose target is the
+owner's table (`Comment.children`, `Citation.citations`, `Firm.clients`) would read `nodes LEFT
+JOIN nodes`. `eager_load_as::<Alias, _, _>(rel)` joins the target under a declared alias, reads
+the target's rows from it, and puts the alias in the query's scope, so a condition or an order on
+the joined rows is `Alias::col(Node::label)`. Name the alias as Rails does (`children_comments`);
+the relation must be a single link.
+
+A relation scope that joins (`-> { left_joins(:kind).where(kinds: { name: "hot" }) }`) is read by
+`with`, `related`, `exists`, `join` and `eager_load`. As Rails does, a preload and `exists` write
+the scope's conditions in the `WHERE`, while `join` and `eager_load` write the conditions on the
+joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they narrow the joined
+`kinds`, not the items. A scope that joins a table the statement already reads, and a write path
+(`dependent`) over such a relation, are `Unsupported`.
+
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Node>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Kind>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
+# #[model(table = "js_nodes")]
+# #[has_many(children: Node, foreign_key = parent_id)]
+# #[belongs_to(parent: Node, foreign_key = parent_id)]
+# pub struct Node { pub id: Id<Node>, pub parent_id: Option<Id<Node>>, pub label: String }
+# #[model(table = "js_kinds")]
+# pub struct Kind { pub id: Id<Kind>, pub name: String }
+# #[model(table = "js_shops")]
+# #[has_many(items: Item, foreign_key = shop_id)]
+# #[has_many(hot_items: Item, foreign_key = shop_id,
+#     scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "js_items")]
+# #[belongs_to(shop: Shop)]
+# #[belongs_to(kind: Kind)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub kind_id: Option<Id<Kind>>, pub name: String }
+# loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+# async fn run(db: &Db) -> Result<()> {
+// loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+
+let nodes = Node::query()
+    .eager_load_as::<ChildNodes, _, _>(Node::children)   // LEFT JOIN js_nodes AS children_js_nodes
+    .filter(ChildNodes::col(Node::label).eq("a"))        // a condition on the joined rows
+    .all(db)
+    .await?;
+let kids = nodes[0].children();
+
+// #[has_many(hot_items: Item, foreign_key = shop_id,
+//     scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+let preloaded = Shop::query().with(Shop::hot_items).all(db).await?;         // JOIN in the preload
+let eager = Shop::query().eager_load(Shop::hot_items).all(db).await?;       // kinds.name in the ON
+let any = Shop::query().filter(Shop::hot_items.exists()).all(db).await?;
+# Ok(()) }
+```
+
+`tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
+statements. A `default_scope` that joins (`joins(..)`) is built: see §355. Only the same-statement eager default
+(`includes(..).references(..)` that also loads the association) is not, for the reason given there.
+
+## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)
+
+**Nested attributes over a `has_and_belongs_to_many`.** `nested(..)` takes the options it takes on a
+`has_many` (`allow_destroy`, `limit`, `reject_if`, `reject_all_blank`, `index_errors`; `update_only`
+is for a single record). A new entry inserts the target and its join row; an `id` updates that
+target among the owner's own linked ones (another owner's target is `Error::NestedNotFound`);
+`_destroy` removes the join row and leaves the target.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_crews", params)]
+# #[has_and_belongs_to_many(members: Member, join_table = "hcf_crews_members", nested(allow_destroy, limit = 2))]
+# pub struct Crew { pub id: Id<Crew>, pub name: String }
+# #[model(table = "hcf_members", params)]
+# #[has_and_belongs_to_many(crews: Crew, join_table = "hcf_crews_members")]
+# pub struct Member { pub id: Id<Member>, pub name: Option<String> }
+# #[derive(serde::Deserialize)]
+# pub struct Form { pub members: NestedMany<MemberParams> }
+# async fn run(db: &Db) -> Result<()> {
+# let crew: Crew = any();
+# let form: Form = any();
+Graph::of(&crew).nested(Crew::members, form.members).save(db).await?;
+# Ok(()) }
+```
+
+**`set_ids` with the update.** `author.update(name: .., post_ids: [..])` is one transaction in Rails;
+here it is `Graph::update(..).set_ids(..)`. The row is validated first; the collection is replaced
+inside the graph's transaction, so a missing key undoes the row update as well.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct Author { pub id: Id<Author>, pub name: Option<String> }
+# #[model(table = "hcf_posts")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
+# let post: Post = any();
+Graph::update(author.change().name("Dave"))
+    .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
+    .save(db)
+    .await?;
+# Ok(()) }
+```
+
+**`foreign_type` and `foreign_key` on a polymorphic reference.** A `#[morph_to]` field owns two
+columns, `<field>_type` and `<field>_id`; name others with `foreign_type = col, foreign_key = col`.
+The `as` side may state them again, and a disagreement is a compile error. `foreign_type_of(field)`
+and `foreign_key_of(field)` are Rails' `reflection.foreign_type` / `foreign_key` of the reference;
+`RelationInfo::type_column` is `type` of the `as` link.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_images")]
+# pub struct Image {
+#     pub id: Id<Image>,
+#     #[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+#     pub imageable: Imageable,
+# }
+# #[model(table = "hcf_docs")]
+# #[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+# pub struct Doc { pub id: Id<Doc>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let doc: Doc = any();
+// #[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+// pub imageable: Imageable,
+// on Doc: has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)
+doc.related(Doc::images).all(db).await?;
+# Ok(()) }
+```
+
+**Aggregates and counter caches.** `Composed::aggregate()` is the reflection of a `composed_of`
+(`aggregate_of::<Model, Value>()`): its name, the value class, the `(column, attribute)` mapping
+and `allow_nil`. `counter_cache(column = col, active = false)` on a `has_many` is
+`counter_cache: { column:, active: false }`: `RelationInfo::counter_cache` names the column,
+`counter_cache_active` is false, and `size` counts rows. `RelationInfo::try_association_primary_key()`
+and `try_active_record_primary_key()` raise `Error::UnknownPrimaryKey { model, table }` for a model
+without a key, as Rails' readers do.
+
+`tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
+`guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
+
+## 127. `disable_joins`: a `through` read one statement per link (DJ, D231)
+
+`disable_joins` on a `through` relation is Rails' `disable_joins: true`: reading it sends one statement per
+link instead of one `JOIN`. It is for a database or a sharding layout where the links live in tables that
+cannot be joined; the rows are the same.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "dj_authors")]
+# #[has_many(posts: Post)]
+# #[has_many(comments: Comment, through = posts, source = comments)]
+# #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "dj_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+# #[model(table = "dj_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
+# let mary: Author = any();
+// #[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
+// #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
+// SELECT posts.id FROM posts WHERE posts.author_id = ?
+// SELECT comments.* FROM comments WHERE comments.post_id IN (?, ?, ..)
+let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
+let n = mary.related(Author::no_joins_comments).count(db).await?;   // the same two statements, `COUNT(*)`
+# Ok(()) }
+```
+
+`related(..)` is still a query: `filter`, `order_by`, `limit`, `count`, `first`, `select(..)` apply to the
+target. The links before the last are read when a terminal method runs, each by the ids the one before
+returned (deduplicated, in the order read, `= ?` for one id and `IN (..)` for several); the last link
+is the query's own `WHERE <key> IN (..)`. An owner with no rows on a link costs the statements up to that
+link: the next one is not sent. A scope on a link (`scope = |q| ..`) filters and orders that link's
+statement, and the relation's own scope the last one, as it does for a joined read.
+
+- **Order.** When the link before the last is ordered and the relation's scope has no order, the last
+  statement carries no `ORDER BY`, `LIMIT` or `OFFSET`: the rows are put in the order of the ids and
+  `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). A relation scope
+  that orders keeps SQL order, and `reorder` replaces it.
+- **Through a `disable_joins` relation.** A relation declared through another `disable_joins`
+  relation reads one statement per link of the whole chain (`no_joins_ratings` is three).
+- **`with(..)`.** `Author::query().with(Author::no_joins_comments)` reads the owners, then one statement
+  per link over every owner's key (no join), and each owner is given its rows.
+- **Keys.** The intermediate columns are read without a model: integer, text and uuid keys, composite
+  links as row values (`(shop_id, order_id) IN ..`).
+- `disable_joins` without `through` is a compile error.
+
+`tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+
+## 133. Composite keys end to end: key order and `through` writers (CK, D243)
+
+A composite key is the tuple of its columns' types, and the key's order is the one `key = (..)` names, not
+the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
+columns start with `id`):
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "carts", key = (shop_id, id))]
+pub struct Cart { pub id: i64, pub shop_id: i64, pub title: Option<String> }
+
+# async fn run(db: &Db) -> Result<()> {
+Cart::query().first(db).await?;      // ORDER BY shop_id ASC, id ASC LIMIT ?
+Cart::find((2, 1), db).await?;       // WHERE shop_id = ? AND id = ? LIMIT ?
+# Ok(()) }
+```
+
+A `has_many … through` whose hops are composite writes the join row from both links. A column both links name
+(a sharded join table's `blog_id`) is set once:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "posts", key = (blog_id, id))]
+#[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
+#[has_many(tags: Tag, through = post_tags, source = tag)]
+pub struct Post { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "post_tags", key = (blog_id, id))]
+#[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+#[belongs_to(tag: Tag, foreign_key = (blog_id, tag_id))]
+pub struct PostTag {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub post_id: Option<i64>,
+    pub tag_id: Option<i64>,
+}
+
+#[model(table = "tags", key = (blog_id, id))]
+pub struct Tag { pub blog_id: i32, #[column(default)] pub id: i64, pub name: String }
+
+# async fn run(db: &Db, post: Post, tag: Tag, rust: Tag) -> Result<()> {
+post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
+post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
+post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
+post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
+post.assoc(Post::tags).clear(db).await?;
+# Ok(()) }
+```
+
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
+Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+`foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
+whole rows where one column is expected (`where(id: subquery)` on a composite model).
+`tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
+
+## 135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)
+
+Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
+`MissingAttributeError`. `select_partial` is that read, typed: the rows are `Partial<M>`.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
+let rows = post.related(Post::comments)
+    .order_by(Comment::id.asc())
+    .select_partial((Comment::id, Comment::body))      // columns of Comment only, up to 8
+    .all(db).await?;
+rows[0].attribute_names();        // ["id", "body"]            Rails attributes.keys
+rows[0].has(Comment::body);       // true                      Rails has_attribute?
+rows[0].get(Comment::body)?;      // the value, at the column's own type (Option<T> if nullable)
+rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comment", column: "post_id" })
+# Ok(()) }
+```
+
+A column of another model, an expression or a name does not compile (use `select` for a tuple of
+typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
+`firm.related(Firm::clients).group_by(Client::firm_id).select(Client::firm_id)`, whose `count` is
+Rails `size` (which loads the target for a grouped relation; the count is the same number) and whose
+`all().len()` is `length`.
+
+**A common table as the model's table.** Rails `Post.with(tagged: ..).from("tagged AS posts")` is
+`Post::query().from_cte(&tagged)`: the statement carries the CTE and reads `FROM "tagged" AS "posts"`, so
+the query's columns and conditions still name `posts.col`. `merge` carries it, and a merge that brings two
+different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
+twice is kept once.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tagged>(&db).await?; run(&db).await }
+# #[model(table = "ms_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
+# #[model(table = "ms_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# #[model(table = "ms_tagged")]
+# pub struct Tagged { #[key] pub id: Id<Post>, pub title: String, pub tags_count: i32 }
+# fn tagged() -> Query<Tagged, Tagged, ()> {
+#     Query::<Tagged>::cte(Post::filter(Post::tags_count.gt(0)).select((Post::id, Post::title, Post::tags_count)))
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let tagged = tagged();
+let ids = Post::filter(Post::tags_count.gt(1))
+    .merge(Post::query().from_cte(&tagged))
+    .select(Post::title).all(db).await?;
+# Ok(()) }
+```
+
+**A select as a table with columns of its own.** `Query::<Shape>::derived(select)` reads
+`SELECT .. FROM (<select>) AS "shape"`, where `Shape` is a shape model (as for `Query::cte`) whose fields are the
+select's row: Rails `Comment.from(relation, "grouped_comments").group("type").average("post_count")`.
+
+**Joining a select under an alias.** `join_derived::<Shape, _, _, _>(select, condition)` and `left_join_derived` read
+`JOIN (<select>) AS "shape" ON ..` (Rails `posts.join(counts.as("counts")).on(..)`); `Shape`'s fields are the select's row,
+and its columns can be read in the condition and the projection (they are `Option` after a left join).
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tally>(&db).await?; run(&db).await }
+# #[model(table = "ms_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
+# #[model(table = "ms_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# use loco_orm::sql::count;
+# #[model(table = "ms_tally")]
+# pub struct Tally { #[key] pub n: i64, pub post: Id<Post> }
+# async fn run(db: &Db) -> Result<()> {
+let counts = Comment::query().group_by(Comment::post_id)
+    .select((count().as_(Tally::n), Comment::post_id.as_(Tally::post)));
+let rows = Post::query()
+    .join_derived::<Tally, _, _, _>(counts, Tally::post.eq(Post::id))
+    .order_by(Post::id.asc())
+    .select((Post::title, Tally::n)).all(db).await?;   // posts with comments, and their counts
+# Ok(()) }
+```
+
+**A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
+`loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
+const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
+
+`tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
+
+## 136. Eager loading and preload statement shape (EP, D248)
+
+**A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
+->(author) { where(..) }` is `scope_with = |q, owner| ..`. `with(..)` of it sends the owners' statement
+and one statement per distinct owner key, each read as `record.related(..)` reads it; `eager_load`
+of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
+instance dependent scopes is not supported."), since a join cannot see one owner at a time.
+
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
+# #[model(table = "ep_shops")]
+# #[has_many(own_items: Item, foreign_key = shop_id,
+#     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "ep_items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+let shops = Shop::query().with(Shop::own_items).order_by(Shop::id).all(db).await?;
+let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
+// `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
+# Ok(()) }
+```
+
+**A limit over a joined collection cuts parents, not rows.** `eager_load(Post::author)` with a
+`join` / `left_join` along a `has_many`, then `limit(n)`, picks the parents' keys first, as Rails'
+`limited_ids_for` does. An eager load of a single relation with no collection join keeps the plain limit.
+
+**Loaded rows cannot be asked again.** A relation's accessor exists only on a row read with that relation
+(`.with(..)`), and it is a plain method with no executor: a "no queries" read of it is guaranteed by the
+types, so Rails' `assert_no_queries { record.assoc }` rows are `na(R17)` under D205 with a trybuild probe.
+A pool for `rel.available(..)` is typed by the relation, so a row of another model cannot be handed in.
+
+**A `Preloader` reads a `through` hop by hop.** `Preloader::on(rows).with(Shop::north_tags).with(Shop::tags)` sends
+one statement per link, each keyed by the previous link's rows, and merges the statements of equal shape
+(here the `tags` read of both relations is one statement: three in all). `rel.available(pool)` on a
+`through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
+joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
+
+**A nested `eager_load` is one statement** (`Shop::query().eager_load(Shop::items.eager_load(Item::tags))`,
+Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
+condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
+(`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
+twice is read under an alias, as Rails' `alias_tracker` names it: `<relation>_<parent table>`, then `_2`, `_3`
+(`Shop::query().eager_load(Shop::items.eager_load(Item::tags)).eager_load(Shop::north_items.eager_load(Item::tags))`
+reads `items` a second time as `"north_items_shops"` and the `tags` under it as `"tags_items"`; each branch is
+read from its own join).
+A typed column names the first visit; a filter on the second visit is not addressable (use `eager_load_as` for a
+self-join of the root).
+
+`tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
+
+## 140. Association writers over a held target (AW, D252)
+
+A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
+`set_over` is that assignment: you pass the record you hold.
+
+```rust,ignore
+// `captain.ship = new` while `captain` holds `old`
+captain.assoc(Captain::ship).set_over(Some(&old), &new, db).await?;
+```
+
+Assigning the held record sends nothing. Any other record replaces the held one as the relation's
+`dependent` says (no `dependent`: its key is cleared) and is saved with the owner's key; no
+`SELECT` of the current target is sent. `None` says the owner holds no target, so only the new
+record is written. `set` is the same assignment for an owner that holds nothing: it reads the
+current target first.
+
+`clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
+`dependent` runs on that one record (`delete` here destroys it, so its `before_delete_in` runs inside
+the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
+answer is `false`. `before_delete_in` only reads (`E: Executor`): a write there does not compile.
+
+**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
+with the executor the delete runs on, so a hook can look at the record's associations (Rails
+`before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
+`before_delete` and before the chain's `before_destroy` callbacks.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Lesson>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Student>(&db).await?; run(&db).await }
+# #[model(table = "au_lessons", callbacks)]
+# #[has_many(students: Student, foreign_key = lesson_id)]
+# pub struct Lesson { pub id: Id<Lesson> }
+# #[model(table = "au_students")]
+# pub struct Student { pub id: Id<Student>, pub lesson_id: Id<Lesson> }
+# async fn run(db: &Db) -> Result<()> {
+impl Callbacks for Lesson {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        if self.related(Lesson::students).exists(db).await? {
+            return Err(Error::aborted::<Lesson>(Op::Delete));
+        }
+        Ok(())
+    }
+}
+# Ok(()) }
+```
+
+`tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
+
+### Joining without the target's default scope
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "uc_posts")]
+# #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "uc_comments")]
+# pub struct SpecialComment { pub id: Id<SpecialComment>, pub post_id: Id<Post>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
+// Rails: SpecialComment.unscoped { Post.joins(:special_comments) }
+let posts = Post::query().join_unscoped(Post::special_comments).all(db).await?;
+let comments = post.related_unscoped(Post::special_comments).all(db).await?;
+let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
+# Ok(()) }
+```
+
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` (D1338) a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+
+### 140.5 Collection counters and commit-callback dedupe (AW round 3)
+
+A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
+`destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
+rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `morph_to` already keeps the same
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
+not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
+`after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
+update is one `Create` hearing the final state, and a delete wins over any other op.
+
+## 145. Reading a graph before it is saved
+
+`Graph::targets(relation)` answers the records attached under a relation, oldest first, before
+anything is written (Rails' `shop.items` on a record being built). Each entry is a typed draft,
+never a model value: `is_new()` tells a create shape from a stored record, `marked_for_destruction()`
+reads a `Destroy(..)` mark, and `get(Item::name)` reads a column a new record will be written with.
+Nothing is read from the database.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::Graph;
+# fn main() {}
+# #[model(table = "shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_targets_page(db: &Db) -> Result<()> {
+let graph = Graph::create(Shop::new().name("North"))
+    .has_many(Shop::items, Item::new().name("Tea"))
+    .has_many(Shop::items, Item::new().name("Mug"));
+let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
+# let _ = names;
+let shop = graph.save(db).await?;
+# let _ = shop;
+# Ok(()) }
+```
+
+A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
+
+## 147. `dependent = restrict_with_error` (AG, D392)
+
+Rails' `dependent: :restrict_with_error` refuses to destroy a parent that still has children and puts a message on the
+parent's `errors` instead of raising. Here the same option answers the destroy with `Err(Error::Validation)`; nothing is
+deleted, and the message is Rails' base error:
+
+```rust,ignore
+#[model(table = "firms")]
+#[has_many(clients: Client, dependent = restrict_with_error)]
+#[has_one(account: Account, dependent = restrict_with_error)]
+pub struct Firm { /* .. */ }
+
+let errors = firm.delete(db).await.unwrap_err().validation().unwrap();
+assert_eq!(
+    errors.full_messages(),
+    ["Cannot delete record because dependent clients exist"]
+); // has_one: "Cannot delete record because a dependent account exists"
+```
+
+`dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
+association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
+`line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
+
+## 148. A scope on one link of a `through` (AH, D393)
+
+A relation's `scope = |q: Query<Target>| ..` conditions the last table a `through` reaches. Rails' `-> { where(posts: { title: [..] }) }` on a through names an *intermediate* table instead; loco-orm spells that `scope_on = |q: Query<Link>| ..`. The closure's model annotation picks the link: the first hop that reaches `Link`'s table receives the filter, on `related`, `join` and `with` alike.
+
+```text
+#[has_many(misc_post_first_blue_tags: Tag, through = posts, source = first_blue_tags,
+    scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
+```
+
+Naming a model no link of the relation reaches panics the first time the relation is read (not when it is declared), never silently drops the condition.
+
+## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
+
+**`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
+(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
+records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
+kept out of statement hooks and logs; a migration clears the cache.
+
+**Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::messages::Messages;
+# use loco_orm::error::ValidationErrors;
+# #[model(table = "qc_m_firms")]
+# #[has_many(companies: Company, foreign_key = firm_id)]
+# pub struct Firm { pub id: Id<Firm> }
+# #[model(table = "qc_m_companies")]
+# pub struct Company { pub id: Id<Company>, pub firm_id: Option<Id<Firm>> }
+# #[model(table = "qc_m_people")]
+# #[has_many(references: Reference, foreign_key = person_id)]
+# pub struct Person { pub id: Id<Person> }
+# #[model(table = "qc_m_references")]
+# pub struct Reference { pub id: Id<Reference>, pub person_id: Option<Id<Person>>, pub job_id: Option<i32> }
+# async fn run(db: &Db) -> Result<()> {
+# let errors: ValidationErrors = any();
+let messages = Messages::new()
+    .relation_name(Firm::companies, "client companies")              // %{record} of a restrict error
+    .nested_attribute_name(Person::references, "job_id", "Job")      // a nested `references.job_id`
+    .relation_format(Person::references, "%{message} (%{attribute})");
+let texts = messages.full_messages_in(Person::references, &errors);
+# Ok(()) }
+```
+
+A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
+delete record because dependent companies exist"), and a registered relation name replaces the relation word.
+
+**`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
+names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Developer>(&db).await?; run(&db).await }
+# use loco_orm::Model;
+# #[model(table = "qc_developers")]
+# pub struct Developer { pub id: Id<Developer>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -> Result<Option<Id<Developer>>> {
+    Ok(Developer::query().first(db).await?.map(|d| d.id))
+}
+# Ok(()) }
+```
+
+A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
+foreign key only.
+
+## 156. A morph over a string id column (`id_text`, AH, D415)
+
+```rust
+#[morph_to(Author, AhMember, id_text)]
+```
+
+`id_text` stores the target's key as text, for a `varchar` id column (Rails' `comments.resource_id` string
+column). Reads parse the text back into the key (a value that does not parse is `Error::Decode`); filters
+(`eq`, `any_of`) and preloads use the same text form.
+
+Not supported: `has_many(.., as = ..)` over an `id_text` morph.
+
+### `primary_key = column` per target
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Essay>(&db).await?; run(&db).await }
+# #[model(table = "qc_authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "qc_essays")]
+# pub struct Essay {
+#     pub id: Id<Essay>,
+#[morph_to(Author = "Author", primary_key = name)]
+pub writer: Option<EssayWriter>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# Ok(()) }
+```
+
+The reference holds the target's `name` column (a `String` field), not its primary key: the
+variant carries that `String` (`EssayWriter::Author(author.name.clone())`), the id column stores it as text, and a
+preload looks the targets up by that column (`WHERE name IN (..)`). Rails: `belongs_to :writer,
+primary_key: :name, polymorphic: true`.
+
+Rules: give it for every target or for none; it does not combine with `id_text` (the column text is already the
+reference); the column must be a `String` field of the target (anything else is a compile error). The column
+must be unique in the target table: on a duplicate a preload takes the first row. Not supported: `has_many(.., as = ..)`
+over such a morph, and `From` conversions of the target models into the key enum.
+
+## 157. Preloading over rows that already carry the relation (`Row`, AH, D431)
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::Row;
+# async fn run(db: &Db) -> Result<()> {
+# let tx: Db = any();
+# let mary_post: Post = any();
+let bob_row = Post::query().with(Post::author).one(db).await?;
+let rows = Preloader::spec(Post::author)
+    .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
+    .run(&tx)
+    .await?;
+# Ok(()) }
+```
+
+`Preloader::spec(preload)` names the relations without rows; `.over(rows)` hands in a mix of `Row::Loaded(..)`,
+a row that already has exactly those relations (an earlier preloader's output), and `Row::Plain(model)`. Loaded
+rows pass through with no statement; the plain rows are loaded in one batch, and the result keeps the input
+order. Rails: a preload over records of which some already have the association loaded.
+
+`OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
+state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
+preload; a loaded middle level of a through chain is not supported.
+
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_crews", params)]
+# #[has_many(sailors: Sailor, foreign_key = crew_id, nested)]
+# pub struct Crew { pub id: Id<Crew>, pub name: Option<String> }
+# #[model(table = "qc_sailors", params)]
+# pub struct Sailor { pub id: Id<Sailor>, pub name: Option<String>, pub crew_id: Option<Id<Crew>> }
+# async fn run(db: &Db) -> Result<()> {
+# let params: Vec<SailorParams> = any();
+let crew = Crew::query()
+    .filter(Crew::name.eq("Red"))
+    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
+    .create(Crew::new(), db)
+    .await?;
+let (crew, created) = Crew::query()
+    .create_with_nested(Crew::sailors, params)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+    .await?;
+# Ok(()) }
+```
+
+Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
+relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
+relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+a hit saves nothing and returns `(row, false)`.
+
+## 159. Reading a built row (`Built::read`, CW, D459)
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?; run(&db).await }
+# #[model(table = "qc_tags")]
+# pub struct Tag {
+#     pub id: Id<Tag>,
+#     pub name: Option<String>,
+#     #[column(default)] pub uses: i32,
+#     #[column(default)] pub label: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
+# Ok(()) }
+```
+
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
+
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "author_addresses")]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress> }
+# #[model(table = "authors")]
+# #[belongs_to(author_address: AuthorAddress)]
+# pub struct Author {
+#     pub id: Id<Author>,
+#     pub author_address_id: Option<Id<AuthorAddress>>,
+#     pub post_id: Option<Id<Post>>,
+# }
+# #[model(table = "posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(authors: Author, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>> }
+# async fn run(db: &Db) -> Result<()> {
+# let tx: Db = any();
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
+    .all(&tx)
+    .await?;
+# Ok(()) }
+```
+
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
+```
+
+## 162. A polymorphic reference's changes (PY, D530)
+
+`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
+polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
+`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
+write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
+so both answer true.
+
+```rust,ignore
+let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
+assert!(assigned.morph_changed(Comment::author));
+let saved = assigned.update_saved(&db).await?;
+assert!(saved.morph_previously_changed(Comment::author));
+```
+
+### A value the column type refuses (D531)
+
+A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
+`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
+value until then: it can be assigned again and read back, and only the write fails, with
+`Error::Configuration`, before anything is sent.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
+# use loco_orm::types::{Attr, AttributeInput, AttributeType};
+# pub struct Picky;
+# impl AttributeType for Picky {
+#     type Value = String;
+#     type Db = String;
+#     fn cast(input: AttributeInput) -> Result<Option<String>> {
+#         Ok(match input {
+#             AttributeInput::Text(text) => Some(text),
+#             _ => None,
+#         })
+#     }
+#     fn deserialize(db: String) -> String {
+#         db
+#     }
+#     fn serialize(value: &String) -> String {
+#         value.clone()
+#     }
+#     fn try_serialize(value: &String) -> std::result::Result<String, String> {
+#         if value.starts_with('!') {
+#             Err(format!("{value} is invalid for the database"))
+#         } else {
+#             Ok(value.clone())
+#         }
+#     }
+# }
+# #[model(table = "held_notes")]
+# pub struct Note {
+#     pub id: Id<Note>,
+#     pub body: Option<Attr<Picky>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+assert!(note.create(db).await.is_err());
+# Ok(()) }
+```
+
+When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
+`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
+statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
+`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
+statement has no eager join of that table under that alias. A limit over the joined collection reads the
+distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
+
+### Group by an association (D526)
+
+Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
+for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
+records those keys name, in the order of the groups.
+
+```rust,ignore
+let counts: Vec<(Shop, i64)> = Item::query()
+    .group_by_relation(Item::shop, &tx)
+    .await?;
+```
+
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+relation's key must be the target's key; a `through` relation is an `Unsupported` error.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "sx_companies")]
+# #[has_many(special_contracts: SpecialContract, foreign_key = company_id)]
+# #[has_many(special_developers: SpecialDeveloper, through = special_contracts, source = developer)]
+# pub struct Company { pub id: Id<Company>, pub name: Option<String> }
+# #[model(table = "sx_special_developers")]
+# pub struct SpecialDeveloper { pub id: Id<SpecialDeveloper>, pub name: Option<String> }
+# #[model(table = "sx_special_contracts")]
+# #[belongs_to(company: Company)]
+# #[belongs_to(developer: SpecialDeveloper)]
+# pub struct SpecialContract {
+#     pub id: Id<SpecialContract>,
+#     pub company_id: Id<Company>,
+#     pub developer_id: Id<SpecialDeveloper>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let company: Company = any();
+# let tx: Db = any();
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+# Ok(()) }
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
+
+`build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
+`assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_cars")]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table = "qc_bulbs")]
+# #[belongs_to(deprecated_car: Car, foreign_key = car_id, deprecated)]
+# pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>> }
+# async fn run(db: &Db) -> Result<()> {
+# let bulb: Bulb = any();
+let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
+// reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
+let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), db)?;
+# Ok(()) }
+```
+
+No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
+`belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
+
+A counter column against the live related count (`related_count`, `related_count_where`, HP, D1021) is one correlated
+statement, with no application-side comparison:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Follow>(&db).await?; run(&db).await }
+# use loco_orm::sql::cast;
+# #[model(table = "qc_users")]
+# #[has_many(followers: Follow, foreign_key = followee_id)]
+# pub struct User { pub id: Id<User>, pub followers_count: i32 }
+# #[model(table = "qc_follows")]
+# pub struct Follow { pub id: Id<Follow>, pub followee_id: Id<User>, pub status: String }
+# async fn run(db: &Db) -> Result<()> {
+// SELECT .. FROM "users" WHERE CAST("users"."followers_count" AS BIGINT) <>
+//   (SELECT COUNT(*) FROM "follows" WHERE "follows"."followee_id" = "users"."id" AND "follows"."status" = ?)
+let drifted = User::filter(
+    cast::<i64, _>(User::followers_count)
+        .ne(User::followers.related_count_where(Follow::status.eq("accepted"))),
+)
+.count(db)
+.await?;
+# Ok(()) }
+```
+
+The first `n` rows of each group (`limit_per`, HP, D1022): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
+the rows are still the model's and preloads still apply:
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_users")]
+# pub struct User { pub id: Id<User>, pub name: String }
+# #[model(table = "qc_posts")]
+# pub struct Post { pub id: Id<Post> }
+# #[model(table = "qc_likes")]
+# #[belongs_to(user: User)]
+# pub struct Like { pub id: Id<Like>, pub post_id: Id<Post>, pub user_id: Id<User>, pub created_at: Timestamp }
+# async fn run(db: &Db) -> Result<()> {
+# let post_ids: Vec<Id<Post>> = any();
+// the three newest likes of each of three posts, newest first, with their users
+let likes = Like::filter(Like::post_id.in_list(post_ids))
+    .with(Like::user)
+    .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
+    .all(db)
+    .await?;
+# Ok(()) }
+```
+
+Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
+.with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
+loaded rows without a statement (`inverse-of`, D541).
+
+A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<SpacePirate>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Treasure>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<PriceEstimate>(&db).await?; run(&db).await }
+# #[model(table = "qc_pirates")]
+# #[has_many(treasures: Treasure, foreign_key = pirate_id)]
+# #[has_many(treasures_with_annotation: Treasure, foreign_key = pirate_id, scope = |q| q.annotate("yarrr"))]
+# #[has_many(treasure_estimates_with_annotation: PriceEstimate, through = treasures_with_annotation, source = price_estimates)]
+# pub struct SpacePirate { pub id: Id<SpacePirate> }
+# #[model(table = "qc_treasures")]
+# #[has_many(price_estimates: PriceEstimate, foreign_key = treasure_id)]
+# pub struct Treasure { pub id: Id<Treasure>, pub pirate_id: Option<Id<SpacePirate>> }
+# #[model(table = "qc_price_estimates")]
+# pub struct PriceEstimate { pub id: Id<PriceEstimate>, pub treasure_id: Option<Id<Treasure>> }
+# async fn run(db: &Db) -> Result<()> {
+// 1. SELECT pirates.* ... LIMIT 1
+// 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
+// 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
+// no `price_estimates` read: the first hop found no treasure
+let pirate = SpacePirate::query()
+    .with(SpacePirate::treasure_estimates_with_annotation)
+    .with(SpacePirate::treasures)
+    .first(db)
+    .await?;
+# Ok(()) }
+```
+
+One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
+the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
+`t.*` and its keys are found by column name (`through-annotation-sql`, D542).
+
+### A client deadline for a silent server (`ConnectOptions::client_timeout`, HP, D629)
+
+PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
+otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
+and the connection is discarded, so the pool serves the next query:
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("postgres://app@db/app").client_timeout(Duration::from_secs(5)),
+)
+.await?;
+// a read: ConnectionLost { phase: BeforeSend }, retryable
+// an autocommit write: ConnectionLost { phase: AutocommitWrite }, outcome unknown, not retryable
+// in a transaction: ConnectionLost { phase: InTransaction }, retryable, nothing applied
+```
+
+### Savepoint names (D621)
+
+```rust,ignore
+db.transaction::<_, _, Error>(async |tx| {
+    tx.transaction(async |sp| {
+        assert_eq!(sp.savepoint_name(), "active_record_1");
+        sp.transaction(async |inner| {
+            assert_eq!(inner.savepoint_name(), "active_record_2");
+            Ok(())
+        })
+        .await
+    })
+    .await
+})
+.await?;
+```
+
+Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
+(`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
+
+### Transaction state (D622)
+
+`commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
+
+```rust,ignore
+let tx = db.begin().await?;
+let handle = tx.handle();
+assert_eq!(handle.state(), TransactionState::Open);
+tx.rollback().await?;
+assert_eq!(handle.state(), TransactionState::RolledBack);
+```
+
+## 168. An extra value beside each record, with `eager_load` (AR, D567)
+
+`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
+joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
+# #[model(table = "qc_sl_shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String, pub rank: i64 }
+# #[model(table = "qc_sl_items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
+let rows = Shop::query()
+    .eager_load(Shop::items)
+    .order_by(Shop::id.asc())
+    .all_with(Shop::rank * 10_i64, db)
+    .await?;
+for (shop, ten) in &rows {
+    println!("{} {} {}", shop.name, shop.items().len(), ten);
+}
+# Ok(()) }
+```
+
+Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
+A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
+
+## 176. Reference: batches, loaded rows, aliased joins and query flags
+
+**Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
+column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
+(`Post::id`) or a tuple of two to four. `start_at` and `finish_at` are `start:` and `finish:` (inclusive); `use_ranges`
+forces range batches (`key > a AND key <= b`) on a constrained query, or `false` forces `key IN (..)` on an unconstrained
+one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
+same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
+
+**Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
+Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
+rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
+
+**Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
+nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
+`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
+columns of the optional side are nullable in a projection. A `TableAlias` is a second name for a model's table, declared with
+`alias!`. `merge_joined_loading` is `merge_joined` that keeps the other query's loads, nested under the relation that joins it.
+
+**CTEs and select shape.** `cte_materialized` is `cte` with `AS MATERIALIZED (..)` (computed once) and `cte_not_materialized`
+is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
+(`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
+
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition stays
+as it is. `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
+through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
+equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).
+
+**Flags.** `readonly_value` (on `Query` and `ReadonlyQuery`) is Rails' `readonly_value`: `None` for a query that never said
+`readonly`, `Some(false)` after `writable`. `skips_query_cache` is `skip_query_cache_value`. `AggregateInfo` is Rails'
+`AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
+rows are `Readonly`; its terminals are `Query`'s, wrapped.
+
+## 197. Preloading a scope that reads the owner (AH, D448)
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "pm_authors")]
+# #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+#     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+# #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "pm_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub body: String }
+# #[model(table = "pm_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
+// On `Author`:
+// #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+//     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+// #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+let authors: Vec<Author> = any();
+let loaded = Preloader::on(authors).with(Author::posts_mentioning_author).run(db).await?;
+# Ok(()) }
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
+# #[model(table = "pa_shops")]
+# #[has_many(items: Item)]
+# #[belongs_to(parent: Shop, foreign_key = parent_id)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String, pub parent_id: Option<Id<Shop>> }
+# #[model(table = "pa_items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# loco_orm::alias!(pub ParentShops = Shop as "parent_shops");
+# async fn run(db: &Db) -> Result<()> {
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(db)
+    .await?;
+# Ok(()) }
+```
+
+## 220. Collections of an unsaved owner (SA, D950)
+
+Rails lets `Firm.new.clients` hold records before the firm exists. Here the draft owner is a `Graph::create(..)`: the collection lives in the graph and nothing is sent until `save`.
+
+- `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
+- `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
+- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+
+## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
+
+§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+were `Error::Unsupported` for a link of several; both now use every component:
+
+- `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
+  A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
+  owner's. `delete`, `replace` and `clear` take this path.
+- `set` on a `has_one … through` updates the one join row by all the columns of the link to the target, again leaving
+  a column both links name at the owner's value (the owner's value wins, as it does on insert); with no join row it
+  inserts one. `clear` destroys it.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "memos", key = (blog_id, id))]
+#[has_many(memo_tags: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_many(tags: Tag, through = memo_tags, source = tag, dependent = nullify)]
+#[has_one(first_link: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_one(main_tag: Tag, through = first_link, source = tag)]
+pub struct Memo { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "memo_tags")]
+#[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
+pub struct MemoTag {
+    pub id: Id<MemoTag>,
+    pub blog_id: i32,
+    pub memo_id: i64,
+    pub tag_shop: Option<i32>,
+    pub tag_code: Option<i64>,
+}
+
+#[model(table = "memo_tag_names", key = (shop_id, code))]
+pub struct Tag { pub shop_id: i32, pub code: i64, pub name: String }
+
+# async fn run(db: &Db, memo: Memo, a: Tag, b: Tag) -> Result<()> {
+memo.assoc(Memo::tags).push(&a, db).await?;
+memo.assoc(Memo::tags).delete(&a, db).await?;   // UPDATE memo_tags SET tag_shop = ?, tag_code = ? (both NULL)
+memo.assoc(Memo::main_tag).set(&a, db).await?;  // INSERT: blog_id, memo_id, tag_shop, tag_code
+memo.assoc(Memo::main_tag).set(&b, db).await?;  // UPDATE of that row: tag_shop, tag_code
+memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
+# Ok(()) }
+```
+
+`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+
+## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
+
+`Author::books.order_by(..).limit_per_parent(n)` inside `with(..)` loads at most `n` target rows for each
+parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
+statement for the whole page of parents: the rows are numbered
+`ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <the include's order>)` in a derived table and the
+numbers `<= n` are kept, which is portable to SQLite 3.25+ and Postgres. The order decides which `n` are the
+first; without an `order_by` the database picks.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let authors = Author::query()
+    .with(Author::books.order_by(Book::id.desc()).limit_per_parent(3)) // the newest three of each
+    .all(db).await?;                                                    // 2 statements
+
+for author in &authors {
+    println!("{}: {} recent books", author.last_name, author.books().len());
+}
+# Ok(()) }
+```
+
+It composes with the rest of the include: a `filter` is applied before the numbering, a `through` relation is
+numbered in its one joined statement (the owner key rides out of the derived table), and `.with(..)` under it
+loads the kept rows only. `with_count` beside it is not limited. A limited include is read, not joined: it is
+not available to `eager_load`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::reviews.order_by(Review::id.desc()).limit_per_parent(2).with(Review::customer))
+    .with_count(Book::reviews)          // the whole count, beside the last two reviews
+    .all(db).await?;
+# Ok(()) }
+```
+
+`Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
+`tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
+SQLite and Postgres.
+
+## 353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)
+
+`Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
+one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
+`strict_loading?`). On a strict row an explicit `related(..)`, `related_unscoped(..)` or
+`related_through(..)` returns `Error::StrictLoading` and sends no statement; an association
+preloaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+match book.related(Book::author).one(db).await {
+    Err(Error::StrictLoading { .. }) => {}
+    _ => panic!("lazy access on a strict row must fail"),
+}
+# Ok(()) }
+```
+
+The mark on one row, and on one association only (Rails' `strict_loading` option on a
+preload): `with(Book::author.strict_loading())` marks the loaded authors, the books stay
+plain.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, book: Book) -> Result<(), Error> {
+let book = book.strict_loading();
+assert!(book.is_strict_loading());
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
+section 358.
+
+Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
+(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
+relation, by a preload or by `related`, is strict, and so is every row of a model declared
+`strict_loading_by_default` (D1345).
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "sd_doc_authors")]
+#[has_many(books: Book, strict_loading)]
+pub struct Author { pub id: Id<Author>, pub name: String }
+
+#[model(table = "sd_doc_books")]
+#[belongs_to(author: Author)]
+pub struct Book { pub id: Id<Book>, pub author_id: Id<Author>, pub title: String }
+
+#[model(table = "sd_doc_tags", strict_loading_by_default)]
+pub struct Tag { pub id: Id<Tag>, pub label: String }
+
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query().with(Author::books).all(db).await?;
+assert!(!authors[0].is_strict_loading());
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+let tags = Tag::query().all(db).await?;
+assert!(tags.iter().all(|t| t.is_strict_loading()));
+# Ok(()) }
+```
+
+## 356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)
+
+Rails' `default_scope { includes(:author).references(:author) }` filters on the author **and**
+loads it in the same statement. `#[model(default_eager_load = [rel, ..])]` is that form:
+`Model::query()` returns rows whose association is read from one `LEFT JOIN`, as
+`.eager_load(rel)` does, so the accessor needs no second statement.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "de_authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+
+// Every `Post::query()` reads the author in the same statement.
+#[model(table = "de_posts", default_eager_load = [author])]
+#[belongs_to(author: Author)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+
+// `includes(..).references(..).where(authors: { active: true })`: the scope joins and filters,
+// `default_eager_load` reads the author from that same join (one INNER JOIN, not two).
+#[model(
+    table = "de_posts",
+    default_scope = |q| q.join(Live::author).filter(Author::active.eq(true)),
+    default_eager_load = [author]
+)]
+#[belongs_to(author: Author)]
+pub struct Live { pub id: Id<Live>, pub author_id: Id<Author>, pub title: String }
+
+# async fn guide_default_eager(db: &Db) -> Result<()> {
+// SELECT de_posts.*, de_authors.*, de_authors.id IS NOT NULL
+//   FROM de_posts LEFT JOIN de_authors ON de_authors.id = de_posts.author_id
+let posts = Post::query().all(db).await?;
+let name = &posts[0].author().name;               // no statement
+let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
+let bare = Post::unscoped().all(db).await?;       // no join, no accessor
+// The joined table is in the scope of `query()`: a typed filter on it needs no `.join(..)`.
+// WHERE de_authors.active = ?   (the same one LEFT JOIN)
+let active = Post::query().filter(Author::active.eq(true)).all(db).await?;
+# let _ = (name, live, bare, active);
+# Ok(()) }
+```
+
+- **One statement.** `all`, `find`, `first` and `count` carry the join; a
+  `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
+  as `eager_load` does (D1323).
+- **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
+  `Model::` starters (D1348): `Post::query().filter(Author::active.eq(true))`, `order_by(Author::name)`
+  and the like type-check with no `.join(..)`, and the statement keeps its one `LEFT JOIN`
+  (the filter makes it behave as an inner one, as in Rails' `references`). The `default_scope`
+  closure joins and filters the same way (`q.join(..).filter(..)`); the scope's join and the eager
+  join are the same `JOIN`, so rows and association agree. `.join(Post::author)` after `query()`
+  still works and reuses the eager join. The limits are exact: the scope names up to three
+  eager relations (more keep the model's own scope, so write the `.join(..)`); `unscoped()` has no
+  join and no eager table in its scope, so a filter on `Author` does not compile there; a model that
+  eager-loads **itself** is not covered (its own table would be two witnesses, an ambiguous
+  filter), so keep that condition in the scope closure.
+- **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
+- **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
+  eager `LEFT JOIN` is not part of a write.
+
+`tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
+
+## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
+
+**`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
+parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts, db)` answers a
+`Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
+count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
+composite-key relation counts what `related` reads.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "cc_posts")]
+#[has_many(comments: Comment)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+#[model(table = "cc_comments")]
+#[belongs_to(post: Post)]
+#[has_many(replies: Reply)]
+pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+
+#[model(table = "cc_replies")]
+#[belongs_to(comment: Comment)]
+pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+
+# async fn guide_count_for(db: &Db) -> Result<()> {
+let posts = Post::query().all(db).await?;
+// SELECT id, (SELECT COUNT(*) FROM cc_comments WHERE post_id = cc_posts.id) FROM cc_posts WHERE id IN (..)
+let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
+let same = Post::comments.count_for(&posts, db).await?;              // the relation form
+let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
+// The keyed form answers a `HashMap` from the parent's key to its count: one statement, repeated
+// parents collapse to one entry, a parent with no related row is present as `0`.
+let by_key = Post::count_for_keyed(Post::comments, &posts, db).await?;   // HashMap<Id<Post>, i64>
+let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the relation form
+# let _ = (counts, same, approved, by_key, same_key);
+# Ok(()) }
+```
+
+Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
+`into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
+`count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
+`CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
+null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
+
+**A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
+(Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
+statement count is unchanged. The accessor is the relation's `comments_count()`.
+
+**The same relation counted twice (D1348).** A second count of one relation takes a name of its own:
+declare a marker with `count_alias!`, pass it to `with_count_as`, and read it with `count_as`. Each count is
+its own statement and its own accessor, the plain one still `comments_count()`; the alias is also the key
+the count serializes under. It works at the top level and on an include (`Post::comments.with_count_as::<..>(..)`).
+
+```rust
+# use loco_orm::{count_alias, prelude::*};
+# fn main() {}
+# #[model(table = "cc3_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc3_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+count_alias!(Approved = "approved_comments");
+# async fn guide_count_twice(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments)                                                         // comments_count()
+    .with_count_as::<Approved, _, _>(Post::comments.filter(Comment::approved.eq(true))) // count_as::<Approved>()
+    .all(db).await?;
+let (all, approved) = (posts[0].comments_count(), posts[0].count_as::<Approved, _, _>());
+# let _ = (all, approved);
+# Ok(()) }
+```
+
+**A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
+reads, in one more statement for all of them, and the accessor is on those rows:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "cc2_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc2_comments")]
+# #[belongs_to(post: Post)]
+# #[has_many(replies: Reply)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+# #[model(table = "cc2_replies")]
+# #[belongs_to(comment: Comment)]
+# pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+# async fn guide_nested_count(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments.filter(Comment::approved.eq(true)))            // filtered
+    .with(Post::comments.with_count(Comment::replies))                          // nested
+    .all(db).await?;                         // posts + comments + each count: one statement per step
+for post in &posts {
+    for comment in post.comments() {
+        println!("{} replies", comment.replies_count());
+    }
+}
+# Ok(()) }
+```
+
+`tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
+statements and the rows.
+
+## 358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)
+
+`strict_loading()` refuses every lazy association read. Rails' `strict_loading(mode: :n_plus_one_only)` refuses
+only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
+`Error::StrictLoading` on a row that came with others. `strict_loading_n_plus_one()` is that form, on the query
+and on an include:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading_n_plus_one().all(db).await?;   // several rows: strict
+let one = Book::query().strict_loading_n_plus_one().first(db).await?;   // one row: may read lazily
+let authors = Book::query()
+    .with(Book::author.strict_loading_n_plus_one())                      // only a multi-row preload is strict
+    .all(db).await?;
+# Ok(()) }
+```
+
+The row decides when it is read: a query that returns more than one row marks them all, one that returns one row
+marks none. A single-row `all()` counts as alone, as in Rails. The record-level `strict_loading()` has no
+`n_plus_one` form, because one record is never an N+1.
+
+**Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
+query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
+the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter
+(D1346): an include added after the mark, `.strict_loading().with(..)`, adopts it, and so does one nested after
+`Include::strict_loading()`. The mark also goes below a polymorphic reference: what `under::<T, _>(..)` loads
+for each target model is marked, in either order. The rows of the reference itself are plain `T` records with
+no load list, so they carry no mark; mark the model with `strict_loading_by_default` (section 353) to cover
+those.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query()
+    .strict_loading()                                // before the with(..): still reaches it
+    .with(Author::books.with(Book::reviews))
+    .all(db).await?;
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+# Ok(()) }
+```
+
+**Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
+the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).
+
+`tests/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
+for a refused read.
+
+## 420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)
+
+`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
+keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
+`unscope_group()` (§95) still turns a grouped query back into plain rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::{Clause, Dialect};
+# fn main() -> Result<()> {
+let plain = Supplier::query().group_by(Supplier::name).unscope(Clause::Group).records().to_sql(Dialect::Sqlite)?;
+# assert!(!plain.contains("GROUP BY"), "{plain}");
+# Ok(())
+# }
+```
+
+A relation scope may group: end it with `records()`, as Rails' `-> { group(:id).having("..") }`.
+`related` and a preload write the `GROUP BY` and `HAVING`; a `join`, `with` or `exists` refuses such a
+scope, because a join cannot hold a grouped read.
+
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ea_g_nests")]
+# #[has_many(big_birds: Bird, foreign_key = nest_id, scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records())]
+# pub struct Nest { pub id: Id<Nest>, pub name: String }
+# #[model(table = "ea_g_birds")]
+# pub struct Bird { pub id: Id<Bird>, pub nest_id: Option<Id<Nest>>, pub weight: i64 }
+# async fn run(db: &Db) -> Result<()> {
+# let nest: Nest = any();
+// #[has_many(big_birds: Bird, foreign_key = nest_id,
+//            scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records())]
+let heavy = nest.related(Nest::big_birds).all(db).await?;
+# Ok(()) }
+```
+
+`tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
+
+## 421. A scoped link read twice by a `through` chain (EA, D705)
+
+`related` of a `has_many … through` that reads a scoped table twice (Rails'
+`test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
+earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
+`users[0].family_members` on SQLite and PostgreSQL.
+
+## 427. A counter cache over a composite foreign key (EA, D711)
+
+`counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
+writes: `create` adds one to the owner both columns name, changing either column moves the count from
+the old owner to the new, and `delete` subtracts one.
+
+```rust,ignore
+#[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
+pub struct CcLine { /* id, shop_id, order_id, .. */ }
+```
