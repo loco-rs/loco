@@ -10,6 +10,8 @@ pub mod reflect;
 pub(crate) mod select;
 #[cfg(test)]
 mod snap;
+#[cfg(test)]
+mod mut_tests;
 pub(crate) mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst, UpdateFromAst};

@@ -2011,3 +2011,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
 | D957 | SA | KPI 15 fault injection on clinic: kill mid-transaction, failed commit, pool timeout; invariants hold on SQLite+PG; no defect found (`clinic faults`) | decisions/D957.md |
 | D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
+| D959 | SA | KPI 8 mutation testing of render/ (mod, dialect, compound, dml: 184 mutants; 25 survivors killed by 13 lib tests, 0 survive; partial coverage) | decisions/D959.md |
