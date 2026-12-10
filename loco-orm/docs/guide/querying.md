@@ -8050,3 +8050,12 @@ pool of one connection. On PostgreSQL a second session that meets a held row get
 no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
 transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
 row gets `Error::Stale` from `update` and from `delete`.
+
+## 332. Nested, filtered and counted preloads across contexts (CM, D929)
+
+`.with(Shop::items.order_by(Item::name).with(Item::notes))` loads two levels in one batch per level, and the same
+call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one connection and a current-thread runtime.
+`Shop::items.filter(..)` and `.order_by(..)` shape the loaded rows of each parent; a parent with no match gets an
+empty list, and a missing `has_one` gives `None`. A soft-deleted target is left out unless the preload says
+`with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
+A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.

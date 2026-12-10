@@ -417,3 +417,38 @@ D = ["postgres"]
 C = ["tx", "conc.2"]
 E = ["race.double_claim"]
 F = ["lock.skip_locked"]
+[[tag]]
+test = "kpi12_preload::pre_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
+[[tag]]
+test = "kpi12_preload::pre_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["preload.with", "preload.nested", "preload.filtered", "preload.count", "find.all", "agg.count"]
