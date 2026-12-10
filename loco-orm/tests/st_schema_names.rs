@@ -32,7 +32,8 @@ impl Change for M2 {
         .from(|c| {
             c.integer();
             c.default(5);
-        });
+        })
+        .using_back("\"n\"::integer");
     }
 }
 
