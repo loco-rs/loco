@@ -111,9 +111,11 @@ pub const ENCODING: &str = "e";
 
 const BINARY_HEADERS: [&str; 2] = [IV, AUTH_TAG];
 
-/// A hash of headers that cannot be overridden once set (Rails `Properties`).
+/// A hash of headers that cannot be overridden once set (Rails `Properties`). Headers keep the
+/// order they were added in, as a Ruby hash does, so the JSON text equals Rails' byte for byte
+/// (`iv` before `at`; deterministic queries compare that text, D1838).
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Properties(BTreeMap<String, Header>);
+pub struct Properties(Vec<(String, Header)>);
 
 impl Properties {
     /// An empty set.
@@ -122,13 +124,13 @@ impl Properties {
     }
     /// Add one header. Setting a name twice is `EncryptedContentIntegrity`.
     pub fn add(&mut self, name: &str, value: impl Into<Header>) -> Res<()> {
-        if self.0.contains_key(name) {
+        if self.contains(name) {
             return Err(EncryptionError::of(
                 ErrorKind::EncryptedContentIntegrity,
                 &format!("Properties can't be overridden: {name}"),
             ));
         }
-        self.0.insert(name.to_owned(), value.into());
+        self.0.push((name.to_owned(), value.into()));
         Ok(())
     }
     /// Add every header of `other`.
@@ -140,11 +142,11 @@ impl Properties {
     }
     /// A header by name.
     pub fn get(&self, name: &str) -> Option<&Header> {
-        self.0.get(name)
+        self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v)
     }
     /// Whether a header is set.
     pub fn contains(&self, name: &str) -> bool {
-        self.0.contains_key(name)
+        self.0.iter().any(|(k, _)| k == name)
     }
     /// The number of headers.
     pub fn len(&self) -> usize {
@@ -156,10 +158,10 @@ impl Properties {
     }
     /// The header names.
     pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.0.keys().map(String::as_str)
+        self.0.iter().map(|(k, _)| k.as_str())
     }
     fn bytes(&self, name: &str) -> Option<&[u8]> {
-        match self.0.get(name) {
+        match self.get(name) {
             Some(Header::Bytes(b)) => Some(b),
             _ => None,
         }
@@ -178,14 +180,14 @@ impl Properties {
     }
     /// The encrypted data key id.
     pub fn encrypted_data_key_id(&self) -> Option<&str> {
-        match self.0.get(ENCRYPTED_DATA_KEY_ID) {
+        match self.get(ENCRYPTED_DATA_KEY_ID) {
             Some(Header::Str(s)) => Some(s),
             _ => None,
         }
     }
     /// Whether the payload is compressed.
     pub fn compressed(&self) -> bool {
-        matches!(self.0.get(COMPRESSED), Some(Header::Bool(true)))
+        matches!(self.get(COMPRESSED), Some(Header::Bool(true)))
     }
 }
 
