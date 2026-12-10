@@ -275,7 +275,8 @@ pub struct LegacyCustomer {
   spaces, upper case and reserved words work.
 - `#[key]` marks a primary key that is not called `id`; `#[model(key = (a, b))]`
   declares a composite key; `#[model(key = none)]` a table without one.
-- A field cannot be called `order`, `filter`, `find` or another model verb (the
+- A field cannot be called `order`, `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
+  or another model verb (a `settings` table's `key` column is the usual surprise; the
   column constant `LegacyCustomer::order` would collide with the method); rename the
   field and keep the column, as above. The macro's error says exactly this.
 - `#[timestamp(none)]` stops the ORM from managing a column that merely happens to

@@ -187,10 +187,18 @@ fn singular(name: &str) -> String {
             return format!("{}sis", name.strip_suffix("ses").unwrap_or(name));
         }
     }
+    // Rails' singularize: `x`, `ch`, `ss`, `sh` take `es` (`boxes`, `addresses`); `alias`, `status`
+    // and `bus` do too; `ies` is `y` (`categories`); any other `s` just goes (`courses` reads
+    // `course`, `houses` reads `house`, not `cours`).
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
-    } else if let Some(stem) = name.strip_suffix("ses") {
-        format!("{stem}s")
+    } else if [
+        "xes", "ches", "sses", "shes", "aliases", "statuses", "buses",
+    ]
+    .iter()
+    .any(|suffix| name.ends_with(suffix))
+    {
+        name.strip_suffix("es").unwrap_or(name).to_owned()
     } else if let Some(stem) = name.strip_suffix('s') {
         stem.to_owned()
     } else {
@@ -10469,5 +10477,27 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
+    }
+
+    #[test]
+    fn singular_follows_the_rails_inflector() {
+        for (plural, one) in [
+            ("tags", "tag"),
+            ("categories", "category"),
+            ("courses", "course"),
+            ("houses", "house"),
+            ("responses", "response"),
+            ("addresses", "address"),
+            ("boxes", "box"),
+            ("branches", "branch"),
+            ("statuses", "status"),
+            ("aliases", "alias"),
+            ("buses", "bus"),
+            ("sheep", "sheep"),
+            ("diagnoses", "diagnosis"),
+            ("analyses", "analysis"),
+        ] {
+            assert_eq!(singular(plural), one, "{plural}");
+        }
     }
 }

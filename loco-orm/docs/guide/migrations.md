@@ -736,7 +736,7 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 `db.schema()` is a `SchemaReader`. It answers by typed column or by table name:
 `schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
 `check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
-(an index on exactly that one column) for a model; `index_name_exists("by_slug")`,
+(an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")` (table, then index name),
 `data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
 What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
 for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is
