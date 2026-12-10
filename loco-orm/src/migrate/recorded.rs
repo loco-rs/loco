@@ -78,6 +78,8 @@ impl ColumnType {
                 varying: *varying,
                 length: *length,
             },
+            // Only a live-reflected SQLite table has one; no migration records it.
+            ColType::Raw(_) => Self::Text,
         }
     }
 }
@@ -410,10 +412,11 @@ pub enum RecordedOp {
         null: bool,
         backfill: Option<Value>,
     },
+    /// `from` is the previous default, when given (`change_default_to` does not).
     ChangeDefault {
         table: String,
         column: String,
-        from: DefaultValue,
+        from: Option<DefaultValue>,
         to: DefaultValue,
     },
     AddIndex(IndexSpec),

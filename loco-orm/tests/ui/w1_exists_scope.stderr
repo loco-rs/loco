@@ -22,8 +22,8 @@ help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented fo
 note: required by a bound in `loco_orm::Model::filter`
   --> src/model.rs
    |
-   |     fn filter<C, I>(condition: C) -> Query<Self, Self, Self::DefaultLoads>
+   |     fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
    |        ------ required by a bound in this associated function
    |     where
-   |         C: IntoCond<Self, I>,
-   |            ^^^^^^^^^^^^^^^^^ required by this bound in `Model::filter`
+   |         C: IntoCond<Self::QueryScope, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Model::filter`

@@ -98,6 +98,7 @@ pub mod write;
 
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
+pub use ast::ddl::{CreateDatabase, LocaleProvider};
 pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
@@ -106,7 +107,6 @@ pub use encryption::{
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
-pub use exec::CreateDatabase;
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
@@ -117,7 +117,7 @@ pub use exec::{
     TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
-pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
     sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
@@ -127,9 +127,9 @@ pub use filter::{AttrFilter, DefaultFilters};
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
-    inverse_of, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow, Nested, OverRows,
-    Participant, Preloader, RelColumn, Relation, RelationInfo, RelationOps, Row, ThroughScope,
-    With,
+    inverse_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow,
+    Nested, OverRows, Participant, Preloader, RelColumn, Relation, RelationInfo, RelationOps, Row,
+    ThroughScope, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -259,13 +259,14 @@ pub mod __private {
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, Counted, Declared,
-        DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf,
-        KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, Many,
-        MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant, MorphView,
-        MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached,
-        Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded, SingleCard, StrictMark,
-        There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
+        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
+        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
+        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant,
+        MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne, PolymorphicInverse,
+        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
+        SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With,
+        WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -282,7 +283,7 @@ pub mod __private {
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
-    pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
         decode_key_at, decode_nullable, decode_required, named_nullable, named_required, ArrayItem,

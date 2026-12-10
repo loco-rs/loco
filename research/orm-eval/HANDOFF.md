@@ -94,24 +94,25 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
   - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh 118`;
   - add state/verify/118/ to .git/info/exclude while it runs;
   - commit the verify dir and rebuild the board (`python3 kit/build_status.py ../state/verify/118` in coord/).
-- **b159** in progress at SR: worktree /home/user/loco-b159, branch claude/orm-unit-sr-b159 (not pushed yet).
+- **b159** pushed at claude/orm-unit-sr ab16408c6; cargo check 0 errors and fast gates ok, but not GREEN yet (--no-run, guide doctests and corpus still pending). Divergences: AG typed CreateDatabase (ENCODING first), AR create_database_options, ST database_url expectations, D780/D781 SqlType impls kept, IN IndexDef opclass.
 - **b159 queue** (latest tips; SR has every update):
 
 | Unit | Tip | Notes |
 |---|---|---|
 | SX | bf4c1ee8b | |
 | SA | 52c54e497 | |
-| AG | 20f649141 | |
-| AR | d8e9c5064 | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 125ff4aca | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
-| HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
+| AG | fd09ac885 | D1373-D1374 adapter_test audit (supersedes 3f00a8221) |
+| AR | 0cac6be71 (KPI12 FC 924/1701), 0bf420227 (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10, 6bb5422a3, d6fedcfac; D2019-D2024) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
+| BE | 8e9c09c7e (D2063-D2064, ui 1.98 clean), e48194f87 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823, 21f547310, a239624d3; includes HP 526fecaf3) | D1985-D1990, D2030-D2031, D2060-D2062 |
+| HP | 526fecaf3 (now inside BE a239624d3) | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
-| AH | c81b37f04 | |
+| AH | 46b97ba60 (stack: 3c6516bee, 9698c6795, 7ee9a37a9, c01866016, b384c3c69, 9fdfb43d9, 229a73f2a; D2050-D2055; probes 5bf67b6af) | |
 | QR | 67998f905 | adds tools/shard.sh |
-| CO | bc861ba5f | |
+| CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
+| BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
-| CM | f5001847a | |
+| CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
 | IN | 920988866 | |
 | EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
 | IN | 945b39f4b | D789-D792 pg-infinity FromStr, Money::cast, network dirty, long-name serial, PG index opclass (supersedes c9c41a06a) |
@@ -124,18 +125,18 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 
 | Unit | Assignment | D range |
 |---|---|---|
-| AR | after b159 merge: switch migration__change_table.rs to t.remove_reference; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
+| AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | f48c1894a (D1985, partial: timestamp tests built, for b160). Next: quoting tz rows, type_cast unknown type (compile-fail candidate), text 1GB limit, postgresql_adapter (17), database_statements (3) | D1986+ |
-| AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
-| HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
+| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b + 1fa511823 (D1985-D1990, D2030-D2031: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes, base reds qr/py_pg_rename_table, in_quoting, proof_pg fixed; rake rows already covered) for b160. Next: D1823 get_composite; probes be_sqlite_no_db, be_sqlite_bad_timeout; encoding round-trip test | D2060-D2079 |
+| AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
+| HP | idle; sqlite3_adapter_test moved to BE. Was: SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
-| BK | KPI8 run; deferred db-error-classes 9 / truncate 5 / optimizer-hints 5 / multi-database 5 | D1457+ |
-| IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
-| CM | KPI12 FA/FC/FE/SA coverage and full-log rerun | |
+| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then adapter_prevent_writes 13, connection_pool 15 | D1458-D1469 |
+| IN | idle; buckets moved to AR. Was: small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
+| CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
-| AH | PG schema-qualified probes | |
+| AH | free (ddl.rs clippy moved to BE) | D2056-D2059 |
 | QR, CO | flake sweeps | |
 | CB | KPI8 | |
 | MG | on_unimplemented guide pointers | |

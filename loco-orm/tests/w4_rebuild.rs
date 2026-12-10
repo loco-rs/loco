@@ -147,7 +147,7 @@ async fn foreign_keys_are_checked_before_commit() {
 }
 
 #[tokio::test]
-async fn tables_changed_by_execute_are_refused() {
+async fn tables_changed_by_execute_are_reflected_live() {
     let db = common::sqlite().await;
     let migrations = Migrations::new()
         .add(1, "base", F(base))
@@ -168,13 +168,14 @@ async fn tables_changed_by_execute_are_refused() {
                 s.change_null("posts", "title", true);
             }),
         );
-    let m = Migrator::new(&db, migrations);
-    let err = m.up().await.unwrap_err();
-    assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
-    assert_eq!(
-        m.status().await.unwrap()[2].state,
-        loco_orm::migrate::MigrationState::Pending
-    );
+    // D1178: the catalog no longer describes `posts`, so the rebuild reads the live table
+    // (and so keeps the column `execute` added).
+    Migrator::new(&db, migrations).up().await.unwrap();
+    let (sql,): (String,) = raw::query("SELECT sql FROM sqlite_master WHERE name = 'posts'")
+        .one(&db)
+        .await
+        .unwrap();
+    assert!(sql.contains("extra"), "{sql}");
 }
 
 #[tokio::test]

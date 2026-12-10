@@ -1431,7 +1431,7 @@ Contract of `LoadedPost<L>` (generated; the same for every model):
   is a compile error whose first line names the relation (§15, probe p5).
 - Return type by cardinality: `&T` (one), `Option<&T>` (optional one), `&[T]` (many),
   where `T` is the target model, or its loaded wrapper when the preload was nested.
-- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); counting one relation twice in one query is not supported.
+- `with_count(Post::comments)` adds `comments_count() -> i64` (D1324); `into_parts` carries it as an `i64`. `with_count(Post::comments.filter(..))` counts a subset and `with(Post::comments.with_count(Comment::replies))` loads the count for the preloaded rows (D1342); `with_count_as::<Alias, _, _>(rel.filter(..))` counts the same relation a second time under its own accessor `count_as::<Alias, _, _>()` (D1348).
 - `into_parts(self) -> (Post, L::Values)` gives ownership of everything loaded.
 - `Serialize` when the model and the loaded targets are, as the model's fields plus
   one key per loaded relation.
@@ -1453,7 +1453,7 @@ pub trait RelationOps: Relation {
     fn load_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
         -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, Vec<Self::Target>>>> + Send;
     fn count_for<E: Executor>(self, sources: &[Self::Source], db: &E)
-        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources` (not a map); `Model::count_for(rel, &rows, db)` too
+        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources`; `Model::count_for(rel, &rows, db)` too; `count_for_keyed` (D1347) answers `HashMap<Key, i64>`
     fn with_count<A, I>(self, rel: A) -> Include<Self, (WithCount<A::Rel>, ())>;  // D1342: nested count
 }
 pub trait Preloadable: Model {
@@ -2722,6 +2722,8 @@ impl Change for Migration {
 }
 ```
 
+A `binary` column accepts `limit(n)` and ignores it (`bytea` has no length); `n` above 1 GB - 1 byte is refused (Rails `type_to_sql(:binary, limit:)`, D1170).
+
 ```rust
 pub trait Change: Send + Sync + 'static {
     fn change(&self, s: &mut Schema) {}                    // reversible description
@@ -3004,19 +3006,22 @@ while the old table is dropped), only for a migration that contains a rebuild, a
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
 comes from **replaying the recorded operations of all earlier migrations**
-(operations are data), not from parsing `sqlite_master`. Reverting a migration
+(operations are data). A table that replay does not know (created by raw SQL outside
+the migrations, or changed by `execute`) is **reflected live** when the migration runs
+(D1178, as Rails does): `table_xinfo`, `index_list`, `foreign_key_list` and the table's
+`sqlite_master` SQL for `CHECK`s. `Migrator::plan` has no database and stays offline,
+so it still reports the unknown table. Reverting a migration
 records only its `down` (Rails never runs `up` to go down): the state its `up` left
 is the catalog before it plus the inverse of each `down` operation, applied in
 reverse order. Only a hand-written `down` with an operation that has no inverse
 (`execute`, `drop_table`) falls back to recording `up` for the catalog. PostgreSQL
 needs no catalog, and neither does a migration without statements, so nothing else is
-recorded there. A table whose shape was
-changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
-rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
-a SQLite table changed by execute()", .. }` before any statement; `feature` is a
-`&'static str`, so the migration is named by the `MigrationStarted` event, not by the
-error (D72.5). The fix is to write that step as operations or to do the rebuild in
-`execute`. Adding a value to an enum used by an `enum_native` column rebuilds those
+recorded there. A reflected column keeps its declared
+type as `ColType::Raw`, so the rebuild adds no `loco_range_*`/`loco_len_*` check that
+existing rows could break; an anonymous foreign key or check gets a generated name, and
+a multi-column `UNIQUE` constraint becomes a unique index. A generated column, or an
+index mixing columns and expressions, fails with `Error::Unsupported` before any
+statement (D1178, replacing the D72.5 refusal of tables changed by `execute`). Adding a value to an enum used by an `enum_native` column rebuilds those
 tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
 (`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited
 `string`/`char` columns map to `Error::ValueOutOfRange` / `Error::ValueTooLong`
@@ -3145,8 +3150,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
-| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand; `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `count_for_keyed` answers a count map; `load_for` answering a map is not built |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand and `count_for_keyed(..)` (D1347) a `HashMap` keyed by the parent's key (`CompositeKey` for a composite one); `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
@@ -3167,7 +3172,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | shipped |  |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
-| `default_scope { includes(..) }`, `default_scope { joins(..).where(..) }` | `#[model(default_load = [rel, ..])]`; `default_scope = |q| q.join(..).filter(..)` (no `requery` to write); `default_eager_load = [rel, ..]` loads from the same joined statement | shipped (D246, D1337, D1340) | a default `select` has no typed form: `Model::query()` has one fixed type (`scope-select`); a typed filter on the eager table is written in the scope closure, not after `query()` |
+| `default_scope { includes(..) }`, `default_scope { joins(..).where(..) }` | `#[model(default_load = [rel, ..])]`; `default_scope = |q| q.join(..).filter(..)` (no `requery` to write); `default_eager_load = [rel, ..]` loads from the same joined statement | shipped (D246, D1337, D1340) | a default `select` has no typed form: `Model::query()` is typed over `Self::QueryScope` (`scope-select`); a typed filter on the eager table type-checks after `query()` (D1348; up to three eager relations, not after `unscoped()`) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |
@@ -3515,7 +3520,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 ### 4.12.1 The result object (D250; follows §4.12)
 
-`raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+`raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read by the value's storage class on SQLite (NULL, integer, real, text), else as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
 `ResultSet` also reads as Rails' `ActiveRecord::Result` (D680): `includes_column(name)`, `to_a()` / `first()` / `first_n(n)` / `last()` / `last_n(n)` / `iter()` (an `ExactSizeIterator`) over `ResultRow`s (column name to `Cast`, in column order; a repeated column name keeps its first place and its last value), `column_indexes()` (a repeated name keeps its last position), `column_types()` (only columns given a type), and `with_affected_rows(n)` / `affected_rows()`. `Clone` is `dup`.
 
 ### 10.14 The schema cache file (D250)
@@ -3618,3 +3623,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1424 (ST): time-zone-aware attributes do not exist; a `Timestamp` is a UTC instant and an offset time converts with `with_timezone(&Utc)` before it is set (R17).
 - D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
 - RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.
+- D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.

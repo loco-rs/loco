@@ -1338,7 +1338,7 @@ fn array_snapshots() {
     array_snap(
         "contains",
         &Tagged::filter(Tagged::tags.contains(["red", "blue"])),
-        r#"{TAGGED} WHERE "q_tagged"."tags" @> CAST($1 AS text[])"#,
+        r#"{TAGGED} WHERE CAST("q_tagged"."tags" AS text[]) @> CAST($1 AS text[])"#,
     );
     array_snap(
         "overlaps",

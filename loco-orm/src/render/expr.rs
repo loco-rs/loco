@@ -1139,6 +1139,11 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 LogicalType::Integer => "INTEGER",
                 LogicalType::Double => "DOUBLE PRECISION",
                 LogicalType::Text => "TEXT",
+                // PostgreSQL only: a text array, so a `varchar[]` column compares with a bound
+                // `text[]` (there is no `varchar[] = text[]` operator).
+                LogicalType::Array(crate::types::Element::Text) if dialect == Dialect::Postgres => {
+                    "text[]"
+                }
                 // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
                 // significant digits), and the decode reads it back as its shortest decimal form.
                 LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",

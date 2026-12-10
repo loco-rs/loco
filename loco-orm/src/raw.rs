@@ -680,6 +680,17 @@ impl SelectAll {
             .map(|row| {
                 (0..row.len())
                     .map(|i| {
+                        // By the storage class the value holds: SQLite reads text as 0
+                        // through an integer getter when the column's declared type is unknown.
+                        if let Ok(key) = row.get_key(i) {
+                            match key {
+                                None => return Cast::Null,
+                                Some(Bind::I64(v)) => return Cast::Int(v),
+                                Some(Bind::F64(v)) => return Cast::Float(v),
+                                Some(Bind::Text(v)) => return Cast::Text(v),
+                                Some(_) => {}
+                            }
+                        }
                         if let Ok(v) = row.get_i64(i) {
                             v.map_or(Cast::Null, Cast::Int)
                         } else if let Ok(v) = row.get_f64(i) {

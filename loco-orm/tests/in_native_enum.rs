@@ -11,6 +11,13 @@ pub enum Mood {
     Sad,
 }
 
+/// The array test has its own type so it can run in parallel with the scalar one.
+#[db_enum(native = "in_mood_set")]
+pub enum SetMood {
+    Happy,
+    Sad,
+}
+
 #[model(table = "in_moods")]
 pub struct Person {
     pub id: Id<Person>,
@@ -84,8 +91,8 @@ pub enum ArrMood {
 #[model(table = "in_mood_sets")]
 pub struct MoodSet {
     pub id: Id<MoodSet>,
-    pub moods: Vec<ArrMood>,
-    pub gaps: Vec<Option<ArrMood>>,
+    pub moods: Vec<SetMood>,
+    pub gaps: Vec<Option<SetMood>>,
 }
 
 #[tokio::test]
@@ -96,22 +103,22 @@ async fn postgres_native_enum_arrays() {
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS in_mood_sets",
-        "DROP TYPE IF EXISTS in_mood_arr CASCADE",
-        "CREATE TYPE in_mood_arr AS ENUM ('happy', 'sad')",
-        "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood_arr[] NOT NULL, \
-         gaps in_mood_arr[] NOT NULL)",
+        "DROP TYPE IF EXISTS in_mood_set CASCADE",
+        "CREATE TYPE in_mood_set AS ENUM ('happy', 'sad')",
+        "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood_set[] NOT NULL, \
+         gaps in_mood_set[] NOT NULL)",
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let row = MoodSet::new()
-        .moods(vec![ArrMood::Sad, ArrMood::Happy])
-        .gaps(vec![Some(ArrMood::Happy), None])
+        .moods(vec![SetMood::Sad, SetMood::Happy])
+        .gaps(vec![Some(SetMood::Happy), None])
         .create(&db)
         .await
         .unwrap();
     let found = MoodSet::find(row.id, &db).await.unwrap();
-    assert_eq!(found.moods, vec![ArrMood::Sad, ArrMood::Happy]);
-    assert_eq!(found.gaps, vec![Some(ArrMood::Happy), None]);
+    assert_eq!(found.moods, vec![SetMood::Sad, SetMood::Happy]);
+    assert_eq!(found.gaps, vec![Some(SetMood::Happy), None]);
     let empty = MoodSet::new()
         .moods(vec![])
         .gaps(vec![])
@@ -121,7 +128,7 @@ async fn postgres_native_enum_arrays() {
     assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
     // D784: the array operators bind the values under the enum array cast.
     let sad_only = MoodSet::new()
-        .moods(vec![ArrMood::Sad])
+        .moods(vec![SetMood::Sad])
         .gaps(vec![])
         .create(&db)
         .await
@@ -133,22 +140,22 @@ async fn postgres_native_enum_arrays() {
     };
     let mut both = vec![row.id, sad_only.id];
     both.sort();
-    let contains = MoodSet::filter(MoodSet::moods.contains(vec![ArrMood::Sad]))
+    let contains = MoodSet::filter(MoodSet::moods.contains(vec![SetMood::Sad]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(contains), both);
-    let strict = MoodSet::filter(MoodSet::moods.contains(vec![ArrMood::Sad, ArrMood::Happy]))
+    let strict = MoodSet::filter(MoodSet::moods.contains(vec![SetMood::Sad, SetMood::Happy]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(strict), vec![row.id]);
-    let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![ArrMood::Happy]))
+    let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![SetMood::Happy]))
         .all(&db)
         .await
         .unwrap();
     assert_eq!(ids(overlap), vec![row.id]);
-    let any = MoodSet::filter(MoodSet::moods.any(ArrMood::Happy))
+    let any = MoodSet::filter(MoodSet::moods.any(SetMood::Happy))
         .all(&db)
         .await
         .unwrap();
@@ -157,7 +164,7 @@ async fn postgres_native_enum_arrays() {
         .run(&db)
         .await
         .unwrap();
-    raw::execute("DROP TYPE in_mood_arr CASCADE")
+    raw::execute("DROP TYPE in_mood_set")
         .run(&db)
         .await
         .unwrap();

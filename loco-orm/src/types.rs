@@ -489,15 +489,50 @@ pub trait ArrayItem: SqlType {
     /// Read a whole array at a column position.
     #[doc(hidden)]
     fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>>;
+    /// Read a whole array whose elements may be NULL (`Vec<Option<Self>>`).
+    #[doc(hidden)]
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        let Some(items) = row.get_array_nullable(index, Self::ELEMENT)? else {
+            return Ok(None);
+        };
+        items
+            .into_iter()
+            .map(|item| match item {
+                None => Ok(None),
+                Some(bind) => Self::from_bind(&bind).map(Some).ok_or_else(|| {
+                    Error::decode(
+                        index,
+                        "array element is not of the column's type".to_owned(),
+                    )
+                }),
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
+    /// One element from PostgreSQL's binary format, for a multi-dimensional array; `None`
+    /// where the element type has no such reader.
+    #[doc(hidden)]
+    fn from_binary(_bytes: &[u8]) -> Option<Self> {
+        None
+    }
 }
 
 macro_rules! array_item {
-    ($($t:ty, $element:ident, $getter:ident;)+) => {
+    ($($t:ty, $element:ident, $getter:ident, $nullable:ident;)+) => {
         $(
             impl ArrayItem for $t {
                 const ELEMENT: Element = Element::$element;
                 fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
                     row.$getter(index)
+                }
+                fn decode_array_nullable(
+                    row: &Row,
+                    index: usize,
+                ) -> Result<Option<Vec<Option<Self>>>> {
+                    row.$nullable(index)
+                }
+                fn from_binary(bytes: &[u8]) -> Option<Self> {
+                    binary_element::<$t>(bytes)
                 }
             }
         )+
@@ -520,19 +555,53 @@ where
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        match row.get_array_opt_json(index)? {
+            None => Ok(None),
+            Some(values) => values
+                .into_iter()
+                .map(|v| v.map(|v| serde_json::from_value(v).map(Self)).transpose())
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(Some)
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+}
+
+/// One array element in PostgreSQL's binary format, for the types with a fixed or text layout.
+fn binary_element<T: 'static>(bytes: &[u8]) -> Option<T> {
+    use std::any::Any;
+    let boxed: Box<dyn Any> = if std::any::TypeId::of::<T>() == std::any::TypeId::of::<bool>() {
+        Box::new(*bytes.first()? != 0)
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i16>() {
+        Box::new(i16::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i32>() {
+        Box::new(i32::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i64>() {
+        Box::new(i64::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<f64>() {
+        Box::new(f64::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<String>() {
+        Box::new(String::from_utf8(bytes.to_vec()).ok()?)
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<Uuid>() {
+        Box::new(Uuid::from_slice(bytes).ok()?)
+    } else {
+        return None;
+    };
+    boxed.downcast::<T>().ok().map(|b| *b)
 }
 
 array_item! {
-    bool, Bool, get_array_bool;
-    i16, SmallInt, get_array_i16;
-    i32, Integer, get_array_i32;
-    i64, BigInt, get_array_i64;
-    f64, Double, get_array_f64;
-    String, Text, get_array_string;
-    Uuid, Uuid, get_array_uuid;
-    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
-    Timestamp, Timestamp, get_array_timestamp;
-    Decimal, Decimal, get_array_decimal;
+    bool, Bool, get_array_bool, get_array_opt_bool;
+    i16, SmallInt, get_array_i16, get_array_opt_i16;
+    i32, Integer, get_array_i32, get_array_opt_i32;
+    i64, BigInt, get_array_i64, get_array_opt_i64;
+    f64, Double, get_array_f64, get_array_opt_f64;
+    String, Text, get_array_string, get_array_opt_string;
+    Uuid, Uuid, get_array_uuid, get_array_opt_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime, get_array_opt_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp, get_array_opt_timestamp;
+    Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
 }
 
 /// An element of a multi-dimensional array, read from PostgreSQL's binary element encoding.

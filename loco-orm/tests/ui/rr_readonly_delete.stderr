@@ -12,7 +12,3 @@ error[E0599]: the method `delete` exists for struct `Readonly<Widget>`, but its 
    = note: the following trait bounds were not satisfied:
            `Readonly<Widget>: Keyed`
            which is required by `Readonly<Widget>: Record`
-           `&Readonly<Widget>: Keyed`
-           which is required by `&Readonly<Widget>: Record`
-           `&mut Readonly<Widget>: Keyed`
-           which is required by `&mut Readonly<Widget>: Record`
