@@ -9360,6 +9360,17 @@ Not built: the `mode: :n_plus_one_only` form, a declaration-level `strict_loadin
 the association, and automatic propagation of the query mark into nested includes (mark a
 nested include with `Include::strict_loading()`).
 
+### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
+
+Polymorphic `has_many`, `belongs_to` (`with(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
+`touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
+tuple `in_list`, `raw::condition(..).bind(..)` and JSON `text_at` / `number_at` filters agree on both dialects. A failed
+block rolls back, a nested failed block undoes only itself, a named savepoint goes through `rollback_to` and `release`,
+`transaction_with(TxOptions::isolation(..))` applies on PG and is `Error::TransactionIsolation` on SQLite, a PG
+statement timeout is `Error::StatementTimeout`, `raw::execute` returns the affected count, a `Connection` from `acquire`
+returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a model without a table. A bulk
+`delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 

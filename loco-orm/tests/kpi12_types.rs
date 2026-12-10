@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Date, Decimal, Time, Timestamp, Uuid};
 
-#[db_enum]
+#[db_enum(native = "kt_mood")]
 pub enum Mood {
     Sad,
     Happy,
@@ -48,14 +48,17 @@ const SQLITE_DDL: &str = "CREATE TABLE kt_rows (id INTEGER PRIMARY KEY AUTOINCRE
     price TEXT NOT NULL, token TEXT NOT NULL, doc TEXT NOT NULL, \
     mood TEXT NOT NULL CHECK (mood IN ('sad', 'happy')), maybe_small INTEGER, maybe_name TEXT, \
     maybe_blob BLOB, maybe_at TEXT, maybe_price TEXT)";
-const PG_DDL: [&str; 1] = [
+const PG_DDL: [&str; 3] = [
+    "CREATE TYPE kt_mood AS ENUM ('sad', 'happy')",
     "CREATE TABLE kt_rows (id bigserial PRIMARY KEY, small smallint NOT NULL, \
     medium integer NOT NULL, big bigint NOT NULL, single real NOT NULL, \
     double double precision NOT NULL, flag boolean NOT NULL, name varchar(100) NOT NULL, \
     body text NOT NULL, blob bytea NOT NULL, day date NOT NULL, clock time NOT NULL, \
     at timestamptz NOT NULL, price numeric(20, 6) NOT NULL, token uuid NOT NULL, \
-    doc jsonb NOT NULL, mood text NOT NULL CHECK (mood IN ('sad', 'happy')), maybe_small smallint, maybe_name text, \
+    doc jsonb NOT NULL, mood kt_mood NOT NULL, maybe_small smallint, maybe_name text, \
     maybe_blob bytea, maybe_at timestamptz, maybe_price numeric(20, 6))",
+    "CREATE TABLE kt_arrs (id bigserial PRIMARY KEY, tags text[] NOT NULL, scores integer[] NOT NULL, \
+    marks bigint[], moods kt_mood[] NOT NULL)",
 ];
 
 fn when(secs: i64, micros: u32) -> Timestamp {
@@ -161,7 +164,51 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
     assert_eq!(Row::filter(Row::price.eq(price)).count(ex).await?, 1);
     assert_eq!(Row::filter(Row::at.eq(at)).count(ex).await?, 1);
     assert_eq!(Row::filter(Row::mood.eq(Mood::Sad)).count(ex).await?, 1);
+    assert_eq!(Row::filter(Row::mood.ne(Mood::Sad)).count(ex).await?, 1);
+    assert_eq!(Row::filter(!Row::mood.eq(Mood::Sad)).count(ex).await?, 1);
+    assert_eq!(
+        Row::filter(Row::mood.in_list([Mood::Sad, Mood::Happy]))
+            .count(ex)
+            .await?,
+        2
+    );
     assert_eq!(Row::filter(Row::day.eq(day)).count(ex).await?, 1);
+    Ok(())
+}
+
+#[model(table = "kt_arrs")]
+pub struct Arr {
+    pub id: Id<Arr>,
+    pub tags: Vec<String>,
+    pub scores: Vec<i32>,
+    pub marks: Option<Vec<i64>>,
+    pub moods: Vec<Mood>,
+}
+
+/// type.array: PostgreSQL only.
+async fn arrays(ex: &impl Writes<Arr>) -> Result<()> {
+    let a = Arr::new()
+        .tags(vec!["a".into(), "b,c".into(), String::new()])
+        .scores(vec![1, -2, i32::MAX])
+        .marks(Some(vec![i64::MIN, 0]))
+        .moods(vec![Mood::Happy, Mood::Sad])
+        .create(ex)
+        .await?;
+    let b = Arr::new()
+        .tags(Vec::<String>::new())
+        .scores(vec![])
+        .marks(None)
+        .moods(vec![])
+        .create(ex)
+        .await?;
+    let ra = Arr::find(a.id, ex).await?;
+    assert_eq!(ra.tags, vec!["a".to_string(), "b,c".into(), String::new()]);
+    assert_eq!(ra.scores, vec![1, -2, i32::MAX]);
+    assert_eq!(ra.marks, Some(vec![i64::MIN, 0]));
+    assert_eq!(ra.moods, vec![Mood::Happy, Mood::Sad]);
+    let rb = Arr::find(b.id, ex).await?;
+    assert!(rb.tags.is_empty() && rb.scores.is_empty() && rb.moods.is_empty());
+    assert_eq!(rb.marks, None);
     Ok(())
 }
 
@@ -229,5 +276,18 @@ async fn t_savepoint() {
 async fn t_pool_size_1() {
     for (_, db) in each_db("p1", |o| o.max_connections(1)).await {
         battery(&db).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn t_array_pg() {
+    for (d, db) in each_db("arr", |o| o).await {
+        if d != "postgres" {
+            continue;
+        }
+        arrays(&db).await.unwrap();
+        db.transaction(async |t| -> Result<()> { arrays(t).await })
+            .await
+            .unwrap();
     }
 }

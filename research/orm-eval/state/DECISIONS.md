@@ -2232,11 +2232,13 @@ Dup-check vs EA (`origin/claude/orm-unit-ea` 784bb2f5f, D709 ea_pg_range.rs): EA
 | D1703 | CM | KPI 12 soft-delete (5) and hook (3) cells on SQLite and PG, committed and rolled back; no src change | decisions/D1703.md |
 | D1455 | BK | booking corpus B44 window functions + B45 advisory locks, agree SQLite+PG | decisions/D1455.md |
 | D1456 | BK | ledger corpus G47-G51: bulk upsert import, check/fk/unique labels, rollup, pluck/pick over joins, deferred FK; agree SQLite+PG | decisions/D1456.md |
+| D1704 | CM | KPI 12 relation/tx/conn/filter cells (20 features) on SQLite and PG; no src change | decisions/D1704.md |
 | D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
 | D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
 | D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
 | D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
 | D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D1705 | CM | kpi12_types: native PG enum + array columns (type.array, enumv.column) | decisions/D1705.md |
 | D785 | IN | columns_for_distinct helper | decisions/D785.md |
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
 | D716 | EA | D709's 30 range_test rows reverted to deferred(pg-range): no oracle trace (D960) | decisions/D716.md |
@@ -2256,3 +2258,4 @@ D1501 (CW, KPI 9 tasks 11-20). 7/10 first try, 9/10 after one edit; four guide-g
 | D1046 | BE | `missing()` over a `through` chain follows Rails (left join along the chain, nested EXISTS); 1/2/3-hop tests; C07 uses missing() directly | decisions/D1046.md |
 | D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
 | D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
+| D1706 | CM | kpi12_distinct: page.distinct_on in four contexts after merging IN D786 | decisions/D1706.md |
