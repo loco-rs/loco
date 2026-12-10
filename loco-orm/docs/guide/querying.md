@@ -28,8 +28,8 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
-| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
-| `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
+| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§117); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` (§9, §117) |
+| `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` (§11, §119) |
 | `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
@@ -635,13 +635,14 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 ## 9. Overriding conditions
 
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
-and `regroup` to take a relation apart after it was built. Loco has `reorder`,
-`reverse_order` and `select` (which replaces the selection).
+and `regroup` to take a relation apart after it was built. Loco has all of them.
 
-`unscope`, `only`, `rewhere` and `regroup`: Not yet implemented — planned (deferred:
-unscope). Today's workaround: a query is a value built by functions, so build the
-query without the part instead of removing it afterwards — pass a flag or an
-`Option` to the function that builds it.
+All of them exist: `unscope(Clause::Where)` and `unscope(Book::out_of_print)` (§117),
+`only([Clause::Where, Clause::Order])` keeps the named clauses and drops the rest,
+`rewhere(cond)` replaces the conditions on the columns of `cond` (§117) and
+`regroup(keys)` replaces the grouping. A query is also a value built by functions, so
+the other way is to build it without the part, passing a flag or an `Option` to the
+function that builds it.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -650,6 +651,17 @@ fn catalogue(include_out_of_print: bool) -> Query<Book> {
         .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
         .order_by(Book::title)
 }
+```
+
+```rust
+# use loco_orm::{prelude::*, Clause, guide::bookstore::*};
+# fn run() {
+let q = Book::filter(Book::out_of_print.eq(true)).order_by(Book::title);
+let all = q.clone().unscope(Clause::Where);                       // no conditions
+let ordered = q.clone().only([Clause::Order]);                    // keeps the order
+let swapped = q.rewhere(Book::out_of_print.eq(false));            // replaces that condition
+# let _ = (all, ordered, swapped);
+# }
 ```
 
 ## 10. Null relation
@@ -667,14 +679,21 @@ fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
 
 ## 11. Read-only records
 
-Not yet implemented — planned (deferred: readonly-records): a typed read-only
-record that has no `change()` or `delete()`.
-
-Today's workaround covers the same ground from the other side. A Loco model is plain
-data; changing a field of your copy changes nothing
+`Query::readonly()` (Rails `readonly`) returns `Readonly<M>` rows: they can be read and
+have no `change()`, `delete()` or association writer, so writing one is a compile error
+(§119). A Loco model is also plain data; changing a field of your copy changes nothing
 in the database, and a write is always an explicit `change()…update(db)`. To make
-writes impossible, hand the code a replica: `db.replica()` is an executor on which
-`create`, `update` and `delete` do not compile.
+writes impossible for a whole piece of code, hand it a replica: `db.replica()` is an
+executor on which `create`, `update` and `delete` do not compile.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let rows = Book::query().order_by(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
+let title = rows.first().map(|b| b.attribute(Book::title));
+# let _ = title;
+# Ok(()) }
+```
 
 ## 12. Locking records for update
 
