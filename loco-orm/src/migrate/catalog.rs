@@ -1054,7 +1054,11 @@ impl Catalog {
         if let Some(table) = rebuild_table {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
+            let indexes_before = self.known(&table)?.indexes.clone();
             self.apply(op);
+            if let DdlOp::RemoveColumn { name, .. } = op {
+                self.keep_narrowed_indexes(&table, name, indexes_before);
+            }
             return self.rebuild(&table, &before);
         }
         if let DdlOp::AddEnumValue { name, .. } = op {
@@ -1150,6 +1154,30 @@ impl Catalog {
                 dialect: Dialect::Sqlite,
                 statement: None,
             })),
+        }
+    }
+
+    /// SQLite `remove_column` rebuilds the table, and Rails' `copy_table_indexes`
+    /// (`sqlite3_adapter.rb:683-705`) keeps an index on the columns that are left, under its
+    /// old name, with its `unique`, `where` and order. Only an index left with no column goes
+    /// (`apply` drops every index that names the column, which is what PostgreSQL does).
+    fn keep_narrowed_indexes(&mut self, table: &str, removed: &str, before: Vec<IndexDef>) {
+        let Some(t) = self.table_mut(table) else {
+            return;
+        };
+        for mut index in before {
+            if index.expression.is_some() || !index.columns.iter().any(|c| c == removed) {
+                continue;
+            }
+            index.columns.retain(|c| c != removed);
+            if index.columns.is_empty() {
+                continue;
+            }
+            index.include.retain(|c| c != removed);
+            index.desc.retain(|c| c != removed);
+            index.opclass.retain(|(c, _)| c != removed);
+            index.lengths.retain(|(c, _)| c != removed);
+            t.indexes.push(index);
         }
     }
 

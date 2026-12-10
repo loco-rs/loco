@@ -7,7 +7,6 @@ use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::known_gap;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -760,15 +759,9 @@ async fn migration__columns__test_rename_column_with_multi_column_index() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_column_with_multi_column_index() {
-    // SQLite half (D263): Rails' SQLite adapter copies the table and keeps the index on the
-    // column that is left, under its old name; loco-orm drops every index that has the column,
-    // on both dialects, so one migration means one schema. PostgreSQL asserts.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "sqlite-remove-column-keeps-index",
-    ) {
-        return;
-    }
+    // Rails' SQLite adapter copies the table and keeps the index on the column that is left,
+    // under its old name (`copy_table_indexes`, sqlite3_adapter.rb:683); PostgreSQL drops the
+    // index with the column (D1835, was the D263 divergence).
     let mut m = Mig::new().await;
     m.test_models().await;
     hat_index(&mut m).await;
@@ -777,8 +770,12 @@ async fn migration__columns__test_remove_column_with_multi_column_index() {
         s.remove_column("test_models", "hat_size");
     })
     .await;
-    // `if current_adapter?(:PostgreSQLAdapter)`: the index goes with the column.
-    check("L151", &index_names(&mut m, "test_models").await);
+    let names = index_names(&mut m, "test_models").await;
+    if m.db().dialect() == loco_orm::Dialect::Postgres {
+        check("L151", &names);
+    } else {
+        check("L153", &names);
+    }
 }
 
 #[tokio::test]
