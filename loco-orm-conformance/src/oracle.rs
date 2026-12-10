@@ -1603,6 +1603,78 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
     }
 }
 
+/// Rails' `assert_equal expected, actual` where both sides are computed from a clock reading
+/// (`Time.now`): Rails marks both volatile, so `check` would skip. The recorded row must be an
+/// `assert_equal` that passed; the port's `expected` (built the way Rails builds it, from the
+/// same instant, not through the code under test) must equal `actual` (the code under test).
+/// Perturbed, the requirement flips, so a port that quotes the wrong text fails.
+///
+/// # Panics
+/// When the recorded assertion is not a passing `assert_equal`, or the two texts differ.
+#[track_caller]
+pub fn check_equal_computed(key: &str, expected: &str, actual: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal") && rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key} is a {} in Rails, not a passing assert_equal",
+        st.id,
+        rec["kind"]
+    );
+    let held = expected == actual;
+    let held = if perturb_on() { !held } else { held };
+    if held {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: computed values differ in `{id}` at {key}: {expected:?} / {actual:?}");
+    }
+}
+
+/// Rails' truthiness assertions whose value Rails could only record as opaque (`assert
+/// found_migration_proxy`, `assert_nothing_raised { .. }` returning an `IndexDefinition`):
+/// `check` skips them. The recorded row must be a passing `assert` / `assert_nothing_raised`
+/// (`held` must be true) or `refute` / `assert_not` (`held` must be false). Perturbed, the
+/// requirement flips.
+///
+/// # Panics
+/// When the recorded assertion is another kind, or `held` is not what Rails asserted.
+#[track_caller]
+pub fn check_holds(key: &str, held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    let want = match kind.as_str() {
+        "assert" | "assert_nothing_raised" => true,
+        "refute" | "assert_not" => false,
+        _ => panic!(
+            "oracle: `{}`: {key} is a {kind} in Rails, not a truthiness assertion",
+            st.id
+        ),
+    };
+    assert!(
+        rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key}: the Rails assertion itself failed",
+        st.id
+    );
+    let ok = held == want;
+    let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics

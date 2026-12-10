@@ -550,7 +550,8 @@ async fn migrator__test_relative_migrations() {
         .list()
         .into_iter()
         .find(|m| class_name(&m.1) == "ValidPeopleHaveLastNames");
-    check("L138", &found.is_some());
+    // Rails records the `MigrationProxy` it found as an opaque value: the assertion is that one was.
+    loco_orm_conformance::oracle::check_holds("L138", found.is_some());
 }
 
 #[tokio::test]

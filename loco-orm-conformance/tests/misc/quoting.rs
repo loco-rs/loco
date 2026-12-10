@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_instants, check_relation_sql, check_today, Instants};
+use loco_orm_conformance::oracle::{check_equal_computed, check_holds, check_instants, check_relation_sql, check_today, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -100,7 +100,9 @@ async fn quoting__test_quoted_timestamp_utc() {
     let cx = Cx::new(&[]).await;
     let now =
         chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
-    check("L62", &unquoted(&quoted(cx.db(), now), 19));
+    // `t.getutc.to_fs(:db)`, built from the same instant without the quoting path.
+    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
+    check_equal_computed("L62", &expected, &unquoted(&quoted(cx.db(), now), 19));
 }
 
 #[tokio::test]
@@ -108,7 +110,9 @@ async fn quoting__test_quoted_time_utc() {
     let cx = Cx::new(&[]).await;
     let now =
         chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
-    check("L80", &unquoted(&quoted(cx.db(), now.time()), 8));
+    // `expected.getutc.to_fs(:db).slice(11..-1)`: the time of day of the same instant.
+    let expected = now.format("%H:%M:%S").to_string();
+    check_equal_computed("L80", &expected, &unquoted(&quoted(cx.db(), now.time()), 8));
 }
 
 #[tokio::test]
@@ -138,7 +142,8 @@ async fn quoting__test_quoted_datetime_utc() {
     let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
         .unwrap_or_default()
         .naive_utc();
-    check("L124", &unquoted(&quoted(cx.db(), now), 19));
+    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
+    check_equal_computed("L124", &expected, &unquoted(&quoted(cx.db(), now), 19));
 }
 
 #[tokio::test]
@@ -148,7 +153,8 @@ async fn quoting__test_quoted_datetime_local() {
     let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
         .unwrap_or_default()
         .naive_utc();
-    check("L133", &unquoted(&quoted(cx.db(), now), 19));
+    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
+    check_equal_computed("L133", &expected, &unquoted(&quoted(cx.db(), now), 19));
 }
 
 #[tokio::test]
@@ -163,7 +169,9 @@ async fn quoting__test_type_cast_date() {
 async fn quoting__test_type_cast_time() {
     let cx = Cx::new(&[]).await;
     let now = chrono::Utc::now();
-    check("L231", &unquoted(&quoted(cx.db(), now), 26));
+    // `@conn.quoted_date(time)`: `to_fs(:db)` plus the microseconds (SQLite and PostgreSQL).
+    let expected = now.format("%Y-%m-%d %H:%M:%S%.6f").to_string();
+    check_equal_computed("L231", &expected, &unquoted(&quoted(cx.db(), now), 26));
 }
 
 // ---- mixin_test.rb ---------------------------------------------------------------------------
@@ -331,42 +339,51 @@ async fn reserved_word__test_create_tables() {
 #[tokio::test]
 async fn reserved_word__test_rename_tables() {
     let mut m = reserved().await;
-    // `assert_nothing_raised { rename_table(:group, :order) }`: the recorded value is the
-    // adapter's list of `IndexDefinition`s, which has no counterpart.
-    m.apply(|s| s.rename_table("group", "order"))
-        .await
-        .unwrap_or_else(|e| panic!("rename_table: {e}"));
-    let renamed = m.db().schema().indexes("order").await.unwrap();
-    check("L67", &renamed.len());
+    // `assert_nothing_raised { rename_table(:group, :order) }`: Rails records the adapter's
+    // list of `IndexDefinition`s as an opaque value, so the assertion is "nothing raised".
+    let renamed = m.apply(|s| s.rename_table("group", "order")).await;
+    check_holds("L67", renamed.is_ok());
+    // The renamed table is what the DDL addressed: it exists, the old name is gone.
+    assert!(m.db().schema().table_exists("order").await.unwrap());
+    assert!(!m.db().schema().table_exists("group").await.unwrap());
 }
 
 #[tokio::test]
 async fn reserved_word__test_change_columns() {
     let mut m = reserved().await;
-    // The three `assert_nothing_raised` blocks record the adapter's return values (a table
-    // name list, an index list); each step must simply succeed.
-    m.apply(|s| {
-        s.change_default(
-            "group",
-            "order",
-            loco_orm::migrate::DefaultValue::none(),
-            "whatever",
-        )
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_default: {e}"));
-    m.apply(|s| {
-        s.change_column("group", "order", |c| {
-            c.text().null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_column: {e}"));
-    m.apply(|s| s.rename_column("group", "order", "values"))
+    // Each of the three `assert_nothing_raised` blocks (L71, L72, L73) is one step that must
+    // succeed on the reserved names `group` / `order` / `values`.
+    let default = m
+        .apply(|s| {
+            s.change_default(
+                "group",
+                "order",
+                loco_orm::migrate::DefaultValue::none(),
+                "whatever",
+            )
+        })
+        .await;
+    check_holds("L71", default.is_ok());
+    let column = m
+        .apply(|s| {
+            s.change_column("group", "order", |c| {
+                c.text().null();
+            });
+        })
+        .await;
+    check_holds("L72", column.is_ok());
+    let renamed = m.apply(|s| s.rename_column("group", "order", "values")).await;
+    check_holds("L73", renamed.is_ok());
+    let names: Vec<String> = m
+        .db()
+        .schema()
+        .columns("group")
         .await
-        .unwrap_or_else(|e| panic!("rename_column: {e}"));
-    let indexes = m.db().schema().indexes("group").await.unwrap();
-    check("L73", &indexes.len());
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(names.iter().any(|n| n == "values") && !names.iter().any(|n| n == "order"));
 }
 
 #[tokio::test]
