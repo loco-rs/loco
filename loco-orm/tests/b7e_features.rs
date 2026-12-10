@@ -14,7 +14,6 @@
     clippy::too_many_lines,
     clippy::type_complexity
 )]
-
 #![recursion_limit = "512"]
 
 use std::sync::{Arc, Mutex};
