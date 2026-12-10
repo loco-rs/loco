@@ -757,7 +757,7 @@ impl Catalog {
         let Some(op) = self.checked(op)? else {
             return Ok(Vec::new());
         };
-        let op = Self::redefined_for(op, dialect);
+        let op = Self::redefined_for(&op, dialect);
         let op = &op;
         let renamed = match op {
             DdlOp::RenameColumn { table, .. } => Some((table.clone(), self.index_names(table))),
