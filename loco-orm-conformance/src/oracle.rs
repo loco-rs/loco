@@ -992,6 +992,9 @@ fn perturb(v: &Value) -> Value {
             } else if o.get("__exception") == Some(&Value::Null) {
                 // An anonymous exception class (`Class.new(StandardError)`) is recorded as null.
                 o.insert("__exception".into(), json!("AnonymousPerturbed"));
+            } else if let Some(Value::String(b)) = o.get("__binary") {
+                // Compared as decoded bytes, so the marker key alone would not differ (D2119).
+                o.insert("__binary".into(), json!(format!("{b}AAAA")));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
             } else if let Some(attrs) = o
@@ -1709,6 +1712,72 @@ pub fn check_holds(key: &str, held: bool) {
     );
     let ok = held == want;
     let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
+/// `assert_raises` of an exception class `oracle/mappings.toml` does not map (the
+/// `ActiveRecord::Encryption::Errors::*` family, which loco-orm raises as its own error type):
+/// the recorded row must be a passing `assert_raises` whose recorded exception is `class`, and
+/// `held` is the port's own "the same error was raised". Perturbed, the requirement flips (D2119).
+///
+/// # Panics
+/// When the recorded exception is another class, or `held` is false.
+#[track_caller]
+pub fn check_raised(key: &str, class: &str, held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    let recorded = rec["value"]["__exception"].as_str().unwrap_or("").to_owned();
+    assert!(
+        kind == "assert_raises" && recorded == class,
+        "oracle: `{}`: {key} recorded {kind} {recorded:?}, the port raises {class:?}",
+        st.id
+    );
+    let ok = if perturb_on() { !held } else { held };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails raised {class}, the port did not");
+    }
+}
+
+/// A passing Rails assertion whose compared values Rails could only record as opaque or volatile
+/// (an `ActiveRecord::Encryption::Message`, random ciphertext): `check` would skip it. The recorded
+/// row must be a passing assertion of one of `kinds` and the port's own comparison `held`; perturbed,
+/// the requirement flips, so a port that cannot fail is hollow (D2119).
+///
+/// # Panics
+/// When the recorded assertion is another kind, failed in Rails, or `held` is not true.
+#[track_caller]
+pub fn check_held(key: &str, kinds: &[&str], held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        kinds.contains(&kind.as_str()),
+        "oracle: `{}`: {key} is a {kind} in Rails, not one of {kinds:?}",
+        st.id
+    );
+    assert!(
+        rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key}: the Rails assertion itself failed",
+        st.id
+    );
+    let ok = if perturb_on() { !held } else { held };
     if ok {
         st.tally.checks += 1;
     } else {

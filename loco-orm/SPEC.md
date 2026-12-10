@@ -3714,3 +3714,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §565.
 - D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
 - `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).
+
+- D2119 (XB): conformance ports of the encryption rows against the Rails recordings (`loco-orm-conformance/tests/encryption`); oracle helpers `check_held` / `check_raised` (opaque and volatile values, `Encryption::Errors` classes mappings.toml does not map); `perturb` now corrupts `__binary`; `Key::derive_from_with(digest)`.
