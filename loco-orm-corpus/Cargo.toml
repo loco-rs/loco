@@ -77,6 +77,10 @@ path = "apps/legacy/src/main.rs"
 name = "billing"
 path = "apps/billing/src/main.rs"
 
+[[bin]]
+name = "franchise"
+path = "apps/franchise/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
