@@ -2336,3 +2336,5 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1162 | HP | Pool-of-1 blackhole recovery unreproduced in 200 loaded runs; no code change | decisions/D1162.md |
 | D1163 | HP | pg-infinity: 12 manifest rows ported one by one (hp_pg_infinity.rs, 13 pass); no feature gap; traceless, status unchanged | decisions/D1163.md |
 | D1164 | HP | pg-money: 7 manifest rows ported (hp_pg_money.rs, 7 pass); reflection now reports scale 2 for money; traceless, status unchanged | decisions/D1164.md |
+| D1165 | HP | pg-interval: 6 rows already ported by QR (qr_pg_interval.rs, D1061); re-run 6 pass; no change | decisions/D1165.md |
+| D1166 | HP | pg-network: 9 manifest rows ported (hp_pg_network.rs, 9 pass); no feature gap; traceless, status unchanged | decisions/D1166.md |
