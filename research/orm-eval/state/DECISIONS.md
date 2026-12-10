@@ -2514,3 +2514,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1845 | XC | corpus app `bulkops` (19 steps): upsert with a custom `.set` no longer stamps `updated_at` (Rails raw update SQL); 4 expected update_all stamping diffs until D1835 | decisions/D1845.md |
 | D1848 | XC | corpus app `callbacks` (18 steps): touch now runs in a transaction (after_touch, before_commit, after_commit order); around after half on inner halt needs a Finish signature change (reported) | decisions/D1848.md |
 | D1853 | XC | corpus app `replicas` (18 steps, 0 differences SQLite+PG): a read `execute` through a reading-role executor runs; gaps listed | decisions/D1853.md |
+| D1856 | XC | corpus app `counters` (18 steps, 0 differences SQLite+PG): counter_cache create/destroy/reassign, polymorphic, custom column, touch, reset_counters, update_counters | decisions/D1856.md |
