@@ -62,8 +62,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
         .statement_cache_capacity(config.statement_cache_capacity)
-        .row_buffer_size(config.row_buffer_size)
-        .pragma("case_sensitive_like", "ON");
+        .row_buffer_size(config.row_buffer_size);
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }

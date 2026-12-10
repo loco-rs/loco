@@ -1715,6 +1715,7 @@ impl Db {
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
             context: self.query_context.clone(),
+            home: self.clone(),
         })
     }
 
@@ -2351,9 +2352,31 @@ pub struct Connection {
     dialect: Dialect,
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The pool it came from, so `verify` can replace a dead connection.
+    home: Db,
 }
 
 impl Connection {
+    /// Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
+    /// `pg_terminate_backend`), put a fresh one from the same pool in its place. The old one is
+    /// closed, not returned to the pool. The next statement runs on the new connection.
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn verify(&self) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
+            return Ok(());
+        }
+        conn.discard();
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        Ok(())
+    }
+
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {

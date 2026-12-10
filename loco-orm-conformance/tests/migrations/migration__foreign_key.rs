@@ -45,7 +45,9 @@ async fn setup_change() -> Mig {
         s.create_table("astronauts", |t| {
             t.id();
             t.string("name").null();
-            t.references("rocket_id", "rockets").null();
+            t.references("rocket_id", "rockets")
+                .foreign_key(true)
+                .null();
         });
     })
     .await
@@ -451,6 +453,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_th
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     m.apply(|s| {
         s.add_reference("astronauts", "myrocket_id", "rockets")
+            .foreign_key(true)
             .null();
     })
     .await

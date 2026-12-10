@@ -1537,7 +1537,10 @@ async fn e_pool_exhausted() {
             let second = db.acquire().await.unwrap();
             let timed = |what: &str, out: Result<()>, t: Instant| {
                 let err = out.unwrap_err();
-                assert!(matches!(err, Error::PoolTimeout), "{d} {what}: {err:?}");
+                assert!(
+                    matches!(err, Error::PoolTimeout { .. }),
+                    "{d} {what}: {err:?}"
+                );
                 assert!(err.is_retryable());
                 assert!(t.elapsed() >= ms(400), "{what}: {:?}", t.elapsed());
                 assert!(
@@ -1588,7 +1591,7 @@ async fn e_pool_exhausted() {
                 })
                 .collect();
             for w in waiters {
-                assert!(matches!(w.await.unwrap(), Err(Error::PoolTimeout)));
+                assert!(matches!(w.await.unwrap(), Err(Error::PoolTimeout { .. })));
             }
             assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
             drop(first);

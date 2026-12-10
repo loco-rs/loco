@@ -2268,11 +2268,11 @@ async fn in_cells(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Nl::filter(Nl::a.in_list(many)).count(db).await?, 1, "{d}");
     let found = Nl::find_many([ids[0]], db).await?;
     assert_eq!(found.len(), 1, "{d}");
-    // a repeated key gives the same row more than once; a missing key is NotFound
+    // a repeated key gives its row once (Rails dedupes ids); a missing key is NotFound
     let twice = Nl::find_many([ids[1], ids[1]], db).await?;
     assert_eq!(
         twice.iter().map(|r| r.id).collect::<Vec<_>>(),
-        [ids[1], ids[1]],
+        [ids[1]],
         "{d}"
     );
     let missing = Nl::find_many([ids[0], Id::<Nl>::new(99_999)], db).await;
