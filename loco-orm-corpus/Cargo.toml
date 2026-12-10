@@ -102,3 +102,11 @@ path = "apps/newsroom/src/main.rs"
 [[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
+
+[[bin]]
+name = "warehouse"
+path = "apps/warehouse/src/main.rs"
+
+[[bin]]
+name = "school"
+path = "apps/school/src/main.rs"
