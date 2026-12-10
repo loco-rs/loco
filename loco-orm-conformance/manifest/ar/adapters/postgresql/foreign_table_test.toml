@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_table_exists"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_foreign_tables_are_valid_data_sources"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_foreign_tables_are_valid_data_sources"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_foreign_tables"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_foreign_tables"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_foreign_table_exists"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_foreign_table_exists"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_attribute_names"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_attribute_names"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_attributes"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_attributes"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_does_not_have_a_primary_key"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_does_not_have_a_primary_key"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_insert_record"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_insert_record"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_update_record"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_update_record"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__foreign_table__test_delete_record"
@@ -92,4 +92,4 @@ area = "adapters"
 ruby = "test_delete_record"
 class = "ForeignTableTest"
 kind = "def"
-status = "deferred(pg-foreign-table)"
+status = "port"

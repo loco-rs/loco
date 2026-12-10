@@ -22,12 +22,22 @@ mod pg_quoting_names;
 mod pg_timestamp;
 mod pg_uuid;
 mod postgresql_array;
+mod postgresql_change_schema;
+mod postgresql_collation;
 mod postgresql_enum;
+mod postgresql_extension_migration;
+mod postgresql_foreign_table;
+mod postgresql_invertible_migration;
 mod postgresql_postgresql_adapter;
+mod postgresql_schema;
+mod postgresql_serial;
 mod postgresql_timestamp;
+mod postgresql_transactions;
 mod postgresql_uuid;
+mod postgresql_virtual_column;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
+mod sqlite3_collation;
 mod sqlite3_quoting;
 
 // unit XM (D3203..)
@@ -38,3 +48,4 @@ mod xm_pg_deferred;
 mod xm_pg_integrity;
 mod xm_pg_support;
 mod xm_pg_types;
+mod sqlite3_virtual_column;

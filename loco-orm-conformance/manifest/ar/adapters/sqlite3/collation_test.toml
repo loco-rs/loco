@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_string_column_with_collation"
 class = "SQLite3CollationTest"
 kind = "test"
-status = "deferred(collation)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__collation__test_text_column_with_collation"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_text_column_with_collation"
 class = "SQLite3CollationTest"
 kind = "test"
-status = "deferred(collation)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__collation__test_add_column_with_collation"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_add_column_with_collation"
 class = "SQLite3CollationTest"
 kind = "test"
-status = "deferred(collation)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__collation__test_change_column_with_collation"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_change_column_with_collation"
 class = "SQLite3CollationTest"
 kind = "test"
-status = "deferred(collation)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__collation__test_schema_dump_includes_collation"
