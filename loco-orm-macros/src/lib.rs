@@ -8287,6 +8287,20 @@ impl<'a> Generator<'a> {
         let mut consts: Vec<Tokens> = names
             .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
             .collect();
+        // `alias_attribute :heading, :title` (D1897): a second const of the same column, so a
+        // condition, an order, a select or a group by the alias is the column.
+        for (alias, target) in &self.aliases {
+            let Some(field) = self.fields.iter().find(|f| f.column == *target) else {
+                continue;
+            };
+            if taken.contains(alias) {
+                continue;
+            }
+            taken.insert(alias.clone());
+            let own = &field.ident;
+            let alias = format_ident!("{}", alias);
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+        }
         // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
         // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
         // own `belongs_to(owner: User)` keeps the key under another name (`owner_id`), that
@@ -8808,6 +8822,27 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
+                    // `alias_attribute :heading, :title`: the same setter under the alias name.
+                    let attr_aliases: Vec<Tokens> = self
+                        .aliases
+                        .iter()
+                        .filter(|(_, target)| target == &field.column)
+                        .map(|(name, _)| {
+                            let name = format_ident!("{}", name);
+                            quote! {
+                                pub fn #name(
+                                    mut self,
+                                    value: impl #p::Value<#module::#ident, #ty>,
+                                ) -> #new_shape<(#(#after,)*)> {
+                                    self.values.push((
+                                        #column,
+                                        #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                    ));
+                                    #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                                }
+                            }
+                        })
+                        .collect();
                     quote! {
                         pub fn #ident(
                             mut self,
@@ -8820,6 +8855,7 @@ impl<'a> Generator<'a> {
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
                         #alias
+                        #(#attr_aliases)*
                     }
                 }
                 FieldKind::Morph(morph) => {
@@ -8916,6 +8952,30 @@ impl<'a> Generator<'a> {
                     }
                 });
                 continue;
+            }
+            for (name, _) in self.aliases.iter().filter(|(_, t)| t == &field.column) {
+                let name = format_ident!("{}", name);
+                if field.nullable {
+                    optional.push(quote! {
+                        pub fn #name<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
+                            self.values.push((
+                                #column,
+                                #p::Assign::<#module::#ident, W>::assign_bind(value),
+                            ));
+                            self
+                        }
+                    });
+                } else {
+                    optional.push(quote! {
+                        pub fn #name(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                            self.values.push((
+                                #column,
+                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            ));
+                            self
+                        }
+                    });
+                }
             }
             if field.nullable {
                 optional.push(quote! {
@@ -9515,6 +9575,47 @@ impl<'a> Generator<'a> {
                         });
                     }
                 }
+            }
+        }
+        // `alias_attribute :heading, :title`: the changeset setter under the alias name.
+        for (name, target) in &self.aliases {
+            let Some(field) = self
+                .fields
+                .iter()
+                .find(|f| f.column == *target && matches!(f.kind, FieldKind::Plain))
+            else {
+                continue;
+            };
+            if !(self.writable && !field.key && !field.lock_version && !field.readonly) {
+                continue;
+            }
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let name = format_ident!("{}", name);
+            let doc = format!("Set `{}` (alias of `{}`).", name, ident.unraw());
+            if field.nullable {
+                setters.push(quote! {
+                    #[doc = #doc]
+                    pub fn #name<V, W, I>(self, value: V) -> Self
+                    where
+                        V: #p::AssignExpr<#module::#ident, W>,
+                        <V as #p::AssignExpr<#module::#ident, W>>::Out: #p::Within<#model, I>,
+                    {
+                        Self(self.0.__assign::<#module::#ident, V, W, I>(value))
+                    }
+                });
+            } else {
+                setters.push(quote! {
+                    #[doc = #doc]
+                    pub fn #name<V, I>(self, value: V) -> Self
+                    where
+                        V: #p::Present<#module::#ident, #ty>
+                            + #p::Operand<#module::#ident, #ty, Null = #p::NotNull>,
+                        <V as #p::Operand<#module::#ident, #ty>>::Out: #p::Within<#model, I>,
+                    {
+                        Self(self.0.__put::<#module::#ident, V, I>(value))
+                    }
+                });
             }
         }
         if self.writable {

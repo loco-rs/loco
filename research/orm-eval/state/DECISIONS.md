@@ -2512,3 +2512,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1852 | XJ | corpus app inheritance: 18 steps, STI custom column, abstract via trait, becomes, delegated_type, polymorphic over STI; optional morph preload | decisions/D1852.md |
 | D1880 | XJ | corpus app views: 12 steps; materialized views (PG), refresh, schema dump of views, views() counts matviews | decisions/D1880.md |
 | D1890 | XJ | corpus app normalizes: 9 steps; `normalize = f, apply_to_nil`; encrypts+normalizes; finders normalize | decisions/D1890.md |
+| D1897 | XJ | corpus app aliases: 8 steps; alias_attribute generates the const and the create/changeset setters | decisions/D1897.md |

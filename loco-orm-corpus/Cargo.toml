@@ -182,3 +182,7 @@ path = "apps/views/src/main.rs"
 [[bin]]
 name = "normalizes"
 path = "apps/normalizes/src/main.rs"
+
+[[bin]]
+name = "aliases"
+path = "apps/aliases/src/main.rs"

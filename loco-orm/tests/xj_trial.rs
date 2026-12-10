@@ -140,6 +140,26 @@ async fn guide_apply_to_nil(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[model(table = "xj_pages", alias_attribute(heading = "title", reads = "hits"))]
+pub struct Page {
+    pub id: Id<Page>,
+    pub title: String,
+    #[column(default)]
+    pub hits: i32,
+}
+
+/// `alias_attribute :heading, :title`: the alias is a second const of the column and a second setter
+/// on the create shape and the changeset; the SQL names the real column.
+async fn guide_alias_attribute(db: &Db) -> Result<()> {
+    let page = Page::new().heading("Hi").reads(2).create(db).await?;
+    let page = page.change().heading("Bye").reads(Page::reads + 1).update(db).await?;
+    assert_eq!((page.title.as_str(), page.hits), ("Bye", 3));
+    let sql = Page::filter(Page::heading.eq("Bye")).order_by(Page::reads).to_sql(db.dialect())?;
+    assert!(sql.contains("\"xj_pages\".\"title\" = ") && sql.contains("ORDER BY \"xj_pages\".\"hits\""), "{sql}");
+    assert_eq!(Page::filter(Page::heading.eq("Bye")).count(db).await?, 1);
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -152,7 +172,9 @@ async fn sqlite() -> Result<()> {
     raw::execute("CREATE TABLE xj_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT)").run(&db).await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
     guide_morph_optional(&db).await?;
-    guide_apply_to_nil(&db).await
+    raw::execute("CREATE TABLE xj_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)").run(&db).await?;
+    guide_apply_to_nil(&db).await?;
+    guide_alias_attribute(&db).await
 }
 
 #[tokio::test]
@@ -174,7 +196,10 @@ async fn postgres() -> Result<()> {
     raw::execute("CREATE TABLE xj_profiles (id bigserial PRIMARY KEY, nick text)").run(&db).await?;
     guide_morph_optional(&db).await?;
     guide_apply_to_nil(&db).await?;
-    for statement in ["DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    raw::execute("DROP TABLE IF EXISTS xj_pages").run(&db).await?;
+    raw::execute("CREATE TABLE xj_pages (id bigserial PRIMARY KEY, title text NOT NULL, hits integer NOT NULL DEFAULT 0)").run(&db).await?;
+    guide_alias_attribute(&db).await?;
+    for statement in ["DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

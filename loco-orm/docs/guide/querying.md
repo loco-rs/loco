@@ -3465,7 +3465,7 @@ pub struct Plain { /* .. */ }
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column.
+more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` (§165) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
 
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
@@ -9123,6 +9123,14 @@ assert!(Company::has_attribute("new_name"));
 assert!(!Company::has_attribute("nope"));
 # Ok(()) }
 ```
+
+An alias is the column under a second name: `Topic::heading` in a condition, `order_by`, `group_by`, `select`
+or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.heading("x")` on
+`Topic::new()` and on `topic.change()` sets `title`, and an alias in a `Serializable` `only` names the column.
+A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
+Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
+`errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
+Corpus app `aliases` (D1897); `tests/xj_trial.rs`.
 
 `Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
 subselect or a self-join can name its own table.
