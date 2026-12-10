@@ -4,10 +4,10 @@ error[E0277]: `pluck` takes no column name text here
 6 |     let _ = Post::query().pluck("title");
   |                           ^^^^^ no such method
   |
-  = help: the trait `loco_orm::hints::NoPluckText` is not implemented for `Query<Post>`
+  = help: the trait `loco_orm::model::hints::NoPluckText` is not implemented for `Query<Post>`
   = note: select typed columns: `Post::query().select(Post::title).all(db).await?` (Rails `Post.pluck(:title)`); `ids(db)` is `pluck(:id)`
-note: required by a bound in `loco_orm::hints::QueryMethods::pluck`
- --> src/hints.rs
+note: required by a bound in `loco_orm::model::hints::QueryMethods::pluck`
+ --> src/model/hints.rs
   |
   |     fn pluck<A>(self, _columns: A) -> Ready<Result<Vec<()>>>
   |        ----- required by a bound in this associated function

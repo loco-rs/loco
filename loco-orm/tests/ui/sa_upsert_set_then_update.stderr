@@ -21,8 +21,8 @@ error[E0599]: the method `update` exists for struct `UpsertOn<Book, Setting, Sin
    = note: the following trait bounds were not satisfied:
            `Setting: loco_orm::upsert::CanCopy`
            `UpsertOn<Book, Setting, Single>: Model`
-           which is required by `UpsertOn<Book, Setting, Single>: loco_orm::hints::RailsMethods`
+           which is required by `UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
            `&UpsertOn<Book, Setting, Single>: Model`
-           which is required by `&UpsertOn<Book, Setting, Single>: loco_orm::hints::RailsMethods`
+           which is required by `&UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
            `&mut UpsertOn<Book, Setting, Single>: Model`
-           which is required by `&mut UpsertOn<Book, Setting, Single>: loco_orm::hints::RailsMethods`
+           which is required by `&mut UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`

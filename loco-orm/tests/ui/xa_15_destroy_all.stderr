@@ -4,14 +4,14 @@ error[E0277]: `destroy_all` is not a method of the model
 6 |     let _ = Post::destroy_all(db).await;
   |             ^^^^ no such method
   |
-help: the trait `loco_orm::hints::NoDestroyAll` is not implemented for `Post`
+help: the trait `loco_orm::model::hints::NoDestroyAll` is not implemented for `Post`
  --> tests/ui/support/models.rs
   |
   | pub struct Post {
   | ^^^^^^^^^^^^^^^
   = note: write `Post::query().delete_all(db).await?` for one `DELETE` (Rails `Post.delete_all`); `Post::filter(..).delete_all(db)` narrows it
-note: required by a bound in `loco_orm::hints::RailsMethods::destroy_all`
- --> src/hints.rs
+note: required by a bound in `loco_orm::model::hints::RailsMethods::destroy_all`
+ --> src/model/hints.rs
   |
   |     fn destroy_all<A>(_db: A) -> Ready<Result<()>>
   |        ----------- required by a bound in this associated function
