@@ -2991,12 +2991,7 @@ impl TxCore {
         Box::pin(self.savepoint_inline(f, depth, joinable)).await
     }
 
-    async fn savepoint_inline<F, T, Er>(
-        &self,
-        f: F,
-        depth: u32,
-        joinable: bool,
-    ) -> Result<T, Er>
+    async fn savepoint_inline<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,

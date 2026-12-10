@@ -892,7 +892,9 @@ impl RawInsert {
             && self.id_value.is_none()
             && let Some(pool) = db.__pool()
         {
-            return pool.transaction(async |tx| self.clone().run_here(tx).await).await;
+            return pool
+                .transaction(async |tx| self.clone().run_here(tx).await)
+                .await;
         }
         self.run_here(db).await
     }

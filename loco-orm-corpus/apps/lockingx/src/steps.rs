@@ -28,7 +28,9 @@ fn iid(n: i64) -> Id<Item> {
 fn clause(sql: &str) -> Option<String> {
     let at = sql.rfind(" FOR ")?;
     let tail = &sql[at + 1..];
-    tail.chars().all(|c| c.is_ascii_uppercase() || c == ' ').then(|| tail.to_owned())
+    tail.chars()
+        .all(|c| c.is_ascii_uppercase() || c == ' ')
+        .then(|| tail.to_owned())
 }
 
 /// L01 the lock clause per adapter.
@@ -53,7 +55,11 @@ async fn l02(db: &Db) -> Value {
     }
     let ids = db
         .transaction(async |tx| {
-            Item::query().filter(Item::id.eq(iid(1))).for_update().all(tx).await?;
+            Item::query()
+                .filter(Item::id.eq(iid(1)))
+                .for_update()
+                .all(tx)
+                .await?;
             let rows: Vec<Item> = Item::query()
                 .order_by(Item::id)
                 .for_update()
@@ -74,7 +80,11 @@ async fn l03(db: &Db) -> Value {
     }
     let label = db
         .transaction(async |tx| {
-            Item::query().filter(Item::id.eq(iid(1))).for_update().all(tx).await?;
+            Item::query()
+                .filter(Item::id.eq(iid(1)))
+                .for_update()
+                .all(tx)
+                .await?;
             let held = db
                 .transaction(async |inner| {
                     Item::query()

@@ -34,10 +34,13 @@ impl Change for CreateTables {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260401000002, "create_tokensx2", CreateTables))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260401000002, "create_tokensx2", CreateTables),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 /// Seconds the clock is past the corpus instant (Rails `travel_to(NOW + n)`).

@@ -36,7 +36,11 @@ macro_rules! part {
 }
 
 async fn rows(db: &Db) -> Value {
-    let all = Part::query().order_by(Part::id.asc()).all(db).await.unwrap();
+    let all = Part::query()
+        .order_by(Part::id.asc())
+        .all(db)
+        .await
+        .unwrap();
     json!(all
         .iter()
         .map(|p| json!([p.id.into_inner(), p.sku, p.code, p.name, p.qty, p.price]))
@@ -45,33 +49,42 @@ async fn rows(db: &Db) -> Value {
 
 /// X01 `insert_all`: a duplicate sku is skipped.
 async fn x01(db: &Db) -> Value {
-    let n = Part::insert_many([part!("p1", "c9", "dupe", 1, 1), part!("p4", "c4", "new4", 4, 40)])
-        .on_conflict_ignore()
-        .run(db)
-        .await
-        .unwrap();
+    let n = Part::insert_many([
+        part!("p1", "c9", "dupe", 1, 1),
+        part!("p4", "c4", "new4", 4, 40),
+    ])
+    .on_conflict_ignore()
+    .run(db)
+    .await
+    .unwrap();
     json!({"inserted": n, "rows": rows(db).await})
 }
 
 /// X02 `upsert_all` updates every non-key column of a conflicting row.
 async fn x02(db: &Db) -> Value {
-    Part::upsert_many([part!("p2", "c2", "gadget2", 21, 210), part!("p5", "c5", "new5", 5, 50)])
-        .on_conflict(Part::sku)
-        .update_all_columns()
-        .run(db)
-        .await
-        .unwrap();
+    Part::upsert_many([
+        part!("p2", "c2", "gadget2", 21, 210),
+        part!("p5", "c5", "new5", 5, 50),
+    ])
+    .on_conflict(Part::sku)
+    .update_all_columns()
+    .run(db)
+    .await
+    .unwrap();
     rows(db).await
 }
 
 /// X03 `update_only: [:qty]`.
 async fn x03(db: &Db) -> Value {
-    Part::upsert_many([part!("p1", "c1", "changed", 99, 999), part!("p6", "c6", "new6", 6, 60)])
-        .on_conflict(Part::sku)
-        .update((Part::qty,))
-        .run(db)
-        .await
-        .unwrap();
+    Part::upsert_many([
+        part!("p1", "c1", "changed", 99, 999),
+        part!("p6", "c6", "new6", 6, 60),
+    ])
+    .on_conflict(Part::sku)
+    .update((Part::qty,))
+    .run(db)
+    .await
+    .unwrap();
     rows(db).await
 }
 
@@ -88,12 +101,15 @@ async fn x04(db: &Db) -> Value {
 
 /// X05 `returning`: the written rows' ids and skus; and no returning.
 async fn x05(db: &Db) -> Value {
-    let back = Part::upsert_many([part!("p2", "c2", "gadget2", 22, 210), part!("p7", "c7", "new7", 7, 70)])
-        .on_conflict(Part::sku)
-        .update_all_columns()
-        .returning(db)
-        .await
-        .unwrap();
+    let back = Part::upsert_many([
+        part!("p2", "c2", "gadget2", 22, 210),
+        part!("p7", "c7", "new7", 7, 70),
+    ])
+    .on_conflict(Part::sku)
+    .update_all_columns()
+    .returning(db)
+    .await
+    .unwrap();
     let mut ids: Vec<Value> = back
         .iter()
         .map(|p| json!([p.id.into_inner(), p.sku]))

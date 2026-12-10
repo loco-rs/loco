@@ -5,9 +5,11 @@ use sqlx::{Connection, SqliteConnection};
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
     let mut tx = conn.begin().await?;
-    sqlx::query("INSERT INTO items (id, name, balance, rev) VALUES (1,'a',10,0),(2,'b',20,0),(3,'c',30,0)")
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "INSERT INTO items (id, name, balance, rev) VALUES (1,'a',10,0),(2,'b',20,0),(3,'c',30,0)",
+    )
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }
