@@ -9786,3 +9786,14 @@ let change = x.change().tags(tags);
 assert!(change.is_changed());
 let x = change.update(&db).await?;
 ```
+
+## 513. Times with an offset (ST, D1424)
+
+Rails converts times per attribute through `Time.zone`. A `Timestamp` here is always a UTC instant: convert an offset time
+when you set it, and every read returns the same instant in UTC.
+
+```rust
+let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
+let row = UtcTime::new().at(local.with_timezone(&Utc)).create(&db).await?;
+assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
+```
