@@ -259,3 +259,72 @@ pub struct Book {
     pub language: Option<Language>,
 }
 crate::ser_model!(Book);
+
+pub mod cpk {
+    //! `Cpk::*` models: the struct names match the `model_class:` the YAML names.
+    #![allow(missing_docs)]
+    use loco_orm::prelude::*;
+
+    // ---- `CompositePkFixturesTest` (`fixtures_test.rb:1778`) ----------------------------------
+
+    /// `Order`: keyed by `(shop_id, id)`.
+    #[model(table = "cpk_orders", key = (shop_id, id))]
+    pub struct Order {
+        pub shop_id: i64,
+        pub id: i64,
+        pub status: Option<String>,
+        #[column(default)]
+        pub books_count: Option<i32>,
+        #[timestamp(created)]
+        pub created_at: NaiveDateTime,
+        #[timestamp(updated)]
+        pub updated_at: NaiveDateTime,
+    }
+    crate::ser_model!(Order);
+
+    /// `Cpk::Author`.
+    #[model(table = "cpk_authors")]
+    pub struct Author {
+        pub id: Id<Author>,
+        pub name: Option<String>,
+    }
+    crate::ser_model!(Author);
+
+    /// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :author`, `belongs_to :order` over
+    /// `[:shop_id, :order_id]`.
+    #[model(table = "cpk_books", key = (author_id, id))]
+    #[belongs_to(author: Author, foreign_key = author_id)]
+    #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
+    pub struct Book {
+        pub author_id: i64,
+        pub id: i64,
+        pub title: Option<String>,
+        pub revision: Option<i32>,
+        pub order_id: Option<i64>,
+        pub shop_id: Option<i32>,
+    }
+    crate::ser_model!(Book);
+
+    /// `Cpk::Review`: `belongs_to :book, foreign_key: [:author_id, :number]`.
+    #[model(table = "cpk_reviews")]
+    #[belongs_to(book: Book, foreign_key = (author_id, number))]
+    pub struct Review {
+        pub id: Id<Review>,
+        pub author_id: Option<i32>,
+        pub number: Option<i32>,
+        pub rating: Option<i32>,
+        pub comment: Option<String>,
+    }
+    crate::ser_model!(Review);
+
+    /// `Cpk::OrderAgreement`: `belongs_to :order, primary_key: :id`.
+    #[model(table = "cpk_order_agreements")]
+    #[belongs_to(order: Order, foreign_key = order_id, primary_key = id)]
+    pub struct OrderAgreement {
+        pub id: Id<OrderAgreement>,
+        pub order_id: Option<i64>,
+        pub signature: Option<String>,
+    }
+    crate::ser_model!(OrderAgreement);
+
+}

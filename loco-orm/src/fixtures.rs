@@ -1714,6 +1714,8 @@ impl TableSet {
                 value.as_str(),
             ) {
                 {
+                    // `status: :published` is a Ruby Symbol in Psych: the name without its colon.
+                    let text = text.strip_prefix(':').unwrap_or(text);
                     let stored = names.iter().find(|(n, _)| *n == text).ok_or_else(|| {
                         at(format!(
                             "`{}`: `{text}` is not one of {}",

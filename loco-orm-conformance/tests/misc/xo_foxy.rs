@@ -18,6 +18,11 @@ fn file(name: &str) -> PathBuf {
 
 /// `ERB`: `<%= ActiveRecord::FixtureSet.identify(:label) %>`.
 fn erb(expr: &str) -> loco_orm::Result<String> {
+    // `<%= ActiveRecord::FixtureSet.composite_identify(:label, Cpk::Order.primary_key)[:id] %>`
+    if let Some(rest) = expr.strip_prefix("ActiveRecord::FixtureSet.composite_identify(:") {
+        let label = rest.split(',').next().unwrap_or_default();
+        return Ok(loco_orm::fixtures::composite_identify(label, 2)[1].to_string());
+    }
     let label = expr
         .strip_prefix("ActiveRecord::FixtureSet.identify(:")
         .and_then(|s| s.strip_suffix(')'))
@@ -499,4 +504,95 @@ async fn fixtures__test_ignores_file_fixtures() {
     )
     .unwrap();
     check("L1652", &names);
+}
+
+// ---- CompositePkFixturesTest (lines 1778 to 1835) ---------------------------------------
+
+use loco_orm_conformance::ar::assoc::xo::cpk::{Author as CpkAuthor, Book as CpkBook, Order as CpkOrder, OrderAgreement, Review};
+
+/// `fixtures :cpk_orders, :cpk_books, :cpk_authors, :cpk_reviews, :cpk_order_agreements`.
+fn cpk() -> Fixtures {
+    Fixtures::new()
+        .with_template(erb)
+        .table_file::<CpkOrder>(file("cpk_orders.yml"))
+        .unwrap()
+        .table_file::<CpkAuthor>(file("cpk_authors.yml"))
+        .unwrap()
+        .table_file::<CpkBook>(file("cpk_books.yml"))
+        .unwrap()
+        .refer(CpkBook::author)
+        .refer(CpkBook::order)
+        .table_file::<Review>(file("cpk_reviews.yml"))
+        .unwrap()
+        .refer(Review::book)
+        .table_file::<OrderAgreement>(file("cpk_order_agreements.yml"))
+        .unwrap()
+}
+
+macro_rules! cpk_setup {
+    ($tx:ident, $fx:ident) => {
+        let cx = Cx::new(&[]).await;
+        let $tx = cx.tx().await;
+        let $fx = cpk();
+        $fx.load(&$tx).await.unwrap();
+    };
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures() {
+    cpk_setup!(tx, fx);
+    let book: CpkBook = fx.get_composite("cpk_great_author_first_book", &tx).await.unwrap();
+    check("L1794", &vec![book.author_id, book.id]);
+    check("L1795", &book.author_id);
+    check("L1796", &book.id);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_ids() {
+    cpk_setup!(tx, fx);
+    let order: CpkOrder = fx.get_composite("cpk_groceries_order_1", &tx).await.unwrap();
+    check("L1800", &vec![order.shop_id, order.id]);
+    let book: CpkBook = fx.get_composite("cpk_great_author_first_book", &tx).await.unwrap();
+    check("L1803", &book.author_id);
+    check("L1803", &book.id);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_with_unique_components() {
+    cpk_setup!(tx, fx);
+    let order: CpkOrder = fx.get_composite("cpk_groceries_order_1", &tx).await.unwrap();
+    let mut parts = vec![order.shop_id, order.id];
+    parts.sort_unstable();
+    parts.dedup();
+    check("L1808", &parts.len());
+}
+
+#[tokio::test]
+async fn fixtures__test_resolves_associations_using_composite_primary_keys() {
+    cpk_setup!(tx, fx);
+    let review: Review = fx.get("first_book_review", &tx).await.unwrap();
+    check("L1815", &vec![review.author_id.unwrap(), review.number.unwrap()]);
+    let book = review.related(Review::book).first(&tx).await.unwrap();
+    check("L1816", &book);
+}
+
+#[tokio::test]
+async fn fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values() {
+    cpk_setup!(tx, fx);
+    let review: Review = fx
+        .get("second_book_review_for_book_with_partial_pk_defined", &tx)
+        .await
+        .unwrap();
+    check("L1823", &vec![review.author_id.unwrap(), review.number.unwrap()]);
+    let book = review.related(Review::book).first(&tx).await.unwrap();
+    check("L1824", &book);
+}
+
+#[tokio::test]
+async fn fixtures__test_association_with_custom_primary_key() {
+    cpk_setup!(tx, fx);
+    let agreement: OrderAgreement = fx.get("order_agreement_three", &tx).await.unwrap();
+    check("L1833", &agreement.order_id.unwrap());
+    let order = agreement.related(OrderAgreement::order).first(&tx).await.unwrap();
+    check("L1834", &order);
 }
