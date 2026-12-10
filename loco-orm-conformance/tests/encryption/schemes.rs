@@ -29,7 +29,12 @@ fn strict_12345() -> &'static Encryptor {
 struct Map(&'static [(&'static str, &'static str)]);
 impl TextCodec for Map {
     fn encrypt(&self, clear: &str) -> Result<String, EncryptionError> {
-        Ok(self.0.iter().find(|(c, _)| *c == clear).map_or(clear, |(_, e)| e).to_owned())
+        Ok(self
+            .0
+            .iter()
+            .find(|(c, _)| *c == clear)
+            .map_or(clear, |(_, e)| e)
+            .to_owned())
     }
     fn decrypt(&self, stored: &str) -> Result<String, EncryptionError> {
         self.0
@@ -47,7 +52,11 @@ const M23: Map = Map(&[("2", "3")]);
 pub struct Prev;
 impl Scheme for Prev {
     fn previous() -> &'static [Previous] {
-        &[Previous { encryptor: strict, deterministic: true, downcase: false }]
+        &[Previous {
+            encryptor: strict,
+            deterministic: true,
+            downcase: false,
+        }]
     }
     fn encryptor() -> &'static Encryptor {
         strict()
@@ -97,12 +106,28 @@ impl Scheme for GlobalLenient {
     }
 }
 const GLOBAL_DET: &[Previous] = &[
-    Previous { encryptor: strict_12345, deterministic: true, downcase: true },
-    Previous { encryptor: strict_12345, deterministic: true, downcase: false },
+    Previous {
+        encryptor: strict_12345,
+        deterministic: true,
+        downcase: true,
+    },
+    Previous {
+        encryptor: strict_12345,
+        deterministic: true,
+        downcase: false,
+    },
 ];
 const GLOBAL_MIXED: &[Previous] = &[
-    Previous { encryptor: strict_12345, deterministic: false, downcase: true },
-    Previous { encryptor: strict_12345, deterministic: true, downcase: false },
+    Previous {
+        encryptor: strict_12345,
+        deterministic: false,
+        downcase: true,
+    },
+    Previous {
+        encryptor: strict_12345,
+        deterministic: true,
+        downcase: false,
+    },
 ];
 /// `encrypts :name, deterministic: true, downcase: false` over deterministic previous schemes (fixed by default).
 pub struct Fixed;
@@ -175,22 +200,48 @@ fn decryption<T>(key: &str, r: Result<T, loco_orm::error::Error>) {
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme() {
+async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = PrevAuthor::new().name(Encrypted::new("david")).create(&tx).await.unwrap();
+    let author = PrevAuthor::new()
+        .name(Encrypted::new("david"))
+        .create(&tx)
+        .await
+        .unwrap();
     // The old scheme was deterministic: that is how `previous.first.serialize("dhh")` stores it.
     let old = strict().encrypt("dhh", true).unwrap();
-    RawAuthor::find(Id::new(*author.id.get()), &tx).await.unwrap().change().name(old).update(&tx).await.unwrap();
-    check("L11", &PrevAuthor::find(author.id, &tx).await.unwrap().name.0);
-    check("L12", &Encrypted::<Prev>::is_encrypted(&stored(&tx, *author.id.get()).await));
+    RawAuthor::find(Id::new(*author.id.get()), &tx)
+        .await
+        .unwrap()
+        .change()
+        .name(old)
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L11",
+        &PrevAuthor::find(author.id, &tx).await.unwrap().name.0,
+    );
+    check(
+        "L12",
+        &Encrypted::<Prev>::is_encrypted(&stored(&tx, *author.id.get()).await),
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_when_defining_previous_encryption_schemes_you_still_get_decryption_errors_when_using_invalid_clear_values() {
+async fn encryption__encryption_schemes__test_when_defining_previous_encryption_schemes_you_still_get_decryption_errors_when_using_invalid_clear_values(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = without_encryption(async { PrevAuthor::new().name(Encrypted::new("unencrypted author")).create(&tx).await.unwrap() }).await;
+    let author = without_encryption(async {
+        PrevAuthor::new()
+            .name(Encrypted::new("unencrypted author"))
+            .create(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
     decryption("L20", PrevAuthor::find(author.id, &tx).await);
 }
 
@@ -198,67 +249,150 @@ async fn encryption__encryption_schemes__test_when_defining_previous_encryption_
 async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = Author1::new().name(Encrypted::new("1")).create(&tx).await.unwrap();
+    let author = Author1::new()
+        .name(Encrypted::new("1"))
+        .create(&tx)
+        .await
+        .unwrap();
     check("L27", &Author1::find(author.id, &tx).await.unwrap().name.0);
-    check_held("L28", &["assert"], Encrypted::<Custom1>::is_encrypted(&stored(&tx, *author.id.get()).await));
+    check_held(
+        "L28",
+        &["assert"],
+        Encrypted::<Custom1>::is_encrypted(&stored(&tx, *author.id.get()).await),
+    );
 }
 
 async fn find_by_2(tx: &Transaction<'_>, plain: &str) -> Option<Author2> {
-    Author2::filter(Author2::name.in_list(Encrypted::<Custom2>::candidates(plain))).first(tx).await.unwrap()
+    Author2::filter(Author2::name.in_list(Encrypted::<Custom2>::candidates(plain)))
+        .first(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
 async fn encryption__encryption_schemes__test_support_previous_contexts() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = Author2::new().name(Encrypted::new("2")).create(&tx).await.unwrap();
+    let author = Author2::new()
+        .name(Encrypted::new("2"))
+        .create(&tx)
+        .await
+        .unwrap();
     let id = *author.id.get();
     check("L35", &Author2::find(author.id, &tx).await.unwrap().name.0);
-    check_held("L36", &["assert_equal"], find_by_2(&tx, "2").await.map(|a| a.id) == Some(author.id));
-    check_held("L37", &["assert"], Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await));
-    RawAuthor::find(Id::new(id), &tx).await.unwrap().change().name("1".to_owned()).update(&tx).await.unwrap();
+    check_held(
+        "L36",
+        &["assert_equal"],
+        find_by_2(&tx, "2").await.map(|a| a.id) == Some(author.id),
+    );
+    check_held(
+        "L37",
+        &["assert"],
+        Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await),
+    );
+    RawAuthor::find(Id::new(id), &tx)
+        .await
+        .unwrap()
+        .change()
+        .name("1".to_owned())
+        .update(&tx)
+        .await
+        .unwrap();
     check("L40", &Author2::find(author.id, &tx).await.unwrap().name.0);
-    check_held("L41", &["assert_equal"], find_by_2(&tx, "1").await.map(|a| a.id) == Some(author.id));
-    check("L42", &Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await));
+    check_held(
+        "L41",
+        &["assert_equal"],
+        find_by_2(&tx, "1").await.map(|a| a.id) == Some(author.id),
+    );
+    check(
+        "L42",
+        &Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await),
+    );
 }
 
 /// `without_encryption { create name: previous_type.serialize(..) }`.
 async fn store_plain_strict(tx: &Transaction<'_>, text: &str) -> StrictAuthor {
-    without_encryption(async { StrictAuthor::new().name(Encrypted::new(text)).create(tx).await.unwrap() }).await
+    without_encryption(async {
+        StrictAuthor::new()
+            .name(Encrypted::new(text))
+            .create(tx)
+            .await
+            .unwrap()
+    })
+    .await
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes() {
+async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    check("L49", &(Encrypted::<GlobalStrict>::previous_scheme_count() as i64));
+    check(
+        "L49",
+        &(Encrypted::<GlobalStrict>::previous_scheme_count() as i64),
+    );
     let made = store_plain_strict(&tx, &M01.encrypt("1").unwrap()).await;
-    check("L55", &StrictAuthor::find(made.id, &tx).await.unwrap().name.0);
+    check(
+        "L55",
+        &StrictAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
     let made = store_plain_strict(&tx, &M12.encrypt("2").unwrap()).await;
-    check("L60", &StrictAuthor::find(made.id, &tx).await.unwrap().name.0);
+    check(
+        "L60",
+        &StrictAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data() {
+async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    check("L67", &(Encrypted::<GlobalLenient>::previous_scheme_count() as i64));
-    for (line, text) in [("L73", M01.encrypt("1").unwrap()), ("L78", M12.encrypt("2").unwrap())] {
-        let made = without_encryption(async { LenientAuthor::new().name(Encrypted::new(text)).create(&tx).await.unwrap() }).await;
-        check(line, &LenientAuthor::find(made.id, &tx).await.unwrap().name.0);
+    check(
+        "L67",
+        &(Encrypted::<GlobalLenient>::previous_scheme_count() as i64),
+    );
+    for (line, text) in [
+        ("L73", M01.encrypt("1").unwrap()),
+        ("L78", M12.encrypt("2").unwrap()),
+    ] {
+        let made = without_encryption(async {
+            LenientAuthor::new()
+                .name(Encrypted::new(text))
+                .create(&tx)
+                .await
+                .unwrap()
+        })
+        .await;
+        check(
+            line,
+            &LenientAuthor::find(made.id, &tx).await.unwrap().name.0,
+        );
     }
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on() {
+async fn encryption__encryption_schemes__test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = without_encryption(async { LenientAuthor::new().name(Encrypted::new("some ciphertext")).create(&tx).await.unwrap() }).await;
-    check("L89", &LenientAuthor::find(made.id, &tx).await.unwrap().name.0);
+    let made = without_encryption(async {
+        LenientAuthor::new()
+            .name(Encrypted::new("some ciphertext"))
+            .create(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check(
+        "L89",
+        &LenientAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt() {
+async fn encryption__encryption_schemes__test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = store_plain_strict(&tx, "some invalid ciphertext").await;
@@ -266,49 +400,100 @@ async fn encryption__encryption_schemes__test_raise_decryption_error_when_all_th
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_deterministic_encryption_is_fixed_by_default_it_will_always_use_the_oldest_scheme_to_encrypt_data() {
+async fn encryption__encryption_schemes__test_deterministic_encryption_is_fixed_by_default_it_will_always_use_the_oldest_scheme_to_encrypt_data(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = FixedAuthor::new().name(Encrypted::new("STEPHEN KING")).create(&tx).await.unwrap();
-    check("L117", &FixedAuthor::find(made.id, &tx).await.unwrap().name.0);
+    let made = FixedAuthor::new()
+        .name(Encrypted::new("STEPHEN KING"))
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L117",
+        &FixedAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature() {
+async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = MixedAuthor::new().name(Encrypted::new("STEPHEN KING")).create(&tx).await.unwrap();
-    check("L132", &MixedAuthor::find(made.id, &tx).await.unwrap().name.0);
+    let made = MixedAuthor::new()
+        .name(Encrypted::new("STEPHEN KING"))
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L132",
+        &MixedAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_fixed_false() {
+async fn encryption__encryption_schemes__test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_fixed_false(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = FloatingAuthor::new().name(Encrypted::new("STEPHEN KING")).create(&tx).await.unwrap();
-    check("L147", &FloatingAuthor::find(made.id, &tx).await.unwrap().name.0);
+    let made = FloatingAuthor::new()
+        .name(Encrypted::new("STEPHEN KING"))
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L147",
+        &FloatingAuthor::find(made.id, &tx).await.unwrap().name.0,
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_performing_queries() {
+async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_performing_queries()
+{
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = FixedAuthor::new().name(Encrypted::new("STEPHEN KING")).create(&tx).await.unwrap();
+    let made = FixedAuthor::new()
+        .name(Encrypted::new("STEPHEN KING"))
+        .create(&tx)
+        .await
+        .unwrap();
     for (line, q) in [("L162", "STEPHEN KING"), ("L163", "stephen king")] {
-        let found = FixedAuthor::filter(FixedAuthor::name.in_list(Encrypted::<Fixed>::candidates(q))).first(&tx).await.unwrap();
-        check_held(line, &["assert_equal"], found.map(|a| a.id) == Some(made.id));
+        let found =
+            FixedAuthor::filter(FixedAuthor::name.in_list(Encrypted::<Fixed>::candidates(q)))
+                .first(&tx)
+                .await
+                .unwrap();
+        check_held(
+            line,
+            &["assert_equal"],
+            found.map(|a| a.id) == Some(made.id),
+        );
     }
 }
 
 #[tokio::test]
-async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries() {
+async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = MixedAuthor::new().name(Encrypted::new("STEPHEN KING")).create(&tx).await.unwrap();
+    let made = MixedAuthor::new()
+        .name(Encrypted::new("STEPHEN KING"))
+        .create(&tx)
+        .await
+        .unwrap();
     let find = |q: &'static str| {
         let tx = &tx;
-        async move { MixedAuthor::filter(MixedAuthor::name.in_list(Encrypted::<Mixed>::candidates(q))).first(tx).await.unwrap() }
+        async move {
+            MixedAuthor::filter(MixedAuthor::name.in_list(Encrypted::<Mixed>::candidates(q)))
+                .first(tx)
+                .await
+                .unwrap()
+        }
     };
-    check_held("L178", &["assert_equal"], find("STEPHEN KING").await.map(|a| a.id) == Some(made.id));
+    check_held(
+        "L178",
+        &["assert_equal"],
+        find("STEPHEN KING").await.map(|a| a.id) == Some(made.id),
+    );
     check("L179", &find("stephen king").await.map(|a| *a.id.get()));
 }
