@@ -232,11 +232,18 @@ async fn active_record_schema__test_has_primary_key() {
 
 use loco_orm::migrate::{Migrations, Migrator};
 
-async fn define(m: &Mig, version: i64, f: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static) {
-    Migrator::new(m.db(), Migrations::new().add(version, "schema", loco_orm_conformance::mig::Step::new(f)))
-        .up()
-        .await
-        .unwrap_or_else(|e| panic!("define: {e}"));
+async fn define(
+    m: &Mig,
+    version: i64,
+    f: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static,
+) {
+    Migrator::new(
+        m.db(),
+        Migrations::new().add(version, "schema", loco_orm_conformance::mig::Step::new(f)),
+    )
+    .up()
+    .await
+    .unwrap_or_else(|e| panic!("define: {e}"));
 }
 
 /// `connection.select_all("SELECT * FROM <table>")`, in the shape the oracle records. A `schema_migrations` version
@@ -244,7 +251,11 @@ async fn define(m: &Mig, version: i64, f: impl Fn(&mut loco_orm::migrate::Schema
 async fn select_all(m: &Mig, table: &str) -> serde_json::Value {
     use loco_orm::raw::Cast;
     // loco-orm's `schema_migrations` keeps more than Rails' single `version` column (name, run time): read the version.
-    let list = if table == "schema_migrations" { "version" } else { "*" };
+    let list = if table == "schema_migrations" {
+        "version"
+    } else {
+        "*"
+    };
     let rs = loco_orm::raw::select_all(&format!("SELECT {list} FROM {table}"))
         .run(m.db())
         .await
@@ -282,7 +293,12 @@ async fn active_record_schema__test_schema_define() {
     check("L61", &select_all(&m, "fruits").await);
     check("L62", &select_all(&m, "schema_migrations").await);
     let migrator = Migrator::new(m.db(), Migrations::new());
-    check("L63", &loco_orm_conformance::mig::current_version(&migrator).await.unwrap());
+    check(
+        "L63",
+        &loco_orm_conformance::mig::current_version(&migrator)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
