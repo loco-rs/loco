@@ -1779,6 +1779,32 @@ pub trait Record: Keyed {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
+    /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a
+    /// `dependent: :restrict_with_error` relation refused it (the reason is the `Err` of
+    /// [`delete`](Self::delete): a `base` error "Cannot delete record because dependent X exist");
+    /// any other error stays an `Err`. `dependent: :restrict_with_exception` is
+    /// `Error::DeleteRestricted`, as Rails raises `DeleteRestrictionError`.
+    fn try_delete<E>(&self, db: &E) -> impl Future<Output = Result<bool>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            match crate::write::delete_record::<Self, E>(self, db).await {
+                Ok(()) => Ok(true),
+                Err(Error::Validation(errors))
+                    if errors.details().next().is_some()
+                        && errors.details().all(|(_, kind, _)| {
+                            matches!(kind, crate::error::ErrorKind::Restricted { .. })
+                        }) =>
+                {
+                    Ok(false)
+                }
+                Err(other) => Err(other),
+            }
+        }
+    }
+
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
     /// return the row as stored. A model without a timestamp sends nothing. On a
     /// `#[lock_version]` model the version is checked and bumped, as for `update`.

@@ -157,7 +157,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `before_delete_in` reads through the delete's executor: a captain with a ship stays.
     let refused = other.clone().delete(db).await;
     assert!(
-        matches!(refused, Err(Error::Aborted { .. })),
+        matches!(refused, Err(Error::NotDestroyed { .. })),
         "a captain with a ship is not deleted: {refused:?}"
     );
     assert_eq!(
@@ -178,7 +178,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .await?;
             let refused = pending.clone().delete(tx).await;
             assert!(
-                matches!(refused, Err(Error::Aborted { .. })),
+                matches!(refused, Err(Error::NotDestroyed { .. })),
                 "the hook reads the uncommitted ship: {refused:?}"
             );
             assert_eq!(

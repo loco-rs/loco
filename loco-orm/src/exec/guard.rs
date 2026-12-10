@@ -359,11 +359,22 @@ pub fn is_read_statement(sql: &str) -> bool {
 /// that does not go through the guard writes as before.
 pub struct PreventWrites<'a, E> {
     inner: &'a E,
+    /// `false` only for a role's transaction on the writing role (`Routed::transaction`): the guard
+    /// then passes everything through.
+    active: bool,
 }
 
 impl<'a, E: Executor> PreventWrites<'a, E> {
     pub(crate) const fn over(inner: &'a E) -> Self {
-        Self { inner }
+        Self {
+            inner,
+            active: true,
+        }
+    }
+
+    /// A guard that refuses writes only when `active`.
+    pub(crate) const fn over_if(inner: &'a E, active: bool) -> Self {
+        Self { inner, active }
     }
 
     /// Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes`
@@ -385,7 +396,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         self.inner.now()
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        let refused = !is_read_statement(statement.sql.as_str());
+        let refused = self.active && !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
                 return Err(Error::read_only(statement.sql.as_str()));
@@ -394,7 +405,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        let refused = !is_read_statement(statement.sql.as_str());
+        let refused = self.active && !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
                 return Err(Error::read_only(statement.sql.as_str()));
@@ -454,7 +465,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         self.inner.__suppressed(table)
     }
     fn __preventing_writes(&self) -> bool {
-        true
+        self.active
     }
 }
 

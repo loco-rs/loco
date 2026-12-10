@@ -259,11 +259,11 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
     assert_eq!(statements.len(), 1, "{statements:?}"); // nothing to delete or insert
     assert_eq!(dev.related(Dev::projects).count(db).await?, 2);
 
-    // A repeated target is linked once.
+    // A repeated target is linked twice (Rails `post.people = [a, a]`; a habtm is a has_many through).
     let projects = dev.assoc(Dev::projects);
     projects.clear(db).await?;
-    assert_eq!(projects.replace(&[a.clone(), a.clone()], db).await?, 1);
-    assert_eq!(dev.related(Dev::projects).count(db).await?, 1);
+    assert_eq!(projects.replace(&[a.clone(), a.clone()], db).await?, 2);
+    assert_eq!(dev.related(Dev::projects).count(db).await?, 2);
     projects.clear(db).await?;
 
     // The writers of a deprecated habtm are reported.
