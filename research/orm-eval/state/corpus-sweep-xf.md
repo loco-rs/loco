@@ -91,3 +91,13 @@ writing through a `source_type` association, ids readers, joins and grouping ove
 `HasManyThroughNestedAssociationsAreReadonly` and `HasManyThroughCantAssociateThroughHasOneOrManyReflection`): Loco does not define the writers for such a
 source (D220, tests/ui/au_through_*), so the call does not compile; the Loco step prints the same `true` the Ruby `rescue` does (Rust-forced, documented in
 the step). Script note: `DISTINCT` with `ORDER BY` on a column not selected is invalid on PG; both sides order by the selected name.
+
+## querylogs (D1871)
+
+16 steps, SQLite 0 differences, PG 0 differences (QL16 is `XDIFF`). Application / controller / action / job tags and custom ones (constant, proc, context
+value, integer, nil dropped), prepend, legacy and sqlcommenter formats, `cache_query_log_tags`, escaping, transaction statements, `annotate` and
+`optimizer_hints` positions, annotate together with query logs. Each step prints, per statement, the keyword, the comments and where the comment sits.
+No Loco fix: the comments, their order, escaping and position matched Rails on the first run. Script-side: Rails wraps every save in BEGIN / COMMIT where a Loco
+write is autocommit, so transaction statements are compared only in QL08 / QL16; Rails evaluates a counting tag proc for them too, so QL07 uses reads; the Ruby side
+needs `require "erb"` for sqlcommenter and skips `SCHEMA` reads. Real gap: the closing `COMMIT` / `ROLLBACK` text is sqlx's, so it cannot carry the comment
+(QL16, `EXPECTED_DIFF`, UPSTREAM.md row, GAPS-PP `query-log-control-statements`).
