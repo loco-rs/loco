@@ -318,13 +318,31 @@ impl Messages {
         interpolate(text, Some(&attribute), kind.count().as_deref(), value)
     }
 
+    /// Rails `errors.full_messages` of a record of `M` under these names: `%{attribute} %{message}`
+    /// with the attribute's `activerecord.attributes.<model>.<column>` name; `base` errors are the
+    /// message alone. Pass the result of [`translate`](Self::translate) to get the overridden texts.
+    #[must_use]
+    pub fn full_messages<M: Model>(&self, errors: &ValidationErrors) -> Vec<String> {
+        errors
+            .details()
+            .zip(errors.full_messages())
+            .map(|((name, _, message), default)| {
+                if name == "base" || name.contains('.') || name.contains('[') {
+                    return default;
+                }
+                format!("{} {message}", self.attribute_label(M::NAME, name))
+            })
+            .collect()
+    }
+
     /// The errors of a write of `M` with their built-in messages replaced by the overrides.
     /// A message the rule gave itself (`message = ".."`) is kept.
     #[must_use]
     pub fn translate<M: Model>(&self, errors: &ValidationErrors) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (name, kind, message, explicit) in errors.details_flagged() {
-            let text = self.rendered(M::NAME, name, kind, message, explicit);
+        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
+            let value = errors.attempt_text(at);
+            let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
             out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out
@@ -338,6 +356,7 @@ impl Messages {
         kind: &ErrorKind,
         message: &str,
         explicit: bool,
+        value: Option<&str>,
     ) -> String {
         if explicit {
             return message.to_owned();
@@ -355,7 +374,7 @@ impl Messages {
                 text,
                 Some(&self.attribute_label(model, column)),
                 kind.count().as_deref(),
-                None,
+                value,
             ),
             None => message.to_owned(),
         }
@@ -373,7 +392,8 @@ impl Messages {
         errors: &ValidationErrors,
     ) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (name, kind, message, explicit) in errors.details_flagged() {
+        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
+            let value = errors.attempt_text(at);
             let nested = name
                 .strip_prefix(R::NAME)
                 .and_then(|rest| rest.split_once('.'))
@@ -385,7 +405,7 @@ impl Messages {
                 Some(column) => (<R::Target as Model>::NAME, column),
                 None => (<R::Source as Model>::NAME, name),
             };
-            let text = self.rendered(model, column, kind, message, explicit);
+            let text = self.rendered(model, column, kind, message, explicit, value.as_deref());
             out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out

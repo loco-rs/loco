@@ -1926,6 +1926,20 @@ fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
     }
 }
 
+/// `add`, then the refused value on the entry it added (Rails records `value:` in `errors.details`
+/// for `inclusion`, `exclusion`, `format`: `{error: :inclusion, value: "x"}`).
+fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
+    quote! {
+        let __bad = __r.is_some();
+        #add
+        if __bad {
+            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                __e.with_last_value(__val);
+            }
+        }
+    }
+}
+
 /// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
 fn message_only(meta: &Meta) -> Result<Option<String>> {
     let Meta::List(list) = meta else {
@@ -2244,6 +2258,13 @@ fn parse_validate(
                     Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
                     None => quote! { __e.add_kind(#col, __k); },
                 };
+                // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
+                let record = quote! {
+                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__val);
+                    }
+                };
+                let push = quote! { #push #record };
                 let check_kinds: Vec<&Tokens> = checks.iter().map(|c| &c.0).collect();
                 let check_bounds: Vec<&Tokens> = checks.iter().map(|c| &c.1).collect();
                 let missing = if allow_nil {
@@ -2260,6 +2281,7 @@ fn parse_validate(
                                 __e.add_kind(#col, #p::error::ErrorKind::In {
                                     count: ::std::format!("{}..{}", __range.start(), __range.end()),
                                 });
+                                #record
                             }
                         }
                     }
@@ -2347,7 +2369,7 @@ fn parse_validate(
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 match digits {
                     Some(d) if text => {
                         let ty_text = ty.to_token_stream().to_string().replace(' ', "");
@@ -2373,7 +2395,7 @@ fn parse_validate(
                     ));
                 }
                 let message = message_only(&meta)?;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
@@ -2423,6 +2445,11 @@ fn parse_validate(
                     }
                 };
                 let add = add_with(&col, &add, message.clone());
+                let add = if name == "custom" {
+                    add
+                } else {
+                    add_valued(&p, &col, &add)
+                };
                 match name.as_str() {
                     "inclusion" => {
                         quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
@@ -2467,13 +2494,36 @@ fn parse_validate(
         .into_iter()
         .filter(|(_, _, name)| name != "on")
         .map(|(stmt, query, name)| Rule {
-            stmt: match &gate {
-                Some(gate) => quote! { if #gate { #stmt } },
-                None => stmt,
+            // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
+            stmt: {
+                let stmt = quote! {
+                    {
+                        let __from = __e.len();
+                        #stmt
+                        if __e.len() > __from {
+                            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                                __e.attempted_since(__from, &__val);
+                            }
+                        }
+                    }
+                };
+                stmt
             },
             query,
             name,
             contexts: contexts.clone(),
+        })
+        .map(|rule: Rule| Rule {
+            stmt: match &gate {
+                Some(gate) => {
+                    let stmt = &rule.stmt;
+                    quote! { if #gate { #stmt } }
+                }
+                None => rule.stmt,
+            },
+            query: rule.query,
+            name: rule.name,
+            contexts: rule.contexts,
         })
         .collect())
 }
