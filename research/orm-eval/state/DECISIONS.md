@@ -2650,3 +2650,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
 | D2906 | XJ | corpus app joinsx2: no diffs, no library change | decisions/D2906.md |
 | D2907 | XJ | corpus app polymorphicx3: no diffs, no library change | decisions/D2907.md |
+| D2908 | XJ | corpus app callbacksorderx: no diffs, no library change | decisions/D2908.md |

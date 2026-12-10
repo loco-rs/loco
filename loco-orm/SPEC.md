@@ -3706,3 +3706,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2114 (XB): strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
 - D2906/D2907 (XJ): corpus apps `joinsx2`, `polymorphicx3`; no library change. D2905: `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).
+- D2908 (XJ): corpus app `callbacksorderx`; no library change.
