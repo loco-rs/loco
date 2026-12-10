@@ -8941,23 +8941,32 @@ let posts = Post::query().all(db).await?;
 let name = &posts[0].author().name;               // no statement
 let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
 let bare = Post::unscoped().all(db).await?;       // no join, no accessor
-# let _ = (name, live, bare);
+// The joined table is in the scope of `query()`: a typed filter on it needs no `.join(..)`.
+// WHERE de_authors.active = ?   (the same one LEFT JOIN)
+let active = Post::query().filter(Author::active.eq(true)).all(db).await?;
+# let _ = (name, live, bare, active);
 # Ok(()) }
 ```
 
 - **One statement.** `all`, `find`, `first` and `count` carry the join; a
   `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
   as `eager_load` does (D1323).
-- **Filtering.** The joined table is filtered in the `default_scope` closure, where the query
-  type is open (`q.join(..).filter(Author::active.eq(true))`). The scope's join and the eager
-  join are the same `JOIN` (Rails merges them the same way), so rows and association agree.
-  `Post::query()` itself has one fixed type, so a typed filter on the joined table after
-  `query()` is written as `.join(..)` as usual; it is not widened by the default.
+- **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
+  `Model::` starters (D1348): `Post::query().filter(Author::active.eq(true))`, `order_by(Author::name)`
+  and the like type-check with no `.join(..)`, and the statement keeps its one `LEFT JOIN`
+  (the filter makes it behave as an inner one, as in Rails' `references`). The `default_scope`
+  closure joins and filters the same way (`q.join(..).filter(..)`); the scope's join and the eager
+  join are the same `JOIN`, so rows and association agree. `.join(Post::author)` after `query()`
+  still works and reuses the eager join. The limits are exact: the scope names up to three
+  eager relations (more keep the model's own scope, so write the `.join(..)`); `unscoped()` has no
+  join and no eager table in its scope, so a filter on `Author` does not compile there; a model that
+  eager-loads **itself** is not covered (its own table would be two witnesses, an ambiguous
+  filter), so keep that condition in the scope closure.
 - **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
 - **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
   eager `LEFT JOIN` is not part of a write.
 
-`tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
+`tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
 
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
 

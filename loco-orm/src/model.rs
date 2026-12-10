@@ -548,6 +548,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Rails' `default_scope { includes(..) }`. `()` when the model names none.
     type DefaultLoads: LoadSet<Self>;
 
+    /// The scope [`Model::query`] is over (D1348): `Self`, and for a model with a
+    /// `default_eager_load` the scope that includes the joined tables, so a typed filter on one
+    /// of them type-checks after `query()`.
+    #[doc(hidden)]
+    type QueryScope: crate::scope::Scope;
+
     /// The default load list as a value.
     #[doc(hidden)]
     fn __default_loads() -> Self::DefaultLoads;
@@ -605,8 +611,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// A query over every row, with the model's default scope (D109).
     #[must_use]
-    fn query() -> Query<Self, Self, Self::DefaultLoads> {
-        Query::new().with_loads(Self::__default_loads())
+    fn query() -> Query<Self, Self::QueryScope, Self::DefaultLoads> {
+        Query::new().with_loads(Self::__default_loads()).rescope()
     }
 
     /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
@@ -652,9 +658,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// A query over the rows matching a condition.
-    fn filter<C, I>(condition: C) -> Query<Self, Self, Self::DefaultLoads>
+    fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
     where
-        C: IntoCond<Self, I>,
+        C: IntoCond<Self::QueryScope, I>,
     {
         Self::query().filter(condition)
     }
@@ -662,7 +668,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
     fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
     where
-        J: crate::query::JoinArg<Self, I>,
+        J: crate::query::JoinArg<Self::QueryScope, I>,
     {
         Self::query().join(relation)
     }
@@ -670,15 +676,15 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
     fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
     where
-        J: crate::query::JoinArg<Self, I>,
+        J: crate::query::JoinArg<Self::QueryScope, I>,
     {
         Self::query().left_join(relation)
     }
 
     /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
-    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self, Self>
+    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self::QueryScope, Self>
     where
-        G: crate::query::Projection<Self, I>,
+        G: crate::query::Projection<Self::QueryScope, I>,
     {
         Self::query().group_by(keys)
     }
@@ -691,7 +697,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         X: crate::expr::IntoExpr + Send,
         X::Type: crate::expr::Summable,
-        X::Scope: crate::scope::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
         async move { Self::query().sum(expr, db).await }
@@ -701,7 +707,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
     where
         X: crate::expr::IntoExpr + Send,
-        X::Scope: crate::scope::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
         async move { Self::query().minimum(expr, db).await }
@@ -711,7 +717,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
     where
         X: crate::expr::IntoExpr + Send,
-        X::Scope: crate::scope::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
         async move { Self::query().maximum(expr, db).await }
@@ -722,7 +728,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         X: crate::expr::IntoExpr + Send,
         X::Type: crate::expr::Summable,
-        X::Scope: crate::scope::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
         async move { Self::query().average(expr, db).await }
@@ -730,7 +736,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// A query that matches nothing and sends no SQL.
     #[must_use]
-    fn none() -> Query<Self, Self, Self::DefaultLoads> {
+    fn none() -> Query<Self, Self::QueryScope, Self::DefaultLoads> {
         Self::query().none()
     }
 

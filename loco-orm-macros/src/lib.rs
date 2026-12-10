@@ -5237,6 +5237,18 @@ impl<'a> Generator<'a> {
             }
             (ty, val)
         };
+        // D1348: `query()` is over the tables the eager relations joined (up to three; more
+        // keep the model's own scope).
+        let query_scope_ty = if (1..=3).contains(&self.default_eager.len()) {
+            let module = &self.module;
+            let targets = self
+                .default_eager
+                .iter()
+                .map(|name| quote!(<#module::#name as #p::Relation>::Target));
+            quote!(#p::Eagered<#model, (#(#targets,)*)>)
+        } else {
+            quote!(#model)
+        };
         let (by_default_ty, by_default_val) = if self.strict_by_default {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
@@ -5427,6 +5439,7 @@ impl<'a> Generator<'a> {
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
+                type QueryScope = #query_scope_ty;
                 type ByDefault<L: #p::LoadSet<Self>> = #by_default_ty;
 
                 fn __by_default<L: #p::LoadSet<Self>>(
