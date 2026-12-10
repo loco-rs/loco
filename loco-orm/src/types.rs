@@ -1450,6 +1450,12 @@ pub fn cast_decimal<const P: u32, const S: u32>(value: Decimal) -> Decimal {
     if digits == 0 || scaled.is_zero() {
         return scaled;
     }
+    // Only a float is cut to significant digits: SQLite stores an integral value as an INTEGER (read exactly, Rails does not touch an
+    // Integer) and PostgreSQL's `numeric` is exact (a value of more than 17 significant digits cannot have come from a float).
+    let exact = scaled.normalize();
+    if exact.scale() == 0 || exact.mantissa().unsigned_abs().to_string().len() > 17 {
+        return scaled;
+    }
     // Digits of the integer part, then what is left of `P` for the fraction.
     let mut whole = scaled.trunc().abs();
     let mut integer_digits = 0u32;

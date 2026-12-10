@@ -578,6 +578,22 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize) -> Result<Option<Timestam
         .map_err(|e| fail(index, e))
 }
 
+/// A `real` column, or a `float` / `double precision` one (Rails' `t.float` is `float8`) narrowed to the field's `f32`.
+pub(super) fn get_f32(row: &PgRow, index: usize) -> Result<Option<f32>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let wide = row
+        .try_get_raw(index)
+        .map(|v| v.type_info().name() == "FLOAT8")
+        .unwrap_or(false);
+    if wide {
+        return row
+            .try_get::<Option<f64>, _>(index)
+            .map(|v| v.map(|f| f as f32))
+            .map_err(|e| fail(index, e));
+    }
+    row.try_get::<Option<f32>, _>(index).map_err(|e| fail(index, e))
+}
+
 macro_rules! exact {
     ($($name:ident -> $t:ty;)+) => {
         $(
@@ -591,7 +607,6 @@ macro_rules! exact {
 exact! {
     get_bool -> bool;
     get_i16 -> i16;
-    get_f32 -> f32;
     get_f64 -> f64;
     get_string -> String;
     get_bytes -> Vec<u8>;
