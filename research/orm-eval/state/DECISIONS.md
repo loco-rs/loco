@@ -2299,3 +2299,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D2051 | AH | postgresql/quoting_test audit: all behaviours already live-tested in in_quoting.rs; fixed its table-name assertion to Rails' quote_column_name; inverse L611/L619 already port (D1112) | decisions/D2051.md |
 | D2052 | AH | deferred(pool-config) audit: 36 hash_config rows already ported by QR/ST tests, all agree with PoolSettings; 3 compile-fail proposals; statuses unchanged | decisions/D2052.md |
 | D2053 | AH | sqlite3 transaction_test (8) + create_folder (1) audit: already built and passing; D2052 compile-fail proposals withdrawn (Rails accepts -1/false/"500") | decisions/D2053.md |
+| D2054 | AH | encryption audit (cipher 10, encryptor 12, schemes 13, extended queries 14): 49 of 52 already ported and passing on sqlite and postgres; 3 impossible rows proposed | decisions/D2054.md |
