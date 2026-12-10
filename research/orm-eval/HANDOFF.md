@@ -68,6 +68,91 @@ scratchpad. Steps:
 | Status page source | `coord/orm-status.html` (current artifact https://claude.ai/artifact/KP4PvoBvrefWPtUctWFP3w, slug 94d8f385-0f53-4413-acca-8ef54faa92e2, second coordinator account; a new account publishes its own) |
 | Rails oracle | `$ORM_EXT/rails-8.1.4.1` (default `/home/user/orm-ext`, cloned by bootstrap) |
 
+## Handoff 2026-12-10 04:40 UTC (coordinator session_01KLubvf6uoo3o4CwfQp1ura). Read this first.
+
+Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at V3 and the main checkout is back on claude/zen-cerf-rrf4oa (5a024a7c6). No coordinator processes are running. The 21 unit cloud sessions keep working on their own branches `claude/orm-unit-<x>`. Reply to a unit with claude-code-remote `send_message`.
+
+**Integration state**
+- zen-cerf tip 5a024a7c6. Last coordinator decision D1817 (next is D1818).
+- Recent coordinator commits:
+  - D1814: verify.sh runs Postgres conformance per binary through loco-orm/tools/pg_isolate.sh, `-P ${ORM_VERIFY_PG_CONF_JOBS:-4}`. Measured 176 s → 135 s.
+  - D1815: na(R17) on 12 encryption/deferred-constraint rows.
+  - D1816: Postgres shards for long binaries via tools/shard.sh. This is dormant until QR 67998f905 lands.
+  - D1817: compile-fail on 2 PG rows.
+- Status board (artifact 94d8f385-0f53-4413-acca-8ef54faa92e2, version 1796877372-f5ad) was rebuilt from v116. Edit coord/status-data.json, then run `python3 coord/kit/build_status.py state/verify/<N>`. Copy the HTML into the scratchpad, then publish_files.
+- **Last numbers.**
+  - v116 SQLite: 5512/5515 oracle-checked tests pass. V3 failed: guide doctests broken by duplicated code fences.
+  - Last Postgres numbers are from v104 (4988/5162).
+  - Features 17/33; guide 202/346 in v116 (346/346 on unit tips).
+  - layers 0, banned 0, API scan 0 unguided (SX).
+- **Manifest:** port 5550, na 3398, deferred 928, compile-fail 324. The largest deferred bucket is deferred(oracle-trace) (171). Recording oracle traces is PARKED pending owner permission. Per D960, traceless features are built anyway and their statuses stay unchanged.
+
+**Merge pipeline (SR, session_01KLubvhXELXjdPhAQRq72hQ)**
+- **b158** = origin/claude/orm-unit-sr 04dc87370. layers, banned, oracle_lint, fmt, check and bins pass. Not GREEN yet: guide fences.
+  - basics.md ~L724/~745 and associations.md ~L703 each have a "```rust" opener stacked on "```rust,no_run".
+  - querying.md has the same at ~L117, ~9936, 11270, 13500/13512, 13659-13681 and 14103.
+- When SR reports b158 GREEN:
+  - merge it into zen-cerf (merge, never rebase; no force-push);
+  - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh <N>`;
+  - add state/verify/<N>/ to .git/info/exclude while it runs;
+  - commit the verify dir and rebuild the board.
+- **b159 queue** (latest tips; SR has every update):
+
+| Unit | Tip | Notes |
+|---|---|---|
+| SX | bf4c1ee8b | |
+| SA | 52c54e497 | |
+| AG | 20f649141 | |
+| AR | 519cfffcb | |
+| BE | 3fc555b61 | 962d6b211 is ON HOLD: pg_type duplicates CW's #[db_enum(native=..)] D782 |
+| HP | a75770cac | |
+| CB | 7663beebb | |
+| AH | c81b37f04 | |
+| QR | 67998f905 | adds tools/shard.sh |
+| CO | bc861ba5f | |
+| MG | latest | |
+| CW | latest | |
+| CM | f5001847a | |
+| IN | 920988866 | |
+| EA | dab949b51 | |
+| ST | 462029d38 | |
+| zen-cerf | 54fee257e | D1817 |
+
+- **Recurring cross-test races** that show up in every full run: be_fault_telemetry, in_native_enum (CW is fixing), py/qr_pg_rename_table, rf_reflect_roundtrip, proof_pg. SR is asked to chase them after b159.
+
+**Unit assignments (D ranges)**
+
+| Unit | Assignment | D range |
+|---|---|---|
+| AR | adapter alias registry, then deferred change-table 18 / generated-columns 17 / collation 8 | D2016+, range D2010-2029 |
+| EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
+| BE | dedupe enum write against CW D782; ui case for invalid_enum_update (then the coordinator applies compile-fail); then quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements | D1985+ |
+| AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
+| HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178+ |
+| SX | standing: keep api_scan at 0 after each batch | D1133+ |
+| ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
+| BK | KPI8 run; deferred db-error-classes 9 / truncate 5 / optimizer-hints 5 / multi-database 5 | D1457+ |
+| IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
+| CM | KPI12 FA/FC/FE/SA coverage and full-log rerun | |
+| RF | encryption.rs mutants at -j1 | |
+| AH | PG schema-qualified probes | |
+| QR, CO | flake sweeps | |
+| CB | KPI8 | |
+| MG | on_unimplemented guide pointers | |
+| PY, SA, CW | as briefed | |
+| EN | blocked: needs owner OK to push claude/orm-unit-en2 | |
+
+**Rules that bite**
+- Units never mark n/a; the coordinator rules on n/a with its own D row. Per D205 a missing feature is never n/a. A type that rejects bad input gets compile-fail, backed by a trybuild ui case.
+- Protected files change only in their own commit with a D row: oracle/*, mappings.toml, reasons.toml, scripts/orm/*, state/api-index.txt.
+- Units build on their own tips with no base merge, because base merges hit the permission classifier; SR reconciles.
+- D-number collisions keep happening. Before giving a unit a new range, check it is free with `git log --all -S"D<n>" -- research/orm-eval/state/DECISIONS.md`.
+
+**Disk and builds**
+- About 8G free. 4 cores. target/ is about 46G.
+- On 04:18 I pruned superseded dep artifacts older than 3 h whose crate has a newer hash.
+- Avoid worktree builds: each worktree gets its own target dir.
+
 ## State at handoff
 - **Verify 33 green.** KPI1 SQLite 146/158, PG 153/162. KPI2 SQLite 787/2306 (34.1%), PG 804/2342 (34.3%). KPI3 4.2%. KPI4 0/1356. KPI5 137/137. Ratchet ok.
 - Merged after verify 33, **not yet verified together**: H1 habtm (32 rows), I1 inverse_of (D110), W1 association writers `record.assoc(Rel)` (D111), D1 default scope / `unscoped` / `unscope` (D109).
