@@ -113,21 +113,21 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     );
 
     // `returning` and `returning_keys` take the pool as well.
-    let rows = Part::insert_many([row("r1"), row("r2").note("x")])
+    let rows = Part::insert_many([row("r1").note("x"), row("r2").note("x")])
         .returning(db)
         .await?;
     assert_eq!(
         rows.iter().map(|p| p.code.as_str()).collect::<Vec<_>>(),
         ["r1", "r2"]
     );
-    let keys = Part::insert_many([row("k1"), row("k2").note("x")])
+    let keys = Part::insert_many([row("k1").note("x"), row("k2").note("x")])
         .returning_keys(db)
         .await?;
     assert_eq!(keys.len(), 2);
 
     // The third chunk breaks the unique index on `code`: the first two are rolled back.
     let before = Part::query().count(db).await?;
-    let failed = Part::insert_many([row("x1"), row("x2").note("n"), row("one")])
+    let failed = Part::insert_many([row("x1").note("n"), row("x2").note("n"), row("one").note("n")])
         .run(db)
         .await;
     assert!(failed.is_err());

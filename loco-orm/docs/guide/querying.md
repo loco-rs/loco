@@ -9431,13 +9431,13 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
 User::filter(User::id.eq(Id::new(1)))
     .change()
     .sign_in_count(User::sign_in_count + 1)
-    .no_touch()
     .update_all(db)
     .await?;
 ```
 
-`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
-needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+`update_all` never stamps `updated_at` (Rails' bare UPDATE; D1838, was D941's `.no_touch()` opt-out); setters take
+expressions, so a counter bump needs no raw SQL. `touch_all` is the call that stamps. `no_touch()` still skips the stamp
+of a one-row `update`.
 
 ## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
@@ -13135,7 +13135,7 @@ The `stockroom` corpus app (locations tree, items with an enum kind, a decimal p
 
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_many` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+**`insert_many` with rows that set different columns (D1838).** The rows of one call must set the same columns, as in ActiveRecord's `insert_all`: a list whose rows differ is refused before any statement ("All objects being inserted must have the same keys", `Error::Configuration`). A column every row leaves unset takes the database `DEFAULT`; a column set to `None` is NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. Tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
 
 ## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
 
@@ -13147,7 +13147,7 @@ Three things to know when the column text must equal Rails':
 - `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
 - Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
-Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
+Keys are derived as Rails does, with PBKDF2-HMAC over 2^16 iterations (SHA-1 for `Key::derive_from`, as `hash_digest_class` defaults; D1838), so a key matches the one Rails derives from the same password and salt (`tests/d1838_key_derivation.rs`). The random IV and the compression threshold are Rails' too.
 
 ## 332. Nested, filtered and counted preloads across contexts (CM, D929)
 

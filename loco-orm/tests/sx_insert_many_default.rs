@@ -1,6 +1,6 @@
-//! D1117: `insert_many` with rows that set different columns. A column a row leaves unset
-//! takes the database `DEFAULT` for that row; a column a row sets to `None` is NULL. Rows are
-//! never required to carry the same keys (ActiveRecord's `insert_all` raises on that).
+//! D1117, superseded by D1838: `insert_many` with rows that set different columns is refused
+//! as in ActiveRecord's `insert_all` ("All objects being inserted must have the same keys");
+//! rows that name the same columns take the database `DEFAULT` for what they omit.
 //! SQLite always, Postgres when `ORM_PG_URL` is set. Guide §453.
 
 // Tests fail by panicking.
@@ -31,13 +31,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
+    // Rails `insert_all` raises "All objects being inserted must have the same keys"
+    // (insert_all.rb:206-210); nothing is sent.
+    let mixed = Defaulted::insert_many([
+        Defaulted::new().code("a"),
+        Defaulted::new().code("b").note("set"),
+    ])
+    .run(db)
+    .await;
+    match mixed {
+        Err(Error::Configuration(message)) => {
+            assert_eq!(message, "All objects being inserted must have the same keys");
+        }
+        other => panic!("expected the same-keys refusal, got {other:?}"),
+    }
+    assert_eq!(Defaulted::query().count(db).await?, 0);
+    // Rows that name the same columns insert; an omitted column is the database DEFAULT for
+    // every row, `None` is NULL.
     db.transaction(async |tx| {
         let rows = Defaulted::insert_many([
             Defaulted::new().code("a"),
-            Defaulted::new().code("b").note("set"),
-            Defaulted::new().code("c").tier(1),
-            Defaulted::new().code("d").note(None::<String>).tier(2),
-            Defaulted::new().code("e"),
+            Defaulted::new().code("b"),
         ])
         .returning(tx)
         .await?;
@@ -45,16 +59,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .iter()
             .map(|r| (r.code.as_str(), r.note.as_deref(), r.tier))
             .collect();
-        assert_eq!(
-            seen,
-            [
-                ("a", Some("dflt"), Some(7)),
-                ("b", Some("set"), Some(7)),
-                ("c", Some("dflt"), Some(1)),
-                ("d", None, Some(2)),
-                ("e", Some("dflt"), Some(7)),
-            ]
-        );
+        assert_eq!(seen, [("a", Some("dflt"), Some(7)), ("b", Some("dflt"), Some(7))]);
+        let rows = Defaulted::insert_many([
+            Defaulted::new().code("c").note(None::<String>),
+            Defaulted::new().code("d").note("set"),
+        ])
+        .returning(tx)
+        .await?;
+        let seen: Vec<_> = rows.iter().map(|r| (r.code.as_str(), r.note.as_deref())).collect();
+        assert_eq!(seen, [("c", None), ("d", Some("set"))]);
         Ok(())
     })
     .await
