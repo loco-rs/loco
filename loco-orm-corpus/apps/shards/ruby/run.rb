@@ -6,16 +6,17 @@ include ActiveSupport::Testing::TimeHelpers
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 
-path, *wanted = ARGV
+PATH, *wanted = ARGV
+path = PATH
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 
 def shard_config(schema_or_file)
   if DIALECT == :postgres
-    base = { url: path, pool: 8 }
+    base = { url: PATH, pool: 8 }
     schema_or_file ? base.merge(schema_search_path: "shard_#{schema_or_file}") : base
   else
-    file = schema_or_file ? "#{path}.#{schema_or_file}" : path
+    file = schema_or_file ? "#{PATH}.#{schema_or_file}" : PATH
     { adapter: "sqlite3", database: file, pool: 8 }
   end
 end

@@ -26,7 +26,8 @@ pub const ALL: &[(&str, Step)] = &[
     ("H10", || Box::pin(h10())),
 ];
 
-const APP: Base = Base("ApplicationRecord");
+// Rails names a connection `ActiveRecord::Base` unless the class is a connection class.
+const APP: Base = Base("ActiveRecord::Base");
 const TWO: ShardKey = ShardKey("two");
 const THREE: ShardKey = ShardKey("three");
 
@@ -90,6 +91,13 @@ pub async fn prepare(path: &str) {
         }
     }
     let _ = REGISTRY.set(registry);
+}
+
+fn msg(e: Error) -> String {
+    match e {
+        Error::Configuration(m) => m,
+        other => other.to_string(),
+    }
 }
 
 fn shard_name(scope: &Scope) -> String {
@@ -173,14 +181,14 @@ async fn h07() -> Value {
     let prohibited = Scope::new().on(&[APP]).prohibit_shard_swapping();
     let swap = reg().route(APP, &prohibited.shard(TWO));
     let role = prohibited.role(Role::Reading);
-    json!({"swap": swap.err().map(|e| e.to_string()), "role_ok": role_name(&role),
+    json!({"swap": swap.err().map(msg), "role_ok": role_name(&role),
            "shard": shard_name(&role)})
 }
 
 /// H08 an unknown shard.
 async fn h08() -> Value {
     let out = reg().route(APP, &Scope::new().shard(ShardKey("nope")));
-    json!({"error": out.err().map(|e| e.to_string())})
+    json!({"error": out.err().map(msg)})
 }
 
 /// H09 a rolled-back transaction on one shard leaves the others alone.
