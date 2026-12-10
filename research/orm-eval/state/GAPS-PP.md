@@ -879,3 +879,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 
 - D1616 (CO): range/multirange queue closed. Residual deferred(pg-range) rows (tz-aware range attributes, Ruby-literal schema dumps, Ruby string coercion) are Ruby-layer semantics with no typed analogue; coordinator may mark them `n/a` in the manifest (not done here per D960).
 | pg-range-infinitable-value | EA | open (D719): contains_value/lower_bound/upper_bound unavailable for PgRange<Infinitable<_>> (Infinitable is not a SqlType); workaround contains(PgRange[p,p]) used by observatory O07 | D719 |
+| pg-range | EA | AUDITED (D721): every row has a native test; test_quote_range is Ruby string-to-integer coercion with no typed form; rows stay deferred(pg-range), no trace | D721 |
