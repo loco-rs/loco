@@ -40,7 +40,12 @@ async fn kill(admin: &Db, pid: i32) {
     assert!(gone);
 }
 
-async fn setup(db: &Db) {
+/// The tests that call `setup` share one table and run in parallel threads of this
+/// binary; the guard keeps one at a time (D1831: verify 124 raced DROP/CREATE).
+static TABLE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn setup(db: &Db) -> tokio::sync::MutexGuard<'static, ()> {
+    let guard = TABLE.lock().await;
     raw::execute("DROP TABLE IF EXISTS ea_ar_posts")
         .run(db)
         .await
@@ -53,6 +58,7 @@ async fn setup(db: &Db) {
         .run(db)
         .await
         .unwrap();
+    guard
 }
 
 /// `test_#execute_is_retryable` (adapter_test.rb:901): the server kills the connection; a
@@ -104,7 +110,7 @@ async fn read_after_a_killed_connection_lands_on_a_fresh_one() {
 async fn failed_write_is_typed_and_the_next_read_restores() {
     let Some(db) = connect(1).await else { return };
     let admin = connect(1).await.unwrap();
-    setup(&db).await;
+    let _table = setup(&db).await;
     kill(&admin, pid(&db).await).await;
     let write = raw::execute("INSERT INTO ea_ar_posts (title) VALUES ('foo')")
         .run(&db)
@@ -193,7 +199,7 @@ async fn block_with_a_retry_policy_runs_again_and_lands() {
 #[tokio::test]
 async fn an_error_in_a_transaction_invalidates_it() {
     let Some(db) = connect(1).await else { return };
-    setup(&db).await;
+    let _table = setup(&db).await;
     let out: Result<(), Error> = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO ea_ar_posts (title) VALUES ('inside')")
