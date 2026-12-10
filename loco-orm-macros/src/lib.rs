@@ -5911,7 +5911,7 @@ impl<'a> Generator<'a> {
                         let Some(field) = self.fields.iter().find(|f| &f.ident == fk) else {
                             return Err(Error::new(
                                 fk.span(),
-                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}` on this struct: add `pub {fk}: Id<Parent>` (`Option<Id<Parent>>` when the link is optional)"),
                             ));
                         };
                         nullable |= field.nullable;
@@ -6130,7 +6130,7 @@ impl<'a> Generator<'a> {
                         let Some(field) = self.fields.iter().find(|f| f.ident == fk) else {
                             return Err(Error::new(
                                 name.span(),
-                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}` on this struct: add `pub {fk}: Id<Parent>` (`Option<Id<Parent>>` when the link is optional)"),
                             ));
                         };
                         let column = &field.column;
@@ -8542,16 +8542,46 @@ impl<'a> Generator<'a> {
                     quote!(#slot)
                 }
             });
-            let after = slots.iter().enumerate().map(|(i, slot)| {
-                if i == position {
-                    quote!(#p::Set)
-                } else {
-                    quote!(#slot)
-                }
-            });
+            let after: Vec<Tokens> = slots
+                .iter()
+                .enumerate()
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Set)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
+                .collect();
             let push = match &field.kind {
                 FieldKind::Plain => {
                     let column = &field.column;
+                    // `belongs_to(recipe: Recipe)` also reads as `.recipe(parent)` on the
+                    // create shape, as the relation's name suggests (the setter is `recipe_id`).
+                    let alias = self.relations.iter().find_map(|r| {
+                        let own = r.foreign_key.clone().unwrap_or_else(|| format_ident!("{}_id", r.name));
+                        let taken = self.fields.iter().any(|f| f.ident == r.name);
+                        (r.kind == RelationKind::BelongsTo
+                            && r.foreign_key_rest.is_empty()
+                            && own == *ident
+                            && !taken)
+                            .then(|| r.name.clone())
+                    });
+                    let alias = alias.map(|name| {
+                        quote! {
+                            #[doc(hidden)]
+                            pub fn #name(
+                                mut self,
+                                value: impl #p::Value<#module::#ident, #ty>,
+                            ) -> #new_shape<(#(#after,)*)> {
+                                self.values.push((
+                                    #column,
+                                    #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                ));
+                                #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                            }
+                        }
+                    });
                     quote! {
                         pub fn #ident(
                             mut self,
@@ -8563,6 +8593,7 @@ impl<'a> Generator<'a> {
                             ));
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
+                        #alias
                     }
                 }
                 FieldKind::Morph(morph) => {

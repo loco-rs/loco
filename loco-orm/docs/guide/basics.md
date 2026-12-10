@@ -59,6 +59,12 @@ table compiled into the macro; when it guesses wrong, say so:
   be passed where an author id is expected. `Id::new(7)` wraps a raw key,
   `id.get()` borrows it and `id.into_inner()` takes it out.
 - **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
+  The struct lists every column, so a `#[belongs_to(author: Author)]` struct declares
+  `author_id` itself (`Option<Id<Author>>` when the link is optional); the create shape then
+  takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. The same
+  holds for `t.timestamps()` in a migration: it makes `created_at` and `updated_at`
+  `NOT NULL`, so the struct needs both fields (or the insert fails on a NULL timestamp). A
+  `counter_cache = loans_count` column on the parent is `#[column(default)]` (it starts at 0).
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
@@ -2025,6 +2031,8 @@ first program most often trips on; each states what the compiler would otherwise
 
 **Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
+`.required()` turns the `Option` into `NotFound`, on the future (`find_by(..).await.required()?`) or on
+the awaited value (`find_by(..).await?.required()?`).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

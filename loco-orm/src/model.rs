@@ -1521,6 +1521,15 @@ pub trait Required<M>: crate::exec::sealed::Sealed {
 
 impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
 
+impl<M: FoundRow> crate::exec::sealed::Sealed for Option<M> {}
+
+/// `finder(..).await?.required()?` reads the same: an `Option` that is `None` is `NotFound`.
+impl<M: FoundRow> Required<M> for Option<M> {
+    fn required(self) -> Result<M> {
+        self.ok_or(Error::not_found(M::MODEL))
+    }
+}
+
 impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
         self?.ok_or(Error::not_found(M::MODEL))
