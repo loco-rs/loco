@@ -62,7 +62,13 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
-        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]})}
+        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
+        # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
+        "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
+                   {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
+                    # G38: which joint wallet wins the write skew is scheduling dependent.
+                    "accounts": ["balance", "entries_count", "lock_version"]})}
 
 
 def dump(path, unordered=(), mask=None):

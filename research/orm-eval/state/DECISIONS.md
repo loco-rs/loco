@@ -1940,6 +1940,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
 D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 D871: change_column using/using_back (PG USING), tests + guide; change-table rows traceless, status unchanged (D960)
+D1350: unsaved-owner reads + Graph::ids (typed contract_ids); 15 rows ported (D960)
 | D960 | RF | PG value types (range, hstore, geometric, money, network, infinity) as typed `loco_orm::pg` API with typed operators and `t.<type>` migration columns; Unsupported on SQLite; collation/generated/serial get both-dialect behaviour tests; manifest rows untouched | decisions/D960.md |
 | D964 | coord | layers.py: `pg_value` rank 1 (Row-only driver import), `pg_func`/fixtures/structure/pool_settings/database_url/integrity rank 6 | decisions/D964.md |
 | D1100 | coord | layers.py: `constraints` rank 6 (BK D889 module) | decisions/D1100.md |
