@@ -1,0 +1,103 @@
+{
+  "file": "test/cases/encryption/encrypting_only_encryptor_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/encrypting_only_encryptor_test.rb::ActiveRecord::Encryption::EncryptingOnlyEncryptorTest#test_decrypt_returns_the_passed_data",
+      "class": "ActiveRecord::Encryption::EncryptingOnlyEncryptorTest",
+      "name": "test_decrypt_returns_the_passed_data",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some data",
+          "value": "Some data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encrypting_only_encryptor_test.rb::ActiveRecord::Encryption::EncryptingOnlyEncryptorTest#test_encrypt_encrypts_the_passed_data",
+      "class": "ActiveRecord::Encryption::EncryptingOnlyEncryptorTest",
+      "name": "test_encrypt_encrypts_the_passed_data",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "{\"p\":\"PxFvoLDzrvmh\",\"h\":{\"iv\":\"0UKYtdePNOQ+tqJS\",\"at\":\"lGeJ7XjxnMcB2YZtrdTVTQ==\"}}",
+          "value": "Some data",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some data",
+          "value": "Some data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}
