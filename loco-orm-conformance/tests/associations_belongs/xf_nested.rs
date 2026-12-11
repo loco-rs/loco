@@ -298,6 +298,9 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
     let tx = cx.tx().await;
     // `ship.parts.build(name: "Stern")`, `ship.treasures.build(looter: part)`: the part is saved
     // once, by the attachment that holds it, and the treasure reads it from there.
+    // Rails' test transaction is already open and written to (fixtures), so `save!` is a real
+    // savepoint; write one row first so this one is too.
+    XfShip::new().name("warm").create(&tx).await.unwrap();
     let part = loco_orm::Sibling::<XfShipPart>::new();
     let graph = Graph::create(XfShip::new().name("The Black Rock"))
         .has_many(
@@ -310,6 +313,7 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
         );
     let (saved, sql, control) = capture_counted(graph.save(&tx)).await;
     saved.unwrap();
+    eprintln!("XFDEBUG circular {:?} control={control}", sql.statements);
     check("L1160", &(sql.statements.len() + control));
 }
 
