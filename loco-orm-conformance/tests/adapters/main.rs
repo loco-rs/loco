@@ -63,6 +63,7 @@ mod sqlite3_quoting;
 // unit XM (D3203..)
 mod adapter_explain;
 mod adapter_query_cache;
+mod bind_parameter;
 mod pg_connection_logs;
 mod postgresql_range_schema;
 mod sqlite3_virtual_column;

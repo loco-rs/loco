@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_where_with_string_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters"
@@ -20,8 +22,9 @@ area = "adapters"
 ruby = "test_where_with_integer_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1813"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 tags = ["d1813:was:deferred(oracle-trace)"]
 
 [[test]]
@@ -31,8 +34,9 @@ area = "adapters"
 ruby = "test_where_with_float_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1813"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 tags = ["d1813:was:deferred(oracle-trace)"]
 
 [[test]]
@@ -42,8 +46,9 @@ area = "adapters"
 ruby = "test_where_with_boolean_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1813"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 tags = ["d1813:was:deferred(oracle-trace)"]
 
 [[test]]
@@ -53,8 +58,9 @@ area = "adapters"
 ruby = "test_where_with_decimal_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1813"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 tags = ["d1813:was:deferred(oracle-trace)"]
 
 [[test]]
@@ -64,6 +70,7 @@ area = "adapters"
 ruby = "test_where_with_rational_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::SQLite3Adapter::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1813"
+status = "port"
+decision = "D3029"
+dialects = ["sqlite"]
 tags = ["d1813:was:deferred(oracle-trace)"]
