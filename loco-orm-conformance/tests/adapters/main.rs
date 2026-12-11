@@ -92,4 +92,5 @@ mod xm_pg_support;
 mod xm_pg_types;
 mod xq_adapter_inspect;
 mod xq_bytea_to_sql;
+mod xq_hstore_coder;
 mod xq_pg_array_inspect;

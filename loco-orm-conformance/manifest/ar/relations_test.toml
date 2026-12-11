@@ -742,9 +742,9 @@ area = "querying"
 ruby = "test_find_on_hash_conditions"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D3611"
-tags = ["d3600:was:na(R09)"]
+status = "port"
+decision = "D3514"
+tags = ["d3600:was:na(R09)", "d3514:was:na(R03)"]
 
 [[test]]
 id = "relations__test_joins_with_string_array"
@@ -2053,7 +2053,9 @@ area = "querying"
 ruby = "test_doesnt_add_having_values_if_options_are_blank"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3514"
+tags = ["d3514:was:na(R12)"]
 
 [[test]]
 id = "relations__test_having_with_binds_for_both_where_and_having"
