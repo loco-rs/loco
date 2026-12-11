@@ -829,3 +829,83 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_li
         &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
     );
 }
+
+// ---- Text-named common tables (unit XP, D3515): `with_text_cte*` names a CTE by text, no column list. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_table_aliases() {
+    let cx = Cx::arel().await;
+    // `Table.new(:foo).project(Arel.star).from(Arel.sql("expr2"))` with `expr1` over bar and
+    // `expr2` over baz (no model for baz: its body is SQL text).
+    let q = Foo::query()
+        .from_raw("expr2")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        )
+        .with_text_cte_sql("expr2", "SELECT * FROM \"baz\"");
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_withrecursive_handles_table_aliases()
+{
+    let cx = Cx::arel().await;
+    let q = Foo::query()
+        .from_raw("expr1")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte_recursive(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        );
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+// ---- BoundSqlLiteral refusals (unit XP, D3515): `RawCond::literal()` makes Arel's checks, as
+// `BoundSqlLiteral.new` does when it is built; `check_raises` reads the trace's `raises`. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_refuses_mixed_binds(
+) {
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id = ? AND name = :name")
+        .bind(1_i64)
+        .bind_named("name", "Aaron".to_owned())
+        .literal();
+    check_raises("L805", &r);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_positional_binds_to_match_the_placeholders(
+) {
+    let _cx = Cx::arel().await;
+    let two = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .literal();
+    check_raises("L811", &two);
+    let four = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .bind(3_i64)
+        .bind(4_i64)
+        .literal();
+    check_raises("L815", &four);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_all_named_bind_params_to_be_supplied(
+) {
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id IN (:foo, :bar)")
+        .bind_named("foo", 1_i64)
+        .literal();
+    check_raises("L821", &r);
+}

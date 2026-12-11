@@ -751,3 +751,37 @@ async fn arel__select_manager__test_project_takes_strings() {
     let q = loco_orm::sql::select(loco_orm::sql::raw_expr::<i64>("*"));
     check_sql("L1078", &compiled(&cx, &q));
 }
+
+// ---- Raw SET and string joins (unit XP, D3515) ----
+
+#[tokio::test]
+async fn arel__select_manager__test_update_takes_a_string() {
+    let cx = Cx::arel().await;
+    // `manager.compile_update(Nodes::SqlLiteral.new("foo = bar"), ..)`
+    let q = loco_orm::raw::update("users").set_sql("foo = bar");
+    check_sql("L1004", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_join_sources() {
+    let cx = Cx::arel().await;
+    // `manager.join_sources << Nodes::StringJoin.new(Nodes.build_quoted("foo"))`
+    let q = loco_orm::raw::select_text().join_sql("'foo'");
+    check_sql("L10", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_joins_returns_string_join_sql() {
+    let cx = Cx::arel().await;
+    // `manager.join(Nodes.build_quoted("hello")).join_sql`, matching `'hello'`
+    let q = loco_orm::raw::select_text().join_sql("'hello'");
+    check_sql("L687", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_join_raises_emptyjoinerror_on_empty() {
+    let _cx = Cx::arel().await;
+    // `manager.from left; manager.join("")`
+    let r = User::query().join_text("").map(|_| ());
+    check_raises("L604", &r);
+}

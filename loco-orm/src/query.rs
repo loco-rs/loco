@@ -1463,6 +1463,20 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// [`join_sql`](Self::join_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
+    /// refused, as `Arel::EmptyJoinError` (Rails' `joins("")` adds nothing; Arel's `join("")` raises).
+    ///
+    /// # Errors
+    /// `Error::Configuration` ("Arel::EmptyJoinError") when `text` is blank.
+    pub fn join_text(self, text: &str) -> crate::error::Result<Self> {
+        if text.trim().is_empty() {
+            return Err(crate::error::Error::Configuration(
+                "Arel::EmptyJoinError".to_owned(),
+            ));
+        }
+        Ok(self.join_sql(text))
+    }
+
     /// `INNER JOIN` a model on an explicit condition. The condition may read the
     /// tables already in scope and the joined one.
     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>

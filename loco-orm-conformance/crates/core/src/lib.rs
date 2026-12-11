@@ -52,7 +52,7 @@ pub mod prelude {
     pub use crate::grouped;
     pub use crate::oracle::{
         check, check_err, check_held, check_in_delta, check_instant_set, check_instants,
-        check_match, check_raised, check_random_differs, check_random_set, check_relation_sql,
+        check_match, check_raised, check_raises, check_random_differs, check_random_set, check_relation_sql,
         check_sql, check_sql_head, check_sql_pinned, check_sql_tail, check_unordered, known_gap,
         rails_skipped, Instants,
     };
