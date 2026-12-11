@@ -1,1 +1,0 @@
-autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many: the read-back birds differ from Rails' records (the second bird's name is the failing marker, not birds_1); needs the marker kept off the stored name

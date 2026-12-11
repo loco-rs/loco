@@ -90,7 +90,8 @@ async fn connection_adapters__connection_handlers_multi_pool_config__test_connec
     let first = reg
         .retrieve_connection_pool(PRIMARY, ShardKey::DEFAULT)
         .unwrap();
-    let conn = first.connection_pool().checkout().await.unwrap();
+    let mut conn = first.connection_pool().checkout().await.unwrap();
+    conn.connect().await.unwrap();
     first.connection_pool().checkin(conn);
     check_held(
         "L90",
