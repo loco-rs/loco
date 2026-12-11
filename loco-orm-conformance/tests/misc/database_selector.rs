@@ -278,3 +278,85 @@ async fn database_selector__test_preventing_writes_turns_off_for_primary_write()
     check("L215", &nested.0);
     check("L216", &nested.1);
 }
+
+// ---- the middleware rows and the threaded row (D2939): the selector's scope is a value, so a request is a function of it ----
+
+/// A Rack response `[200, {}, ["body"]]`.
+struct Response;
+
+impl loco_orm_conformance::ser::Ser for Response {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!([200, {}, ["body"]])
+    }
+}
+
+/// The middleware: pick the role from the request verb (or the resolver's `reading_request?`), run the app under it, answer.
+fn middleware(reg: &Registry, read_request: bool) -> Routed {
+    let selector = DatabaseSelector::new(Duration::from_secs(2));
+    reg.route(BASE, &selector.scope(now(), read_request))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn database_selector__test_the_middleware_chooses_writing_role_with_post_request() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["people"]).await;
+    let routed = middleware(&registry(&cx), false);
+    check("L282", &(routed.role() == Role::Writing));
+    check("L287", &Response);
+}
+
+#[tokio::test]
+async fn database_selector__test_the_middleware_chooses_reading_role_with_get_request() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["people"]).await;
+    let routed = middleware(&registry(&cx), true);
+    check("L292", &(routed.role() == Role::Reading));
+    check("L298", &Response);
+}
+
+#[tokio::test]
+async fn database_selector__test_the_middleware_chooses_reading_role_with_post_request_if_resolver_tells_it_to(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["people"]).await;
+    // `ReadonlyResolver#reading_request?` is true for every request, a POST too.
+    let routed = middleware(&registry(&cx), true);
+    check("L309", &(routed.role() == Role::Reading));
+    check("L315", &Response);
+}
+
+#[tokio::test]
+async fn database_selector__test_preventing_writes_works_in_a_threaded_environment() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    // The session wrote just now: a read within the delay runs on the writing role, with writes prevented.
+    let session = DatabaseSelector::new(Duration::from_secs(5)).after_write(now());
+    let read = |reg: Registry, session: DatabaseSelector| {
+        tokio::spawn(async move { reg.route(BASE, &session.scope(now(), true)).unwrap() })
+    };
+    let write = {
+        let reg = reg.clone();
+        tokio::spawn(async move { reg.route(BASE, &session.scope(now(), false)).unwrap() })
+    };
+    let (t1, t2, t3) = (
+        read(reg.clone(), session).await.unwrap(),
+        write.await.unwrap(),
+        read(reg.clone(), session).await.unwrap(),
+    );
+    check("L229", &(t1.role() == Role::Writing));
+    check("L230", &t1.is_preventing_writes());
+    check("L237", &(t2.role() == Role::Writing));
+    check("L238", &!t2.is_preventing_writes());
+    check("L246", &(t3.role() == Role::Writing));
+    check("L247", &t3.is_preventing_writes());
+}

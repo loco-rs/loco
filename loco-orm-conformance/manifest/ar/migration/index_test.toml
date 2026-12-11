@@ -306,6 +306,7 @@ ruby = "test_index_visibility_through_add_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)"
 
 [[test]]
 id = "migration__index__test_index_disabling_through_disable_index"
@@ -315,6 +316,7 @@ ruby = "test_index_disabling_through_disable_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)"
 
 [[test]]
 id = "migration__index__test_disable_and_enable_index_with_reserved_word_name"
@@ -324,3 +326,4 @@ ruby = "test_disable_and_enable_index_with_reserved_word_name"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)"

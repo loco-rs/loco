@@ -609,11 +609,7 @@ async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
         .acquire()
         .await
         .unwrap_or_else(|e| panic!("acquire: {e}"));
-    // The migrator's own lock id (Rails `crc32(current_database) * MIGRATOR_SALT`, D3613).
-    let lock_id = Migrator::new(m.db(), Migrations::new())
-        .advisory_lock_id()
-        .await
-        .unwrap_or_else(|e| panic!("lock id: {e}"));
+    let lock_id = lock_id(&m).await;
     raw::execute(&format!("SELECT pg_advisory_lock({lock_id})"))
         .run(&holder)
         .await
@@ -2761,4 +2757,92 @@ async fn migration__test_check_pending_with_stdlib_logger() {
     // `assert_nothing_raised { CheckPending.new(Proc.new { }).call({}) }`
     let raised = migrator.check_pending().await.err().map(|e| e.to_string());
     check("L1845", &raised);
+}
+
+#[tokio::test]
+async fn migration__test_unknown_migration_version_should_raise_an_argument_error() {
+    let _cx = Cx::new(&[]).await;
+    // `ActiveRecord::Migration[1.0]`
+    check_err("L1852", &loco_orm::migrate::Compat::find("1.0"));
+}
+
+#[tokio::test]
+async fn migration__test_migration_version_matches_component_version() {
+    let _cx = Cx::new(&[]).await;
+    // `ActiveRecord::Migration.current_version`, the Rails release `VERSION::STRING.to_f` names.
+    check("L103", &loco_orm::migrate::Compat::Current.version());
+}
+
+/// Rails' `migrator.send(:generate_migrator_advisory_lock_id)` for an empty migration.
+async fn lock_id(m: &Mig) -> i64 {
+    Migrator::new(
+        m.db(),
+        Migrations::new().add(100, "noop", Step::new(|_| {})),
+    )
+    .advisory_lock_id()
+    .await
+    .unwrap_or_else(|e| panic!("advisory_lock_id: {e}"))
+}
+
+#[tokio::test]
+async fn migration__test_migrator_generates_valid_lock_id() {
+    // PostgreSQL only (`supports_advisory_locks?`).
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let id = lock_id(&m).await;
+    // `get_advisory_lock(id)` and `release_advisory_lock(id)` on a connection of the app.
+    let got = raw::query::<(bool,)>(&format!("SELECT pg_try_advisory_lock({id})"))
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("lock: {e}"))
+        .is_some_and(|r| r.0);
+    check("L1038", &got);
+    let released = raw::query::<(bool,)>(&format!("SELECT pg_advisory_unlock({id})"))
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("unlock: {e}"))
+        .is_some_and(|r| r.0);
+    check("L1040", &released);
+}
+
+#[tokio::test]
+async fn migration__test_generate_migrator_advisory_lock_id() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let id = lock_id(&m).await;
+    // `Zlib.crc32(current_database) * MIGRATOR_SALT`, a signed integer of at most 63 bits.
+    let database = raw::query::<(String,)>("SELECT current_database()::text")
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("current_database: {e}"))
+        .map(|r| r.0)
+        .unwrap_or_default();
+    check(
+        "L1056",
+        &(id == loco_orm::migrate::advisory_lock_id(&database)),
+    );
+    check("L1057", &((64 - id.leading_zeros()) <= 63));
+}
+
+#[tokio::test]
+async fn migration__test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let migrator = Migrator::new(
+        m.db(),
+        Migrations::new().add(100, "noop", Step::new(|_| {})),
+    );
+    // The block releases the lock itself, so the migrator has none to release.
+    let r = migrator
+        .with_advisory_lock(async |lock| lock.release().await.map(drop))
+        .await;
+    check_err("L1132", &r);
+    let message = r.err().map(|e| e.to_string()).unwrap_or_default();
+    check_match("L1140", &message, "Failed to release advisory lock");
 }

@@ -12,7 +12,7 @@ ruby = "test_basic_model_is_loaded_once"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D278"
+decision = "the row counts calls of Ruby's lazy `load_schema!` on a class; loco-orm models are compile-time types and read no schema at runtime, so there is no load whose count could be observed (D3105)"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -23,7 +23,7 @@ ruby = "test_model_with_custom_lock_is_loaded_once"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D278"
+decision = "the row counts calls of Ruby's lazy `load_schema!` on a class; loco-orm models are compile-time types and read no schema at runtime, so there is no load whose count could be observed (D3105)"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -34,7 +34,7 @@ ruby = "test_model_with_changed_custom_lock_is_loaded_twice"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D278"
+decision = "the row counts calls of Ruby's lazy `load_schema!` on a class; loco-orm models are compile-time types and read no schema at runtime, so there is no load whose count could be observed (D3105)"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -45,5 +45,5 @@ ruby = "test_schema_loading_doesnt_query_when_schema_cache_is_loaded"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D278"
+decision = "the row counts calls of Ruby's lazy `load_schema!` on a class; loco-orm models are compile-time types and read no schema at runtime, so there is no load whose count could be observed (D3105)"
 tags = ["spec:12.92", "was:known_gap"]

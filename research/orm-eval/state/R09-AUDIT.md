@@ -136,4 +136,4 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
   2 -> R03; 119 rows stay R09. Open (see D3611 "Left out"): migrator advisory lock id (runner divergence), recorder inverse_of,
   habtm deprecated associations 2, core virtual_field, associations inspect 2, dup 4, hstore serialized, serialized blob frozen.
 - DONE D3612: dup 2 ported, 1 R09; open: dup_without_primary_key.
-- DONE D3613 (migrator lock id = Rails, 2 ported), D3614 (habtm deprecated readers 2 ported). Coordinator: primary_keys/postgresql_rake are XE's (XQ had already ported 3 primary_keys rows under D3610; XE told). command_recorder inverse_of -> XL.
+- D3613 withdrawn (XL did the lock id first), DONE D3614 (habtm deprecated readers 2 ported). Coordinator: primary_keys/postgresql_rake are XE's (XQ had already ported 3 primary_keys rows under D3610; XE told). command_recorder inverse_of -> XL.

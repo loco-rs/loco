@@ -60,7 +60,7 @@ pub use recorded::{
 };
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{
-    advisory_lock_id, Applied, Event, Mark, MigrationState, Migrator, Status, MIGRATOR_SALT,
+    advisory_lock_id, AdvisoryLock, Applied, Event, Mark, MigrationState, Migrator, Status,
 };
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
@@ -497,6 +497,7 @@ fn plan_entry(
     catalog: &mut catalog::Catalog,
     before: Option<&catalog::Catalog>,
     dialect: Dialect,
+    foreign_keys: bool,
 ) -> Result<Vec<Planned>> {
     let mut out = Vec::with_capacity(ops.len());
     for op in ops {
@@ -512,6 +513,10 @@ fn plan_entry(
                     ))
                 })?;
                 data.push((statements.len(), found.clone()));
+                continue;
+            }
+            if !foreign_keys && matches!(step, DdlOp::AddForeignKey(_)) {
+                // `foreign_keys: false` in the connection configuration.
                 continue;
             }
             let restored;
