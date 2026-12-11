@@ -98,6 +98,22 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
     rows.unwrap();
 }
 
+/// `unprepared_statement { assert_bind_params_to_sql }`: the same statement with the values written into
+/// the SQL (D2146); the same lines as the prepared row are ported.
+#[tokio::test]
+async fn bind_parameter__test_bind_params_to_sql_with_unprepared_statements() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = [1_i64, 2, 3].map(Id::<Author>::new);
+    let authors = Author::filter(Author::id.in_list(ids));
+    let (rows, sql) = cx
+        .db()
+        .unprepared_statement(capture(authors.all(&tx)))
+        .await;
+    check_sql("L231", &sql);
+    rows.unwrap();
+}
+
 // ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
 
 // ---- the adapter's prepared-statement registry (D407) -------------------------------------------

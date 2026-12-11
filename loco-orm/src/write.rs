@@ -9,8 +9,8 @@ mod nested;
 mod unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, MorphVia,
-    Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, JoinHooks, Joined,
+    MorphVia, Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
 pub use graph::{
@@ -3196,7 +3196,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
-        let from_join = (!query.joins.is_empty()
+        let from_join = ((!query.joins.is_empty() || !query.raw_joins.is_empty())
             && query.limit.is_none()
             && query.offset.is_none()
             && query.group_by.is_empty()

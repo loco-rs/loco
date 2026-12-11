@@ -60,8 +60,8 @@ pub fn derive_row(input: TokenStream) -> TokenStream {
 }
 
 /// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
-/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression),
-/// selected with `Book::query().select_as::<Struct>()`.
+/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
+/// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
 #[proc_macro_attribute]
 pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
     match projection_impl(args.into(), input.into()) {
@@ -387,6 +387,8 @@ struct ModelArgs {
     n_plus_one: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
+    /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes (D2808).
+    join_hooks: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
     /// order by before the key; a trailing `none` leaves the key out.
     implicit: Vec<Ident>,
@@ -641,6 +643,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         strict_by_default: false,
         n_plus_one: false,
         params: false,
+        join_hooks: false,
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
@@ -750,6 +753,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("join_hooks", Meta::Path(_)) => out.join_hooks = true,
             ("strict_loading_mode", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Str(mode),
@@ -3970,6 +3974,7 @@ struct Generator<'a> {
     no_record_timestamps: bool,
     validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
+    join_hooks: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
     sti_base: Option<syn::Path>,
@@ -4051,6 +4056,7 @@ impl<'a> Generator<'a> {
             no_record_timestamps: args.no_record_timestamps,
             validators: args.validators.clone(),
             params: args.params,
+            join_hooks: args.join_hooks,
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
@@ -5946,8 +5952,17 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
-        let alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
-        let alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
+        // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
+        // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
+        let id_value_alias = self.fields.iter().any(|f| f.column == "id")
+            && !self.fields.iter().any(|f| f.column == "id_value")
+            && !self.aliases.iter().any(|(a, _)| a == "id_value");
+        let mut alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
+        let mut alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
+        if id_value_alias {
+            alias_names.push("id_value");
+            alias_targets.push("id");
+        }
         let attribute_names: Vec<&str> = self
             .fields
             .iter()
@@ -6165,7 +6180,17 @@ impl<'a> Generator<'a> {
         let remove = if self.has_key() {
             quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
+            if self.join_hooks {
+                quote!(async move {
+                    #p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db).await?;
+                    for row in rows {
+                        <Self as #p::JoinHooks>::after_destroy(row)?;
+                    }
+                    ::core::result::Result::Ok(())
+                })
+            } else {
+                quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
+            }
         };
         let retarget = if self.has_key() {
             quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
@@ -11655,11 +11680,19 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
         field.attrs = kept;
+        let named = expr.is_some();
         let expr = expr.map_or_else(|| quote!(#model::#ident), |e| quote!(#e));
         let span = field.ty.span();
-        nodes.push(quote_spanned! {span=>
-            #q::__projection_node::<#model, _, _>(#expr, out);
-        });
+        if named {
+            let label = ident.to_string();
+            nodes.push(quote_spanned! {span=>
+                #q::__projection_node_named::<#model, _, _>(#expr, #label, out);
+            });
+        } else {
+            nodes.push(quote_spanned! {span=>
+                #q::__projection_node::<#model, _, _>(#expr, out);
+            });
+        }
         reads.push(quote_spanned! {span=>
             #ident: #q::__projection_read::<#model, _, _>(#expr, row, index)?
         });

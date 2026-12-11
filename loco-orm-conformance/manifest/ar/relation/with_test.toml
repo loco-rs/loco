@@ -138,6 +138,7 @@ ruby = "test_class_with_calls_object_with_when_given_a_block"
 class = "ActiveRecord::WithTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__with__test_unscoping"

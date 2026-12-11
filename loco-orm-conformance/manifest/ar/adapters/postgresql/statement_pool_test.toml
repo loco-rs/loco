@@ -21,7 +21,7 @@ area = "adapters"
 ruby = "test_dealloc_does_not_raise_on_inactive_connection"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]

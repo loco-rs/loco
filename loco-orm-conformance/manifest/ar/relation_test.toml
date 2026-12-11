@@ -153,6 +153,7 @@ ruby = "test_bad_constants_raise_errors"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__test_empty_eager_loading"
@@ -197,8 +198,8 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D3507"
+status = "compile-fail"
+decision = "D2526"
 tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
@@ -208,8 +209,8 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D118"
+status = "compile-fail"
+decision = "D2526"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -219,8 +220,8 @@ area = "querying"
 ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D3507"
+status = "compile-fail"
+decision = "D2526"
 tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
@@ -242,6 +243,7 @@ ruby = "test_#values_returns_a_dup_of_the_values"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__test_relations_can_be_created_with_a_values_hash"
@@ -259,8 +261,8 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D3507"
+status = "compile-fail"
+decision = "D2526"
 tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
@@ -352,7 +354,7 @@ ruby = "test_respond_to_for_non_selected_element"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R11)", "t1e:was:compile-fail"]
 
 [[test]]
@@ -381,8 +383,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R05)"
-decision = "D454"
+status = "port"
+decision = "D2526"
 tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)", "was:na(R03)"]
 
 [[test]]

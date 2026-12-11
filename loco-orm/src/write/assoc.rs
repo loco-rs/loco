@@ -253,6 +253,18 @@ pub trait ThroughJoin: Relation {
     }
 }
 
+/// Hooks of a join model that has no primary key (`#[model(key = none, join_hooks)]`), whose rows an association removes by their
+/// column values: Rails' `after_destroy` of `LessonStudent` (D2808). A keyed join model has the whole `Callbacks` chain.
+pub trait JoinHooks: Sized {
+    /// Run after the association took `self` out of the join.
+    ///
+    /// # Errors
+    /// An `Err` fails the removal.
+    fn after_destroy(&self) -> Result<()> {
+        Ok(())
+    }
+}
+
 /// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
 /// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
 #[doc(hidden)]
