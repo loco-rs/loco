@@ -1,0 +1,14 @@
+error[E0599]: the method `touch` exists for struct `Readonly<Developer>`, but its trait bounds were not satisfied
+  --> tests/ui/readonly__test_cant_touch_readonly_record.rs:25:17
+   |
+25 |     let _ = dev.touch(db).await;
+   |                 ^^^^^ method cannot be called on `Readonly<Developer>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/query/readonly.rs
+   |
+   | pub struct Readonly<T>(T);
+   | ---------------------- doesn't satisfy `Readonly<Developer>: Keyed` or `Readonly<Developer>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Readonly<Developer>: Keyed`
+           which is required by `Readonly<Developer>: Record`
