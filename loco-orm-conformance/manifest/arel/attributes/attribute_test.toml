@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_#not_eq should create a NotEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_should_generate_in_sql"
@@ -38,7 +40,9 @@ area = "arel"
 ruby = "test_#not_eq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql"
@@ -56,7 +60,9 @@ area = "arel"
 ruby = "test_#not_eq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql"
@@ -74,7 +80,9 @@ area = "arel"
 ruby = "test_#gt should create a GreaterThan node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_generate_in_sql"
@@ -110,7 +118,9 @@ area = "arel"
 ruby = "test_#gt_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql"
@@ -128,7 +138,9 @@ area = "arel"
 ruby = "test_#gt_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql"
@@ -146,7 +158,9 @@ area = "arel"
 ruby = "test_#gteq should create a GreaterThanOrEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_should_generate_in_sql"
@@ -173,7 +187,9 @@ area = "arel"
 ruby = "test_#gteq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql"
@@ -191,7 +207,9 @@ area = "arel"
 ruby = "test_#gteq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql"
@@ -209,7 +227,9 @@ area = "arel"
 ruby = "test_#lt should create a LessThan node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_should_generate_in_sql"
@@ -236,7 +256,9 @@ area = "arel"
 ruby = "test_#lt_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql"
@@ -254,7 +276,9 @@ area = "arel"
 ruby = "test_#lt_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql"
@@ -272,7 +296,9 @@ area = "arel"
 ruby = "test_#lteq should create a LessThanOrEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_should_generate_in_sql"
@@ -299,7 +325,9 @@ area = "arel"
 ruby = "test_#lteq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql"
@@ -317,7 +345,9 @@ area = "arel"
 ruby = "test_#lteq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql"
@@ -335,7 +365,9 @@ area = "arel"
 ruby = "test_#average should create a AVG node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_average_should_generate_the_proper_sql"
@@ -353,7 +385,9 @@ area = "arel"
 ruby = "test_#maximum should create a MAX node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_maximum_should_generate_proper_sql"
@@ -371,7 +405,9 @@ area = "arel"
 ruby = "test_#minimum should create a Min node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_minimum_should_generate_proper_sql"
@@ -389,7 +425,9 @@ area = "arel"
 ruby = "test_#sum should create a SUM node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_sum_should_generate_the_proper_sql"
@@ -407,7 +445,9 @@ area = "arel"
 ruby = "test_#count should return a count node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_count_should_take_a_distinct_param"
@@ -452,7 +492,9 @@ area = "arel"
 ruby = "test_#eq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql"
@@ -480,7 +522,9 @@ area = "arel"
 ruby = "test_#eq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql"
@@ -508,7 +552,9 @@ area = "arel"
 ruby = "test_#matches should create a Matches node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
@@ -526,7 +572,9 @@ area = "arel"
 ruby = "test_#matches_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
@@ -544,7 +592,9 @@ area = "arel"
 ruby = "test_#matches_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql"
@@ -562,7 +612,9 @@ area = "arel"
 ruby = "test_#does_not_match should create a DoesNotMatch node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
@@ -580,7 +632,9 @@ area = "arel"
 ruby = "test_#does_not_match_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
@@ -598,7 +652,9 @@ area = "arel"
 ruby = "test_#does_not_match_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3523"
+tags = ["d3523:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql"

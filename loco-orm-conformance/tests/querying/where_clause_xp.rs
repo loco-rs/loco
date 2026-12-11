@@ -3,6 +3,7 @@
 //! values as `?` (Rails' `BindParam`), and `<>` read as Rails' `!=` (the closed reason `not-equal-spelling`).
 
 use loco_orm::Clause;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -103,7 +104,7 @@ fn inline_clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value 
         .split_once(" WHERE ")
         .map(|(_, w)| w.to_owned())
         .unwrap_or_default();
-    json!({ "__where_clause": text })
+    json!({ "__where_clause": text.replace("<>", "!=") })
 }
 
 #[tokio::test]
@@ -155,4 +156,175 @@ async fn relation__where_clause__test_a_clause_knows_if_it_is_empty() {
         "L106",
         &clause(&WcTable::filter(loco_orm::raw::condition("anything")), &cx),
     );
+}
+
+// ---- sprint (D1970, unit XN): the remaining `where_clause_test.rb` rows ----------------------------------------
+
+/// `table` with every column the Rails test names.
+#[model(table = "table")]
+pub struct WcWide {
+    pub id: Id<WcWide>,
+    pub name: String,
+    pub age: i64,
+    pub attr_1: String,
+    pub attr_2: String,
+    pub hair_color: String,
+    pub foo: String,
+    pub extra: String,
+    pub id0: i64,
+    pub id1: i64,
+    pub id2: i64,
+    pub id3: i64,
+    pub id4: i64,
+    pub id5: i64,
+    pub id6: i64,
+    pub id7: i64,
+    pub id8: i64,
+    pub id9: i64,
+}
+
+fn lit(sql: &str) -> Query<WcWide> {
+    WcWide::filter(loco_orm::raw::condition(sql))
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_is_associative_but_not_commutative() {
+    let cx = Cx::new(&[]).await;
+    let (a, b, c) = (lit("a"), lit("b"), lit("c"));
+    // `a + (b + c)` and `(a + b) + c`: clauses join left to right, so both are the one chain.
+    let right = lit("a").merge(lit("b").merge(lit("c")));
+    let left = a.merge(b).merge(c);
+    check("L22", &clause(&left, &cx));
+    check_held(
+        "L23",
+        &["refute_equal"],
+        clause(&lit("a").merge(lit("b")), &cx) != clause(&lit("b").merge(lit("a")), &cx),
+    );
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_merge_with_or_and_correctly_handles_sql_literals_and_attributes(
+) {
+    let cx = Cx::new(&[]).await;
+    let a =
+        || WcWide::filter(WcWide::id.eq(Id::new(1))).filter(loco_orm::raw::condition("foo = bar"));
+    let b = a()
+        .filter(WcWide::attr_1.eq("val_1"))
+        .or(WcWide::filter(WcWide::attr_2.eq("val_2")));
+    check("L101", &inline_clause(&a().merge(b), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_invert_wraps_the_ast_inside_a_nand_node() {
+    let cx = Cx::new(&[]).await;
+    let id = WcWide::id;
+    let q = WcWide::filter(id.in_list([Id::new(1), Id::new(2), Id::new(3)]))
+        .filter(id.not_in_list([Id::new(1), Id::new(2), Id::new(3)]))
+        .filter(id.eq(Id::new(1)))
+        .filter(id.ne(Id::new(2)))
+        .filter(id.gt(Id::new(1)))
+        .filter(id.ge(Id::new(2)))
+        .filter(id.lt(Id::new(1)))
+        .filter(id.le(Id::new(2)))
+        .filter(id.is_not_distinct_from(Id::new(1)))
+        .filter(id.is_distinct_from(Id::new(2)))
+        .filter(loco_orm::raw::condition("sql literal"));
+    check("L149", &inline_clause(&q.invert_where(), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_except_removes_binary_predicates_referencing_a_given_column()
+{
+    let cx = Cx::new(&[]).await;
+    let q = WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]))
+        .filter(WcWide::name.eq("Sean"))
+        .filter(WcWide::age.ge(30_i64));
+    check("L160", &clause(&q.unscope((WcWide::id, WcWide::name)), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_except_jumps_over_unhandled_binds_like_with_or_correctly() {
+    let cx = Cx::new(&[]).await;
+    let w = |i: i64| match i {
+        0 => WcWide::filter(WcWide::id0.eq(0_i64)),
+        1 => WcWide::filter(WcWide::id1.eq(1_i64)),
+        2 => WcWide::filter(WcWide::id2.eq(2_i64)),
+        3 => WcWide::filter(WcWide::id3.eq(3_i64)),
+        4 => WcWide::filter(WcWide::id4.eq(4_i64)),
+        5 => WcWide::filter(WcWide::id5.eq(5_i64)),
+        6 => WcWide::filter(WcWide::id6.eq(6_i64)),
+        7 => WcWide::filter(WcWide::id7.eq(7_i64)),
+        8 => WcWide::filter(WcWide::id8.eq(8_i64)),
+        _ => WcWide::filter(WcWide::id9.eq(9_i64)),
+    };
+    let wc = w(0)
+        .merge(w(1))
+        .merge(w(2).or(w(3)))
+        .merge(w(4))
+        .merge(w(5))
+        .merge(w(6).or(w(7)))
+        .merge(w(8))
+        .merge(w(9));
+    let actual = wc
+        .unscope((WcWide::id1, WcWide::id2, WcWide::id4))
+        .unscope((WcWide::id7, WcWide::id8));
+    check("L173", &clause(&actual, &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_or_joins_the_two_clauses_using_or() {
+    let cx = Cx::new(&[]).await;
+    let q = WcWide::filter(WcWide::id.eq(Id::new(1))).or(WcWide::filter(WcWide::name.eq("Sean")));
+    // Rails' `ast.to_sql` of the grouping: `(.. OR ..)`.
+    let text = clause(&q, &cx)["__where_clause"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    check("L218", &text);
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_or_returns_an_empty_where_clause_when_either_side_is_empty() {
+    let cx = Cx::new(&[]).await;
+    let a = || WcWide::filter(WcWide::id.eq(Id::new(1)));
+    check("L224", &clause(&a().or(WcWide::query()), &cx));
+    check("L225", &clause(&WcWide::query().or(a()), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_or_places_common_conditions_before_the_or() {
+    let cx = Cx::new(&[]).await;
+    let a = WcWide::filter(WcWide::id.eq(Id::new(1))).filter(WcWide::name.eq("Sean"));
+    let b = WcWide::filter(WcWide::id.eq(Id::new(1))).filter(WcWide::hair_color.eq("black"));
+    check("L243", &clause(&a.or(b), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_or_can_detect_identical_or_as_being_a_common_condition() {
+    let cx = Cx::new(&[]).await;
+    let common_or = || {
+        WcWide::filter(WcWide::name.eq("Sean")).or(WcWide::filter(WcWide::hair_color.eq("black")))
+    };
+    let a = common_or().filter(WcWide::id.eq(Id::new(1)));
+    let b = common_or().filter(WcWide::foo.eq("bar"));
+    check("L256", &clause(&a.or(b), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_or_will_use_only_common_conditions_if_one_side_only_has_common_conditions(
+) {
+    let cx = Cx::new(&[]).await;
+    let only_common =
+        || WcWide::filter(WcWide::id.eq(Id::new(1))).filter(loco_orm::raw::condition("foo = bar"));
+    let extra = || only_common().filter(WcWide::extra.eq("pluto"));
+    check("L271", &clause(&only_common().or(extra()), &cx));
+    check("L272", &clause(&extra().or(only_common()), &cx));
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_invert_cannot_handle_nil() {
+    let cx = Cx::new(&[]).await;
+    // `WhereClause.new([nil]).invert`: a clause whose only predicate is nil has nothing to wrap; inverting it is refused.
+    let q = WcWide::filter(None::<loco_orm::Cond<WcWide>>).invert_where();
+    loco_orm_conformance::oracle::check_err("L112", &q.count(cx.db()).await.map(|_| ()));
 }

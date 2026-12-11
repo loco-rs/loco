@@ -11,6 +11,85 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 34,
+          "at": 34,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Cte"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Cte"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Cte",
+            "sql": {
+              "postgresql": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              },
+              "mysql": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              },
+              "sqlite": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "foo"
+          },
+          "value": {
+            "__sym": "foo"
+          },
+          "passed": true
+        },
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM \"users\""
+              },
+              "mysql": {
+                "sql": "SELECT * FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM \"users\""
+              },
+              "mysql": {
+                "sql": "SELECT * FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +100,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +121,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

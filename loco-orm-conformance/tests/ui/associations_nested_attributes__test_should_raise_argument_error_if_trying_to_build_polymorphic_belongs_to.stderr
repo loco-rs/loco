@@ -1,0 +1,58 @@
+error[E0277]: the trait bound `loco_orm_conformance::ar::assoc::xo::treasure::looter: loco_orm::write::nested::NestedRel` is not satisfied
+ --> tests/ui/associations_nested_attributes__test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to.rs:9:17
+  |
+9 |         .nested(Treasure::looter, PirateParams::default())
+  |          ------ ^^^^^^^^^^^^^^^^ the trait `loco_orm::write::nested::NestedRel` is not implemented for `loco_orm_conformance::ar::assoc::xo::treasure::looter`
+  |          |
+  |          required by a bound introduced by this call
+  |
+  = help: the following other types implement trait `loco_orm::write::nested::NestedRel`:
+            birds_all_blank
+            birds_limited
+            birds_with_add
+            chapters
+            interests_rejected
+            loco_orm_conformance::ar::assoc::a5::eye::iris
+            loco_orm_conformance::ar::assoc::a5::nested_part::ship
+            loco_orm_conformance::ar::assoc::a5::nested_part::trinkets
+          and $N others
+note: required by a bound in `loco_orm::write::nested::<impl loco_orm_conformance::prelude::Graph<M, K>>::nested`
+ --> $WORKSPACE/loco-orm/src/write/nested.rs
+  |
+  |     pub fn nested<R, N>(self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>
+  |            ------ required by a bound in this associated function
+  |     where
+  |         R: NestedRel<Source = M>,
+  |            ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `loco_orm::write::nested::<impl Graph<M, K>>::nested`
+
+error[E0599]: the method `save` exists for struct `loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>`, but its trait bounds were not satisfied
+  --> tests/ui/associations_nested_attributes__test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to.rs:10:10
+   |
+ 8 | /     Graph::create(Treasure::new().name("pearl"))
+ 9 | |         .nested(Treasure::looter, PirateParams::default())
+10 | |         .save(db)
+   | |         -^^^^ method cannot be called due to unsatisfied trait bounds
+   | |_________|
+   |
+   |
+  ::: crates/ar1/src/../../../src/ar/assoc/xo.rs
+   |
+   |   #[model(table = "treasures")]
+   |   ----------------------------- doesn't satisfy `_: NestedRel` or `_: Relation`
+   |
+  ::: $WORKSPACE/loco-orm/src/write/graph.rs
+   |
+   |   pub struct Graph<M: Keyed + Writable, K = ()> {
+   |   --------------------------------------------- doesn't satisfy `_: Model` or `_: RailsMethods`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::xo::treasure::looter: loco_orm::write::nested::NestedRel`
+           which is required by `(loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ()): loco_orm::write::graph::Kids<loco_orm_conformance::ar::assoc::xo::Treasure>`
+           `loco_orm_conformance::ar::assoc::xo::treasure::looter: loco_orm::load::Relation`
+           which is required by `(loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ()): loco_orm::write::graph::Kids<loco_orm_conformance::ar::assoc::xo::Treasure>`
+           `loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: Model`
+           which is required by `loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: loco_orm_conformance::prelude::model::hints::RailsMethods`
+           `&loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: Model`
+           which is required by `&loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: loco_orm_conformance::prelude::model::hints::RailsMethods`
+           `&mut loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: Model`
+           which is required by `&mut loco_orm_conformance::prelude::Graph<loco_orm_conformance::ar::assoc::xo::Treasure, (loco_orm::write::nested::Nested<loco_orm_conformance::ar::assoc::xo::treasure::looter>, ())>: loco_orm_conformance::prelude::model::hints::RailsMethods`

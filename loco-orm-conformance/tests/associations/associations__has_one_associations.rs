@@ -897,3 +897,133 @@ async fn associations__has_one_associations__test_reset_association() {
     check("L467", &sql.statements.len());
     check("L468", &read.unwrap().unwrap().credit_limit);
 }
+
+// ---- unit XI (D2810): assignment failures and nil caching --------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::xi::{XiPirate as Pirate, XiShip as Ship};
+
+/// `pirate.ship = Ship.new` (no name): `RecordNotSaved`; the pirate keeps no ship and the new record no pirate (`:614`-`:621`).
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error(
+) {
+    use loco_orm_conformance::fixtures::pirates::REDBEARD;
+    let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::find(REDBEARD, &tx).await.unwrap();
+    let new_ship = Ship::new().new_record(&tx).await.unwrap();
+    let result = pirate.assoc(Pirate::ship).set_new(Ship::new(), &tx).await;
+    check_err("L614", &result);
+    check(
+        "L618",
+        &result.as_ref().err().map(std::string::ToString::to_string),
+    );
+    check("L619", &new_ship);
+    check(
+        "L620",
+        &pirate
+            .related(Pirate::ship)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|s| s.id),
+    );
+    check("L621", &new_ship.get(Ship::pirate_id));
+}
+
+/// The existing ship fails to save once its key is nil: the swap raises and the old ship stays (`:629`-`:637`).
+/// The stored ship is made invalid (no name) behind the validations, as `pirate.ship.name = nil` does in memory.
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error(
+) {
+    use loco_orm_conformance::fixtures::pirates::BLACKBEARD;
+    use loco_orm_conformance::fixtures::ships::{BLACK_PEARL, INTERCEPTOR};
+    let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::find(BLACKBEARD, &tx).await.unwrap();
+    Ship::filter(Ship::id.eq(Id::new(BLACK_PEARL)))
+        .change()
+        .name(None::<String>)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let ship = pirate
+        .related(Pirate::ship)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L628", &["refute_predicate"], ship.valid().is_err());
+    let interceptor = Ship::find(Id::new(INTERCEPTOR), &tx).await.unwrap();
+    let result = pirate.assoc(Pirate::ship).set(&interceptor, &tx).await;
+    check_err("L629", &result);
+    let after = pirate.related(Pirate::ship).first(&tx).await.unwrap();
+    check("L633", &after);
+    check("L634", &after.as_ref().and_then(|s| s.pirate_id));
+    check(
+        "L635",
+        &result.as_ref().err().map(std::string::ToString::to_string),
+    );
+    check("L637", &after);
+}
+
+/// A new ship without a name replaces black_pearl: `RecordNotSaved`, and black_pearl is still the pirate's (`:644`-`:653`).
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error(
+) {
+    use loco_orm_conformance::fixtures::pirates::BLACKBEARD;
+    use loco_orm_conformance::fixtures::ships::BLACK_PEARL;
+    let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::find(BLACKBEARD, &tx).await.unwrap();
+    let new_ship = Ship::new().new_record(&tx).await.unwrap();
+    let result = pirate.assoc(Pirate::ship).set_new(Ship::new(), &tx).await;
+    check_err("L644", &result);
+    check(
+        "L648",
+        &result.as_ref().err().map(std::string::ToString::to_string),
+    );
+    check("L649", &new_ship);
+    let ship = pirate.related(Pirate::ship).first(&tx).await.unwrap();
+    check("L650", &ship);
+    check("L651", &ship.as_ref().and_then(|s| s.pirate_id));
+    check(
+        "L652",
+        &Ship::find(Id::new(BLACK_PEARL), &tx)
+            .await
+            .unwrap()
+            .pirate_id,
+    );
+    check("L653", &new_ship.get(Ship::pirate_id));
+}
+
+/// `firm.account` of a firm with none: one statement the first time, none once the nil is loaded, and none for `includes(:account)` (`:62`-`:66`).
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_cache_nils() {
+    use loco_orm_conformance::fixtures::companies::ANOTHER_FIRM;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(ANOTHER_FIRM, &tx).await.unwrap();
+    let (_, sql) = capture(firm.related(Company::account).first(&tx)).await;
+    check("L62", &sql.statements.len());
+    let loaded = Company::query()
+        .filter(Company::id.eq(Id::new(ANOTHER_FIRM)))
+        .with(Company::account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (nil, sql) = capture(async { loaded.account().is_none() }).await;
+    check_held(
+        "L63",
+        &["assert_no_queries"],
+        nil && sql.statements.is_empty(),
+    );
+    let firms = Company::query()
+        .filter(Company::type_.eq("Firm"))
+        .with(Company::account)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async { firms.iter().for_each(|f| drop(f.account())) }).await;
+    check_held("L66", &["assert_no_queries"], sql.statements.is_empty());
+}

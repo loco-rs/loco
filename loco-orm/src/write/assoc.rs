@@ -593,6 +593,32 @@ async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
 /// `by_association` is Rails' `destroyed_by_association`: a `has_one` removal sets it
 /// (`has_one_association.rb` `remove_target!`), a has_many collection operation does not (only the
 /// owner's own `dependent: :destroy` does, `has_many_association.rb` `handle_dependency`).
+/// Take the old `has_one` target out for an assignment: nullified through a validated save, as
+/// Rails' `remove_target!` does, so an invalid old record stops the swap (`RecordNotSaved`).
+async fn release_old_one<R, E>(hop: &Hop, old: &[R::Target], db: &E) -> Result<()>
+where
+    R: Owns,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    if matches!(R::DEPENDENT, Some(Dependent::Delete | Dependent::DeleteAll)) {
+        return remove_children::<R, E>(hop, old, R::DEPENDENT, true, db).await;
+    }
+    for child in old {
+        let sets = nullify_sets::<R::Target>(hop);
+        write_columns::<R::Target, E>(child, sets, false, db)
+            .await
+            .map_err(|e| match e {
+                Error::Validation(_) => Error::HasOneNotSaved {
+                    association: R::NAME,
+                    existing: true,
+                },
+                e => e,
+            })?;
+    }
+    Ok(())
+}
+
 async fn remove_children<R, E>(
     hop: &Hop,
     children: &[R::Target],
@@ -1305,11 +1331,20 @@ where
             E: Executor,
         {
             let old: Vec<R::Target> = members::<R, E>(key, None, db).await?;
-            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
-            insert_in::<R::Target, E>(values, db).await
+            release_old_one::<R, E>(&one_hop::<R>(), &old, db).await?;
+            insert_in::<R::Target, E>(values, db)
+                .await
+                .map_err(|e| match e {
+                    Error::Validation(_) => Error::HasOneNotSaved {
+                        association: R::NAME,
+                        existing: false,
+                    },
+                    e => e,
+                })
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, values)
+        // Rails wraps the assignment in a transaction: a failed save restores the old target.
+        in_tx_nested!(db, run::<R, _>; &key, values)
     }
 
     /// Make `target` this owner's one (`firm.account = account`): the current target, when
@@ -1380,13 +1415,13 @@ where
                 .into_iter()
                 .filter(|c| c.key() != target.key())
                 .collect();
-            remove_children::<R, E>(&hop, &old, R::DEPENDENT, true, db).await?;
+            release_old_one::<R, E>(&hop, &old, db).await?;
             write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db)
                 .await
                 .map(|stored| (stored, was_linked))
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, target)
+        in_tx_nested!(db, run::<R, _>; &key, target)
     }
 
     /// [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
@@ -2604,6 +2639,24 @@ where
         if let Some(rows) = &mut self.rows {
             rows.retain(|c| c.key() != key);
         }
+    }
+
+    /// Rails' in-memory `replace` (`car.bulbs = [..]` on a loaded target whose rows are the
+    /// same records): no statement is sent. A row whose key is in `incoming` stays where it was
+    /// but becomes the incoming object; a row not in `incoming` leaves; an incoming row not in
+    /// the target is appended.
+    pub fn replace_in_memory(&mut self, incoming: Vec<R::Target>) {
+        let current = self.rows.take().unwrap_or_default();
+        let mut rest = incoming;
+        let mut out = Vec::with_capacity(current.len());
+        for old in current {
+            let key = old.key();
+            if let Some(at) = rest.iter().position(|n| n.key() == key) {
+                out.push(rest.remove(at));
+            }
+        }
+        out.extend(rest);
+        self.rows = Some(out);
     }
 
     /// Whether the rows are in memory (`loaded?`).

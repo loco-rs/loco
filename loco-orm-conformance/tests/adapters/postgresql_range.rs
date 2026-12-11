@@ -961,6 +961,31 @@ async fn adapters__postgresql__range__test_endless_range_values() {
     );
 }
 
+#[tokio::test]
+async fn adapters__postgresql__range__test_infinity_values() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `1..Float::INFINITY` on an integer range is the endless range (an integer has no infinity);
+    // `-Float::INFINITY..0` is beginless; Rails writes the infinite bounds of a float range as no bound
+    // (`to_nil_if_infinity`), which is the unbounded range here.
+    let made = PostgresqlRange::new()
+        .int4_range(PgRange::new(Included(1), Unbounded))
+        .int8_range(PgRange::new(Unbounded, Included(0_i64)))
+        .float_range(PgRange::new(Unbounded, Unbounded))
+        .create(m.db())
+        .await
+        .unwrap();
+    let back = row(&m, made.id.into_inner()).await;
+    check("L621", &rj(&back.int4_range, Open::Float));
+    check("L622", &rj(&back.int8_range, Open::Float));
+    check(
+        "L623",
+        &rj(&back.float_range.as_ref().map(map_custom), Open::Float),
+    );
+}
+
 /// `INSERT INTO postgresql_ranges (id, string_range) VALUES (<id>, <sql>)`, then `find(id).string_range`.
 async fn string_range(m: &Mig, id: i64, value_sql: &str) -> Option<PgRange<String>> {
     raw::execute(&format!(

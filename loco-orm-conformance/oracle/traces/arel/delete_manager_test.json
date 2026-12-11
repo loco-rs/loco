@@ -32,6 +32,20 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "LIMIT 10",
+            "options": 0
+          },
+          "value": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)",
+          "passed": true
+        }
       ]
     },
     {
@@ -63,6 +77,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 21,
+          "at": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\"",
+          "value": "DELETE FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -73,6 +98,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "mysql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "DELETE FROM \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "mysql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "DELETE FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -104,6 +167,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "value": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -114,6 +188,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],

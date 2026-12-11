@@ -118,7 +118,47 @@ module Oracle
       "<#{e.class}>"
     end
 
+    # A column definition as its comparable parts (`==` compares exactly these).
+    def column_parts(v)
+      parts = {
+        "name" => v.name, "sql_type" => v.sql_type, "type" => v.type.to_s, "null" => v.null,
+        "default" => ser(v.default), "default_function" => v.default_function,
+        "comment" => v.comment, "collation" => v.collation, "limit" => v.limit,
+        "precision" => v.precision, "scale" => v.scale, "auto_increment" => v.auto_increment?
+      }
+      parts["rowid"] = v.rowid if v.respond_to?(:rowid)
+      parts["generated_type"] = v.instance_variable_get(:@generated_type)&.to_s if v.is_a?(ActiveRecord::ConnectionAdapters::SQLite3::Column)
+      parts["virtual"] = v.virtual? if v.respond_to?(:virtual?)
+      parts["hidden"] = v.hidden? if v.respond_to?(:hidden?)
+      parts
+    end
+
+    # An Arel node as its compiled SQL (inline values) and, for a node with children (And, Or...),
+    # each child the same way; a child that is not a node (an arbitrary object) is its class.
+    def arel_node?(v)
+      defined?(Arel::Nodes::Node) && (v.is_a?(Arel::Nodes::Node) || v.is_a?(Arel::Attributes::Attribute) || v.is_a?(Arel::Table))
+    end
+
+    def node_parts(v, depth)
+      out = { "__node" => v.class.name }
+      out["sql"] = begin
+        ActiveRecord::Base.lease_connection.unprepared_statement { v.to_sql }
+      rescue StandardError => e
+        { "error" => e.class.name }
+      end
+      if v.respond_to?(:children) && v.children.is_a?(Array) && depth < 4
+        out["children"] = v.children.map { |c| arel_node?(c) ? node_parts(c, depth + 1) : ser(c, depth + 1) }
+      end
+      out
+    end
+
     def ser_other(v, depth)
+      return node_parts(v, depth) if arel_node?(v)
+
+      if defined?(ActiveRecord::ConnectionAdapters::Column) && v.is_a?(ActiveRecord::ConnectionAdapters::Column)
+        return { "__column" => v.class.name, "parts" => column_parts(v) }
+      end
+
       if defined?(ActiveRecord::Relation::WhereClause) && v.is_a?(ActiveRecord::Relation::WhereClause)
         return { "__where_clause" => where_clause_sql(v) }
       end
@@ -220,6 +260,10 @@ module Oracle
       when :act2
         rec["expected"] = quiet_ser(args[0])
         rec["value"] = quiet_ser(args[1])
+        # `a == b` as a boolean for column definitions (their `==` compares several attributes)
+        if args[0].is_a?(ActiveRecord::ConnectionAdapters::Column) && args[1].is_a?(ActiveRecord::ConnectionAdapters::Column)
+          rec["equal"] = (args[0] == args[1])
+        end
       when :act1
         rec["value"] = quiet_ser(args[0])
       when :incl
