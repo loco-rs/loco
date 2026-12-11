@@ -1,8 +1,0 @@
-error[E0599]: no method named `public_send` found for struct `Topic` in the current scope
-  --> tests/ui/misc_base__test_attributes.rs:13:19
-   |
- 7 | pub struct Topic {
-   | ---------------- method `public_send` not found for this struct
-...
-13 |     let _ = topic.public_send("title");
-   |                   ^^^^^^^^^^^ method not found in `Topic`

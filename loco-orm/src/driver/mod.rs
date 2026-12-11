@@ -1447,6 +1447,26 @@ impl Row {
         self.column_names().iter().position(|column| column == name)
     }
 
+    /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).
+    #[doc(hidden)]
+    pub fn column_type_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _, TypeInfo as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
+        }
+    }
+
     /// The column names, in order.
     #[doc(hidden)]
     pub fn column_names(&self) -> Vec<String> {
