@@ -1299,7 +1299,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
         && (alias_target || target_alias.is_some())
-        && (alias_target || names.last().is_some_and(|last| *last != ast.table))
+        && (alias_target
+            || target_alias.is_some()
+            || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
             // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
@@ -4156,17 +4158,23 @@ where
             let hops = R::hops();
             // The alias candidate is `<plural_name>_<parent table>`, the parent being the table the
             // link starts from (`reflection.alias_candidate(parent.table_name)`), not a join
-            // table a `through` or habtm chain passes on the way. A root table that is read again
-            // is not aliased (typed columns name it), so it gets no candidate.
+            // table a `through` or habtm chain passes on the way. The root keeps its own name
+            // (typed columns name it); a nested load that reaches the root's table again reads
+            // it under the candidate (`Developer.includes(projects: :developers)`:
+            // `developers_projects_2`). A first-level load back to the root is a self-join,
+            // which `eager_load_as` names.
+            let nested = from.is_some();
             let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
                 let mut taken: Vec<&'static str> = vec![ast.table];
                 taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
-                (taken.contains(&last.to_table) && last.to_table != ast.table).then(|| {
-                    rails_alias(
-                        &format!("{}_{}", plural_name::<R>(), first.from_table),
-                        &taken,
-                    )
-                })
+                (taken.contains(&last.to_table) && (last.to_table != ast.table || nested)).then(
+                    || {
+                        rails_alias(
+                            &format!("{}_{}", plural_name::<R>(), first.from_table),
+                            &taken,
+                        )
+                    },
+                )
             });
             let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
             // Set once: the joins of a query are built once, when `eager_load` adds the include,

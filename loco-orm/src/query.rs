@@ -1636,6 +1636,21 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
+    /// `GROUP BY` on a query that still reads whole records, with its loads (Rails
+    /// `Developer.includes(projects: :developers).group("developers.id, ..")`). Each call adds
+    /// its keys after the earlier ones, so a grouping wider than one tuple is several calls;
+    /// group by every column the statement reads, as PostgreSQL requires.
+    #[must_use]
+    pub fn group_records<G, I>(mut self, keys: G) -> Self
+    where
+        G: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        self.ast.group_by.extend(nodes);
+        self
+    }
+
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
