@@ -1079,6 +1079,8 @@ pub enum Error {
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute { model: &'static str, name: String },
+    /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
+    NoMethod { model: &'static str, name: String },
     /// Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`).
     MultiparameterAssignment(MultiparameterErrors),
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
@@ -1321,6 +1323,7 @@ impl Error {
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
@@ -1506,6 +1509,9 @@ impl fmt::Display for Error {
             Self::MultiparameterAssignment(errors) => write!(f, "{errors}"),
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
+            }
+            Self::NoMethod { model, name } => {
+                write!(f, "undefined method '{name}' for an instance of {model}")
             }
             Self::UnfilteredWrite { operation } => write!(
                 f,

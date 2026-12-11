@@ -246,8 +246,8 @@ area = "attributes"
 ruby = "test_respond_to?"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_respond_to_with_a_custom_primary_key"
@@ -256,8 +256,8 @@ area = "attributes"
 ruby = "test_respond_to?_with_a_custom_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_id_before_type_cast_with_a_custom_primary_key"
@@ -678,8 +678,8 @@ area = "attributes"
 ruby = "test_undeclared_attribute_method_does_not_affect_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_declared_prefixed_attribute_method_affects_respond_to_and_method_missing"
@@ -688,9 +688,8 @@ area = "attributes"
 ruby = "test_declared_prefixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
-tags = ["was:na(R02)", "spec:D724"]
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_declared_suffixed_attribute_method_affects_respond_to_and_method_missing"
@@ -699,9 +698,8 @@ area = "attributes"
 ruby = "test_declared_suffixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
-tags = ["was:na(R02)", "spec:D724"]
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_declared_affixed_attribute_method_affects_respond_to_and_method_missing"
@@ -710,9 +708,8 @@ area = "attributes"
 ruby = "test_declared_affixed_attribute_method_affects_respond_to?_and_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3609"
-tags = ["was:na(R02)", "spec:D724"]
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_should_unserialize_attributes_for_frozen_records"

@@ -18,6 +18,7 @@ mod predicates;
 mod r04;
 mod time_zone_converter;
 mod xe_alias;
+mod xe_dispatch;
 mod xg_attributes;
 mod xq_attribute_for_inspect;
 mod zone;
