@@ -1,6 +1,6 @@
 //! `multiple_db_test.rb` rows about which connection a class resolves to (D3320). A model that
 //! declares its database (`#[model(database = "arunit2")]`, Rails `establish_connection` on the class)
-//! is routed by [`Registry::route_model`]; the connection objects Rails compares are pools here
+//! is routed by [`Model::routed`]; the connection objects Rails compares are pools here
 //! ([`Routed::pool_id`]), and `StatementInvalid#connection_pool` is `Error::connection_pool`.
 use loco_orm::raw;
 use loco_orm::{Base, Registry, Scope, ShardKey};
@@ -37,8 +37,7 @@ fn registry(cx: &Cx) -> Registry {
 }
 
 fn pool<M: Model>(registry: &Registry) -> u64 {
-    registry
-        .route_model::<M>(&Scope::new())
+    M::routed(registry, &Scope::new())
         .expect("the model's database is registered")
         .pool_id()
 }
@@ -51,12 +50,12 @@ async fn multiple_db__test_connected() {
     check_held(
         "L18",
         &["refute_nil"],
-        registry.route_model::<MdEntrant>(&scope).is_ok(),
+        MdEntrant::routed(&registry, &scope).is_ok(),
     );
     check_held(
         "L19",
         &["refute_nil"],
-        registry.route_model::<MdCourse>(&scope).is_ok(),
+        MdCourse::routed(&registry, &scope).is_ok(),
     );
 }
 
@@ -109,7 +108,7 @@ async fn multiple_db__test_connection() {
 async fn multiple_db__test_exception_contains_connection_pool() {
     let cx = Cx::with_second(&[]).await;
     let registry = registry(&cx);
-    let routed = registry.route_model::<MdCourse>(&Scope::new()).unwrap();
+    let routed = MdCourse::routed(&registry, &Scope::new()).unwrap();
     // `Course.where(wrong_column: "wrong").first!`: a column the table does not have, as SQL.
     let result = raw::query::<(i64,)>("SELECT * FROM courses WHERE wrong_column = 'wrong' LIMIT 1")
         .all(routed.db())
@@ -130,8 +129,8 @@ async fn multiple_db__test_exception_contains_connection_pool() {
 async fn multiple_db__test_exception_contains_correct_pool() {
     let cx = Cx::with_second(&[]).await;
     let registry = registry(&cx);
-    let course = registry.route_model::<MdCourse>(&Scope::new()).unwrap();
-    let entrant = registry.route_model::<MdEntrant>(&Scope::new()).unwrap();
+    let course = MdCourse::routed(&registry, &Scope::new()).unwrap();
+    let entrant = MdEntrant::routed(&registry, &Scope::new()).unwrap();
     check_held(
         "L125",
         &["refute_equal"],

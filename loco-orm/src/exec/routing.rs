@@ -303,12 +303,6 @@ impl Registry {
             .collect()
     }
 
-    /// The executor model `M` uses under `scope`: [`route`](Self::route) for the base the model
-    /// declares (`#[model(database = "..")]`, Rails `connects_to` / `establish_connection` on the class).
-    pub fn route_model<M: crate::model::Model>(&self, scope: &Scope) -> Result<Routed> {
-        self.route(M::DATABASE, scope)
-    }
-
     /// The executor `base` uses under `scope`. `Error::Configuration` when the shard it
     /// resolves to is not registered for the base (Rails `ConnectionNotEstablished`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {

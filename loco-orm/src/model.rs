@@ -78,6 +78,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// the [`Base`](crate::Base) whose database this model's queries go to. A model that names
     /// none is on `Base("ActiveRecord::Base")`.
     const DATABASE: crate::exec::Base = crate::exec::Base("ActiveRecord::Base");
+
+    /// The executor this model uses under `scope`: the registry's database for [`Self::DATABASE`].
+    ///
+    /// # Errors
+    /// `Error::ConnectionNotDefined` when the registry has no database for it.
+    fn routed(
+        registry: &crate::exec::Registry,
+        scope: &crate::exec::Scope,
+    ) -> Result<crate::exec::Routed> {
+        registry.route(Self::DATABASE, scope)
+    }
     /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]
