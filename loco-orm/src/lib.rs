@@ -187,7 +187,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
-    Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,
+    Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
     InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
     Owner,
 };
@@ -352,7 +352,7 @@ pub mod __private {
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
         Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection,
-        Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany,
+        Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany,
         IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow, NewValues,
         OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through, ThroughJoin,
         ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,

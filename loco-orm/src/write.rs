@@ -9,8 +9,8 @@ mod nested;
 mod unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, JoinHooks, Joined,
-    MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin, ThroughManyOf,
+    BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf, JoinHooks,
+    Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin, ThroughManyOf,
     ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
@@ -1063,6 +1063,16 @@ fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
     })
 }
 
+/// Whether this transaction deleted the row (a parent destroyed earlier: Rails' loaded parent is
+/// not `persisted?`, so its child's `touch` sends nothing).
+fn destroyed_here<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    db.__destroyed().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(table, format!("{key:?}")))
+    })
+}
+
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
 /// clock's reading with `updated_at`.
 #[doc(hidden)]
@@ -1078,7 +1088,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        if being_deleted(db, P::TABLE, &key.to_bind()) {
+        if being_deleted(db, P::TABLE, &key.to_bind())
+            || destroyed_here(db, P::TABLE, &key.to_bind())
+        {
             continue;
         }
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
@@ -3787,6 +3799,13 @@ async fn delete_body<M: Keyed, E: Executor>(
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
+            if soft.is_none()
+                && let Some(rows) = db.__destroyed()
+            {
+                rows.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((M::TABLE, format!("{:?}", record.key().to_bind())));
+            }
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
             if counted {

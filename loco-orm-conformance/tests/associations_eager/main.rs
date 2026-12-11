@@ -45,3 +45,4 @@ mod ea;
 mod strict_loading;
 /// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
 mod xc_assoc;
+mod xd_has_many2;

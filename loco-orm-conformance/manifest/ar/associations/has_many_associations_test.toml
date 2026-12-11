@@ -321,9 +321,9 @@ area = "associations"
 ruby = "test_build_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_new_the_association_with_an_array"
@@ -332,9 +332,9 @@ area = "associations"
 ruby = "test_new_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_the_association_with_an_array"
@@ -590,9 +590,9 @@ area = "associations"
 ruby = "test_taking_with_a_number"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_taking_with_inverse_of"
@@ -601,9 +601,9 @@ area = "associations"
 ruby = "test_taking_with_inverse_of"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_cant_save_has_many_readonly_association"
@@ -1076,9 +1076,9 @@ area = "associations"
 ruby = "test_inverse_on_before_validate"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_new_aliased_to_build"
@@ -1273,9 +1273,9 @@ area = "associations"
 ruby = "test_deleting_before_save"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_deleting_models_with_composite_keys"
@@ -1326,9 +1326,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_concat"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create"
@@ -1337,9 +1337,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_create"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array"
@@ -1348,9 +1348,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_create_with_array"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled"
@@ -1359,9 +1359,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns"
@@ -1370,9 +1370,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
@@ -1381,9 +1381,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_pushing_association_updates_counter_cache"
@@ -1987,8 +1987,9 @@ area = "associations"
 ruby = "test_adding_array_and_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D2314"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "associations__has_many_associations__test_replace_with_less"
@@ -2291,9 +2292,9 @@ area = "associations"
 ruby = "test_calling_first_nth_or_last_on_existing_record_with_build_should_load_association"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)"]
 
 [[test]]
 id = "associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_create_should_not_load_association"
@@ -2528,8 +2529,9 @@ area = "associations"
 ruby = "test_association_proxy_transaction_method_starts_transaction_in_association_class"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D2314"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "associations__has_many_associations__test_sending_new_to_association_proxy_should_have_same_effect_as_calling_new"
@@ -2538,8 +2540,9 @@ area = "associations"
 ruby = "test_sending_new_to_association_proxy_should_have_same_effect_as_calling_new"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D2314"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "associations__has_many_associations__test_creating_using_primary_key"
@@ -2632,9 +2635,9 @@ area = "associations"
 ruby = "test_merging_with_custom_attribute_writer"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R11)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R11)"]
 
 [[test]]
 id = "associations__has_many_associations__test_abstract_class_with_polymorphic_has_many"
@@ -2706,9 +2709,9 @@ area = "associations"
 ruby = "test_association_attributes_are_available_to_after_initialize"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship"
@@ -3043,9 +3046,9 @@ area = "associations"
 ruby = "test_in_memory_replacements_do_not_execute_callbacks"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_in_memory_replacements_sets_inverse_instance"
