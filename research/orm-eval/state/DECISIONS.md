@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2406 | XE | `Tracked<M>` in-place dirty tracking, attributes by name, `AttributeMethods`, `Error::NoMethod` + NoMethodError mapping | decisions/D2406.md |
 | D3521 | XP | 11 WhereClause rows ported from the re-recording (where_chain, where_clause, default_scoping) | decisions/D3521.md |
 | D3520 | XP | compile-fail audit (associations, querying, arel): 2 aggregate rows ported (max_distinct, min_distinct), the rest stay with reasons | decisions/D3520.md |
 | D3519 | XP | na(R12) re-audit: 7 rows ported (where_values_hash, eager_loading, where.not text), the other 57 with a reason per row | decisions/D3519.md |
