@@ -919,8 +919,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_while_partial_inserts_false"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
+status = "port"
+decision = "D2529"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to"
