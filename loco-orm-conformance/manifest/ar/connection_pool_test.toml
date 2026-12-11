@@ -185,7 +185,7 @@ area = "adapters"
 ruby = "test_automatic_activation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -423,7 +423,7 @@ area = "adapters"
 ruby = "test_disconnect_closes_in_use_connections_when_checkin_fails"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -433,7 +433,7 @@ area = "adapters"
 ruby = "test_disconnect_continues_when_connection_disconnect_fails"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_sequential_maintenance_loop_is_incremental"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -462,7 +462,7 @@ area = "adapters"
 ruby = "test_sequential_maintenance_can_run_inline"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -517,7 +517,7 @@ area = "adapters"
 ruby = "test_concurrent_connection_establishment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -527,7 +527,7 @@ area = "adapters"
 ruby = "test_checkout_queues_behind_maintenance_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -596,7 +596,7 @@ area = "adapters"
 ruby = "test_public_connections_access_threadsafe"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -606,7 +606,7 @@ area = "adapters"
 ruby = "test_role_and_shard_is_returned"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -616,7 +616,7 @@ area = "adapters"
 ruby = "test_pin_connection_always_returns_the_same_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -626,7 +626,7 @@ area = "adapters"
 ruby = "test_pin_connection_connected?"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -636,7 +636,7 @@ area = "adapters"
 ruby = "test_pin_connection_synchronize_the_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -646,7 +646,7 @@ area = "adapters"
 ruby = "test_pin_connection_opens_a_transaction"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -656,7 +656,7 @@ area = "adapters"
 ruby = "test_unpin_connection_returns_whether_transaction_has_been_rolledback"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -666,7 +666,7 @@ area = "adapters"
 ruby = "test_pin_connection_nesting"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -676,7 +676,7 @@ area = "adapters"
 ruby = "test_pin_connection_nesting_lock"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -686,7 +686,7 @@ area = "adapters"
 ruby = "test_pin_connection_nesting_lock_inverse"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -696,7 +696,7 @@ area = "adapters"
 ruby = "test_inspect_does_not_show_secrets"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -706,7 +706,7 @@ area = "adapters"
 ruby = "test_checkout_callback_error_does_not_affect_permanent_lease_and_active_connection_state"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -766,7 +766,7 @@ area = "adapters"
 ruby = "test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -776,7 +776,7 @@ area = "adapters"
 ruby = "test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -786,7 +786,7 @@ area = "adapters"
 ruby = "test_full_pool_blocks"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -806,7 +806,7 @@ area = "adapters"
 ruby = "test_removing_releases_latch"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -836,7 +836,7 @@ area = "adapters"
 ruby = "test_concurrent_connection_establishment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -846,7 +846,7 @@ area = "adapters"
 ruby = "test_checkout_queues_behind_maintenance_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -856,7 +856,7 @@ area = "adapters"
 ruby = "test_checkout_queued_behind_maintenance_respects_checkout_timeout"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -866,6 +866,6 @@ area = "adapters"
 ruby = "test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 

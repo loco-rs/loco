@@ -197,6 +197,7 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    foreign_keys: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -209,6 +210,7 @@ pub struct ConnectOptions {
     row_buffer_size: Option<usize>,
     lazy_pool: bool,
     slot_keepalive: Option<Duration>,
+    pool_identity: Option<(String, String, String)>,
     reaping: Option<Option<Duration>>,
     unlimited: bool,
     copy_threshold: Option<Option<usize>>,
@@ -274,6 +276,7 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            foreign_keys: true,
             max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
@@ -286,6 +289,7 @@ impl ConnectOptions {
             row_buffer_size: None,
             lazy_pool: false,
             slot_keepalive: None,
+            pool_identity: None,
             reaping: None,
             unlimited: false,
             copy_threshold: None,
@@ -440,6 +444,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// Rails `foreign_keys: false` in the connection configuration: `add_foreign_key` creates nothing on this
+    /// database (`use_foreign_keys?`). Default on.
+    #[must_use]
+    pub const fn foreign_keys(mut self, on: bool) -> Self {
+        self.foreign_keys = on;
         self
     }
 
@@ -620,6 +632,13 @@ impl ConnectOptions {
     #[must_use]
     pub const fn unlimited_connections(mut self, on: bool) -> Self {
         self.unlimited = on;
+        self
+    }
+
+    /// Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them.
+    #[must_use]
+    pub fn pool_identity(mut self, env_name: &str, role: &str, shard: &str) -> Self {
+        self.pool_identity = Some((env_name.to_owned(), role.to_owned(), shard.to_owned()));
         self
     }
 
@@ -1277,6 +1296,8 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// `ConnectOptions::foreign_keys`.
+    foreign_keys: bool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -1527,6 +1548,12 @@ impl Db {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
     }
 
+    /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
+    #[must_use]
+    pub fn foreign_keys_enabled(&self) -> bool {
+        self.inner.foreign_keys
+    }
+
     /// Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost.
     /// `retry` is `None` for a call that may not be retried (the error surfaces), else how many more
     /// attempts follow the first and the time budget of the whole sequence (`Retry::times(1).deadline(..)`,
@@ -1769,6 +1796,9 @@ impl Db {
         let pool = driver::Pool::connect(&config)
             .await
             .map_err(|e| connect_error(e, &config.url))?;
+        if let Some((env, role, shard)) = &options.pool_identity {
+            crate::connection_pool::PoolHandle::new(pool.share()).set_identity(env, role, shard);
+        }
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
         }
@@ -1828,6 +1858,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                foreign_keys: options.foreign_keys,
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
@@ -2144,16 +2175,22 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
+        let id = crate::query_logs::ConnectionId::next();
         Ok(Connection {
             replica,
+            id,
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
-            context: self.query_context.clone(),
+            context: Some(Arc::new(crate::query_logs::ContextSlot::for_connection(
+                self.query_context.as_deref(),
+                id,
+            ))),
             home: self.clone(),
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
+            events: StdMutex::new(None),
         })
     }
 
@@ -2525,6 +2562,13 @@ impl Db {
         self.inner.hooks.prepares_statements()
     }
 
+    /// Rails `connection.unprepared_statement { .. }`: the statements `future` sends are not
+    /// prepared (their values are written into the SQL, as with `prepared_statements(false)`),
+    /// and `prepared_statements_enabled()` answers `false` inside it. Scopes nest.
+    pub async fn unprepared_statement<F: std::future::Future>(&self, future: F) -> F::Output {
+        crate::unprepared::scope(future).await
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.
@@ -2581,7 +2625,11 @@ impl Db {
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
     /// `flush!`, which keeps `min_connections`). Returns how many it closed.
     pub async fn flush_idle(&self, keep: usize) -> usize {
-        self.inner.pool.flush(keep).await
+        let mut closed = self.inner.pool.flush(keep).await;
+        if let Some(replica) = &self.inner.replica {
+            closed += replica.flush(keep).await;
+        }
+        closed
     }
 
     /// Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
@@ -2795,6 +2843,9 @@ pub enum Role {
     Writing,
     /// The replica: reads only.
     Reading,
+    /// A role the application names (Rails `connected_to(role: :secondary)`): it is registered with a database of its own
+    /// ([`Registry::connect_named`]), writes like the primary, and prevents writes only when asked to.
+    Named(&'static str),
 }
 
 /// An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
@@ -2840,7 +2891,7 @@ impl Executor for RoleDb {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__fetch(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__fetch(statement).await,
                 Role::Reading => self.db.replica().__fetch(statement).await,
             }
         }
@@ -2848,7 +2899,7 @@ impl Executor for RoleDb {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__execute(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__execute(statement).await,
                 Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
@@ -2857,6 +2908,7 @@ impl Executor for RoleDb {
 
 /// One dedicated connection. Statements issued concurrently are serialised.
 pub struct Connection {
+    id: crate::query_logs::ConnectionId,
     conn: Mutex<driver::Conn>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
@@ -2870,6 +2922,9 @@ pub struct Connection {
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
     tx: StdMutex<ConnTx>,
+    /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
+    /// `Started`, and how it ends.
+    events: StdMutex<Option<Arc<TxEvents>>>,
 }
 
 /// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
@@ -2881,6 +2936,15 @@ struct ConnTx {
 }
 
 impl Connection {
+    /// This connection's identity: what a query-log tag sees as [`QueryContext::connection`] for the statements
+    /// it runs (Rails compares connection objects).
+    ///
+    /// [`QueryContext::connection`]: crate::query_logs::QueryContext::connection
+    #[must_use]
+    pub const fn id(&self) -> crate::query_logs::ConnectionId {
+        self.id
+    }
+
     /// Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
     /// `pg_terminate_backend`), put a fresh one from the same pool in its place. The old one is
     /// closed, not returned to the pool. The next statement runs on the new connection.
@@ -2971,6 +3035,7 @@ impl Connection {
             materialized: false,
             dirty: false,
         };
+        *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
     }
 
     /// Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not.
@@ -2996,6 +3061,9 @@ impl Connection {
         if pending {
             conn.execute(plain("BEGIN".to_owned())).await?;
             lock(&self.tx).materialized = true;
+            if let Some(events) = lock(&self.events).clone() {
+                events.statement("MATERIALIZE");
+            }
         }
         Ok(())
     }
@@ -3052,8 +3120,20 @@ impl Connection {
     async fn end_transaction(&self, verb: &str) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let t = std::mem::take(&mut *lock(&self.tx));
+        let events = lock(&self.events).take();
         if t.materialized {
-            conn.execute(plain(verb.to_owned())).await?;
+            let sent = conn.execute(plain(verb.to_owned())).await;
+            if let Some(events) = events {
+                events.close(
+                    0,
+                    match (&sent, verb) {
+                        (Err(_), _) => TransactionOutcome::Incomplete,
+                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(_), _) => TransactionOutcome::Rollback,
+                    },
+                );
+            }
+            sent?;
         }
         Ok(())
     }
@@ -3159,6 +3239,18 @@ impl Connection {
     async fn reconnect_with(&self, restore: bool) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let was = std::mem::take(&mut *lock(&self.tx));
+        // The old transaction's event ends as a restart and the restored one begins a new event.
+        let old_events = lock(&self.events).take();
+        let restoring = restore && was.open;
+        if restoring
+            && was.materialized
+            && let Some(old) = &old_events
+        {
+            old.close(0, TransactionOutcome::Restart);
+        }
+        if restoring {
+            *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
+        }
         if self.dialect == Dialect::Sqlite {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
             // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
@@ -3166,6 +3258,11 @@ impl Connection {
                 conn.execute(plain("ROLLBACK".to_owned())).await.ok();
             } else if restore {
                 *lock(&self.tx) = was;
+                if was.materialized
+                    && let Some(events) = lock(&self.events).clone()
+                {
+                    events.statement("MATERIALIZE");
+                }
             }
             self.disconnected
                 .store(false, std::sync::atomic::Ordering::Release);

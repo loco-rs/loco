@@ -12,6 +12,7 @@
 
 mod adapter_truncate;
 mod base_attribute_methods;
+mod base_connected_to;
 mod base_r04;
 mod base_r17;
 mod base_test;
@@ -26,6 +27,7 @@ mod database_selector;
 mod database_tasks_current;
 mod database_url;
 mod database_url_env;
+mod disconnect_all;
 mod fixture_set_file;
 mod fixtures_accessors;
 mod fixtures_connections;
@@ -37,6 +39,7 @@ mod i18n;
 mod inherited;
 mod instrumentation;
 mod log_subscriber_format;
+mod named_roles;
 mod pg_database_tasks;
 mod pg_prevent_writes;
 mod pg_rake;

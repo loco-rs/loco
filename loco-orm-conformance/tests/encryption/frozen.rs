@@ -66,3 +66,44 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
     .await;
     check_err("L206", &renamed);
 }
+
+// ---- the rest of the encryptable_record rows that were na(R17) (D2148) ---------------------------
+
+#[tokio::test]
+async fn encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `EncryptedBook.create!(name: "Hello \x93\xfa".b)`: bytes that are not UTF-8 become U+FFFD.
+    let book = EncBook::new()
+        .name(Some(Encrypted::from_utf8_lossy(b"Hello \x93\xfa")))
+        .create(&tx)
+        .await
+        .unwrap();
+    let reloaded = book.reload(&tx).await.unwrap();
+    check("L336", &reloaded.name.map(|n| n.0));
+}
+
+#[tokio::test]
+async fn encryption__encryptable_record__test_type_method_returns_cast_type() {
+    use loco_orm_conformance::ar::assoc::s2::rails_type;
+    use loco_orm_conformance::mig::Sym;
+    let cx = Cx::new(&[]).await;
+    // `type_for_attribute(:name).type`: the cast type of an encrypted column is the column's own.
+    let name = cx
+        .db()
+        .schema()
+        .column("encrypted_books", "name")
+        .await
+        .unwrap()
+        .unwrap();
+    check("L429", &Sym::new(rails_type(name.ty)));
+    let body = cx
+        .db()
+        .schema()
+        .column("posts", "body")
+        .await
+        .unwrap()
+        .unwrap();
+    check("L430", &Sym::new(rails_type(body.ty)));
+}

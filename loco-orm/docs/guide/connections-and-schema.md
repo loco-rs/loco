@@ -522,6 +522,10 @@ value carried by a `Db` handle (`with_query_context`). There is no thread-local;
 connection or replica taken from the handle keeps the context. Build one per request (or job) at the
 top of the handler and pass that handle down. With `cache(true)` the comment is built once per
 handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
+A tag that needs to know *which* connection runs the statement reads `context.connection()`, which a
+dedicated connection (`db.acquire()`) fills with its own `conn.id()`:
+`Tag::from_context(SAME, move |context| Some(TagValue::Bool(context.connection() == Some(conn.id()))))`.
+A context built with `with_connection(id)` keeps that id.
 `BEGIN`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment. `COMMIT` and
 `ROLLBACK` are sqlx's own text and stay bare: a divergence from Rails, which tags them too (the remaining
 known gap `query-log-control-statements`).
@@ -1677,3 +1681,7 @@ db.schema()
     .await?;
 # Ok(()) }
 ```
+
+## 589. `unprepared_statement`: one scope without prepared statements (XB, D2146)
+
+`db.unprepared_statement(async { .. }).await` (Rails `connection.unprepared_statement { }`) sends the statements of the future unprepared: the values are written into the SQL, as with `ConnectOptions::prepared_statements(false)` for the whole pool, and `db.prepared_statements_enabled()` answers `false` inside the scope. Scopes nest; the pool setting is back outside.

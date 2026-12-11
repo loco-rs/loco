@@ -1707,6 +1707,12 @@ impl ColumnBuilder {
 }
 
 impl TableBuilder {
+    /// The table this block changes or creates (Rails `t.name` inside `change_table`).
+    #[must_use]
+    pub fn table_name(&self) -> &str {
+        &self.name
+    }
+
     /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
     pub fn timestamp_naive(&mut self, name: &str) -> &mut ColumnBuilder {
         self.push_column(name, ColType::DateTime)
@@ -3583,12 +3589,31 @@ pub enum Compat {
 }
 
 impl Compat {
+    /// The Rails release this level is: `Compat::V5_2` is `5.2`, [`Compat::Current`] the release loco-orm
+    /// follows (Rails' `Migration.current_version`, `VERSION::STRING.to_f`).
+    #[must_use]
+    pub const fn version(self) -> f64 {
+        match self {
+            Self::V4_2 => 4.2,
+            Self::V5_0 => 5.0,
+            Self::V5_1 => 5.1,
+            Self::V5_2 => 5.2,
+            Self::V6_0 => 6.0,
+            Self::V6_1 => 6.1,
+            Self::V7_0 => 7.0,
+            Self::V7_1 => 7.1,
+            Self::V7_2 => 7.2,
+            Self::V8_0 => 8.0,
+            Self::Current => 8.1,
+        }
+    }
+
     /// Rails' `Migration[version]`: `"5.2"` is [`Compat::V5_2`]; an unknown version is the
     /// `ArgumentError` Rails raises ("Unknown migration version "1.0"; expected one of ...").
     ///
     /// # Errors
-    /// The text of Rails' `ArgumentError`.
-    pub fn find(version: &str) -> std::result::Result<Self, String> {
+    /// `Error::Configuration` with the text of Rails' `ArgumentError`.
+    pub fn find(version: &str) -> crate::error::Result<Self> {
         const ALL: [(&str, Compat); 11] = [
             ("4.2", Compat::V4_2),
             ("5.0", Compat::V5_0),
@@ -3608,10 +3633,10 @@ impl Compat {
             .ok_or_else(|| {
                 let mut names: Vec<String> = ALL.iter().map(|(v, _)| format!("{v:?}")).collect();
                 names.sort();
-                format!(
+                crate::error::Error::Configuration(format!(
                     "Unknown migration version {version:?}; expected one of {}",
                     names.join(", ")
-                )
+                ))
             })
     }
 }
@@ -3747,6 +3772,12 @@ impl Schema {
     /// column (`.primary_key("testing_id")`), as the default is `id`.
     pub const fn primary_key_prefix(&mut self, prefix: PrimaryKeyPrefix) {
         self.key_prefix = prefix;
+    }
+
+    /// The level this schema is written for ([`compat`](Self::compat); `Compat::Current` by default).
+    #[must_use]
+    pub const fn compat_level(&self) -> Compat {
+        self.compat
     }
 
     /// Rails' `with_postgresql_datetime_type(setting) { .. }` for this migration only: what

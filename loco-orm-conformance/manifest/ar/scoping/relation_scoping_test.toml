@@ -584,7 +584,7 @@ ruby = "test_forwarding_of_static_methods"
 class = "HasManyScopingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3611"
 tags = ["spec:12:class-method-forwarding", "under:D61", "was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -670,7 +670,7 @@ ruby = "test_forwarding_of_static_methods"
 class = "HasAndBelongsToManyScopingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3611"
 tags = ["spec:12:class-method-forwarding", "under:D61", "was:na(R02)", "spec:D724"]
 
 [[test]]

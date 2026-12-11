@@ -723,3 +723,123 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .await;
     check_err("L1068", &set);
 }
+
+/// `author.named_categories.build(name: "Primary")`, `author.save` (`has_many :named_categories, through: :categorizations`, the
+/// categorization's key to the category is its `name`, not its id): the category and the categorization row that names it are
+/// written, and the reloaded collection holds the category (`has_many_through_associations_test.rb:994`, unit XI, D2808).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_build_with_nonstandard_primary_key_on_belongs_to(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = t4::Author::find(Id::new(loco_orm_conformance::fixtures::authors::MARY), &tx)
+        .await
+        .unwrap();
+    Graph::of(&author)
+        .through(
+            t4::Author::named_categories,
+            t4::Category::new().name("Primary"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let exists = t4::Categorization::query()
+        .filter(t4::Categorization::author_id.eq(author.id))
+        .filter(t4::Categorization::named_category_name.eq("Primary"))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check_held("L998", &["assert"], exists);
+    let categories = author
+        .related(t4::Author::named_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L999",
+        &["assert_includes"],
+        categories.iter().any(|c| c.name == "Primary"),
+    );
+}
+
+// ---- a through a join table with no primary key (unit XI, D2808) -------------------------------------------------
+
+mod no_pk {
+    use super::*;
+    use loco_orm_conformance::ar::assoc::xi::{LessonStudent, XLesson, XStudent};
+
+    async fn sicp_with_ben(tx: &Transaction<'_>) -> XLesson {
+        Graph::create(XLesson::new().name("SICP"))
+            .through(XLesson::students, XStudent::new().name("Ben Bitdiddle"))
+            .save(tx)
+            .await
+            .unwrap()
+    }
+
+    /// `sicp.students << ben`, `sicp.save!` (`:167`).
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_no_pk_join_table_append() {
+        let cx = Cx::new(&[]).await;
+        let tx = cx.tx().await;
+        let lesson = sicp_with_ben(&tx).await;
+        let joined = lesson.related(XLesson::students).count(&tx).await.unwrap();
+        check_held("L173", &["assert"], joined == 1);
+    }
+
+    /// Two students, then `sicp.students.destroy(*student.all)`: both join rows go, the students stay (`:176`).
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_no_pk_join_table_delete() {
+        let cx = Cx::new(&[]).await;
+        let tx = cx.tx().await;
+        let lesson = Graph::create(XLesson::new().name("SICP"))
+            .through(XLesson::students, XStudent::new().name("Ben Bitdiddle"))
+            .through(XLesson::students, XStudent::new().name("Louis Reasoner"))
+            .save(&tx)
+            .await
+            .unwrap();
+        let students = XStudent::query().all(&tx).await.unwrap();
+        let join_before = LessonStudent::query().count(&tx).await.unwrap();
+        let students_before = XStudent::query().count(&tx).await.unwrap();
+        check_held("L184", &["assert"], lesson.id.get() > &0);
+        check_held("L187", &["assert_operator"], join_before >= 2);
+        let mut removed = 0;
+        for s in &students {
+            removed += lesson
+                .assoc(XLesson::students)
+                .destroy(s, &tx)
+                .await
+                .unwrap();
+        }
+        let join_after = LessonStudent::query().count(&tx).await.unwrap();
+        let students_after = XStudent::query().count(&tx).await.unwrap();
+        check_held(
+            "L188",
+            &["assert_no_difference"],
+            students_after == students_before && removed >= 2 && join_after + 2 <= join_before,
+        );
+    }
+
+    /// The join model's `after_destroy` runs when a student is removed (`:195`).
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_no_pk_join_model_callbacks() {
+        use loco_orm_conformance::ar::assoc::xi::LESSON_STUDENT_DESTROYED;
+        use std::sync::atomic::Ordering;
+        let cx = Cx::new(&[]).await;
+        let tx = cx.tx().await;
+        let lesson = sicp_with_ben(&tx).await;
+        check_held("L206", &["assert"], lesson.id.get() > &0);
+        let before = LESSON_STUDENT_DESTROYED.load(Ordering::SeqCst);
+        for s in XStudent::query().all(&tx).await.unwrap() {
+            lesson
+                .assoc(XLesson::students)
+                .destroy(&s, &tx)
+                .await
+                .unwrap();
+        }
+        check_held(
+            "L210",
+            &["assert"],
+            LESSON_STUDENT_DESTROYED.load(Ordering::SeqCst) > before,
+        );
+    }
+}
