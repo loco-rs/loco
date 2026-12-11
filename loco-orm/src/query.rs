@@ -54,6 +54,9 @@ use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
+    if M::SELECT_STAR {
+        return vec![Node::TableStar(M::TABLE)];
+    }
     M::COLUMNS
         .iter()
         .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
