@@ -28,19 +28,8 @@ fn clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value {
         .map(|(_, w)| w.to_owned())
         .unwrap_or_default();
     let text = text.replace("<>", "!=");
-    let mut out = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        // `$1` (PostgreSQL's placeholder) is Rails' `?`.
-        if c == '$' && chars.peek().is_some_and(char::is_ascii_digit) {
-            while chars.peek().is_some_and(char::is_ascii_digit) {
-                chars.next();
-            }
-            out.push('?');
-        } else {
-            out.push(c);
-        }
-    }
+    // Placeholders stay as the database writes them (`?` on SQLite, `$n` on PostgreSQL): Rails prints the same.
+    let out = text;
     json!({ "__where_clause": out })
 }
 

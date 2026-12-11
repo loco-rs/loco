@@ -176,7 +176,7 @@ async fn arel__insert_manager__test_into_converts_to_sql() {
     // `im.into table`
     let q = loco_orm::raw::insert_values("users");
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L158", &Sql::of(&q, cx.db().dialect()));
+    check("L158", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }
 
 #[tokio::test]
@@ -185,7 +185,7 @@ async fn arel__insert_manager__test_columns_converts_to_sql() {
     // `im.columns << table[:id]`
     let q = loco_orm::raw::insert_values("users").columns(["id"]);
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L170", &Sql::of(&q, cx.db().dialect()));
+    check("L170", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }
 
 #[tokio::test]
@@ -196,7 +196,7 @@ async fn arel__insert_manager__test_values_converts_to_sql() {
         .row([loco_orm::raw::InsertValue::literal("1")])
         .row([loco_orm::raw::InsertValue::literal("2")]);
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L183", &Sql::of(&q, cx.db().dialect()));
+    check("L183", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }
 
 #[tokio::test]
@@ -210,7 +210,7 @@ async fn arel__insert_manager__test_select_accepts_a_select_query_in_place_of_a_
         .columns(["id", "name"])
         .select_sql(&sub.to_sql());
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L229", &Sql::of(&q, cx.db().dialect()));
+    check("L229", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }
 
 #[tokio::test]
