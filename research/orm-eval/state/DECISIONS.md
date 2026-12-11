@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1995 | coordinator | oracle mapping: ActiveModel::MissingAttributeError = Error::MissingAttribute (persistence instantiate row) | decisions/D1995.md |
+| D3509 | XP | R03 audit: associations/* 9 rows ported (raw::condition on association queries, typed joined columns, raw_expr selects); verified via the querying binary while associations OOMs | decisions/D3509.md |
 | D3508 | XP | R03 audit: update_all ambiguous-column rows (2) ported (raw_expr set / raw::condition over a joined update) | decisions/D3508.md |
 | D3507 | XP | R03 audit: scoping/null_relation/base/field_ordered/bind_parameter 7 rows ported (Scoped with raw::condition, where_values_hash, bind_list, in_order_of on a joined column) | decisions/D3507.md |
 | D3607 | XQ | adapter and AES cipher inspect-secrets ported (`Cipher: Debug`); finder dynamic-hash 2 to na(R02); dirty 7, named_scoping 8, cache_key 5, mutation 15, quoting 4, finder 3 stay na(R09) | decisions/D3607.md |
@@ -2812,3 +2814,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3104 | XL | Migration compatibility levels (Compat V4_2..V8_0, Change::compat): 53 compatibility_test rows ported, 4 kept na with reasons | decisions/D3104.md |
 | D2139 | XB | EncryptionContext::frozen_encryption; two frozen_encryption rows port; serializer tests follow Rails (Encoding) | decisions/D2139.md |
 | D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |
+| D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
+| D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
+| D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |

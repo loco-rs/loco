@@ -1344,6 +1344,18 @@ impl Row {
         }
     }
 
+    /// Whether the column at `index` is NULL, whatever its type (the key of a `LEFT JOIN` that matched nothing).
+    pub(crate) fn is_null(&self, index: usize) -> Result<bool> {
+        use sqlx::{Row as _, ValueRef as _};
+        let null = match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.try_get_raw(index).map(|v| v.is_null()),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.try_get_raw(index).map(|v| v.is_null()),
+        };
+        null.map_err(|e| Error::decode(index, e.to_string()))
+    }
+
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0

@@ -307,7 +307,8 @@ async fn f06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    // PostgreSQL wants the ordering columns in a `DISTINCT` select list, as Rails' `pluck` of them does.
+    // Rails plucks the ordering columns with the name (`pluck(:franchise_id, :number, :name)`): PostgreSQL rejects
+    // `SELECT DISTINCT` with an `ORDER BY` outside the select list.
     let deep: Vec<String> = by_key()
         .join(Store::sales)
         .join(Sale::items)

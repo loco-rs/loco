@@ -391,8 +391,7 @@ area = "migrations"
 ruby = "test_options_are_not_validated"
 class = "NoOptionValidationTestCases"
 kind = "def"
-status = "na(R16)"
-decision = "typed DSL cannot take an unknown option, so the Migration[6.0] option-validation split has no input to test (D3104)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_change_table"

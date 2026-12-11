@@ -120,27 +120,24 @@ fn last<T: Clone>(v: Vec<T>, n: usize) -> Vec<T> {
 /// The patients of a doctor relation, by name, in id order.
 macro_rules! pnames {
     ($q:expr, $db:expr) => {
+        // Rails loads the relation and maps the names; PostgreSQL rejects `SELECT DISTINCT name .. ORDER BY id`.
         $q.order_by(Patient::id)
-            .select((Patient::id, Patient::name))
             .all($db)
             .await
             .unwrap()
             .into_iter()
-            .map(|(_, v)| v)
-            .collect::<Vec<_>>()
+            .map(|p| p.name)
+            .collect::<Vec<String>>()
     };
 }
 
 macro_rules! titles {
     ($q:expr, $db:expr, $m:ident) => {
         $q.order_by($m::id)
-            .select(($m::id, $m::title))
+            .select($m::title)
             .all($db)
             .await
             .unwrap()
-            .into_iter()
-            .map(|(_, v)| v)
-            .collect::<Vec<_>>()
     };
 }
 
@@ -195,8 +192,8 @@ async fn t03(db: &Db) -> Value {
            "counts": [rust.related(Tag::posts).count(db).await.unwrap(), rust.related(Tag::videos).count(db).await.unwrap(), rust.related(Tag::posts).size(db).await.unwrap()],
            "post_tags": post(db, 1).await.related(Post::tags).order_by(Tag::id).select(Tag::name).all(db).await.unwrap(),
            "video_tags": video(db, 1).await.related(Video::tags).order_by(Tag::id).select(Tag::name).all(db).await.unwrap(),
-           "joined": Tag::query().join(Tag::posts).distinct().order_by(Tag::id).select((Tag::id, Tag::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
-           "joined_videos": Tag::query().join(Tag::videos).distinct().order_by(Tag::id).select((Tag::id, Tag::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+           "joined": Tag::query().join(Tag::posts).distinct().order_by(Tag::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
+           "joined_videos": Tag::query().join(Tag::videos).distinct().order_by(Tag::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "missing": Tag::filter(Tag::videos.missing()).order_by(Tag::id).select(Tag::name).all(db).await.unwrap(),
            "post_ruby": Post::query().join(Post::tags).filter(Tag::name.eq("ruby")).order_by(Post::id).select(Post::title).all(db).await.unwrap(),
            "sql": true})
@@ -221,7 +218,7 @@ async fn t04(db: &Db) -> Value {
            "counts": [norway.related(Country::pets).count(db).await.unwrap(), chile.related(Country::pets).count(db).await.unwrap(),
                       norway.related(Country::people).size(db).await.unwrap(), City::find(Id::new(1), db).await.unwrap().related(City::pets).count(db).await.unwrap()],
            "birds": chile.related(Country::pets).filter(Pet::kind.eq("bird")).order_by(Pet::id).select(Pet::name).all(db).await.unwrap(),
-           "joined": Country::query().join(Country::pets).distinct().order_by(Country::id).select((Country::id, Country::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+           "joined": Country::query().join(Country::pets).distinct().order_by(Country::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "chain": Pet::query().join(Pet::person).join(Person::city).join(City::country).filter(Country::name.eq("Chile")).count(db).await.unwrap(),
            "grouped": by_name,
            "missing": City::filter(City::pets.missing()).order_by(City::id).select(City::name).all(db).await.unwrap()})
@@ -243,7 +240,7 @@ async fn t05(db: &Db) -> Value {
     json!({"confirmed": confirmed, "patients": pnames!(house.related(Doctor::confirmed_patients), db),
            "vip": pnames!(house.related(Doctor::vip_patients), db),
            "vip_count": [house.related(Doctor::vip_patients).count(db).await.unwrap(), house.related(Doctor::vip_patients).distinct().count(db).await.unwrap()],
-           "joined": Doctor::query().join(Doctor::confirmed_patients).distinct().order_by(Doctor::id).select((Doctor::id, Doctor::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+           "joined": Doctor::query().join(Doctor::confirmed_patients).distinct().order_by(Doctor::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "grey_confirmed": pnames!(doctor(db, 2).await.related(Doctor::confirmed_patients), db),
            "who_vip": pnames!(doctor(db, 3).await.related(Doctor::vip_patients), db)})
 }
@@ -286,7 +283,7 @@ async fn t06(db: &Db) -> Value {
            "total": Doctor::query().join(Doctor::patients).distinct().count(db).await.unwrap(),
            "missing": Patient::filter(Patient::doctors.missing()).order_by(Patient::id).select(Patient::name).all(db).await.unwrap(),
            "none": Doctor::filter(Doctor::patients.missing()).select(Doctor::name).all(db).await.unwrap(),
-           "assoc": Doctor::filter(Doctor::patients.exists()).distinct().order_by(Doctor::id).select((Doctor::id, Doctor::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>()})
+           "assoc": Doctor::filter(Doctor::patients.exists()).distinct().order_by(Doctor::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>()})
 }
 
 /// throughx.07 `<<` creates the join row, again and again.
@@ -604,12 +601,12 @@ async fn t13(db: &Db) -> Value {
 
 /// throughx.14 joins through with conditions on the target and on the join table.
 async fn t14(db: &Db) -> Value {
-    json!({"vip_doctors": Doctor::query().join(Doctor::patients).filter(Patient::vip.eq(true)).distinct().order_by(Doctor::id).select((Doctor::id, Doctor::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+    json!({"vip_doctors": Doctor::query().join(Doctor::patients).filter(Patient::vip.eq(true)).distinct().order_by(Doctor::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "grey_patients": Patient::query().join(Patient::doctors).filter(Doctor::name.eq("Grey")).order_by(Patient::id).select(Patient::name).all(db).await.unwrap(),
            "ola": Country::query().join(Country::people).filter(Person::name.eq("Ola")).select(Country::name).all(db).await.unwrap(),
-           "merged": Doctor::query().join(Doctor::vip_patients).distinct().order_by(Doctor::id).select((Doctor::id, Doctor::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+           "merged": Doctor::query().join(Doctor::vip_patients).distinct().order_by(Doctor::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "through_count": Doctor::query().join(Doctor::appointments).join(Appointment::patient).filter(Appointment::status.eq("done")).count(db).await.unwrap(),
            "left": Country::query().left_join(Country::pets).group_by(Country::name).order_by(Country::name).select((Country::name, count_of(Pet::id))).all(db).await.unwrap(),
-           "tags": Tag::query().join(Tag::posts).join(Tag::videos).distinct().order_by(Tag::id).select((Tag::id, Tag::name)).all(db).await.unwrap().into_iter().map(|(_, n)| n).collect::<Vec<_>>(),
+           "tags": Tag::query().join(Tag::posts).join(Tag::videos).distinct().order_by(Tag::id).all(db).await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "exists": [Doctor::query().join(Doctor::patients).filter(Patient::name.eq("Ann")).exists(db).await.unwrap(), Country::query().join(Country::pets).filter(Pet::kind.eq("cat")).exists(db).await.unwrap()]})
 }
