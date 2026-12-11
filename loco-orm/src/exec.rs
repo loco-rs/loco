@@ -2653,7 +2653,7 @@ impl Db {
     }
 
     /// Load the schema cache from `schema_cache_path` once: a missing or empty file leaves the cache to fill from the database.
-    fn load_schema_cache_file(&self) {
+    pub(crate) fn load_schema_cache_file(&self) {
         if self
             .inner
             .schema_cache_loaded
@@ -2670,31 +2670,6 @@ impl Db {
         {
             let _ = self.inner.hooks.load_schema_cache(&text);
         }
-    }
-
-    /// Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then
-    /// answers the schema version the database is at (`0` when no migration ran).
-    ///
-    /// # Errors
-    /// The version read failed.
-    pub async fn schema_cache_version(&self) -> Result<i64> {
-        self.load_schema_cache_file();
-        let has = crate::raw::query::<(i64,)>("SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = 'schema_migrations' AND table_schema = ANY (current_schemas(false))")
-            .first(self)
-            .await
-            .ok()
-            .flatten()
-            .is_some_and(|(n,)| n > 0);
-        if !has {
-            return Ok(0);
-        }
-        Ok(
-            crate::raw::query::<(Option<i64>,)>("SELECT MAX(version::int8) FROM schema_migrations")
-                .first(self)
-                .await?
-                .and_then(|(v,)| v)
-                .unwrap_or(0),
-        )
     }
 
     /// Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
