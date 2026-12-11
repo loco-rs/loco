@@ -46,6 +46,7 @@ mod insert_all_i3;
 /// `insert_all_test.rb`, D761: bulk writes through a has-many proxy.
 mod insert_all_in;
 mod insert_all_q3;
+mod insert_all_xl;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
 mod normalize_once;
