@@ -119,8 +119,9 @@ area = "adapters"
 ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::SqliteDBCollationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3111"
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump"

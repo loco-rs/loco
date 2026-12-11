@@ -952,3 +952,24 @@ async fn quoting__test_quoted_time_dst_local() {
         .with_timezone(&chrono::Utc);
     check("L116", &time_of_day(&quoted_local(cx.db(), t)));
 }
+
+// ---- the abstract `Quoting` of quoting_test.rb:47 and :188 ---------------------------------------
+
+#[tokio::test]
+async fn quoting__test_quote_string() {
+    let _cx = Cx::new(&[]).await;
+    let q = loco_orm::raw::quoting::abstract_quote_string;
+    check("L48", &q("'"));
+    check("L49", &q("\\"));
+    check("L50", &q("hi'i"));
+    check("L51", &q("hi\\i"));
+}
+
+#[tokio::test]
+async fn quoting__test_quote_string_no_column() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L189",
+        &loco_orm::raw::quoting::abstract_quote_text("lo\\l"),
+    );
+}

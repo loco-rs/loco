@@ -21,9 +21,9 @@ area = "adapters"
 ruby = "test_type_casting_string_on_a_float_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1805"
-tags = ["d1805:was:deferred(pg-infinity)"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapters__postgresql__infinity__test_update_all_with_infinity_on_a_float_column"

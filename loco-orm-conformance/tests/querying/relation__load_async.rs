@@ -705,3 +705,24 @@ async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_
     let after = foreground_events(&seen);
     check("L221", &(after == before + 1));
 }
+
+#[tokio::test]
+async fn relation__load_async__test_async_query_executor_and_configuration() {
+    use loco_orm::pool_settings::{AsyncExecutors, AsyncQueryExecutor, PoolSettings};
+    let _cx = Cx::new(&[]).await;
+    let executors = AsyncExecutors::new(AsyncQueryExecutor::MultiThreadPool);
+    let sym = match executors.kind() {
+        AsyncQueryExecutor::MultiThreadPool => "multi_thread_pool",
+        AsyncQueryExecutor::GlobalThreadPool => "global_thread_pool",
+        AsyncQueryExecutor::Null => "null",
+    };
+    check("L457", &loco_orm_conformance::mig::Sym::new(sym));
+    // `ActiveRecord::Base` and `ARUnit2Model` are configured alike: `min_threads: 0, max_threads: 10`.
+    let pairs = [("min_threads", Some("0")), ("max_threads", Some("10"))];
+    let base = PoolSettings::from_pairs(&pairs).unwrap();
+    let arunit2 = PoolSettings::from_pairs(&pairs).unwrap();
+    check("L459", &base.min_threads);
+    check("L460", &arunit2.min_threads);
+    check("L462", &base.max_threads());
+    check("L463", &arunit2.max_threads());
+}

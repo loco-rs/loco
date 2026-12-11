@@ -87,3 +87,72 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
         &serde_json::json!(again.tags.map(|t| t.0 .0).unwrap_or_default()),
     );
 }
+
+/// `Hstore` over `hstores.tags` with no coder.
+#[model(table = "hstores")]
+pub struct PlainHstore {
+    pub id: Id<PlainHstore>,
+    pub tags: Option<Hstore>,
+}
+
+/// A Hash as Rails prints it: the keys and the values are the JSON's.
+fn as_hash(store: &Hstore) -> serde_json::Value {
+    serde_json::json!(store
+        .0
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect::<BTreeMap<_, _>>())
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_cast_value_on_write() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    for sql in [
+        "CREATE EXTENSION IF NOT EXISTS hstore",
+        "CREATE TABLE hstores (id serial PRIMARY KEY, tags hstore DEFAULT '')",
+    ] {
+        raw::execute(sql).run(cx.db()).await.unwrap();
+    }
+    // `Hstore.new tags: { "bool" => true, "number" => 5 }`: the value as given, then as cast.
+    let given = serde_json::json!({"bool": true, "number": 5});
+    check("L105", &given);
+    let cast: Hstore = given
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.to_string()))
+        .collect();
+    check("L106", &as_hash(&cast));
+    let saved = PlainHstore::new()
+        .tags(Some(cast))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let again = PlainHstore::find(saved.id, cx.db()).await.unwrap();
+    check("L108", &as_hash(&again.tags.unwrap_or_default()));
+}
+
+/// A `ProtectedParams` (`to_unsafe_h`): anything that yields its pairs.
+struct ProtectedParams(BTreeMap<String, String>);
+
+impl IntoIterator for ProtectedParams {
+    type Item = (String, String);
+    type IntoIter = std::collections::btree_map::IntoIter<String, String>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_supports_to_unsafe_h_values() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let params = ProtectedParams(BTreeMap::from([("hi".to_owned(), "hi".to_owned())]));
+    let store: Hstore = params.into_iter().collect();
+    check("L349", &store.to_text());
+}

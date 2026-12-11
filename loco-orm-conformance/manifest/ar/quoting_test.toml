@@ -63,9 +63,9 @@ area = "misc"
 ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D255"
-tags = ["spec-gap:12.35", "spec:12.35"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "quoting__test_quoted_date"
@@ -269,9 +269,9 @@ area = "misc"
 ruby = "test_quote_string_no_column"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D255"
-tags = ["spec-gap:12.35", "spec:12.35"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "quoting__test_quote_as_mb_chars_no_column"

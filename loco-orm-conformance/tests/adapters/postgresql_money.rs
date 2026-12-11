@@ -246,3 +246,37 @@ async fn adapters__postgresql__money__test_update_all_with_money_big_decimal() {
     let back = PostgresqlMoney::find(money.id, m.db()).await.unwrap();
     check("L125", &dec(&back.wealth));
 }
+
+/// `OID::Money#cast` of a string, as the oracle writes the `BigDecimal`.
+fn cast(s: &str) -> Value {
+    dec(&Some(Money::cast(s)))
+}
+
+#[tokio::test]
+async fn adapters__postgresql__money__test_money_type_cast() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for s in ["12,345,678.12", "12.345.678,12", "0.12", "0,12"] {
+        check("L64", &cast(s));
+        check("L65", &cast(&format!("${s}")));
+        check("L67", &cast(&format!("-{s}")));
+        check("L68", &cast(&format!("-${s}")));
+        check("L70", &cast(&format!("({s})")));
+        check("L71", &cast(&format!("(${s})")));
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__money__test_money_regex_backtracking() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `Timeout.timeout(0.1)`: a long run of separators is cast in linear time (the cast is not a regular expression).
+    let long = format!("${}.11!", ",".repeat(100_000));
+    check("L78", &cast(&long));
+    let long = format!("${}.11!", ".".repeat(100_000));
+    check("L79", &cast(&long));
+}

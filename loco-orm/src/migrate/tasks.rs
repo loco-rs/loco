@@ -1147,6 +1147,24 @@ impl DatabaseTasks {
         out
     }
 
+    /// Rails `DatabaseTasks.collation(config)` as the adapter's own tasks object answers it: SQLite's has no
+    /// `collation` (Rails raises `NoMethodError`), so it is `Error::Unsupported`.
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on SQLite; otherwise as [`DatabaseTasks::collation`].
+    pub async fn adapter_collation(config: &DbConfig) -> Result<Option<String>> {
+        let db = Db::connect(&config.url).await?;
+        let dialect = db.dialect();
+        db.close().await;
+        if dialect == crate::error::Dialect::Sqlite {
+            return Err(Error::Unsupported {
+                feature: "collation",
+                dialect,
+            });
+        }
+        Self::collation(config).await
+    }
+
     /// Rails `check_schema_file(file)`: a schema file that is not there is an error that says what to do.
     ///
     /// # Errors

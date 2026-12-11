@@ -71,9 +71,9 @@ area = "adapters"
 ruby = "test_cast_value_on_write"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1809"
-tags = ["d1809:was:deferred(pg-hstore)"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_type_cast_hstore"
@@ -455,6 +455,6 @@ area = "adapters"
 ruby = "test_supports_to_unsafe_h_values"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "na(R14)"
-decision = "D1809"
-tags = ["d1809:was:deferred(pg-hstore)"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]

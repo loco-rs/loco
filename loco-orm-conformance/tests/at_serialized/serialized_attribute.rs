@@ -1032,3 +1032,18 @@ async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
     let clone = orig.clone();
     check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
 }
+
+#[tokio::test]
+async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    // `Topic.reset_column_information`, then `Topic.serialize(:content)` inside `assert_no_queries`: declaring a
+    // serialized column is part of the model's type, so it never reads the table's columns.
+    cx.db().reset_column_information("topics");
+    let (_, sql) = capture(async {
+        let _ = <AnyTopic as loco_orm::Model>::COLUMNS.len();
+        let _ = AnyTopic::new();
+    })
+    .await;
+    // `assert_no_queries`: the number of statements the block sent.
+    check("L37", &(sql.statements.len() as i64));
+}
