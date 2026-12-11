@@ -818,7 +818,7 @@
         {
           "line": 142,
           "at": 142,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" NOT REGEXP 'foo.*'",
           "value": "\"users\".\"name\" NOT REGEXP 'foo.*'",
@@ -1339,7 +1339,7 @@
         {
           "line": 119,
           "at": 119,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" REGEXP 'foo.*'",
           "value": "\"users\".\"name\" REGEXP 'foo.*'",

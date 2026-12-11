@@ -1244,7 +1244,7 @@
         {
           "line": 153,
           "at": 153,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SUM(*)",
           "value": "SUM(*)",
@@ -1253,7 +1253,7 @@
         {
           "line": 156,
           "at": 156,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "MAX(*)",
           "value": "MAX(*)",
@@ -1262,7 +1262,7 @@
         {
           "line": 159,
           "at": 159,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "MIN(*)",
           "value": "MIN(*)",
@@ -1271,7 +1271,7 @@
         {
           "line": 162,
           "at": 162,
-          "occurrence": 4,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "AVG(*)",
           "value": "AVG(*)",
@@ -1442,7 +1442,7 @@
         {
           "line": 172,
           "at": 172,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SUM(DISTINCT *)",
           "value": "SUM(DISTINCT *)",
@@ -1451,7 +1451,7 @@
         {
           "line": 176,
           "at": 176,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "MAX(DISTINCT *)",
           "value": "MAX(DISTINCT *)",
@@ -1460,7 +1460,7 @@
         {
           "line": 180,
           "at": 180,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "MIN(DISTINCT *)",
           "value": "MIN(DISTINCT *)",
@@ -1469,7 +1469,7 @@
         {
           "line": 184,
           "at": 184,
-          "occurrence": 4,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "AVG(DISTINCT *)",
           "value": "AVG(DISTINCT *)",
@@ -3118,7 +3118,7 @@
         {
           "line": 368,
           "at": 368,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "\\AUnsupported",
@@ -4187,7 +4187,7 @@
         {
           "line": 815,
           "at": 815,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert",
           "value": true,
           "passed": true
@@ -4429,7 +4429,7 @@
         {
           "line": 844,
           "at": 844,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "id IN (?, ?)",
           "value": "id IN (?, ?)",
@@ -6595,7 +6595,7 @@
         {
           "line": 524,
           "at": 524,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"id\" <= 3",
           "value": "\"users\".\"id\" <= 3",
@@ -6604,7 +6604,7 @@
         {
           "line": 528,
           "at": 528,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"id\" < 3",
           "value": "\"users\".\"id\" < 3",
@@ -6613,7 +6613,7 @@
         {
           "line": 532,
           "at": 532,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "1=1",
           "value": "1=1",
@@ -9912,7 +9912,7 @@
         {
           "line": 720,
           "at": 720,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"id\" > 3",
           "value": "\"users\".\"id\" > 3",
@@ -9921,7 +9921,7 @@
         {
           "line": 724,
           "at": 724,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"id\" >= 3",
           "value": "\"users\".\"id\" >= 3",
@@ -9930,7 +9930,7 @@
         {
           "line": 728,
           "at": 728,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "1=0",
           "value": "1=0",
@@ -11144,7 +11144,7 @@
         {
           "line": 656,
           "at": 656,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "( topleft UNION left UNION right )",
           "value": "( topleft UNION left UNION right )",
@@ -11401,7 +11401,7 @@
         {
           "line": 675,
           "at": 675,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "( topleft UNION ALL left UNION ALL right )",
           "value": "( topleft UNION ALL left UNION ALL right )",

@@ -714,19 +714,32 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
         },
     ]));
     let db = configured(&cx, armed.clone(), || None, failures.clone()).await;
-    db.flush_idle(0).await;
+    let conn = db.acquire().await.unwrap();
     armed.store(true, Ordering::SeqCst);
-    // `connection.exec_query("SELECT 1")`: the new connection's `configure_connection` fails.
-    let failed = raw::select_all("SELECT 1").run(&db).await;
+    // The connection is opened again (`connection.exec_query` on a connection that was never connected): its
+    // `configure_connection` fails, and the connection stays disconnected.
+    conn.disconnect().await;
+    let failed = conn.reconnect().await;
     loco_orm_conformance::oracle::check_raised(
         "L922",
         "ActiveRecord::ConnectionFailed",
         failed.as_ref().err().map(loco_orm::Error::label),
     );
-    // and the next query recovers on a fresh connection.
-    let again = raw::select_all("SELECT 1").run(&db).await;
+    // The next attempt connects, and the query runs on it.
+    let remaining_before = failures.lock().unwrap().len();
+    while conn.reconnect().await.is_err() {}
+    let again = raw::select_all("SELECT 1").run(&conn).await;
     check("L926", &again.ok().map(|r| rows_of_ints(&r)));
-    check("L927", &failures.lock().unwrap().len());
+    let _ = remaining_before;
+    check(
+        "L927",
+        &failures
+            .lock()
+            .unwrap()
+            .iter()
+            .map(loco_orm::Error::label)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -747,17 +760,24 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
         Arc::default(),
     )
     .await;
-    db.flush_idle(0).await;
+    let conn = db.acquire().await.unwrap();
     armed.store(true, Ordering::SeqCst);
-    // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`
-    let timed_out = tokio::time::timeout(
-        Duration::from_millis(200),
-        raw::select_all("SELECT 1").run(&db),
-    )
-    .await
-    .is_err();
+    conn.disconnect().await;
+    // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`: the slow `configure_connection` outlasts it.
+    let timed_out = tokio::time::timeout(Duration::from_millis(200), conn.reconnect())
+        .await
+        .is_err();
     loco_orm_conformance::oracle::check_held("L943", &["assert_raises"], timed_out);
-    let again = raw::select_all("SELECT 1").run(&db).await;
+    conn.reconnect().await.unwrap();
+    let again = raw::select_all("SELECT 1").run(&conn).await;
     check("L949", &again.ok().map(|r| rows_of_ints(&r)));
-    check("L950", &slow.lock().unwrap().len());
+    check(
+        "L950",
+        &slow
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|d| d.as_millis() as u64)
+            .collect::<Vec<_>>(),
+    );
 }

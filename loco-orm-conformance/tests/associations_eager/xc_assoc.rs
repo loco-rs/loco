@@ -62,7 +62,7 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_gr
     let cx = Cx::new(&["people"]).await;
     let tx = cx.tx().await;
     let person = Person::query()
-        .eager_load(Person::primary_contact.with(Person::primary_contact))
+        .eager_load(Person::primary_contact.eager_load(Person::primary_contact))
         .filter(raw::condition("primary_contacts_people_2.first_name = ?").bind("Susan".to_owned()))
         .order_by(raw_expr::<i64>("people.id"))
         .first(&tx)

@@ -27,21 +27,17 @@ fn clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value {
         .split_once(" WHERE ")
         .map(|(_, w)| w.to_owned())
         .unwrap_or_default();
+    json!({ "__where_clause": rails_spelling(&text) })
+}
+
+/// Rails' spelling of a `WHERE` text: `!=`, and PostgreSQL's `IS [NOT] DISTINCT FROM` comparison without the
+/// parentheses loco-orm adds.
+fn rails_spelling(text: &str) -> String {
     let text = text.replace("<>", "!=");
-    let mut out = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        // `$1` (PostgreSQL's placeholder) is Rails' `?`.
-        if c == '$' && chars.peek().is_some_and(char::is_ascii_digit) {
-            while chars.peek().is_some_and(char::is_ascii_digit) {
-                chars.next();
-            }
-            out.push('?');
-        } else {
-            out.push(c);
-        }
-    }
-    json!({ "__where_clause": out })
+    regex::Regex::new(r#"\(("[^"]+"\."[^"]+" IS (?:NOT )?DISTINCT FROM [^()]+)\)"#)
+        .unwrap()
+        .replace_all(&text, "$1")
+        .into_owned()
 }
 
 #[tokio::test]
@@ -104,7 +100,7 @@ fn inline_clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value 
         .split_once(" WHERE ")
         .map(|(_, w)| w.to_owned())
         .unwrap_or_default();
-    json!({ "__where_clause": text.replace("<>", "!=") })
+    json!({ "__where_clause": rails_spelling(&text) })
 }
 
 #[tokio::test]

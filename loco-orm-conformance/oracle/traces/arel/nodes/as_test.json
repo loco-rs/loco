@@ -52,7 +52,7 @@
         {
           "line": 13,
           "at": 13,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -252,7 +252,7 @@
         {
           "line": 48,
           "at": 48,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "users",
           "value": "users",
@@ -261,7 +261,7 @@
         {
           "line": 49,
           "at": 49,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",

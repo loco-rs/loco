@@ -21,7 +21,7 @@ pub struct AuditLog {
 
 #[tokio::test]
 async fn structured_event_subscriber__test_strict_loding_violation() {
-    let cx = Cx::new(&["developers", "audit_logs"]).await;
+    let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String, String)>::new()));
     let sink = seen.clone();

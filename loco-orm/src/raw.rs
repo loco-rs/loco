@@ -79,19 +79,51 @@ impl RawExecute {
         if self.portable {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
-        db.__execute(Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
-            label: raw_label(self.name),
-            sql: self.sql.into(),
-            binds: self.binds,
-        })
-        .await
+        let defines_type = db.dialect() == crate::error::Dialect::Postgres && {
+            let head = self.sql.trim_start().to_ascii_uppercase();
+            head.starts_with("CREATE TYPE") || head.starts_with("DROP TYPE")
+        };
+        let ran = db
+            .__execute(Statement {
+                locked: false,
+                local: false,
+                reports: Vec::new(),
+                skip_cache: false,
+                asynchronous: false,
+                internal: false,
+                label: raw_label(self.name),
+                sql: self.sql.into(),
+                binds: self.binds,
+            })
+            .await?;
+        if defines_type {
+            reload_type_map(db).await?;
+        }
+        Ok(ran)
     }
+}
+
+/// Rails' `reload_type_map`: PostgreSQL's types are read again, after a type was created or dropped and once for each
+/// result type the adapter does not recognize.
+async fn reload_type_map<E: Executor>(db: &E) -> Result<()> {
+    db.__fetch(Statement {
+        locked: false,
+        local: false,
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: None,
+        sql: "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typtype FROM pg_type AS t".into(),
+        binds: Vec::new(),
+    })
+    .await?;
+    Ok(())
+}
+
+/// Whether a result column type is one the adapter reads as text and so reloads its type map for.
+fn unrecognized_type(name: &str) -> bool {
+    name.starts_with("reg") || name == "anyarray"
 }
 
 /// The text of a portable raw statement for `dialect`: SQLite keeps it as written; PostgreSQL
@@ -761,6 +793,15 @@ impl SelectAll {
             .first()
             .map(|row| row.column_type_names())
             .unwrap_or_default();
+        if db.dialect() == crate::error::Dialect::Postgres {
+            for name in &declared {
+                let name = name.to_ascii_lowercase();
+                if unrecognized_type(&name) && crate::driver::warnings::first_reload_of_type(&name)
+                {
+                    reload_type_map(db).await?;
+                }
+            }
+        }
         let columns = match rows.first() {
             Some(row) => row.column_names(),
             None if reads(&self.sql) => probe_columns(db, &self.sql, &self.binds).await?,
@@ -1592,6 +1633,20 @@ impl RawSelect {
     pub fn distinct_on_sql(mut self, text: &str) -> Self {
         self.distinct_on = Some(text.to_owned());
         self
+    }
+
+    /// [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
+    ///
+    /// # Errors
+    /// `Unsupported` for `DISTINCT ON` on SQLite.
+    pub fn try_to_sql_for(&self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        if self.distinct_on.is_some() && dialect == crate::error::Dialect::Sqlite {
+            return Err(crate::error::Error::Unsupported {
+                feature: "DISTINCT ON",
+                dialect,
+            });
+        }
+        Ok(self.to_sql_for(dialect))
     }
 
     /// A trailing `/* comment */` after the select keyword (Arel `comment`).

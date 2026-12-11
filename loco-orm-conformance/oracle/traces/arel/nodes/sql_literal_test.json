@@ -44,7 +44,7 @@
         {
           "line": 80,
           "at": 80,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "SELECT *",

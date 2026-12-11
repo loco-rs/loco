@@ -135,7 +135,7 @@ async fn arel__nodes__table_alias__test_to_cte_returns_a_cte_node_using_the_tabl
     let relation = || User::query().select(raw_expr::<i64>("*"));
     let cte = relation().to_cte("foo").unwrap();
     check_holds("L34", cte.to_sql_with_binds().0.starts_with("\"foo\" AS ("));
-    check("L35", &cte.name());
+    check("L35", &loco_orm_conformance::mig::Sym::new(cte.name()));
     check_subject_sql(1, &Sql::of(&relation(), pg()));
 }
 

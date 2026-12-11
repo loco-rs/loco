@@ -44,20 +44,20 @@ async fn primary_class__test_primary_class_and_primary_abstract_class_behavior()
     let _cx = Cx::new(&[]).await;
     let r = Registry::new().primary_abstract_class(PRIMARY_APP).unwrap();
     all_three(&r, PRIMARY_APP, ["L37", "L38", "L39"]);
-    check_held("L41", &["refute_predicate"], r.primary_class(ANOTHER));
+    check_held("L41", &["refute_predicate"], !r.primary_class(ANOTHER));
     check_held(
         "L42",
         &["refute_predicate"],
-        r.application_record_class(ANOTHER),
+        !r.application_record_class(ANOTHER),
     );
     check_held("L43", &["assert_predicate"], r.abstract_class(ANOTHER));
     check_held("L45", &["assert_predicate"], r.primary_class(Base::ROOT));
     check_held(
         "L46",
         &["refute_predicate"],
-        r.application_record_class(Base::ROOT),
+        !r.application_record_class(Base::ROOT),
     );
-    check_held("L47", &["refute_predicate"], r.abstract_class(Base::ROOT));
+    check_held("L47", &["refute_predicate"], !r.abstract_class(Base::ROOT));
 }
 
 #[tokio::test]
@@ -76,12 +76,12 @@ async fn primary_class__test_primary_abstract_class_is_used_over_application_rec
     check_held(
         "L70",
         &["refute_predicate"],
-        r.primary_class(Base::APPLICATION_RECORD),
+        !r.primary_class(Base::APPLICATION_RECORD),
     );
     check_held(
         "L71",
         &["refute_predicate"],
-        r.application_record_class(Base::APPLICATION_RECORD),
+        !r.application_record_class(Base::APPLICATION_RECORD),
     );
     check_held(
         "L72",
@@ -92,9 +92,9 @@ async fn primary_class__test_primary_abstract_class_is_used_over_application_rec
     check_held(
         "L75",
         &["refute_predicate"],
-        r.application_record_class(Base::ROOT),
+        !r.application_record_class(Base::ROOT),
     );
-    check_held("L76", &["refute_predicate"], r.abstract_class(Base::ROOT));
+    check_held("L76", &["refute_predicate"], !r.abstract_class(Base::ROOT));
 }
 
 #[tokio::test]
@@ -108,12 +108,12 @@ async fn primary_class__test_setting_primary_abstract_class_explicitly_wins_over
     check_held(
         "L95",
         &["refute_predicate"],
-        r.primary_class(Base::APPLICATION_RECORD),
+        !r.primary_class(Base::APPLICATION_RECORD),
     );
     check_held(
         "L96",
         &["refute_predicate"],
-        r.application_record_class(Base::APPLICATION_RECORD),
+        !r.application_record_class(Base::APPLICATION_RECORD),
     );
     check_held(
         "L97",

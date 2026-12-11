@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3540 | XP | fix phase first pass: occurrence lookup by line position, arel User columns, equivalences, PG renderings | decisions/D3540.md |
 | D3539 | XP | sprint: scoping / predicate builder / serialized attribute / quoting / attributes / arel attributes + postgres rows (compile-checked) | decisions/D3539.md |
 | D3538 | XP | sprint: arel nodes case_test equality x2 on compiled SQL (window_test left to XC) | decisions/D3538.md |
 | D3537 | XP | sprint: 8 factory/crud rows on subject SQL, 3 joins-without-ON compile-fail probes | decisions/D3537.md |
@@ -2998,6 +2999,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2626 | XG | record wire formats (Rails YAML, MessagePack) and the two oracle mappings they need |
 | D2627 | XG | check_coded_columns: serialize over a json/array column is refused (ColumnNotSerializableError), 3 rows |
 | D2628 | XG | yaml_column refusals: ArgumentError may be Decode, Psych::DisallowedClass is Decode |
+| D2632 | XG | oracle mapping AsynchronousQueryInsideTransactionError -> Error::AsynchronousQueryInsideTransaction |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2152 | XB | `ActiveRecordError` also maps to `Error::Unsupported` in oracle/mappings.toml (own commit) | decisions/D2152.md |
 | D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |
@@ -3032,3 +3034,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2313 | XD | Preload scheduling: `distinct` on the last hop of a through stays hop-by-hop; hop-mode includes expect their stages so sibling branches merge (ping_pong 4/12 -> 8 statements); scope-with-preload and scope inversing follow | decisions/D2313.md |
 | D1970 | coord | Sprint mode: units port every remaining row in batches and push even if some new ports fail (listed in coord/sprint/<unit>.txt); verify.sh ORM_KEEP_GOING=1 runs all tiers past a test failure; fix phase after | decisions/D1970.md |
 | D2314 | XD | Sprint: has_many/belongs_to rows that were na (R17/R09) ported on the typed API: snapshot reload/reset, build shapes | decisions/D2314.md |
+| D3693 | XK | Arel assertion occurrence is counted per line (recorder + 33 Arel traces corrected) | decisions/D3693.md |

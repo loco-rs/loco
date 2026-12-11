@@ -25,7 +25,7 @@
         {
           "line": 12,
           "at": 12,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             {

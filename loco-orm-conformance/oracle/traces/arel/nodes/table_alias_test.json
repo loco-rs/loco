@@ -44,7 +44,7 @@
         {
           "line": 35,
           "at": 35,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__sym": "foo"
@@ -57,7 +57,7 @@
         {
           "line": 36,
           "at": 36,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::SelectManager",

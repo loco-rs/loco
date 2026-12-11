@@ -854,7 +854,7 @@ async fn arel__attributes__attribute__test_matches_should_create_a_matches_node(
     check_node_sql(
         "L469",
         &Sql::of(
-            &User::filter(User::name.like("%bacon%")).select(User::id),
+            &User::filter(name_matches("%bacon%")).select(User::id),
             cx.db().dialect(),
         ),
     );
@@ -867,8 +867,8 @@ async fn arel__attributes__attribute__test_matches_any_should_create_a_grouping_
         "L485",
         &Sql::of(
             &User::filter(loco_orm::Cond::any_of([
-                User::name.like("%chunky%"),
-                User::name.like("%bacon%"),
+                name_matches("%chunky%"),
+                name_matches("%bacon%"),
             ]))
             .select(User::id),
             cx.db().dialect(),
@@ -883,8 +883,8 @@ async fn arel__attributes__attribute__test_matches_all_should_create_a_grouping_
         "L501",
         &Sql::of(
             &User::filter(loco_orm::Cond::all_of([
-                User::name.like("%chunky%"),
-                User::name.like("%bacon%"),
+                name_matches("%chunky%"),
+                name_matches("%bacon%"),
             ]))
             .select(User::id),
             cx.db().dialect(),
@@ -898,7 +898,7 @@ async fn arel__attributes__attribute__test_does_not_match_should_create_a_doesno
     check_node_sql(
         "L517",
         &Sql::of(
-            &User::filter(User::name.not_like("%bacon%")).select(User::id),
+            &User::filter(name_does_not_match("%bacon%")).select(User::id),
             cx.db().dialect(),
         ),
     );
@@ -911,8 +911,8 @@ async fn arel__attributes__attribute__test_does_not_match_any_should_create_a_gr
         "L533",
         &Sql::of(
             &User::filter(loco_orm::Cond::any_of([
-                User::name.not_like("%chunky%"),
-                User::name.not_like("%bacon%"),
+                name_does_not_match("%chunky%"),
+                name_does_not_match("%bacon%"),
             ]))
             .select(User::id),
             cx.db().dialect(),
@@ -927,8 +927,8 @@ async fn arel__attributes__attribute__test_does_not_match_all_should_create_a_gr
         "L549",
         &Sql::of(
             &User::filter(loco_orm::Cond::all_of([
-                User::name.not_like("%chunky%"),
-                User::name.not_like("%bacon%"),
+                name_does_not_match("%chunky%"),
+                name_does_not_match("%bacon%"),
             ]))
             .select(User::id),
             cx.db().dialect(),
@@ -1374,7 +1374,7 @@ async fn arel__attributes__attribute__test_contains_should_create_a_contains_nod
     // `relation[:tags].contains(["foo", "bar"])` (PostgreSQL arrays)
     let q = Product::filter(Product::tags.contains(vec!["foo".to_owned(), "bar".to_owned()]))
         .select(Product::id);
-    check_node_sql("L1088", &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L1088", &Sql::of(&q, loco_orm::error::Dialect::Postgres));
 }
 
 #[tokio::test]
@@ -1383,7 +1383,7 @@ async fn arel__attributes__attribute__test_overlaps_should_create_an_overlaps_no
     // `relation[:tags].overlaps(["foo", "bar"])` (PostgreSQL arrays)
     let q = Product::filter(Product::tags.overlaps(vec!["foo".to_owned(), "bar".to_owned()]))
         .select(Product::id);
-    check_node_sql("L1102", &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L1102", &Sql::of(&q, loco_orm::error::Dialect::Postgres));
 }
 
 #[tokio::test]
@@ -1402,7 +1402,9 @@ async fn arel__attributes__attribute__test_type_casting_type_casts_when_given_an
         &["assert"],
         sql.statements[0].contains("\"foo\".\"id\" = "),
     );
-    check_node_sql("L1145", &sql);
+    let inline = q.to_sql_inline(cx.db().dialect()).unwrap();
+    let condition = inline.split_once(" WHERE ").unwrap().1.to_owned();
+    check("L1145", &condition);
 }
 
 /// `Table.new(:foo)` of the type-casting rows: an integer `id` and a text `other_id`.

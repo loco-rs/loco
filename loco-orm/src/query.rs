@@ -2218,11 +2218,17 @@ impl<M: Model, S, L> Query<M, S, L> {
                 }
                 self.ast.limit = None;
                 self.ast.offset = None;
-                self.ast.and_filter(Node::In {
-                    expr: Box::new(key),
-                    list: ids.into_iter().map(Node::Bind).collect(),
-                    negated: false,
-                });
+                // One key reads `= ?`, as Rails' array handler writes a single value.
+                let condition = if ids.len() == 1 {
+                    key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+                } else {
+                    Node::In {
+                        expr: Box::new(key),
+                        list: ids.into_iter().map(Node::Bind).collect(),
+                        negated: false,
+                    }
+                };
+                self.ast.and_filter(condition);
             } else {
                 self.ast.pending = Some(
                     "`eager_load` of a `has_many` under limit or offset needs a one-column key",

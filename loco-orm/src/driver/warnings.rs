@@ -274,8 +274,28 @@ pub(crate) fn first_sight_of_oid(oid: u32) -> bool {
     }
 }
 
+static RELOADED_TYPES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// `true` the first time a result column of the unrecognized type `name` is seen (until [`forget_unknown_oids`]): Rails reloads its
+/// type map once for each type it does not know.
+pub(crate) fn first_reload_of_type(name: &str) -> bool {
+    let mut seen = RELOADED_TYPES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if seen.iter().any(|n| n == name) {
+        false
+    } else {
+        seen.push(name.to_owned());
+        true
+    }
+}
+
 /// Warn about every unknown OID again (Rails `reset_pool`: a new adapter has a new type map).
 pub fn forget_unknown_oids() {
+    RELOADED_TYPES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
     SEEN_OIDS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
