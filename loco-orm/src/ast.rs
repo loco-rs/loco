@@ -224,6 +224,8 @@ pub enum Node {
         /// Rails `Arel.sql(text, retryable: true)`: the read may be retried after a connection error.
         retryable: bool,
     },
+    /// A function the caller names, written as given with its arguments (Rails `Arel::Nodes::NamedFunction`).
+    Call(String, Vec<Self>),
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.

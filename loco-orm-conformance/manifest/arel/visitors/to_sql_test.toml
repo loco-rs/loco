@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_the to_sql visitor works with BindParams"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_does_not_quote_bindparams_used_as_part_of_a_valueslist"
@@ -38,7 +40,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should not quote sql literals"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_named_functions"
@@ -47,7 +51,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit named functions"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predications_on_named_functions"
@@ -56,7 +62,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should chain predications on named functions"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_handle_nil_with_named_functions"
@@ -65,7 +73,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should handle nil with named functions"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_named_function"
@@ -179,7 +189,9 @@ area = "arel"
 ruby = "test_the to_sql visitor works with lists"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3522"
+tags = ["d3522:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings"

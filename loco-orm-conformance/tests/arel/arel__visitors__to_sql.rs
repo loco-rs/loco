@@ -955,3 +955,55 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_f
     check_sql("L18", &function_sql!(cx, min_distinct(star!())));
     check_sql("L18", &function_sql!(cx, avg_distinct(star!())));
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_bindparams() {
+    let cx = Cx::arel().await;
+    // `Nodes::BindParam.new(1)`
+    let q = loco_orm::sql::select(loco_orm::sql::val(1_i64));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals() {
+    let cx = Cx::arel().await;
+    // `@table[Arel.star]`: `"users".*`
+    let (rows, sql) = capture(User::query().all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_named_functions() {
+    let cx = Cx::arel().await;
+    // `NamedFunction.new("omg", [Arel.star])`
+    let q = loco_orm::sql::select(loco_orm::sql::function("omg", [star!()]));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predications_on_named_functions(
+) {
+    let cx = Cx::arel().await;
+    // `function.eq(2)`
+    let f = loco_orm::sql::function("omg", [star!()]);
+    let q = User::query().filter(f.eq(2_i64)).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_handle_nil_with_named_functions() {
+    let cx = Cx::arel().await;
+    // `function.eq(nil)`
+    let f = loco_orm::sql::function("omg", [star!()]);
+    let q = User::query().filter(f.is_null()).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_lists() {
+    let cx = Cx::arel().await;
+    // `NamedFunction.new("omg", [Arel.star, Arel.star])`
+    let q = loco_orm::sql::select(loco_orm::sql::function("omg", [star!(), star!()]));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
