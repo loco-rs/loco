@@ -15,6 +15,7 @@ mod adapter_connection;
 mod adapter_reflection;
 mod connection_pool;
 mod database_statements;
+mod dbconsole;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
 mod pg_array;
