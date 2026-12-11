@@ -173,9 +173,9 @@ pub use query::{
 };
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
-    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, ReadAs, ReadAsAttribute, Readonly, ReadonlyQuery,
-    RowStream, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
+    BatchOrder, Clause, Correlated, Cursor, Extension, ExtensionSet, Grouped, InQuery, Loaded,
+    Loading, Lockable, Locked, OrNew, Page, Partial, PrimaryKey, Query, ReadAs, ReadAsAttribute,
+    Readonly, ReadonlyQuery, RowStream, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
@@ -210,7 +210,7 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::query::{Extension, Keyset, KeysetPage, OrNew, Page, Query, Writes};
     pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob, Stored};
     pub use crate::types::{

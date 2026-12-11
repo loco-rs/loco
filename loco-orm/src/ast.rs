@@ -810,6 +810,9 @@ pub struct SelectAst {
     /// Columns that lead an `EagerLoad` select ahead of the model's own (`select(..).eager_load(..)`): they keep
     /// their own names, only the columns after them get Rails' `tN_rM` aliases.
     pub eager_lead: usize,
+    /// Rails `extending_values`: the names of the extensions the query was extended with, in the
+    /// order given, each once (`extending!` is `|=`); a merge unions the other side's.
+    pub extending: Vec<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
     /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
@@ -991,6 +994,7 @@ impl SelectAst {
             references: Vec::new(),
             reverse_fallback: None,
             eager_lead: 0,
+            extending: Vec::new(),
             reordering: false,
             readonly: None,
             none: false,
