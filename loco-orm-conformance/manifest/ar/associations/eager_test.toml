@@ -201,7 +201,7 @@ area = "associations"
 ruby = "test_calculate_with_string_in_from_and_eager_loading"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "associations__eager__test_with_two_tables_in_from_without_getting_double_quoted"
@@ -210,7 +210,7 @@ area = "associations"
 ruby = "test_with_two_tables_in_from_without_getting_double_quoted"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "associations__eager__test_loading_with_multiple_associations"
@@ -537,7 +537,7 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_order_string_with_unquoted_table_name"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_and_order_string_with_quoted_table_name"
@@ -546,7 +546,7 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_order_string_with_quoted_table_name"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_multiple_associations"
@@ -1514,7 +1514,7 @@ area = "associations"
 ruby = "test_join_eager_with_empty_order_should_generate_valid_sql"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D843"
 
 [[test]]
@@ -1664,7 +1664,7 @@ area = "associations"
 ruby = "test_preloading_associations_with_string_joins_and_order_references"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -2,9 +2,11 @@
 //! `with(..)` + `references(..)` + a `raw_expr` order: the query names a table it does not read, so the include is read through a join.
 use loco_orm::raw;
 use loco_orm::sql::raw_expr;
+use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture;
 
 const FIXTURES: &[&str] = &[
     "posts",
@@ -66,4 +68,38 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
 async fn associations__eager__test_eager_association_loading_with_belongs_to_and_order_string_with_quoted_table_name(
 ) {
     belongs_to_with_order("L521", "\"posts\".\"id\"").await;
+}
+
+#[tokio::test]
+async fn associations__eager__test_join_eager_with_empty_order_should_generate_valid_sql() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.includes(:comments).order("").where(comments: { body: .. }).first`: the blank order text is dropped.
+    let post = RPost::query()
+        .eager_load(RPost::comments)
+        .order_by(raw_expr::<i64>(""))
+        .filter(RComment::body.eq("Thank you for the welcome"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1366", &post.as_deref());
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_associations_with_string_joins_and_order_references()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(
+        j1::Author::query()
+            .with(j1::Author::posts)
+            .join_sql("LEFT JOIN posts ON posts.author_id = authors.id")
+            .order_by(raw_expr::<String>("posts.title DESC"))
+            .first(&tx),
+    )
+    .await;
+    let author = author.unwrap().unwrap();
+    check("L1483/1:assert_equal", &sql.statements.len());
+    // `assert_no_queries { assert_equal 5, author.posts.size }`: the loaded accessor.
+    check("L1486/0:assert_equal", &author.posts().len());
 }
