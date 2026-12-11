@@ -1537,12 +1537,12 @@ impl TxEvents {
 
     /// A savepoint opened. Rails does not create a second one when the block it nests
     /// in has written nothing yet: the nested block restarts the parent instead.
-    pub fn open_savepoint(&self) -> u64 {
+    pub fn open_savepoint(&self, may_restart: bool) -> u64 {
         self.with(|f, _| {
             let id = f.next;
             f.next += 1;
             let restart_of = match f.stack.last() {
-                Some(parent) if !parent.dirty => Some(f.stack.len() - 1),
+                Some(parent) if may_restart && !parent.dirty => Some(f.stack.len() - 1),
                 _ => None,
             };
             f.stack.push(Frame {
