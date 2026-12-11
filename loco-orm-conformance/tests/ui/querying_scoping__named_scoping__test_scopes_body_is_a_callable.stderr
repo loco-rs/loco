@@ -1,0 +1,5 @@
+error: `default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)
+ --> tests/ui/querying_scoping__named_scoping__test_scopes_body_is_a_callable.rs:5:42
+  |
+5 | #[model(table = "posts", default_scope = Post::filter(Post::id.eq(Id::new(1))))]
+  |                                          ^^^^

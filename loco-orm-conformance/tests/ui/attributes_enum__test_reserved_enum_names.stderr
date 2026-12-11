@@ -1,0 +1,11 @@
+error: You tried to define an enum named "column" on the model "Book", but this will generate a class method "columns", which is already defined by Loco.
+ --> tests/ui/attributes_enum__test_reserved_enum_names.rs:7:25
+  |
+7 | #[db_enum(int, on(Book::column))]
+  |                         ^^^^^^
+
+error[E0425]: cannot find type `Kind` in this scope
+  --> tests/ui/attributes_enum__test_reserved_enum_names.rs:16:24
+   |
+16 |     pub column: Option<Kind>,
+   |                        ^^^^ not found in this scope
