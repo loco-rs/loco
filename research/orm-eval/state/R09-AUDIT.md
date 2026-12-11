@@ -119,5 +119,8 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
   `Collection` yet; also wants `#[model(attributes_for_inspect = [..])]` for `AuditLog`).
 - DONE D3605: aggregations gps equality 2 and dup `is_readonly` ported; 9 Ruby `freeze` rows stay R09 with D3605.
 - Left for the encryption owner (XM): encryptable_record `frozen_encryption` 2 (an encryption-context feature, not Ruby `freeze`).
-- Next by file: relation/mutation_test 15 (bang mutators), enum_test, batches_test enumerators, calculations block forms,
-  finder hash rows, cache_key_test, dirty_test in-place mutation, named_scoping, base_test, then the rest.
+- DONE D3606: batches enumerators 4 ported; enum frozen mapping compile-fail; enum 9, calculations 6, batches 1 stay R09.
+- Coordinator (2026-12-11): frozen_encryption 2 go to XB; XE keeps persistence, nested_attributes, type_map,
+  adapter_specific_registry, yaml_serialization, message_pack; XQ takes everything else (primary_keys, postgresql_rake included).
+- Next by file: cache_key_test, dirty_test, named_scoping, quoting, finder, serialized, json_shared, clone, adapter/aes inspect
+  secrets, invalid_connection, relation/mutation_test, transactions, base_test, attribute_methods, then the "unsure" files.

@@ -1006,7 +1006,7 @@ area = "associations"
 ruby = "test_collection_singular_ids_setter_with_required_type_cast"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D128"
 tags = ["was:na(R18)"]
 

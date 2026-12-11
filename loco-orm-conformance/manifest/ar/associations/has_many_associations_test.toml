@@ -1747,7 +1747,7 @@ area = "associations"
 ruby = "test_destroying_by_string_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
 
