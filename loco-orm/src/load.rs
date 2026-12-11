@@ -6597,12 +6597,6 @@ impl<M> KeyField<crate::types::Id<M>> for Option<String> {
     }
 }
 
-impl<M> KeyField<crate::types::Id<M>> for String {
-    fn key_option(&self) -> Option<crate::types::Id<M>> {
-        self.trim().parse::<i64>().ok().map(crate::types::Id::new)
-    }
-}
-
 /// The type of component `I` of a composite key: `CompositeKey<(A, B)>` is `A` at 0 and `B` at 1.
 /// The macro states it per foreign-key field, so a mismatch names the field, not the tuple.
 #[doc(hidden)]

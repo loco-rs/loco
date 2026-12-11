@@ -12,9 +12,6 @@ help: the following other types implement trait `loco_orm::load::KeyField<K>`
 ...
    | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
-...
-   | impl<M> KeyField<crate::types::Id<M>> for String {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::string::String` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0080]: evaluation panicked: a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)
