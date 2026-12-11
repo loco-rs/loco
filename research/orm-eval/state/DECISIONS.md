@@ -2753,6 +2753,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2911 | XJ | pg-interval/citext/money/network: 26 rows ported against the PG traces | decisions/D2911.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
 | D2214 | XC | loco_orm::multiparameter (multiparameter attribute assignment, Error::MultiparameterAssignment, Casted::assembled), migrate::type_to_sql | decisions/D2214.md |
+| D2216 | XC | OrderAst.bare: reverse_order of raw order text follows Rails reverse_sql_order; raw fragment in ORDER BY written bare | decisions/D2216.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |

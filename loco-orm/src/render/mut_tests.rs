@@ -27,6 +27,7 @@ fn ordered() -> SelectAst {
         expr: col("posts", "title"),
         desc: false,
         nulls: None,
+        bare: false,
     }];
     ast
 }
