@@ -182,6 +182,12 @@ impl DynamicCallbacks {
 pub struct Hooks {
     /// The pool these hooks belong to ([`Db::pool_id`](crate::Db::pool_id)), named on every event.
     pool: std::sync::atomic::AtomicU64,
+    /// The executor scopes open per task ([`Db::with_executor`](crate::Db::with_executor)): `true` while the scope runs.
+    sessions: std::sync::Mutex<std::collections::HashMap<u64, Arc<std::sync::atomic::AtomicBool>>>,
+    /// The transactions each task opened on this pool, with their state (`0` is open) and whether they are joinable.
+    task_txns: std::sync::Mutex<
+        std::collections::HashMap<u64, Vec<(Arc<std::sync::atomic::AtomicU8>, bool)>>,
+    >,
     /// The query caches over this pool: a write through one empties them all.
     pub caches: crate::exec::cache::CacheGroup,
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
@@ -243,6 +249,71 @@ impl Default for Capacity {
 }
 
 impl Hooks {
+    fn task() -> u64 {
+        tokio::task::try_id().map_or(0, |id| id.to_string().parse().unwrap_or(0))
+    }
+
+    /// Begin this task's executor scope; `None` when it already has one (a nested wrap only runs its block).
+    pub(crate) fn open_session(&self) -> Option<Arc<std::sync::atomic::AtomicBool>> {
+        let mut sessions = self
+            .sessions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let task = Self::task();
+        if sessions.contains_key(&task) {
+            return None;
+        }
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        sessions.insert(task, flag.clone());
+        Some(flag)
+    }
+
+    /// The scope this task is inside, if any.
+    pub(crate) fn current_session(&self) -> Option<Arc<std::sync::atomic::AtomicBool>> {
+        self.sessions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&Self::task())
+            .cloned()
+    }
+
+    /// End this task's scope: queries started in it are cancelled.
+    pub(crate) fn close_session(&self, flag: &std::sync::atomic::AtomicBool) {
+        flag.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.sessions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&Self::task());
+    }
+
+    /// Remember a transaction this task began on the pool.
+    pub(crate) fn note_transaction(&self, state: Arc<std::sync::atomic::AtomicU8>, joinable: bool) {
+        self.task_txns
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(Self::task())
+            .or_default()
+            .push((state, joinable));
+    }
+
+    /// Whether this task has a transaction open on the pool that is joinable (Rails: the lease is kept then).
+    pub(crate) fn task_open_joinable_txn(&self) -> bool {
+        let mut txns = self
+            .task_txns
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let task = Self::task();
+        let Some(list) = txns.get_mut(&task) else {
+            return false;
+        };
+        list.retain(|(state, _)| state.load(std::sync::atomic::Ordering::Relaxed) == 0);
+        let open = list.iter().any(|(_, joinable)| *joinable);
+        if list.is_empty() {
+            txns.remove(&task);
+        }
+        open
+    }
+
     pub(crate) fn set_pool(&self, id: u64) {
         self.pool.store(id, std::sync::atomic::Ordering::Relaxed);
     }

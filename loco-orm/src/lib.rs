@@ -145,7 +145,7 @@ pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, Expl
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
     Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
-    Session, SessionStore, ShardKey,
+    Session, SessionStore, ShardKey, ShardSelector,
 };
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,

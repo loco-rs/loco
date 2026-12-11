@@ -63,6 +63,12 @@ impl<S, T, N> Expr<S, T, N> {
             _marker: PhantomData,
         }
     }
+
+    /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
+    #[must_use]
+    pub fn to_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::node(&self.node))
+    }
 }
 
 impl<S, T, N> Clone for Expr<S, T, N> {
@@ -135,6 +141,12 @@ impl<S> Cond<S> {
     #[must_use]
     pub(crate) fn node(self) -> Node {
         self.node
+    }
+
+    /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
+    #[must_use]
+    pub fn to_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::node(&self.node))
     }
 
     /// The condition split for `filter`: what stays a `WHERE`, and what becomes a join.

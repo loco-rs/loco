@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_insert should call insert on the connection"
 class = "Arel::CrudTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__crud__test_update_should_call_update_on_the_connection"
@@ -20,7 +22,9 @@ area = "arel"
 ruby = "test_update should call update on the connection"
 class = "Arel::CrudTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__crud__test_delete_should_call_delete_on_the_connection"
@@ -29,4 +33,6 @@ area = "arel"
 ruby = "test_delete should call delete on the connection"
 class = "Arel::CrudTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]

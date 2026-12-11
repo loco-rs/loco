@@ -2641,3 +2641,153 @@ pub fn rails_type_of(sql_type: &str) -> String {
     };
     word.to_owned()
 }
+
+// ----------------------------------------------------------------------------- PostgreSQL type map
+
+/// What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a size, an array
+/// of a subtype, a range of a subtype, or another type the map only names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PgTypeKind {
+    /// `int2` / `int4` / `int8`: the byte size of the limit.
+    Integer {
+        bytes: u32,
+    },
+    /// `type[]`.
+    Array(Box<PgType>),
+    /// `int4range`, `daterange`, ..
+    Range(Box<PgType>),
+    Other,
+}
+
+/// One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PgType {
+    pub oid: u32,
+    pub name: String,
+    /// `pg_type.typdelim`: the separator between an array's elements (`,`, `;` for `box`).
+    pub delimiter: char,
+    pub kind: PgTypeKind,
+}
+
+impl PgType {
+    /// Rails `OID::Array#delimiter`.
+    #[must_use]
+    pub const fn delimiter(&self) -> char {
+        self.delimiter
+    }
+
+    /// Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's limit is
+    /// `Error::ValueOutOfRange` (Rails `ActiveModel::RangeError`).
+    ///
+    /// # Errors
+    /// An element does not fit the subtype, or the type is not an integer array.
+    pub fn serialize_integer_array(&self, values: &[i64]) -> Result<String> {
+        let PgTypeKind::Array(sub) = &self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not an array type",
+                self.name
+            )));
+        };
+        let parts = values
+            .iter()
+            .map(|v| sub.serialize_integer(*v))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(format!("{{{}}}", parts.join(&self.delimiter.to_string())))
+    }
+
+    /// Rails `type.serialize(lo..hi)` for an integer range: `[lo,hi]` (`[lo,hi)` when `exclude_end`).
+    ///
+    /// # Errors
+    /// A bound does not fit the subtype, or the type is not an integer range.
+    pub fn serialize_integer_range(&self, lo: i64, hi: i64, exclude_end: bool) -> Result<String> {
+        let PgTypeKind::Range(sub) = &self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not a range type",
+                self.name
+            )));
+        };
+        Ok(format!(
+            "[{},{}{}",
+            sub.serialize_integer(lo)?,
+            sub.serialize_integer(hi)?,
+            if exclude_end { ')' } else { ']' }
+        ))
+    }
+
+    fn serialize_integer(&self, value: i64) -> Result<String> {
+        let PgTypeKind::Integer { bytes } = self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not an integer type",
+                self.name
+            )));
+        };
+        match crate::types::cast::integer_for_write(&value.to_string(), bytes) {
+            Ok(_) => Ok(value.to_string()),
+            Err(e) => Err(Error::ValueOutOfRange {
+                column: None,
+                message: e.to_string(),
+            }),
+        }
+    }
+}
+
+impl<E: Executor> SchemaReader<'_, E> {
+    /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
+    /// read from the catalog. `None` when the oid names no type.
+    ///
+    /// # Errors
+    /// The catalog read failed, or the dialect is not PostgreSQL.
+    pub fn pg_type<'a>(
+        &'a self,
+        oid: u32,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Option<PgType>>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if !self.postgres() {
+                return Err(Error::Unsupported {
+                    feature: "type map",
+                    dialect: self.exec.dialect(),
+                });
+            }
+            let row = crate::raw::query::<(String, String, i64, String, Option<i64>)>(
+                "SELECT t.typname::text, t.typdelim::text, t.typelem::int8, t.typtype::text, \
+                        (SELECT rngsubtype::int8 FROM pg_range WHERE rngtypid = t.oid) \
+                 FROM pg_type t WHERE t.oid = $1::int8::oid",
+            )
+            .bind(i64::from(oid))
+            .first(self.exec)
+            .await?;
+            let Some((name, delim, elem, typtype, range_sub)) = row else {
+                return Ok(None);
+            };
+            let delimiter = delim.chars().next().unwrap_or(',');
+            let integer = |n: &str| match n {
+                "int2" => Some(2),
+                "int4" => Some(4),
+                "int8" => Some(8),
+                _ => None,
+            };
+            let kind = if let Some(bytes) = integer(&name) {
+                PgTypeKind::Integer { bytes }
+            } else if let Some(sub) = range_sub.filter(|_| typtype == "r") {
+                match Box::pin(self.pg_type(u32::try_from(sub).unwrap_or(0))).await? {
+                    Some(sub) => PgTypeKind::Range(Box::new(sub)),
+                    None => PgTypeKind::Other,
+                }
+            } else if elem != 0 && name.starts_with('_') {
+                match Box::pin(self.pg_type(u32::try_from(elem).unwrap_or(0))).await? {
+                    Some(sub) => PgTypeKind::Array(Box::new(sub)),
+                    None => PgTypeKind::Other,
+                }
+            } else {
+                PgTypeKind::Other
+            };
+            Ok(Some(PgType {
+                oid,
+                name,
+                delimiter,
+                kind,
+            }))
+        })
+    }
+}

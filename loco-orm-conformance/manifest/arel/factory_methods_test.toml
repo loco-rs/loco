@@ -65,7 +65,9 @@ area = "arel"
 ruby = "test_create_true"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__factory_methods__test_create_false"
@@ -74,7 +76,9 @@ area = "arel"
 ruby = "test_create_false"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__factory_methods__test_lower"
@@ -83,7 +87,9 @@ area = "arel"
 ruby = "test_lower"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__factory_methods__test_coalesce"
@@ -92,7 +98,9 @@ area = "arel"
 ruby = "test_coalesce"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__factory_methods__test_cast"
@@ -101,4 +109,6 @@ area = "arel"
 ruby = "test_cast"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3537"
+tags = ["d3537:was:na(R12)"]
