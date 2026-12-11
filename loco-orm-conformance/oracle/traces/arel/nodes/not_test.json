@@ -44,7 +44,7 @@
         {
           "line": 14,
           "at": 14,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::Equality",

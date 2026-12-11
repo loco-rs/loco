@@ -1,8 +1,0 @@
-error[E0599]: no method named `previous_changes` found for struct `NewTopic<State>` in the current scope
-  --> tests/ui/misc_base__test_previously_changed_dup.rs:13:26
-   |
- 6 | #[model(table = "topics")]
-   | -------------------------- method `previous_changes` not found for this struct
-...
-13 |     let _ = Topic::new().previous_changes();
-   |                          ^^^^^^^^^^^^^^^^ method not found in `NewTopic<()>`

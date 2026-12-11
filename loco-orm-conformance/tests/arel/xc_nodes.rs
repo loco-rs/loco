@@ -35,7 +35,14 @@ async fn arel__nodes__as__test_as_makes_an_as_node() {
     let text = sql.only();
     check(
         "L13",
-        &text.rsplit(" AS ").next().unwrap_or("").trim_matches('"'),
+        &text
+            .rsplit(" AS ")
+            .next()
+            .unwrap_or("")
+            .split(" FROM ")
+            .next()
+            .unwrap_or("")
+            .trim_matches('"'),
     );
 }
 

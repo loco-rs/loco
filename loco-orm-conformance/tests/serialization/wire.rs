@@ -240,41 +240,45 @@ async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_
 }
 
 /// A time and a symbol YAML load into a column that holds any document.
-async fn loads_time_and_symbol() -> bool {
+async fn loads_time_and_symbol(tx: &(impl loco_orm::Primary + loco_orm::Executor)) -> bool {
     use loco_orm_conformance::ar::assoc::xq::YamlTopic;
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    set_content(&tx, TIME_YAML).await;
-    let time = YamlTopic::find(1, &tx).await.is_ok();
-    set_content(&tx, SYMBOL_YAML).await;
-    let symbol = YamlTopic::find(1, &tx).await.is_ok();
+    set_content(tx, TIME_YAML).await;
+    let time = YamlTopic::find(1, tx).await.is_ok();
+    set_content(tx, SYMBOL_YAML).await;
+    let symbol = YamlTopic::find(1, tx).await.is_ok();
     time && symbol
 }
 
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_load() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     check_held(
         "L96",
         &["assert_nothing_raised"],
-        loads_time_and_symbol().await,
+        loads_time_and_symbol(&tx).await,
     );
 }
 
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_permitted_classes_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     check_held(
         "L120",
         &["assert_nothing_raised"],
-        loads_time_and_symbol().await,
+        loads_time_and_symbol(&tx).await,
     );
 }
 
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_unsafe_load_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     check_held(
         "L134",
         &["assert_nothing_raised"],
-        loads_time_and_symbol().await,
+        loads_time_and_symbol(&tx).await,
     );
 }
 

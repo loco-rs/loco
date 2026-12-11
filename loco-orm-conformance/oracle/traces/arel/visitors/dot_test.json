@@ -167,7 +167,7 @@
         {
           "line": 14,
           "at": 128,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"case\"",
@@ -179,7 +179,7 @@
         {
           "line": 14,
           "at": 129,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"conditions\"",
@@ -191,7 +191,7 @@
         {
           "line": 14,
           "at": 130,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"default\"",
@@ -203,7 +203,7 @@
         {
           "line": 131,
           "at": 131,
-          "occurrence": 4,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "[label=\"<f0>Arel::Nodes::When\"]",
           "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
@@ -212,7 +212,7 @@
         {
           "line": 132,
           "at": 132,
-          "occurrence": 5,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "[label=\"<f0>Arel::Nodes::Else\"]",
           "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
@@ -221,7 +221,7 @@
         {
           "line": 133,
           "at": 133,
-          "occurrence": 6,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "[label=\"<f0>Arel::Nodes::Else\"]",
           "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
@@ -292,7 +292,7 @@
         {
           "line": 14,
           "at": 256,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"relation\"",
@@ -304,7 +304,7 @@
         {
           "line": 14,
           "at": 257,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"wheres\"",
@@ -316,7 +316,7 @@
         {
           "line": 14,
           "at": 258,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"orders\"",
@@ -328,7 +328,7 @@
         {
           "line": 14,
           "at": 259,
-          "occurrence": 4,
+          "occurrence": 3,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"limit\"",
@@ -340,7 +340,7 @@
         {
           "line": 14,
           "at": 260,
-          "occurrence": 5,
+          "occurrence": 4,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"offset\"",
@@ -352,7 +352,7 @@
         {
           "line": 14,
           "at": 261,
-          "occurrence": 6,
+          "occurrence": 5,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"key\"",
@@ -566,7 +566,7 @@
         {
           "line": 14,
           "at": 142,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"operator\"",
@@ -578,7 +578,7 @@
         {
           "line": 14,
           "at": 143,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"left\"",
@@ -590,7 +590,7 @@
         {
           "line": 14,
           "at": 144,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"right\"",
@@ -623,7 +623,7 @@
         {
           "line": 14,
           "at": 229,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"relation\"",
@@ -635,7 +635,7 @@
         {
           "line": 14,
           "at": 230,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"columns\"",
@@ -647,7 +647,7 @@
         {
           "line": 14,
           "at": 231,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"values\"",
@@ -659,7 +659,7 @@
         {
           "line": 14,
           "at": 232,
-          "occurrence": 4,
+          "occurrence": 3,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"select\"",
@@ -892,7 +892,7 @@
         {
           "line": 14,
           "at": 166,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"left\"",
@@ -904,7 +904,7 @@
         {
           "line": 14,
           "at": 167,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"right\"",
@@ -916,7 +916,7 @@
         {
           "line": 14,
           "at": 168,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"case_sensitive\"",
@@ -1061,7 +1061,7 @@
         {
           "line": 14,
           "at": 154,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"left\"",
@@ -1073,7 +1073,7 @@
         {
           "line": 14,
           "at": 155,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"right\"",
@@ -1085,7 +1085,7 @@
         {
           "line": 14,
           "at": 156,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"case_sensitive\"",
@@ -1150,7 +1150,7 @@
         {
           "line": 14,
           "at": 198,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"source\"",
@@ -1162,7 +1162,7 @@
         {
           "line": 14,
           "at": 199,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"projections\"",
@@ -1174,7 +1174,7 @@
         {
           "line": 14,
           "at": 200,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"wheres\"",
@@ -1186,7 +1186,7 @@
         {
           "line": 14,
           "at": 201,
-          "occurrence": 4,
+          "occurrence": 3,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"windows\"",
@@ -1198,7 +1198,7 @@
         {
           "line": 14,
           "at": 202,
-          "occurrence": 5,
+          "occurrence": 4,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"groups\"",
@@ -1210,7 +1210,7 @@
         {
           "line": 14,
           "at": 203,
-          "occurrence": 6,
+          "occurrence": 5,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"comment\"",
@@ -1222,7 +1222,7 @@
         {
           "line": 14,
           "at": 204,
-          "occurrence": 7,
+          "occurrence": 6,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"havings\"",
@@ -1234,7 +1234,7 @@
         {
           "line": 14,
           "at": 205,
-          "occurrence": 8,
+          "occurrence": 7,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"set_quantifier\"",
@@ -1246,7 +1246,7 @@
         {
           "line": 14,
           "at": 206,
-          "occurrence": 9,
+          "occurrence": 8,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"optimizer_hints\"",
@@ -1279,7 +1279,7 @@
         {
           "line": 14,
           "at": 215,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"cores\"",
@@ -1291,7 +1291,7 @@
         {
           "line": 14,
           "at": 216,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"limit\"",
@@ -1303,7 +1303,7 @@
         {
           "line": 14,
           "at": 217,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"orders\"",
@@ -1315,7 +1315,7 @@
         {
           "line": 14,
           "at": 218,
-          "occurrence": 4,
+          "occurrence": 3,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"offset\"",
@@ -1327,7 +1327,7 @@
         {
           "line": 14,
           "at": 219,
-          "occurrence": 5,
+          "occurrence": 4,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"lock\"",
@@ -1339,7 +1339,7 @@
         {
           "line": 14,
           "at": 220,
-          "occurrence": 6,
+          "occurrence": 5,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"with\"",
@@ -1412,7 +1412,7 @@
         {
           "line": 14,
           "at": 177,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"operator\"",
@@ -1424,7 +1424,7 @@
         {
           "line": 14,
           "at": 178,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"expr\"",
@@ -1477,7 +1477,7 @@
         {
           "line": 14,
           "at": 241,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"relation\"",
@@ -1489,7 +1489,7 @@
         {
           "line": 14,
           "at": 242,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"wheres\"",
@@ -1501,7 +1501,7 @@
         {
           "line": 14,
           "at": 243,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"values\"",
@@ -1513,7 +1513,7 @@
         {
           "line": 14,
           "at": 244,
-          "occurrence": 4,
+          "occurrence": 3,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"orders\"",
@@ -1525,7 +1525,7 @@
         {
           "line": 14,
           "at": 245,
-          "occurrence": 5,
+          "occurrence": 4,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"limit\"",
@@ -1537,7 +1537,7 @@
         {
           "line": 14,
           "at": 246,
-          "occurrence": 6,
+          "occurrence": 5,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"offset\"",
@@ -1549,7 +1549,7 @@
         {
           "line": 14,
           "at": 247,
-          "occurrence": 7,
+          "occurrence": 6,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"key\"",
@@ -1602,7 +1602,7 @@
         {
           "line": 14,
           "at": 187,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"0\"",
@@ -1614,7 +1614,7 @@
         {
           "line": 14,
           "at": 188,
-          "occurrence": 2,
+          "occurrence": 1,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"1\"",
@@ -1626,7 +1626,7 @@
         {
           "line": 14,
           "at": 189,
-          "occurrence": 3,
+          "occurrence": 2,
           "kind": "assert_match",
           "expected": {
             "__regexp": "->.*label=\"2\"",

@@ -20,7 +20,7 @@ async fn title<E: loco_orm::Executor>(db: &E) -> String {
 /// passed, and the title afterwards (`keys`: the two reads, the verdict, the title).
 async fn run(transactional: bool, keys: [&str; 4]) {
     let cx = Cx::isolated(&[]).await;
-    raw::execute("CREATE TABLE zines (id integer PRIMARY KEY, title varchar(255))")
+    raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
         .run(cx.db())
         .await
         .unwrap();
@@ -70,7 +70,7 @@ async fn test_fixtures__test_transactional_tests_per_db_default_disabled() {
 async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
     let cx = Cx::isolated(&[]).await;
     // `ActiveRecord::TestFixtures` defaults to transactional tests: a `Cx::tx()` write is not kept.
-    raw::execute("CREATE TABLE zines (id integer PRIMARY KEY, title varchar(255))")
+    raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
         .run(cx.db())
         .await
         .unwrap();
@@ -92,7 +92,7 @@ async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
 async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods() {
     use loco_orm_conformance::schema::z::Zine;
     let cx = Cx::isolated(&[]).await;
-    raw::execute("CREATE TABLE zines (id integer PRIMARY KEY, title varchar(255))")
+    raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
         .run(cx.db())
         .await
         .unwrap();

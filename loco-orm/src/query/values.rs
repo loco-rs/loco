@@ -42,6 +42,8 @@ pub struct QueryValues {
     pub strict_loading: Option<bool>,
     /// `reverse_order_value`: `Some(true)` once the query was reversed on its implicit order.
     pub reverse_order: Option<bool>,
+    /// `with_values`: the names of the common table expressions.
+    pub with: Vec<&'static str>,
     /// `none`: the query matches nothing.
     pub none: bool,
     /// `table`: the name a `from_table` reads.
@@ -76,6 +78,7 @@ fn values_of(ast: &SelectAst) -> QueryValues {
         skip_query_cache: ast.skip_cache.then_some(true),
         strict_loading: None,
         reverse_order: ast.reverse_fallback.as_ref().map(|_| true),
+        with: ast.ctes.iter().map(|c| c.name).collect(),
         none: ast.none,
         table: ast.from_table,
     }

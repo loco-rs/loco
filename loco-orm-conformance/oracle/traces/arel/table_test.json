@@ -47,7 +47,7 @@
         {
           "line": 14,
           "at": 14,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -56,7 +56,7 @@
         {
           "line": 15,
           "at": 15,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -125,7 +125,7 @@
         {
           "line": 21,
           "at": 21,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -134,7 +134,7 @@
         {
           "line": 22,
           "at": 22,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -203,7 +203,7 @@
         {
           "line": 28,
           "at": 28,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -212,7 +212,7 @@
         {
           "line": 29,
           "at": 29,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -281,7 +281,7 @@
         {
           "line": 35,
           "at": 35,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -290,7 +290,7 @@
         {
           "line": 36,
           "at": 36,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -428,7 +428,7 @@
         {
           "line": 110,
           "at": 110,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::TableAlias",
@@ -1810,7 +1810,7 @@
         {
           "line": 169,
           "at": 169,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",
           "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",

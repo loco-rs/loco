@@ -1,0 +1,121 @@
+# XC unit (D2227): equivalences for the fix-phase ports (bind-vs-literal / star-vs-columns).
+
+[[equivalent]]
+test = "scoping__named_scoping__test_spaces_in_scope_names"
+key = "L412"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '''SELECT "topics" . * FROM "topics" WHERE ( TITLE LIKE '% %' )'''
+loco = '''SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE ( TITLE LIKE '% %' )'''
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '''SELECT "people" . * FROM "people" WHERE "people" . "id" = ? LIMIT ?'''
+loco = '''SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" WHERE "people" . "id" = ? LIMIT ?'''
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '''SELECT "people" . * FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2" . "primary_contact_id" = "people" . "id" JOIN PEOPLE AGENTS_PEOPLE ON "agents_people" . PRIMARY_CONTACT_ID = "agents_people_2" . ID AND "agents_people" . ID > "agents_people_2" . ID'''
+loco = '''SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2" . "primary_contact_id" = "people" . "id" JOIN PEOPLE AGENTS_PEOPLE ON "agents_people" . PRIMARY_CONTACT_ID = "agents_people_2" . ID AND "agents_people" . ID > "agents_people_2" . ID'''
+
+[[equivalent]]
+test = "arel__nodes__equality__test_or_makes_an_or_node"
+key = "L35"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 10'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__equality__test_or_makes_an_or_node"
+key = "L36"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 11'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__equality__test_and_makes_and_and_node"
+key = "L46"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 10'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__equality__test_and_makes_and_and_node"
+key = "L47"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 11'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__or__test_or_makes_an_or_node"
+key = "L14"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 10'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__or__test_or_makes_an_or_node"
+key = "L15"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 11'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__or__test_or_makes_an_or_node"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''("users"."id" = 10 OR "users"."id" = 11)'''
+loco = '''SELECT "users"."id" FROM "users" WHERE ("users"."id" = ? OR "users"."id" = ?)'''
+
+[[equivalent]]
+test = "arel__nodes__or__test_or_makes_an_or_node"
+key = "L19"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 11'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "arel__nodes__not__test_not_makes_a_not_node"
+key = "L14"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '''"users"."id" = 10'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
+
+[[equivalent]]
+test = "scoping__named_scoping__test_spaces_in_scope_names"
+key = "L413"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = '''SELECT "topics" . * FROM "topics" WHERE "topics" . "approved" = TRUE AND ( TITLE LIKE '% %' )'''
+loco = '''SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "approved" = ? AND ( TITLE LIKE '% %' )'''
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = '''SELECT "people" . * FROM "people" WHERE "people" . "id" = ? LIMIT ?'''
+loco = '''SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" WHERE "people" . "id" = ? LIMIT ?'''
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = '''SELECT "people" . * FROM "people" INNER JOIN "people" "agents_people_2" ON "agents_people_2" . "primary_contact_id" = "people" . "id" JOIN PEOPLE AGENTS_PEOPLE ON "agents_people" . PRIMARY_CONTACT_ID = "agents_people_2" . ID AND "agents_people" . ID > "agents_people_2" . ID'''
+loco = '''SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" INNER JOIN "people" AS "agents_people_2" ON "agents_people_2" . "primary_contact_id" = "people" . "id" JOIN PEOPLE AGENTS_PEOPLE ON "agents_people" . PRIMARY_CONTACT_ID = "agents_people_2" . ID AND "agents_people" . ID > "agents_people_2" . ID'''
