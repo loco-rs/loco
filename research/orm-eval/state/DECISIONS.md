@@ -2978,6 +2978,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3052 | XK | test_fixtures_test: nested Minitest classes recorded; transactional rows ported (Cx::tx rolled back vs cx.db kept) | decisions/D3052.md |
 | D3053 | XK | token purposes keyed by base class; token_for finds-through-subclass ported | decisions/D3053.md |
 | D3054 | XK | R10/R13 second pass: pg enum schemas x4, schema_cache marshal/encode_with, deprecation warn-mode x2 ported | decisions/D3054.md |
+| D3056 | XK | arel select_manager/table/update_manager string-operand rows (12) as compile-fail probes | decisions/D3056.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
