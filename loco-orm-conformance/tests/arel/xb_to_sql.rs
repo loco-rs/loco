@@ -18,10 +18,17 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_h
     check_sql("L18", &sql);
 }
 
+/// `users` read through its `active` column (the arel schema has it; `User` does not list it).
+#[model(table = "users")]
+pub struct UserActive {
+    pub id: Id<UserActive>,
+    pub active: Option<bool>,
+}
+
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false() {
     let cx = Cx::arel().await;
-    let q = User::query().select(User::bool_.ne(false));
+    let q = UserActive::query().select(UserActive::active.ne(false));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -73,13 +80,12 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params(
 ) {
     let cx = Cx::arel().await;
-    // `NamedFunction.new("generate_series", [4, bp])`: `generate_series(4, ?)`.
+    // `NamedFunction.new("generate_series", [4, bp])`: `generate_series(4, ?)` (written, not run: SQLite has no such function).
     let q = select(function::<i64>(
         "generate_series",
         [raw_expr::<i64>("4"), raw_expr::<i64>("?")],
     ));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 
 fn limited(name: &str) -> loco_orm::Select<User, Id<User>> {
