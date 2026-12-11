@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
 | D1991 | coord | mappings: ActiveRecord::PreparedStatementInvalid = Error::Configuration (XP sanitize bind-arity rows) | decisions/D1991.md |
 | D3602 | XQ | `Relation#inspect` / `#pretty_print` (`Query::inspect`, `Query::pretty_print`, `inspect::relation`, sti_enum dispatch); 9 relations_test rows ported | decisions/D3602.md |
 | D3601 | XQ | Rails inspect completed: `attributes_for_inspect`, `pretty_print`, `Model::inspect_class`, `Partial::inspect`, `#[model(inspect)]` + `Inspect` overrides; 13 core_test rows ported, 2 compile-fail, singleton stays R09 | decisions/D3601.md |
