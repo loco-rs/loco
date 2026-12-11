@@ -1,1 +1,0 @@
-collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit  digest differs: Rails hashes the SQL with a verbatim `developers.*` select, Loco's cache_key hashes its own rendered column list; needs a raw-select cache_key

@@ -370,6 +370,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const PRESENT_RELATIONS: &'static [&'static str] = &[];
 
+    /// The `has_one .. required` relations (Rails `has_one :x, required: true`): a new owner with none
+    /// attached `must exist`. Checked on create only, like `presence`.
+    #[doc(hidden)]
+    const REQUIRED_RELATIONS: &'static [&'static str] = &[];
+
     /// The `#[validate(..)]` rules over what a write sets (SPEC §6.9).
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}

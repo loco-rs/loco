@@ -107,7 +107,7 @@ area = "querying"
 ruby = "test_invert_cannot_handle_nil"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "port"
+status = "na(R12)"
 decision = "D844"
 
 [[test]]

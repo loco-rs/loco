@@ -1,0 +1,21 @@
+error[E0277]: column `user::id` is `Id<User>`; it cannot be compared with `&str`
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_node_names.rs:7:22
+  |
+7 |     let _ = User::id.eq("3");
+  |                      ^^ expected `Id<User>` or an expression of that type
+  |
+  = help: the trait `loco_orm_conformance::arel::user::__id_ordered<_, _>` is not implemented for `&str`
+note: required by a bound in `loco_orm_conformance::arel::user::id::eq`
+ --> crates/ar1/src/../../../src/arel.rs
+  |
+  | #[model(table = "users")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused import: `loco_orm::prelude`
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_node_names.rs:3:5
+  |
+3 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

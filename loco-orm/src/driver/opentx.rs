@@ -43,6 +43,23 @@ macro_rules! open_tx {
                 Ok(tx)
             }
 
+            /// The pool slot this transaction's connection is checked out of.
+            pub(super) fn slot(&self) -> u64 {
+                use super::slots::LeaseOps as _;
+                self.conn
+                    .as_ref()
+                    .map_or(0, |c| super::slots::LeaseOps::id(c))
+            }
+
+            /// Close the connection without a word instead of rolling back (a connection Rails removes
+            /// from the pool): its slot leaves the pool.
+            pub(super) fn throw_away(mut self) {
+                self.ended = true;
+                if let Some(mut conn) = self.conn.take() {
+                    conn.discard();
+                }
+            }
+
             /// Send `sql` (`COMMIT` or `ROLLBACK`, with its comment). The transaction counts as
             /// ended when the statement succeeds; if it fails the drop rolls back.
             pub(super) async fn end(mut self, sql: String) -> Result<(), sqlx::Error> {

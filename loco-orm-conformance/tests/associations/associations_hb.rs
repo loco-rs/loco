@@ -838,3 +838,39 @@ async fn reflection__test_counter_cache_column_defaults_when_counter_cache_is_tr
             .map(RelColumn::name),
     );
 }
+
+#[tokio::test]
+async fn associations__extension__test_extension_with_dirty_target() {
+    use loco_orm_conformance::ar::assoc::hb::CommentsCollectionExtension;
+    let cx = Cx::new(EXTENSION_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(async {
+        let welcome = ExtPost::find(post_fx::WELCOME, &tx).await?;
+        let mut comments = welcome.assoc(ExtPost::comments).collection();
+        comments.build(Comment::new().body("New comment"));
+        let hit = comments
+            .with_content("New comment", &tx)
+            .await?
+            .is_some_and(|m| matches!(m, loco_orm::write::TargetMember::Built(_)));
+        Ok::<_, loco_orm::Error>(hit)
+    })
+    .await;
+    check("L43/0:assert", &found.unwrap());
+    check_sql("L43", &sql);
+}
+
+#[tokio::test]
+async fn associations__extension__test_proxy_association_after_scoped() {
+    use loco_orm_conformance::ar::assoc::hb::CommentsAssociation;
+    let cx = Cx::new(EXTENSION_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (welcome, sql) = capture(ExtPost::find(post_fx::WELCOME, &tx)).await;
+    let welcome = welcome.unwrap();
+    check_sql("L79", &sql);
+    let proxy = welcome.assoc(ExtPost::comments);
+    check("L79/0:assert", &(proxy.the_association() == proxy));
+    let scoped = welcome
+        .assoc(ExtPost::comments)
+        .scoped(|q| q.filter(Comment::id.gt(Id::new(0))));
+    check("L80/0:assert", &(scoped.the_association() == proxy));
+}

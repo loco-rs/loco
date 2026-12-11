@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `std::string::String: From<loco_orm_conformance::arel::user::name>` is not satisfied
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_contains.rs:7:33
+  |
+7 |     let _ = User::name.contains(User::name);
+  |                        -------- ^^^^^^^^^^ the trait `From<loco_orm_conformance::arel::user::name>` is not implemented for `std::string::String`
+  |                        |
+  |                        required by a bound introduced by this call
+  |
+  = help: `std::string::String` implements trait `From<T>`:
+            From<&mut str>
+            From<&std::string::String>
+            From<&str>
+            From<Cow<'_, str>>
+            From<char>
+            From<loco_orm::Uuid>
+            From<loco_orm::ast::SqlText>
+            From<sqlx_postgres::types::citext::PgCiText>
+            From<std::boxed::Box<str>>
+            From<url::Url>
+  = note: required for `loco_orm_conformance::arel::user::name` to implement `Into<std::string::String>`
+note: required by a bound in `loco_orm::Text::contains`
+ --> $WORKSPACE/loco-orm/src/expr.rs
+  |
+  |     fn contains(self, literal: impl Into<String>) -> Cond<Self::Scope> {
+  |                                     ^^^^^^^^^^^^ required by this bound in `Text::contains`

@@ -218,6 +218,16 @@ async fn relation_key(tx: &Transaction<'_>, query: Query<Developer>, keys: [&str
         .cache_key(tx)
         .await
         .unwrap_or_else(|e| panic!("cache_key: {e}"));
+    relation_key_of(tx, query, key, keys).await;
+}
+
+/// [`relation_key`] with the key already read (a relation whose select list is its own text).
+async fn relation_key_of(
+    tx: &Transaction<'_>,
+    query: Query<Developer>,
+    key: String,
+    keys: [&str; 4],
+) {
     check_match(keys[0], &key, KEY);
     let (digest, size, stamp) = key_parts(&key);
     check(keys[1], &digest);
@@ -267,11 +277,17 @@ async fn collection_cache_key__test_cache_key_for_relation_with_limit() {
 async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    // `developers.select("developers.*")`: every column of the table, which is the default select list.
+    // `developers.select("developers.*")`: the select list is that text, which is what the digest hashes.
     let developers = rich()
         .order_by(Developer::legacy_updated_at.desc())
         .limit(5);
-    relation_key(&tx, developers, ["L51", "L55", "L56", "L57"]).await;
+    let key = developers
+        .clone()
+        .select(loco_orm::sql::raw_expr::<String>("developers.*"))
+        .cache_key(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("cache_key: {e}"));
+    relation_key_of(&tx, developers, key, ["L51", "L55", "L56", "L57"]).await;
 }
 
 fn re(name: &str) -> String {
