@@ -1007,18 +1007,8 @@ where
         columns,
         rows: vec![binds],
         conflict: None,
-        // A `select_star` model reads `"table".*` back, so a column the table no longer has does not
-        // fail the insert (Rails returns the key only).
-        returning: if M::SELECT_STAR {
-            Vec::new()
-        } else {
-            column_names::<M>()
-        },
-        returning_exprs: if M::SELECT_STAR {
-            vec![Node::TableStar(M::TABLE)]
-        } else {
-            Vec::new()
-        },
+        returning: column_names::<M>(),
+        returning_exprs: Vec::new(),
     };
     let statement = crate::render::insert(&ast, db.dialect())?
         .labelled(M::NAME, crate::ast::StatementKind::Create);
