@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3530 | XP | sprint: check_subject_sql loader; 3 to_sql rows | decisions/D3530.md |
 | D3529 | XP | sprint: 9 select_manager partial-statement rows | decisions/D3529.md |
 | D3528 | XP | sprint: 31 attribute_test rows on node SQL; Loco in_range(..) is 1=1, a..=a is equality, new not_in_range | decisions/D3528.md |
 | D3527 | XP | sprint: check_node_sql + partial-statement builders; 11 arel rows on node-SQL | decisions/D3527.md |
@@ -18,6 +19,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3519 | XP | na(R12) re-audit: 7 rows ported (where_values_hash, eager_loading, where.not text), the other 57 with a reason per row | decisions/D3519.md |
 | D3518 | XP | json_attribute invalid JSON + 2 arel assertion rows ported; arel `assertions` read by the oracle | decisions/D3518.md |
 | D3517 | XP | na(R14) re-audit outside XN/XB files: no buildable observable, all stay na with reasons | decisions/D3517.md |
+| D3692 | coord | oracle: ActiveRecord::TableNotSpecified → Error::TableNotSpecified | decisions/D3692.md |
 | D3691 | coord | layers.py: `tracked` (XE dirty tracking) ranks 6, the API layer | decisions/D3691.md |
 | D3624 | coord | NameError → Configuration, Exception → any Loco error; NoMethodError unmapped | decisions/D3624.md |
 | D3516 | XP | Arel::BindError and Arel::EmptyJoinError mapped to Error::Configuration | decisions/D3516.md |
