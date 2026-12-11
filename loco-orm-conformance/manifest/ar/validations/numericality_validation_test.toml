@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_column_with_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "validations__numericality_validation__test_column_with_precision_higher_than_double_fig"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_column_with_precision_higher_than_double_fig"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "validations__numericality_validation__test_column_with_scale"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_column_with_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "validations__numericality_validation__test_no_column_precision"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_no_column_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute"
@@ -138,4 +138,4 @@ area = "validations"
 ruby = "test_allow_nil_works_for_casted_value"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"

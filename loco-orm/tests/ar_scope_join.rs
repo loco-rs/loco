@@ -252,7 +252,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     take(&seen);
 
     // (b) Joining TO a model that has a default scope: its join and filter land in the join's ON.
-    const COMMENT: &str = r#""sj_comments"."id", "sj_comments"."post_id", "sj_comments"."body""#;
+    const COMMENT: &str = r#""sj_comments"."id" AS "t0_r0", "sj_comments"."post_id" AS "t0_r1", "sj_comments"."body" AS "t0_r2""#;
     const POST_JOIN: &str = r#""sj_posts" ON "sj_posts"."id" = "sj_comments"."post_id""#;
     const SCOPE_ON: &str = r#"INNER JOIN "sj_authors" ON "sj_authors"."id" = "sj_posts"."author_id" AND "sj_authors"."active" = ?"#;
     assert_eq!(Comment::query().join(Comment::post).count(db).await?, 1);

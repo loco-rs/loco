@@ -341,7 +341,7 @@ area = "attributes"
 ruby = "test_serialize_attribute_can_be_serialized_in_an_integer_column"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R15)"
+status = "na(R11)"
 decision = "D254"
 
 [[test]]

@@ -672,6 +672,9 @@ pub struct OrderAst {
     pub expr: Node,
     pub desc: bool,
     pub nulls: Option<Nulls>,
+    /// A raw text term (Rails `order("title DESC")` or `order(Arel.sql(..))`, a `String` rather than an `Ordering`):
+    /// reversing it rewrites the text, where a sorted term flips its direction.
+    pub bare: bool,
 }
 
 /// One join.
@@ -795,6 +798,9 @@ pub struct SelectAst {
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
+    /// Columns that lead an `EagerLoad` select ahead of the model's own (`select(..).eager_load(..)`): they keep
+    /// their own names, only the columns after them get Rails' `tN_rM` aliases.
+    pub eager_lead: usize,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
     /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
@@ -971,6 +977,7 @@ impl SelectAst {
             pending: None,
             irreversible: None,
             reverse_fallback: None,
+            eager_lead: 0,
             reordering: false,
             readonly: None,
             none: false,
@@ -1107,6 +1114,7 @@ impl OrderAst {
             expr: self.expr,
             desc: !self.desc,
             nulls: self.nulls.map(Nulls::flipped),
+            bare: self.bare,
         }
     }
 }

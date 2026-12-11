@@ -2693,6 +2693,13 @@ where
         self.built.last().expect("just pushed")
     }
 
+    /// Rails `include?` of a record added with `build`: it is in the target. Compared by the
+    /// shape's place in the target (a shape is not a stored row, so it has no key).
+    #[must_use]
+    pub fn contains_built(&self, shape: &Built<R::Target>) -> bool {
+        self.built.iter().any(|b| std::ptr::eq(b, shape))
+    }
+
     /// Save the new records of the target (what saving the owner does with Rails' built children):
     /// each is inserted, validated, with its callbacks, and joins the rows in memory when they are loaded.
     pub async fn save_built<E>(&mut self, db: &E) -> Result<usize>

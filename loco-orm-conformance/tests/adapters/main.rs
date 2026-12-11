@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod adapter_connection;
 mod database_statements;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
@@ -22,6 +23,7 @@ mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
 mod pg_timestamp;
+mod pg_utils;
 mod pg_uuid;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
@@ -45,6 +47,7 @@ mod postgresql_range;
 mod postgresql_schema;
 mod postgresql_serial;
 mod postgresql_timestamp;
+mod postgresql_timestamp_zone;
 mod postgresql_transactions;
 mod postgresql_uuid;
 mod postgresql_virtual_column;
@@ -57,6 +60,7 @@ mod sqlite3_quoting;
 mod adapter_explain;
 mod adapter_query_cache;
 mod pg_connection_logs;
+mod postgresql_range_schema;
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
 mod xm_pg_composite;

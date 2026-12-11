@@ -530,11 +530,11 @@ async fn schema_dumper__test_schema_dump_include_limit_for_float4_field() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["numeric_data"]).await;
-    // Rails' `float limit: 24` is a 4-byte float: `t.float`.
+    // Rails' `float limit: 24` is a 4-byte float: Loco's `t.real` (`t.float` is `double precision`, as in Rails).
     check_match(
         "L433",
         &out,
-        r#"t\.float\("temperature_with_limit"\)(?:\.null\(\))?;$"#,
+        r#"t\.real\("temperature_with_limit"\)(?:\.null\(\))?;$"#,
     );
 }
 
@@ -972,12 +972,12 @@ async fn schema_dumper__test_schema_dump_with_column_infinity_default() {
     check_match(
         "L991",
         &out,
-        r#"t\.double\("float_with_inf_default"\)[^\n]*\.default_sql\("'Infinity'::double precision"\)"#,
+        r#"t\.float\("float_with_inf_default"\)[^\n]*\.default_sql\("'Infinity'::double precision"\)"#,
     );
     check_match(
         "L992",
         &out,
-        r#"t\.double\("float_with_nan_default"\)[^\n]*\.default_sql\("'NaN'::double precision"\)"#,
+        r#"t\.float\("float_with_nan_default"\)[^\n]*\.default_sql\("'NaN'::double precision"\)"#,
     );
     check_match(
         "L993",

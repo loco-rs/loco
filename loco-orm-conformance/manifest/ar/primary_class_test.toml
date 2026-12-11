@@ -12,6 +12,7 @@ ruby = "test_application_record_is_used_if_no_primary_class_is_set"
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_primary_class_and_primary_abstract_class_behavior"
@@ -21,6 +22,7 @@ ruby = "test_primary_class_and_primary_abstract_class_behavior"
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_primary_abstract_class_cannot_be_reset"
@@ -30,6 +32,7 @@ ruby = "test_primary_abstract_class_cannot_be_reset"
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_primary_abstract_class_is_used_over_application_record_if_set"
@@ -39,6 +42,7 @@ ruby = "test_primary_abstract_class_is_used_over_application_record_if_set"
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly"
@@ -48,6 +52,7 @@ ruby = "test_setting_primary_abstract_class_explicitly_wins_over_application_rec
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_application_record_shares_a_connection_with_active_record_by_default"
@@ -57,6 +62,7 @@ ruby = "test_application_record_shares_a_connection_with_active_record_by_defaul
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "primary_class__test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set"
@@ -66,3 +72,4 @@ ruby = "test_application_record_shares_a_connection_with_the_primary_abstract_cl
 class = "PrimaryClassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"

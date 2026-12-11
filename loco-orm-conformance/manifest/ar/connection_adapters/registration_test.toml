@@ -12,6 +12,7 @@ ruby = "test_#register_registers_a_new_database_adapter_and_#resolve_can_find_it
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "connection_adapters__registration__test_register_allows_for_symbol_key"
@@ -21,6 +22,7 @@ ruby = "test_#register_allows_for_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "connection_adapters__registration__test_resolve_allows_for_symbol_key"
@@ -30,6 +32,7 @@ ruby = "test_#resolve_allows_for_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "connection_adapters__registration__test_resolve_raises_if_the_adapter_is_using_the_pre_7_2_adapter_registration_api"
@@ -39,3 +42,4 @@ ruby = "test_#resolve_raises_if_the_adapter_is_using_the_pre_7.2_adapter_registr
 class = "ActiveRecord::ConnectionAdapters::RegistrationIsolatedTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
