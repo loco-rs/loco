@@ -28,9 +28,10 @@ pub struct IgnoreCase<Folded: Scheme, Original: Scheme>(PhantomData<(Folded, Ori
 
 impl<Folded: Scheme, Original: Scheme> IgnoreCase<Folded, Original> {
     /// Compile-time check that the queryable column is the downcased one.
-    const FOLDED_DOWNCASES: () = assert!(
-        Folded::DOWNCASE,
-        "the folded scheme of an ignore_case attribute must set DOWNCASE = true"
+    pub const FOLDED_DOWNCASES: () = assert!(
+        Folded::DOWNCASE && Folded::DETERMINISTIC,
+        "the folded scheme of an ignore_case attribute must set DETERMINISTIC = true and DOWNCASE = true \
+         (Rails: `ignore_case: can only be used with deterministic encryption`)"
     );
 
     /// Both columns for a write: the downcased one and the one that keeps the case.
