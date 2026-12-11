@@ -223,7 +223,7 @@ impl<M: Model> AttributeMethods<M> {
     /// Rails `public_send(name, *args)`: the declared affix's handler, or the attribute read.
     ///
     /// # Errors
-    /// [`Error::NoMethod`](crate::Error::NoMethod) when `name` is no method of the model.
+    /// [`Error::NoMethod`](crate::error::Error::NoMethod) when `name` is no method of the model.
     pub fn call(
         &self,
         record: &M,

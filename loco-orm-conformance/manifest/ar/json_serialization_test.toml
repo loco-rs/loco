@@ -187,7 +187,7 @@ area = "serialization"
 ruby = "test_should_not_call_methods_on_associations_that_dont_respond"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]

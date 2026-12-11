@@ -1,0 +1,5 @@
+error: a `has_many` or `has_one` over a composite key names its foreign key as a tuple: `foreign_key = (shop_id, order_id)` (D206)
+ --> tests/ui/associations__has_many_associations__test_composite_primary_key_malformed_association_class.rs:8:12
+  |
+8 | #[has_many(books: CpkBook, foreign_key = broken_order_id)]
+  |            ^^^^^

@@ -604,6 +604,8 @@ pub struct HopScope {
     pub offset: Option<u64>,
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
+    /// Join text the scope adds (`-> { joins("LEFT OUTER JOIN ..") }`, D2226): written as given after the link.
+    pub raw_joins: Vec<String>,
     /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
     /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
     pub unorders: bool,
@@ -818,6 +820,11 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        for text in other.raw_joins {
+            if !self.raw_joins.contains(&text) {
+                self.raw_joins.push(text);
+            }
+        }
         self.group_by.extend(other.group_by);
         self.having = match (self.having.take(), other.having) {
             (Some(a), Some(b)) => Some(a.and(b)),
@@ -989,6 +996,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         limit: ast.limit,
         offset: ast.offset,
         joins: ast.joins,
+        raw_joins: ast.raw_joins,
         unorders: false,
         first: false,
         annotations: ast.annotations,
@@ -1028,6 +1036,11 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
                 Some(h) => h.and(having.clone()),
                 None => having.clone(),
             });
+        }
+        for text in &hop.scope.raw_joins {
+            if !ast.raw_joins.contains(text) {
+                ast.raw_joins.push(text.clone());
+            }
         }
         for note in &hop.scope.annotations {
             ast.annotate(note);
@@ -1874,6 +1887,11 @@ pub(crate) fn chain_select_in(
         match scope_joins_of(hop, &mut taken, at + 1 < hops.len()) {
             Ok(joins) => ast.joins.extend(joins),
             Err(why) => ast.pending = Some(why),
+        }
+        for text in &hop.scope.raw_joins {
+            if !ast.raw_joins.contains(text) {
+                ast.raw_joins.push(text.clone());
+            }
         }
     }
     let first = hops

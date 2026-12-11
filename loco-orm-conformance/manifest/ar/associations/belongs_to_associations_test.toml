@@ -1633,9 +1633,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:composite-key-arity"]
+status = "compile-fail"
+decision = "D2314"
+tags = ["was:na(R17)", "spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -1644,9 +1644,9 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:composite-key-arity"]
+status = "compile-fail"
+decision = "D2314"
+tags = ["was:na(R17)", "spec:type-guaranteed:composite-key-arity"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement"

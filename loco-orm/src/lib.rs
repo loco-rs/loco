@@ -70,7 +70,6 @@ pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
 pub mod structure;
-pub mod tracked;
 pub mod zone;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
@@ -330,7 +329,8 @@ pub mod __private {
     pub use crate::types::{
         decode_key_at, decode_nullable, decode_nullable_strict, decode_required, named_nullable,
         named_required, unknown_enum_is_null, ArrayItem, Bind, CompositeKey, DbEnum, DbFloatEnum,
-        DbIntEnum, Element, EnumLabels, LogicalType, NotNull, Nullability, Nullable, SqlType,
+        DbIntEnum, Element, EnumHolds, EnumLabels, LogicalType, NotNull, Nullability, Nullable,
+        SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{

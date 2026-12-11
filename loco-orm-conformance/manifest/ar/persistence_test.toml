@@ -358,8 +358,7 @@ area = "persistence"
 ruby = "test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:composite-key-tuple-id"]
 
 [[test]]
@@ -1521,8 +1520,7 @@ area = "persistence"
 ruby = "test_reset_column_information_resets_children"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R10)"
-decision = "D151"
+status = "compile-fail"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-column-information)"]
 
 [[test]]

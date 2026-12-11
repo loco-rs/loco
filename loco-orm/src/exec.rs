@@ -2551,6 +2551,13 @@ impl Db {
         self.inner.hooks.forget_table(table);
     }
 
+    /// Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
+    /// [`clear_schema_cache`](Self::clear_schema_cache)).
+    #[must_use]
+    pub fn schema_cache_size(&self) -> usize {
+        self.inner.hooks.schema_cache_size()
+    }
+
     /// Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
     /// indexes a uniqueness validation looks at are read again on the next check. Call it
     /// after changing an index outside a migration run.

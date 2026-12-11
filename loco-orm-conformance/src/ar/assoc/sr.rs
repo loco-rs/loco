@@ -12,7 +12,7 @@ use loco_orm::model::{Draft, Model};
 use loco_orm::prelude::*;
 
 /// `Author` (`authors`): `has_many :posts`.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[model(table = "authors")]
 #[has_many(posts: SrPost, foreign_key = author_id)]
 pub struct SrAuthor {
