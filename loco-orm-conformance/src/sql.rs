@@ -91,6 +91,24 @@ impl<M: loco_orm::__private::Model, S, L: loco_orm::load::LoadSet<M>> Renders
     }
 }
 
+impl Renders for loco_orm::raw::RawInsertValues {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+impl Renders for loco_orm::raw::RawUpdate {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
+impl Renders for loco_orm::raw::RawSelect {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
 impl<S, T> Renders for loco_orm::Select<S, T> {
     fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
         self.to_sql_with_binds(dialect)

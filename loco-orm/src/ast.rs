@@ -741,6 +741,10 @@ pub struct CteAst {
     pub recursive: bool,
     /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
     pub materialized: Option<bool>,
+    /// The name is SQL text written as is (Rails `table.project(..).as("expr1")` in `with`), with no column list.
+    pub text_named: bool,
+    /// The body is SQL text written as is, in place of `query`.
+    pub raw_body: Option<String>,
 }
 
 /// A `SELECT`.
@@ -810,6 +814,9 @@ pub struct SelectAst {
     /// Columns that lead an `EagerLoad` select ahead of the model's own (`select(..).eager_load(..)`): they keep
     /// their own names, only the columns after them get Rails' `tN_rM` aliases.
     pub eager_lead: usize,
+    /// Rails `extending_values`: the names of the extensions the query was extended with, in the
+    /// order given, each once (`extending!` is `|=`); a merge unions the other side's.
+    pub extending: Vec<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
     /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
@@ -991,6 +998,7 @@ impl SelectAst {
             references: Vec::new(),
             reverse_fallback: None,
             eager_lead: 0,
+            extending: Vec::new(),
             reordering: false,
             readonly: None,
             none: false,
@@ -1024,6 +1032,10 @@ impl SelectAst {
 
     /// Add a `HAVING` condition with `AND`.
     pub fn and_having(&mut self, node: Node) {
+        // Rails `having("")` / `having([])`: a blank condition adds no `HAVING` (D3514).
+        if matches!(node, Node::Const(true)) {
+            return;
+        }
         self.having = Some(match self.having.take() {
             Some(existing) => existing.and(node),
             None => node,
@@ -1373,6 +1385,8 @@ pub enum StatementKind {
     Schema,
     /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
     Explain,
+    /// A raw statement the caller named (`select_rows(sql, "foo")`): the label's `model` is the whole name.
+    Raw,
 }
 
 /// A statement's model and verb: Rails' `payload[:name]`.

@@ -1336,9 +1336,9 @@ area = "associations"
 ruby = "test_create_should_not_raise_exception_when_join_record_has_errors"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
-tags = ["was:port"]
+tags = ["was:port", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_assign_array_to_new_record_builds_join_records"
@@ -1722,9 +1722,9 @@ area = "associations"
 ruby = "test_circular_autosave_association_correctly_saves_multiple_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D453"
-tags = ["was:na(R18)", "was:port"]
+tags = ["was:na(R18)", "was:port", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints"

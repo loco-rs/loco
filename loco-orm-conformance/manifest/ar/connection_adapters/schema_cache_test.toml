@@ -20,7 +20,9 @@ area = "adapters"
 ruby = "test_yaml_dump_and_load"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_cache_path_can_be_in_directory"
@@ -29,7 +31,9 @@ area = "adapters"
 ruby = "test_cache_path_can_be_in_directory"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_dump_and_load_with_gzip"
@@ -38,7 +42,9 @@ area = "adapters"
 ruby = "test_yaml_dump_and_load_with_gzip"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_loads_5_1_dump"
@@ -162,7 +168,9 @@ area = "adapters"
 ruby = "test_clearing"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load"
@@ -180,7 +188,9 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_via_disk"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_with_ignored_tables"
@@ -189,7 +199,9 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_with_ignored_tables"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_with_gzip"
@@ -198,7 +210,9 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load_with_gzip"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_gzip_dumps_identical"
@@ -227,7 +241,9 @@ area = "adapters"
 ruby = "test_clear_data_source_cache"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2723"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_is_populated_by_columns_hash"

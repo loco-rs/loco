@@ -212,6 +212,30 @@ impl DbColumn {
         }
     }
 
+    /// Rails' `column.default_function` (PostgreSQL): the catalog's default text when the column has no literal default
+    /// and the text looks like a function call, a `(..)::type` cast, `CURRENT_DATE` or `CURRENT_TIMESTAMP`
+    /// (`%r{\w+\(.*\)|\(.*\)::\w+|CURRENT_DATE|CURRENT_TIMESTAMP}`). Any other expression
+    /// (`(4 + 4) * 2 / 4`) is neither a default nor a default function.
+    #[must_use]
+    pub fn default_function(&self) -> Option<&str> {
+        let text = self.default_sql.as_deref()?;
+        if self.default_text().is_some() {
+            return None;
+        }
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let call = text.char_indices().any(|(i, c)| {
+            c == '(' && text[..i].chars().next_back().is_some_and(word) && text[i..].contains(')')
+        });
+        let cast = text.char_indices().any(|(i, c)| {
+            c == '('
+                && text[i..]
+                    .match_indices(")::")
+                    .any(|(j, _)| text[i + j + 3..].chars().next().is_some_and(word))
+        });
+        (call || cast || text.contains("CURRENT_DATE") || text.contains("CURRENT_TIMESTAMP"))
+            .then_some(text)
+    }
+
     /// A boolean column's literal default.
     #[must_use]
     pub fn default_bool(&self) -> Option<bool> {
@@ -246,6 +270,9 @@ pub struct DbIndex {
     pub nulls_not_distinct: bool,
     /// `INCLUDE (..)` columns, stored without being part of the key (PostgreSQL 11+).
     pub include: Vec<String>,
+    /// `pg_index.indisvalid`: false for the leftover of a failed `CREATE INDEX CONCURRENTLY`.
+    /// Always true on SQLite.
+    pub valid: bool,
 }
 
 /// A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`.
@@ -255,6 +282,15 @@ pub struct DbVirtualTable {
     pub module: String,
     /// The module's arguments, as written.
     pub values: Vec<String>,
+}
+
+impl DbVirtualTable {
+    /// The table a `CREATE VIRTUAL TABLE name USING module(args)` statement defines (SQLite's
+    /// `VIRTUAL_TABLE_REGEX`); `module(` with nothing inside has no values.
+    #[must_use]
+    pub fn parse(name: &str, sql: &str) -> Option<Self> {
+        parse_virtual_table(name, sql)
+    }
 }
 
 /// A view read back: the name and the `SELECT` it is defined by.
@@ -791,6 +827,53 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.pg_scalar(Read::Encoding, "encoding").await
     }
 
+    /// Rails `collation` (PostgreSQL): the database's `datcollate`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn collation(&self) -> Result<String> {
+        self.pg_database_setting(
+            "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
+            "collation",
+        )
+        .await
+    }
+
+    /// Rails `ctype` (PostgreSQL): the database's `datctype`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn ctype(&self) -> Result<String> {
+        self.pg_database_setting(
+            "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
+            "ctype",
+        )
+        .await
+    }
+
+    /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn client_min_messages(&self) -> Result<String> {
+        self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
+            .await
+    }
+
+    async fn pg_database_setting(&self, sql: &str, feature: &'static str) -> Result<String> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature,
+                dialect: self.exec.dialect(),
+            });
+        }
+        Ok(crate::raw::query::<(String,)>(sql)
+            .first(self.exec)
+            .await?
+            .map(|r| r.0)
+            .unwrap_or_default())
+    }
+
     /// Rails `table_alias_length` / `max_identifier_length` (PostgreSQL): 63 by default.
     pub async fn table_alias_length(&self) -> Result<usize> {
         let text = self
@@ -999,6 +1082,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     Dialect::Sqlite
                 },
                 statement: None,
+                connection_pool: None,
             }));
         }
         Ok(columns)
@@ -1185,6 +1269,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 opclass: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
                 include: Vec::new(),
+                valid: true,
             });
         }
         Ok(all)
@@ -1280,6 +1365,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         .iter()
                         .map(|p| unquote(p))
                         .collect(),
+                    valid: r.get_i64(12)?.unwrap_or(1) != 0,
                 });
             }
             return Ok(out);
@@ -1316,6 +1402,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         opclass: Vec::new(),
                         nulls_not_distinct: false,
                         include: Vec::new(),
+                        valid: true,
                     },
                     partial: flag(r, 3)?,
                     expression: false,
@@ -1342,25 +1429,16 @@ impl<E: Executor> SchemaReader<'_, E> {
             sql,
         } in found
         {
+            // Rails reads the `CREATE INDEX` text: `ON <table> (<key>) [WHERE <predicate>] [/* comment */]`.
+            let (inner, rest) = index_text_parts(&sql);
             if partial {
-                index.where_clause = sql
-                    .to_ascii_uppercase()
-                    .rfind(" WHERE ")
-                    .map(|at| sql[at + 7..].trim().to_owned());
+                index.where_clause = rest;
             }
             if expression {
-                // `CREATE INDEX n ON t (expr, …) WHERE …`: what is inside the first group
-                // that follows the table name.
                 index.columns.clear();
                 index.desc.clear();
-                let inner = sql.find(" ON ").and_then(|on| {
-                    let after = &sql[on + 4..];
-                    after
-                        .find('(')
-                        .and_then(|at| balanced_group(&after[at..]))
-                        .map(|(inner, _)| inner.to_owned())
-                });
-                index.expressions = inner.as_deref().map_or_else(Vec::new, split_top_level);
+                // Rails keeps the key text whole (`"id % 10,\n  max(id, number)"`).
+                index.expressions = inner.into_iter().collect();
             }
             out.push(index);
         }
@@ -1681,6 +1759,52 @@ fn split_top_level(text: &str) -> Vec<String> {
         .map(|p| p.trim().to_owned())
         .filter(|p| !p.is_empty())
         .collect()
+}
+
+/// The key group and the `WHERE` predicate of a SQLite `CREATE INDEX` text, as Rails' regexp
+/// `\bON\b\s*"?(\w+?)"?\s*\((expressions)\)(?:\s*WHERE\b\s*(where))?(?:\s*/\*.*\*/)?\s*\z` reads it.
+fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
+    let bytes = sql.as_bytes();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut on = None;
+    for i in 0..bytes.len().saturating_sub(1) {
+        if bytes[i..i + 2].eq_ignore_ascii_case(b"on")
+            && (i == 0 || !word(bytes[i - 1]))
+            && bytes.get(i + 2).is_none_or(|b| !word(*b))
+        {
+            on = Some(i + 2);
+            break;
+        }
+    }
+    let Some(on) = on else {
+        return (None, None);
+    };
+    let Some(open) = sql[on..].find('(') else {
+        return (None, None);
+    };
+    let Some((inner, rest)) = balanced_group(&sql[on + open..]) else {
+        return (None, None);
+    };
+    let mut rest = rest.trim();
+    // A trailing `/* .. */` comment is not part of the predicate.
+    let strip_comment = |text: &str| -> String {
+        let t = text.trim_end();
+        if t.ends_with("*/") {
+            if let Some(at) = t.rfind("/*") {
+                return t[..at].trim_end().to_owned();
+            }
+        }
+        t.to_owned()
+    };
+    let upper = rest.to_ascii_uppercase();
+    let predicate =
+        if upper.starts_with("WHERE") && rest.as_bytes().get(5).is_none_or(|b| !word(*b)) {
+            rest = rest[5..].trim_start();
+            Some(strip_comment(rest))
+        } else {
+            None
+        };
+    (Some(inner.to_owned()), predicate)
 }
 
 /// `name` without its double quotes (`"a b"` is `a b`).

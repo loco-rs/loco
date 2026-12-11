@@ -221,3 +221,64 @@ async fn adapters__postgresql__postgresql_adapter__test_serial_sequence() {
     // `assert_raises(StatementInvalid) { serial_sequence("zomg", "id") }`; the error's pool is a Rails object (opaque).
     check_err("L247", &db.schema().serial_sequence("zomg", "id").await);
 }
+
+/// `pk_and_sequence_for` must pick the sequence the key owns even when `pg_depend` holds a row for another table's
+/// sequence with the same `classid` number (D2726).
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    for sql in [
+        "DROP TABLE IF EXISTS ex, ex2",
+        "create table ex(id serial primary key)",
+        "create table ex2(id serial primary key)",
+        "DELETE FROM pg_depend WHERE objid = 'ex_id_seq'::regclass AND refobjid = 'ex'::regclass AND deptype = 'a'",
+        "INSERT INTO pg_depend VALUES('pg_attrdef'::regclass,'ex2_id_seq'::regclass,0,'pg_class'::regclass,'ex'::regclass,1,'a')",
+        "INSERT INTO pg_depend VALUES('pg_class'::regclass,'ex_id_seq'::regclass,0,'pg_class'::regclass,'ex'::regclass,1,'a')",
+    ] {
+        raw::execute(sql)
+            .run(db)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let pk = db.schema().pk_and_sequence_for("ex").await.unwrap();
+    check("L337", &sequence(&pk));
+    for sql in [
+        "DELETE FROM pg_depend WHERE objid = 'ex2_id_seq'::regclass AND refobjid = 'ex'::regclass AND deptype = 'a'",
+        "DROP TABLE IF EXISTS ex, ex2",
+    ] {
+        raw::execute(sql).run(db).await.unwrap();
+    }
+}
+
+/// A default Rails cannot parse (`(4 + 4) * 2 / 4`) is neither `default` nor `default_function`, yet the database still
+/// fills it on insert.
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    example(
+        db,
+        "id SERIAL PRIMARY KEY, number INTEGER NOT NULL DEFAULT (4 + 4) * 2 / 4",
+    )
+    .await;
+    let columns = db.schema().columns("ex").await.unwrap();
+    let number = columns.iter().find(|c| c.name == "number").unwrap();
+    check("L661", &number.default_text().map(str::to_owned));
+    check("L662", &number.default_function().map(str::to_owned));
+    let (saved,) = raw::query::<(i32,)>("INSERT INTO ex DEFAULT VALUES RETURNING number")
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L668", &saved);
+    drop_example(db).await;
+}

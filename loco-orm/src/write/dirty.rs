@@ -522,6 +522,13 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
     let mut out: Vec<AttributeChange<M>> = Vec::new();
     let initial = M::__initial();
     for (name, bind) in values {
+        // `will_change` of a `#[transient]` attribute (`~~name`): a change from nil to nil, filed under `~name`.
+        if name.starts_with("~~") {
+            let real: &'static str = &name[1..];
+            out.retain(|c| c.column.name != real);
+            out.push(AttributeChange::new(real, bind.clone(), Some(bind.clone())));
+            continue;
+        }
         let Some(column) = M::COLUMNS.iter().find(|c| c.name == *name) else {
             continue;
         };

@@ -277,8 +277,7 @@ area = "persistence"
 ruby = "test_quoted_primary_key_after_set_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R10)"
-decision = "D61"
+status = "compile-fail"
 tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
@@ -309,8 +308,8 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R10)"
-decision = "D406"
+status = "na(R08)"
+decision = "D2153"
 tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)", "was:port"]
 
 [[test]]
@@ -620,6 +619,7 @@ ruby = "test_primary_key_column_type_with_options"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "primary_keys__test_bigint_primary_key_with_unsigned"
@@ -629,3 +629,4 @@ ruby = "test_bigint_primary_key_with_unsigned"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"

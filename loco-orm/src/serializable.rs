@@ -208,12 +208,31 @@ impl<M: Model> Spec<M> {
     }
 }
 
+/// `model_name.element`: the underscored class name without its module.
+fn element_name(name: &str) -> String {
+    let base = name.rsplit("::").next().unwrap_or(name);
+    let mut out = String::with_capacity(base.len() + 4);
+    for (i, c) in base.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// A model (or a model loaded with its relations) rendered with [`Spec`] options.
 #[derive(Debug)]
 pub struct Serializable<'a, T, M: Model> {
     value: &'a T,
     spec: Spec<M>,
     root: Option<&'a str>,
+    /// `include_root_in_json`: the root is the model's `model_name.element`.
+    include_root: bool,
     /// `methods:` results, written after the columns and before the included relations.
     methods: Vec<(String, Node)>,
 }
@@ -226,6 +245,7 @@ impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
             value,
             spec: Spec::new(),
             root: None,
+            include_root: false,
             methods: Vec::new(),
         }
     }
@@ -240,6 +260,7 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
             value,
             spec: Spec::new(),
             root: None,
+            include_root: false,
             methods: Vec::new(),
         }
     }
@@ -273,6 +294,15 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         self
     }
 
+    /// Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's
+    /// `model_name.element`, its underscored name without the module (`Admin::NamespacedContact`
+    /// is `namespaced_contact`).
+    #[must_use]
+    pub const fn include_root(mut self) -> Self {
+        self.include_root = true;
+        self
+    }
+
     /// The JSON text: the columns left by the options, then the `method` values, then one key
     /// per loaded relation.
     ///
@@ -285,7 +315,8 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         filter(&mut node, &self.spec.clone().erase());
         self.insert_methods(&mut node);
         let mut out = String::new();
-        if let Some(name) = self.root {
+        let element = self.include_root.then(|| element_name(M::NAME));
+        if let Some(name) = self.root.or(element.as_deref()) {
             out.push_str("{\"");
             out.push_str(name);
             out.push_str("\":");

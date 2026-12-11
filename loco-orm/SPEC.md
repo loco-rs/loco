@@ -873,7 +873,7 @@ A default scope is typed and named on the model: `#[model(default_scope = f)]`, 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, the base's `sti(column = type_, default = Kind::A)` is the kind a create starts with when it names none (Rails' `inheritance_column` default, D455), `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
 
-Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending(Module)` is a pattern, not an API: a trait the application implements for `Query<M, S, L>`. A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
+Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending::<Ext>()` records an `Extension` marker (`extensions()`, `is_extended_by::<Ext>()`; a merge unions them); the methods themselves are a trait the application implements for `Query<M, S, L>` (D2528). A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
 
 ### 4.6 Projections and grouping
 
@@ -3765,6 +3765,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
 - D2222 (XC): `Query::references` records, `references_values()` / `is_eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
 - D2223 (XC): `join_sql` dedupes identical text; `update_all` over a text join is `UPDATE .. FROM`; `Query::order_values(dialect)`.
+- D2224 (XC): `Select::with_related(relation, key, db)` preloads a `belongs_to` under a projection; `Keyed::find_present` reads the rows that exist.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3793,3 +3794,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2808 (XI): `Graph::through_one` (a `has_one … through` target on an unsaved owner, saved with its join row); `#[model(key = none, join_hooks)]` + `JoinHooks::after_destroy` for a keyless join model's removed rows.
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
 - D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
+- D2151 (XB): a held `Connection` trusts what is verified or recently used and verifies the rest before a statement; a dropped statement distrusts it (`clean`, `is_verified`, `seconds_since_last_activity`).
+- D2153 (XB): `delete_all` on a query with a CTE is `Error::Unsupported` (Rails: "delete_all doesn't support with"), as for DISTINCT.

@@ -21,7 +21,7 @@ area = "serialization"
 ruby = "test_type_mismatch_on_different_classes_on_dump"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "serialization"
 ruby = "test_nil_is_ok"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -61,7 +61,7 @@ area = "serialization"
 ruby = "test_returns_string_unless_starts_with_dash"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "serialization"
 ruby = "test_load_raises_on_other_classes"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "serialization"
 ruby = "test_load_doesnt_swallow_yaml_exceptions"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
