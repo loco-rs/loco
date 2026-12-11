@@ -22,9 +22,9 @@ mod data;
 mod drift;
 mod dump;
 pub use dump::range_schema_literal;
+mod copy;
 mod files;
 mod internal_metadata;
-mod copy;
 mod live;
 mod names;
 mod probe;
@@ -45,13 +45,13 @@ use crate::error::{Dialect, Error, Result};
 pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
+pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, SchemaDump};
 pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
-pub use copy::CopyTable;
 pub use internal_metadata::InternalMetadata;
 pub use names::TableNames;
 pub use recorded::{

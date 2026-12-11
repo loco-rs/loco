@@ -26,7 +26,10 @@ async fn setup() -> Mig {
 
 /// `copy_table(from, to, { temporary: true }.merge(options))`.
 async fn copy(m: &Mig, from: &str, to: &str, options: CopyTable) -> loco_orm::Result<()> {
-    m.db().schema().copy_table(from, to, &options.temporary()).await
+    m.db()
+        .schema()
+        .copy_table(from, to, &options.temporary())
+        .await
 }
 
 async fn row_count(m: &Mig, table: &str) -> i64 {
@@ -39,7 +42,14 @@ async fn row_count(m: &Mig, table: &str) -> i64 {
 }
 
 async fn column_names(m: &Mig, table: &str) -> Vec<String> {
-    m.db().schema().columns(table).await.unwrap().into_iter().map(|c| c.name).collect()
+    m.db()
+        .schema()
+        .columns(table)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect()
 }
 
 #[tokio::test]
@@ -60,13 +70,25 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_column_with_default
         return;
     }
     let m = setup().await;
-    let done = copy(&m, "comments", "comments_with_default", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "comments",
+        "comments_with_default",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13#0", done.is_ok());
     check("L14#0", &row_count(&m, "comments_with_default").await);
     m.execute("ALTER TABLE comments_with_default ADD COLUMN options json DEFAULT '{}'")
         .await
         .unwrap();
-    let done = copy(&m, "comments_with_default", "comments_with_default2", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "comments_with_default",
+        "comments_with_default2",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13#1", done.is_ok());
     check("L14#1", &row_count(&m, "comments_with_default2").await);
     let column = m
@@ -87,16 +109,23 @@ async fn adapters__sqlite3__copy_table__test_copy_table_renaming_column() {
         return;
     }
     let m = setup().await;
-    let done = copy(&m, "customers", "customers2", CopyTable::default().rename("name", "person_name")).await;
+    let done = copy(
+        &m,
+        "customers",
+        "customers2",
+        CopyTable::default().rename("name", "person_name"),
+    )
+    .await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "customers2").await);
-    let values: Vec<String> = loco_orm::raw::query::<(Option<String>,)>("SELECT person_name FROM customers2 ORDER BY id")
-        .all(m.db())
-        .await
-        .unwrap()
-        .into_iter()
-        .filter_map(|r| r.0)
-        .collect();
+    let values: Vec<String> =
+        loco_orm::raw::query::<(Option<String>,)>("SELECT person_name FROM customers2 ORDER BY id")
+            .all(m.db())
+            .await
+            .unwrap()
+            .into_iter()
+            .filter_map(|r| r.0)
+            .collect();
     check("L39", &values);
     check("L40", &!values.is_empty());
 }
@@ -107,8 +136,16 @@ async fn adapters__sqlite3__copy_table__test_copy_table_allows_to_pass_options_t
         return;
     }
     let m = setup().await;
-    m.execute("CREATE TABLE blocker_table (id integer PRIMARY KEY)").await.unwrap();
-    let done = copy(&m, "customers", "blocker_table", CopyTable::default().force()).await;
+    m.execute("CREATE TABLE blocker_table (id integer PRIMARY KEY)")
+        .await
+        .unwrap();
+    let done = copy(
+        &m,
+        "customers",
+        "blocker_table",
+        CopyTable::default().force(),
+    )
+    .await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "blocker_table").await);
     check("L19", &column_names(&m, "blocker_table").await);
@@ -126,7 +163,13 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_index() {
     m.execute("CREATE INDEX index_comments_with_index_on_post_id_and_type ON comments_with_index (post_id, type)")
         .await
         .unwrap();
-    let done = copy(&m, "comments_with_index", "comments_with_index2", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "comments_with_index",
+        "comments_with_index2",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13#1", done.is_ok());
     check("L14#1", &row_count(&m, "comments_with_index2").await);
     // `@connection.indexes(table).delete(:name)`: deleting the element `:name` from a list of index
@@ -152,10 +195,21 @@ async fn adapters__sqlite3__copy_table__test_copy_table_without_primary_key() {
         return;
     }
     let m = setup().await;
-    let done = copy(&m, "developers_projects", "programmers_projects", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "developers_projects",
+        "programmers_projects",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "programmers_projects").await);
-    let key = m.db().schema().primary_key("programmers_projects").await.unwrap();
+    let key = m
+        .db()
+        .schema()
+        .primary_key("programmers_projects")
+        .await
+        .unwrap();
     check("L61", &key.into_iter().next());
 }
 
@@ -173,7 +227,13 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_id_col_that_is_not_
         return;
     }
     let m = setup().await;
-    let done = copy(&m, "goofy_string_id", "goofy_string_id2", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "goofy_string_id",
+        "goofy_string_id2",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "goofy_string_id2").await);
     let original = id_column(&m, "goofy_string_id").await;
@@ -193,7 +253,12 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_unconventional_prim
     let done = copy(&m, "owners", "owners_unconventional", CopyTable::default()).await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "owners_unconventional").await);
-    let key = m.db().schema().primary_key("owners_unconventional").await.unwrap();
+    let key = m
+        .db()
+        .schema()
+        .primary_key("owners_unconventional")
+        .await
+        .unwrap();
     check("L80", &key.into_iter().next());
 }
 
@@ -218,11 +283,26 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_virtual_column() {
     m.execute("CREATE TABLE virtual_columns (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, name varchar, upper_name varchar GENERATED ALWAYS AS (UPPER(name)) STORED)")
         .await
         .unwrap();
-    let done = copy(&m, "virtual_columns", "virtual_columns2", CopyTable::default()).await;
+    let done = copy(
+        &m,
+        "virtual_columns",
+        "virtual_columns2",
+        CopyTable::default(),
+    )
+    .await;
     check_holds("L13", done.is_ok());
     check("L14", &row_count(&m, "virtual_columns2").await);
-    let column = m.db().schema().column("virtual_columns2", "upper_name").await.unwrap().unwrap();
-    check("L96", &(column.generated.is_some() && !column.generated_virtual));
+    let column = m
+        .db()
+        .schema()
+        .column("virtual_columns2", "upper_name")
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L96",
+        &(column.generated.is_some() && !column.generated_virtual),
+    );
     check("L97", &rails_type(&column.sql_type));
     check("L98", &column.generated);
 }
