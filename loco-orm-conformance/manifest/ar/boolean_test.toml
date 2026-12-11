@@ -20,7 +20,7 @@ area = "attributes"
 ruby = "test_boolean_without_questionmark"
 class = "BooleanTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
