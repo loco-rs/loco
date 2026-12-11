@@ -55,6 +55,7 @@ mod explain;
 mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
+mod xb_strong;
 mod finder_q3;
 mod finder_q4;
 mod finder_q5;

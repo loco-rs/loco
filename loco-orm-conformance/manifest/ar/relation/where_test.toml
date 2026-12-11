@@ -549,8 +549,7 @@ area = "querying"
 ruby = "test_where_with_strong_parameters"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R14)", "r17:ActionController::Parameters strong-params gate is Rails-only"]
 
 [[test]]
