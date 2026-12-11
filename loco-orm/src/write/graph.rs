@@ -769,27 +769,6 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         })
     }
 
-    /// The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
-    /// (Rails `entry.entryable` on an unsaved entry): `None` when the graph attached none.
-    pub fn morph_target<F, T>(&self, _field: F) -> Option<Attached<'_, T>>
-    where
-        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
-        T: Keyed + Writable,
-    {
-        let mut raw = Vec::new();
-        self.kids.__morph_targets(
-            F::TYPE_COLUMN,
-            <F as crate::model::MorphTo<T>>::STORED,
-            &mut raw,
-        );
-        raw.pop().map(|t| Attached {
-            shape: t.shape,
-            key: t.key,
-            marked: t.marked,
-            _row: PhantomData,
-        })
-    }
-
     /// Attach one new record as the parent of two `belongs_to` relations that point at the
     /// same model (`order.billing = order.shipping = Customer.new`): it is saved once and its
     /// key becomes both foreign keys.
@@ -1034,6 +1013,27 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         let mut errors = ValidationErrors::default();
         errors.push_named(R::NAME, ErrorKind::Present);
         Err(errors)
+    }
+
+    /// The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
+    /// (Rails `entry.entryable` on an unsaved entry): `None` when the graph attached none.
+    pub fn morph_target<F, T>(&self, _field: F) -> Option<Attached<'_, T>>
+    where
+        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+        T: Keyed + Writable,
+    {
+        let mut raw = Vec::new();
+        self.kids.__morph_targets(
+            F::TYPE_COLUMN,
+            <F as crate::model::MorphTo<T>>::STORED,
+            &mut raw,
+        );
+        raw.pop().map(|t| Attached {
+            shape: t.shape,
+            key: t.key,
+            marked: t.marked,
+            _row: PhantomData,
+        })
     }
 
     /// The records attached under `relation`, oldest first, read back before the save (Rails
@@ -2056,7 +2056,7 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() || self.linked {
+        if child.__marked() {
             return Ok(());
         }
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
@@ -2499,7 +2499,7 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() {
+        if child.__marked() || self.linked {
             return Ok(());
         }
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
