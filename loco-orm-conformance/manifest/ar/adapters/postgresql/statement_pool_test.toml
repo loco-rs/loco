@@ -12,6 +12,7 @@ ruby = "test_cache_is_per_pid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_inactive_connection"
@@ -21,6 +22,7 @@ ruby = "test_dealloc_does_not_raise_on_inactive_connection"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "adapters__postgresql__statement_pool__test_prepared_statements_do_not_get_stuck_on_query_interruption"
@@ -30,3 +32,4 @@ ruby = "test_prepared_statements_do_not_get_stuck_on_query_interruption"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"

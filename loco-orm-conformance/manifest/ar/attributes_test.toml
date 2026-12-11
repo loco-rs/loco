@@ -329,8 +329,9 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_appear_in_inspect"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attributes__test_attributes_do_not_require_a_type"
