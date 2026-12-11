@@ -2687,11 +2687,9 @@ fn interpolate(value: &Yaml, label: &str) -> std::result::Result<Yaml, String> {
 fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
     use LogicalType as L;
     if matches!(value, Yaml::Null) {
-        return if column.nullable {
-            Ok(Bind::Null(column.logical))
-        } else {
-            Err("NULL in a column that is NOT NULL".into())
-        };
+        // A NULL for a NOT NULL column goes to the database, which refuses it
+        // (`NotNullViolation`, as Rails' `insert_fixtures_set` does).
+        return Ok(Bind::Null(column.logical));
     }
     let wrong = |what: &str| format!("expected {what}, got {value:?}");
     // Psych reads an unquoted `000` as the integer 0 (a YAML 1.1 octal); the YAML here keeps it

@@ -7,7 +7,7 @@ use loco_orm_conformance::oracle::{self, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::a::Aircraft;
 use loco_orm_conformance::schema::b::Bulb;
-use loco_orm_conformance::schema::c::Computer;
+use loco_orm_conformance::ar::assoc::xo::Computer;
 use loco_orm_conformance::schema::m::Movy;
 use loco_orm_conformance::schema::t::TrafficLight;
 use loco_orm_conformance::sql::capture;
