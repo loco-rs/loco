@@ -1715,3 +1715,47 @@ async fn migration__foreign_key__test_remove_foreign_key_with_suffix() {
         .collect();
     check("L834", &left);
 }
+
+#[tokio::test]
+async fn migration__foreign_key__test_does_not_create_foreign_keys_when_bypassed_by_config() {
+    // SQLite only: `SQLite3Adapter.new(foreign_keys: false)`.
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new("sqlite::memory:")
+            .max_connections(1)
+            .foreign_keys(false),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("connect: {e}"));
+    Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "rockets",
+            Step::new(|s| {
+                s.create_table_force("rockets", |t| {
+                    t.id();
+                    t.string("name").null();
+                });
+                s.create_table_force("astronauts", |t| {
+                    t.id();
+                    t.string("name").null();
+                    t.references("rocket_id", "rockets");
+                });
+                s.add_foreign_key_to("astronauts", "rockets");
+            }),
+        ),
+    )
+    .up()
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let keys = db
+        .schema()
+        .foreign_keys("astronauts")
+        .await
+        .unwrap_or_else(|e| panic!("foreign_keys: {e}"));
+    check("L700", &keys.len());
+}

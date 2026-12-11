@@ -197,6 +197,7 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    foreign_keys: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -274,6 +275,7 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            foreign_keys: true,
             max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
@@ -440,6 +442,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// Rails `foreign_keys: false` in the connection configuration: `add_foreign_key` creates nothing on this
+    /// database (`use_foreign_keys?`). Default on.
+    #[must_use]
+    pub const fn foreign_keys(mut self, on: bool) -> Self {
+        self.foreign_keys = on;
         self
     }
 
@@ -1277,6 +1287,8 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// `ConnectOptions::foreign_keys`.
+    foreign_keys: bool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -1525,6 +1537,12 @@ impl Db {
     #[must_use]
     pub fn advisory_locks_enabled(&self) -> bool {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
+    }
+
+    /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
+    #[must_use]
+    pub fn foreign_keys_enabled(&self) -> bool {
+        self.inner.foreign_keys
     }
 
     /// Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost.
@@ -1828,6 +1846,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                foreign_keys: options.foreign_keys,
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
