@@ -2790,6 +2790,24 @@ impl Connection {
         Ok(())
     }
 
+    /// Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as
+    /// `user` (`None` is `DEFAULT`, the role it logged in with). PostgreSQL only; SQLite has no roles.
+    ///
+    /// # Errors
+    /// The role does not exist or the login role may not become it.
+    pub async fn set_session_auth(&self, user: Option<&str>) -> Result<()> {
+        if self.dialect != Dialect::Postgres {
+            return Ok(());
+        }
+        let target = user.map_or_else(|| "DEFAULT".to_owned(), crate::render::ddl::quote);
+        self.conn
+            .lock()
+            .await
+            .fetch(plain(format!("SET SESSION AUTHORIZATION {target}")))
+            .await?;
+        Ok(())
+    }
+
     /// Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
     /// from the same pool in its place.
     ///
