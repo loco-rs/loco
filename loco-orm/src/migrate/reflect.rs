@@ -435,6 +435,8 @@ pub struct DbEnum {
 pub struct DbTable {
     pub name: String,
     pub comment: Option<String>,
+    /// PostgreSQL: `PARTITION BY LIST (kind)` or `INHERITS (a, b)`, as Rails' `table_options` dumps it.
+    pub options: Option<String>,
     pub columns: Vec<DbColumn>,
     pub indexes: Vec<DbIndex>,
     /// In constraint order (SQLite: oldest first, as the dump lists them).
@@ -1001,6 +1003,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 DbTable {
                     name,
                     comment: r.get_string(1)?,
+                    options: r.get_string(2)?,
                     columns: Vec::new(),
                     indexes: Vec::new(),
                     foreign_keys: Vec::new(),
