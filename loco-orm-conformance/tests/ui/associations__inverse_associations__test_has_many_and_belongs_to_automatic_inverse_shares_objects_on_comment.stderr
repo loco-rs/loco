@@ -1,0 +1,5 @@
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/ui/associations__inverse_associations__test_has_many_and_belongs_to_automatic_inverse_shares_objects_on_comment.rs:10:5
+   |
+10 |     child.comment().unwrap().body = String::new();
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign

@@ -127,7 +127,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         Reflect::Tables => {
             "SELECT c.relname::text, obj_description(c.oid, 'pg_class')::text \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND c.relkind IN ('r', 'p') \
+             WHERE (CASE WHEN $1::text ~ '^[^.]*\\.' THEN n.nspname = substring($1::text from '^([^.]*)\\.') \
+                  ELSE n.nspname = ANY (current_schemas(false)) END) AND c.relkind IN ('r', 'p') \
                AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY c.relname"
         }

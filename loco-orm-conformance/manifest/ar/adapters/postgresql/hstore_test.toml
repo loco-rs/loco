@@ -113,7 +113,7 @@ ruby = "test_yaml_round_trip_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
 status = "na(R09)"
-decision = "D1809"
+decision = "D3610"
 tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
@@ -435,7 +435,7 @@ ruby = "test_clone_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
 status = "na(R09)"
-decision = "D1809"
+decision = "D3610"
 tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]

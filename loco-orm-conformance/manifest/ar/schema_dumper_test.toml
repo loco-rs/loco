@@ -55,7 +55,7 @@ area = "migrations"
 ruby = "test_schema_dump_uses_force_cascade_on_create_table"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -88,7 +88,7 @@ area = "migrations"
 ruby = "test_types_no_line_up"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -99,7 +99,7 @@ area = "migrations"
 ruby = "test_arguments_no_line_up"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -221,7 +221,7 @@ ruby = "test_schema_dumps_index_visibility"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
-decision = "D129"
+decision = "disabled indexes (`enabled: false`) are MySQL-only: no PostgreSQL or SQLite trace (D3105)"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -356,7 +356,7 @@ ruby = "test_schema_dump_expression_indices_escaping"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
-decision = "D129"
+decision = "MySQL-only (`concat_ws` expression index quoting); no trace on SQLite or PostgreSQL (D3105)"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -367,6 +367,7 @@ ruby = "test_schema_dump_includes_length_for_mysql_binary_fields"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only: binary `limit` of a MySQL varbinary (D3105)"
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_length_for_mysql_blob_and_text_fields"
@@ -376,6 +377,7 @@ ruby = "test_schema_dump_includes_length_for_mysql_blob_and_text_fields"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only: `size: :tiny/:medium/:long` blob and text (D3105)"
 
 [[test]]
 id = "schema_dumper__test_schema_does_not_include_limit_for_emulated_mysql_boolean_fields"
@@ -385,6 +387,7 @@ ruby = "test_schema_does_not_include_limit_for_emulated_mysql_boolean_fields"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only: tinyint(1) boolean emulation (D3105)"
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_index_type"
@@ -394,6 +397,7 @@ ruby = "test_schema_dumps_index_type"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only: `type: :fulltext` index (D3105)"
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_decimal_options"
@@ -632,7 +636,8 @@ area = "migrations"
 ruby = "test_schema_dump_with_timestamptz_datetime_format"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+dialects = ["postgres"]
 decision = "D625"
 tags = ["was:na(R10)"]
 
@@ -643,7 +648,8 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
@@ -654,7 +660,8 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
@@ -665,7 +672,8 @@ area = "migrations"
 ruby = "test_schema_dump_when_changing_datetime_type_for_an_existing_app"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+dialects = ["postgres"]
 decision = "D625"
 tags = ["was:na(R10)"]
 
@@ -700,7 +708,8 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
@@ -711,7 +720,8 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
@@ -722,7 +732,8 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 

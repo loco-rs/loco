@@ -237,6 +237,9 @@ pub struct DbIndex {
     pub using: Option<String>,
     /// The plain columns that sort descending.
     pub desc: Vec<String>,
+    /// Columns whose order carries a non-default `NULLS` placement, as Rails writes it
+    /// (`order: { name: "NULLS FIRST" }`, `"DESC NULLS LAST"`); such a column is not in `desc`.
+    pub order: Vec<(String, String)>,
     /// Non-default operator classes by column (PostgreSQL).
     pub opclass: Vec<(String, String)>,
     /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+).
@@ -719,6 +722,35 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
+    /// Rails `serial_sequence(table, column)` (PostgreSQL): `pg_get_serial_sequence`, as `schema.sequence`; `None` when the
+    /// column owns no sequence. A table that does not exist is an error (Rails raises `StatementInvalid`).
+    pub async fn serial_sequence(&self, table: &str, column: &str) -> Result<Option<String>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "sequences",
+                dialect: self.exec.dialect(),
+            });
+        }
+        let row = crate::raw::query::<(Option<String>,)>(
+            "SELECT pg_get_serial_sequence($1::text, $2::text)",
+        )
+        .bind(crate::render::ddl::quote_table(table))
+        .bind(column.to_owned())
+        .first(self.exec)
+        .await?;
+        Ok(row.and_then(|(name,)| name))
+    }
+
+    /// Rails `default_sequence_name(table, pk)` (PostgreSQL): the serial sequence of the column, as `schema.sequence`;
+    /// `table_pk_seq` when the table is not there.
+    pub async fn default_sequence_name(&self, table: &str, pk: &str) -> Result<Option<String>> {
+        match self.serial_sequence(table, pk).await {
+            Ok(name) => Ok(name),
+            Err(Error::Database(_)) => Ok(Some(format!("{table}_{pk}_seq"))),
+            Err(other) => Err(other),
+        }
+    }
+
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
     pub async fn current_schema(&self) -> Result<String> {
         if !self.postgres() {
@@ -1149,6 +1181,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 comment: None,
                 using: None,
                 desc: Vec::new(),
+                order: Vec::new(),
                 opclass: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
                 include: Vec::new(),
@@ -1181,13 +1214,20 @@ impl<E: Executor> SchemaReader<'_, E> {
                 let all_columns = !flag(r, 9)?;
                 let key_names = names.clone();
                 let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
+                let nulls_first = |i: usize| flags.get(i).is_some_and(|f| f & 2 == 2);
+                let mut order: Vec<(String, String)> = Vec::new();
                 let (cols, expressions, desc) = if all_columns {
-                    let desc = names
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| descending(*i))
-                        .map(|(_, n)| n.clone())
-                        .collect();
+                    // `pg_index.indoption`: bit 0 is DESC, bit 1 NULLS FIRST; the defaults are ASC NULLS LAST and
+                    // DESC NULLS FIRST, so only the other two combinations are written out.
+                    let mut desc = Vec::new();
+                    for (i, n) in names.iter().enumerate() {
+                        match (descending(i), nulls_first(i)) {
+                            (false, true) => order.push((n.clone(), "NULLS FIRST".to_owned())),
+                            (true, false) => order.push((n.clone(), "DESC NULLS LAST".to_owned())),
+                            (true, true) => desc.push(n.clone()),
+                            (false, false) => {}
+                        }
+                    }
                     (names, Vec::new(), desc)
                 } else {
                     let texts = parts
@@ -1220,6 +1260,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     comment: r.get_string(8)?,
                     using: (method != "btree").then_some(method),
                     desc,
+                    order,
                     opclass: {
                         let classes = r.get_array_string(11)?.unwrap_or_default();
                         classes
@@ -1271,6 +1312,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         comment: None,
                         using: None,
                         desc: Vec::new(),
+                        order: Vec::new(),
                         opclass: Vec::new(),
                         nulls_not_distinct: false,
                         include: Vec::new(),

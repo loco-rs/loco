@@ -4,6 +4,7 @@
 mod alias;
 mod batches;
 mod compose;
+pub(crate) mod references;
 #[doc(hidden)]
 pub use compose::SameRows;
 mod keyset;
@@ -409,6 +410,16 @@ where
     fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
         let include = self.__into_include();
         crate::load::Load::eager_joins(&include, ast, None);
+        if crate::load::Load::eager_many(&include) {
+            // The join repeats each parent: a counted select reads distinct keys (Rails counts `DISTINCT` primary keys
+            // of an eager-loading relation).
+            let mut keys = <<E::Rel as Relation>::Source as Model>::COLUMNS
+                .iter()
+                .filter(|c| c.primary_key);
+            if let (Some(key), None) = (keys.next(), keys.next()) {
+                ast.eager_key = Some(key.name);
+            }
+        }
         (include, loads)
     }
 }
@@ -451,10 +462,19 @@ impl Hints for () {
 
 /// What [`Query::references`] takes: a relation, or `()` (an empty list).
 #[doc(hidden)]
-pub trait References {}
+pub trait References {
+    #[doc(hidden)]
+    fn tables(&self, out: &mut Vec<&'static str>);
+}
 
-impl References for () {}
-impl<R: Relation> References for R {}
+impl References for () {
+    fn tables(&self, _out: &mut Vec<&'static str>) {}
+}
+impl<R: Relation> References for R {
+    fn tables(&self, out: &mut Vec<&'static str>) {
+        out.push(<R::Target as Model>::TABLE);
+    }
+}
 
 /// What [`Query::join`] and [`Query::left_join`] take: a relation, or `()` (an empty list,
 /// Rails `joins([])`) that joins nothing.
@@ -993,11 +1013,48 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Name a table the query refers to (Rails `references`). Loading here is explicit
-    /// (`with` preloads, `eager_load` joins), so no table is promoted from a string and
-    /// this changes nothing; `()` is the empty list, as in Rails `references([])`.
+    /// Name a table the query refers to (Rails `references`): a `with(..)` include of that table is then read through a
+    /// join, as Rails turns `includes` into an eager load (`is_eager_loading`). `()` is the empty list, as in Rails
+    /// `references([])`.
     #[must_use]
-    pub fn references<R: References>(self, _tables: R) -> Self {
+    pub fn references<R: References>(mut self, tables: R) -> Self {
+        let mut names = Vec::new();
+        tables.tables(&mut names);
+        for name in names {
+            if !self.ast.references.iter().any(|t| t == name) {
+                self.ast.references.push(name.to_owned());
+            }
+        }
+        self
+    }
+
+    /// Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of
+    /// another table names, and the table a raw order text starts with.
+    #[must_use]
+    pub fn references_values(&self) -> Vec<String> {
+        references::values(&self.ast)
+    }
+
+    /// Rails `eager_loading?`: an `eager_load`, or `with(..)` includes while the query refers to a table it does not
+    /// read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
+    /// query runs.
+    #[must_use]
+    pub fn is_eager_loading(&self) -> bool
+    where
+        L: LoadSet<M>,
+    {
+        !self.loads.eager_columns().is_empty()
+            || (self.loads.size() > 0 && references::names_unjoined_table(&self.ast))
+    }
+
+    /// The query with its `with(..)` includes turned into joins when it refers to a table it does not read.
+    fn resolved(mut self) -> Self
+    where
+        L: LoadSet<M>,
+    {
+        if self.loads.size() > 0 && references::names_unjoined_table(&self.ast) {
+            self.loads.promote(&mut self.ast);
+        }
         self
     }
 
@@ -1903,10 +1960,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The matching rows.
-    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
+        self = self.resolved();
         let extra = self.loads.eager_columns();
         if !extra.is_empty() {
             let rows = self
@@ -2068,7 +2126,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// value of its first row. Needs an `eager_load` (the joined statement is the one that
     /// carries both).
     pub async fn all_with<P, I, E>(
-        self,
+        mut self,
         projection: P,
         db: &E,
     ) -> Result<Vec<(L::Output, P::Output)>>
@@ -2077,6 +2135,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
         E: Executor,
     {
+        self = self.resolved();
         let extra = self.loads.eager_columns();
         let mut lead = Vec::new();
         projection.nodes(&mut lead);
@@ -3355,6 +3414,23 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
+    /// its alias, a SQL fragment by its text, anything else by `"?"`.
+    pub fn select_values(&self) -> Vec<String> {
+        fn name(node: &crate::ast::Node) -> String {
+            match node {
+                crate::ast::Node::Column { column, .. } => (*column).to_string(),
+                crate::ast::Node::Aliased(_, alias) => (*alias).to_string(),
+                crate::ast::Node::Fragment { text, .. } => text.clone(),
+                crate::ast::Node::Keyed(inner, _) => name(inner),
+                _ => "?".to_string(),
+            }
+        }
+        self.ast.columns.iter().map(name).collect()
+    }
+}
+
+impl<S, T> Select<S, T> {
     /// `LEFT JOIN` the target of a relation under a projection (Rails
     /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
     /// record to hold the loaded target, so the join only joins: the target's columns join the
@@ -3504,13 +3580,39 @@ impl<S, T> Select<S, T> {
 
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        count_rows::<E>(self.ast, db).await
+        let mut ast = self.ast;
+        if let Some(key) = ast.eager_key {
+            // The eager-load join repeats each parent: count its distinct keys.
+            let plain = ast.limit.is_none()
+                && ast.offset.is_none()
+                && ast.set_ops.is_empty()
+                && ast.group_by.is_empty()
+                && ast.having.is_none();
+            if plain {
+                ast.columns = vec![Node::Func(
+                    crate::ast::Func::CountDistinct,
+                    vec![Node::column(ast.table, key)],
+                )];
+                ast.distinct = false;
+                ast.order.clear();
+                ast.kind = crate::ast::StatementKind::Count;
+                let statement =
+                    crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+                let rows = db.__fetch(statement).await?;
+                return match rows.first() {
+                    Some(row) => <i64 as SqlType>::decode(row, 0)?
+                        .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+                    None => Ok(0),
+                };
+            }
+        }
+        count_rows::<E>(ast, db).await
     }
 
     /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
     /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
     pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
-        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+        Ok(usize::try_from(self.count(db).await?).unwrap_or(0))
     }
 
     /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.

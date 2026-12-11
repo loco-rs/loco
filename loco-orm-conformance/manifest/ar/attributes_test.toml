@@ -102,8 +102,8 @@ area = "attributes"
 ruby = "test_time_zone_aware_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "na(R10)"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -154,7 +154,7 @@ ruby = "test_children_inherit_custom_properties"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec:12.32"]
 
 [[test]]
@@ -165,7 +165,7 @@ ruby = "test_children_can_override_parents"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec:12.32"]
 
 [[test]]
@@ -319,7 +319,7 @@ ruby = "test_attributes_not_backed_by_database_columns_properly_interact_with_mu
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec:12.8"]
 
 [[test]]

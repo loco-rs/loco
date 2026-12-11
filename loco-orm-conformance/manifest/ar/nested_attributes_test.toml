@@ -978,9 +978,9 @@ area = "associations"
 ruby = "test_should_not_assign_destroy_key_to_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "port"
 decision = "D124"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "xi:was:na(R18)"]
 
 [[test]]
 id = "nested_attributes__test_should_ignore_new_associated_records_with_truthy_destroy_attribute"
@@ -1275,9 +1275,9 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R01)"
+status = "port"
 decision = "D724"
-tags = ["was:na(R18)", "was:na(R01)", "spec:D724"]
+tags = ["was:na(R18)", "was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used"
@@ -1286,9 +1286,9 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_child_doesn't_change_and_I_am_saving_a_grandchild_then_in_memory_record_should_be_used"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R01)"
+status = "port"
 decision = "D724"
-tags = ["was:na(R18)", "was:na(R01)", "spec:D724"]
+tags = ["was:na(R18)", "was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "nested_attributes__test_when_grandchild_changed_in_memory_saving_parent_should_save_grandchild"

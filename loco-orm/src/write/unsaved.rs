@@ -128,6 +128,16 @@ impl<M: Model> Unsaved<M> {
 }
 
 impl<M: Model> Unsaved<M> {
+    /// The value the new record holds for `column` (Rails `record.attribute` on a new record):
+    /// what the shape set, else the table's default, else `None`.
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
+        self.binds
+            .get(at)
+            .and_then(<C::Type as crate::types::SqlType>::from_bind)
+    }
+
     /// The key's binds when every part of it is set (Rails `id` present), else `None`.
     fn full_key(&self) -> Option<Vec<&Bind>> {
         let keys: Vec<&Bind> = M::COLUMNS
@@ -137,6 +147,15 @@ impl<M: Model> Unsaved<M> {
             .map(|(_, b)| b)
             .collect();
         (!keys.is_empty() && keys.iter().all(|b| !matches!(b, Bind::Null(_)))).then_some(keys)
+    }
+}
+
+impl<M: Model> Unsaved<M> {
+    /// Rails `primary_key_values_present?`: every part of the key is set (`Topic.new(id: 1)`, not
+    /// `Topic.new` or `Cpk::Book.new(id: [nil, 1])`).
+    #[must_use]
+    pub fn primary_key_values_present(&self) -> bool {
+        self.full_key().is_some()
     }
 }
 

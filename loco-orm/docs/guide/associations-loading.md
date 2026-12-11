@@ -3401,3 +3401,27 @@ With `db.set_action_on_strict_loading_violation(StrictLoadingAction::Log)` a vio
 (`Author` is marked for strict_loading, naming the `Book` association `:books`) and
 `db.action_on_strict_loading_violation()` reads the setting back. A nested-attributes write on a `deprecated`
 association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` (`books_attributes=`).
+
+## 587. `references` and `eager_loading?`: a `with(..)` that the query names becomes a join (XC, D2222)
+
+`with(..)` is Rails `includes`: it preloads, unless the query refers to the included table, and then it reads the include through a join (Rails `eager_loading?`, `references_eager_loaded_tables?`). A query refers to a table when:
+
+- `references(Post::comments)` names it (Rails `references(:comments)`; `references(())` names none);
+- a typed condition, `having` or order term is on a column of another table (`Comment::body.eq("Bla")`);
+- a raw order text starts with `table.` (`order_by(sql::raw_expr::<String>("comments.label ASC"))`): Rails reads `/^\W?(\w+)\W?\./`, so `"a.x, b.y"` names `a` only and `"foo(a.x)"` none.
+
+```rust,ignore
+let q = Post::query().with(Post::comments).order_by(sql::raw_expr::<String>("comments.label desc"));
+q.is_eager_loading();   // true: one statement, the comments joined
+q.references_values();  // ["comments"]
+```
+
+The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::is_eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
+
+## 588. Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)
+
+- `order_by(sql::raw_expr::<T>(text))` is `order(Arel.sql(text))`; with values, `raw::condition(text).bind(..).expr::<T>()`. The text is written as given. `reverse_order` / `last` rewrite it as Rails does (each comma part's `ASC` / `DESC` swapped or `DESC` appended); a function of several arguments or `NULLS FIRST` / `LAST` is an error naming the text. Under an `eager_load` limit the text goes into the distinct select list without its direction.
+- `join_sql(text)` is `joins("LEFT JOIN ..")` (blank text adds nothing); it is written after the typed joins.
+- `from_raw("..")` takes a literal; `from_text(String)` takes text the program built (`format!("({}) grouped", relation.to_sql(..)?)`).
+- A bare `&str` is not an order term: `order_by("title")` does not compile, which is the "dangerous query method" guard.
+

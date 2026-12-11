@@ -1201,6 +1201,33 @@ fn sorted_array(v: &Value) -> Value {
     }
 }
 
+/// In an unordered list a recorded `{"__masked": true}` stands for one element the recording could not pin down (a table
+/// another test created). Each takes one actual element the recorded list does not otherwise hold: the masked entries are
+/// dropped from the expected list and as many unmatched elements from the actual one. More unmatched than masks stay, and fail.
+fn absorb_masked(expected: &mut Value, actual: &mut Value) {
+    let (Value::Array(e), Value::Array(a)) = (expected, actual) else {
+        return;
+    };
+    let masks = e.iter().filter(|x| x.get("__masked").is_some()).count();
+    if masks == 0 {
+        return;
+    }
+    e.retain(|x| x.get("__masked").is_none());
+    let mut pool = e.clone();
+    let mut unmatched = Vec::new();
+    for (i, x) in a.iter().enumerate() {
+        match pool.iter().position(|y| y == x) {
+            Some(at) => {
+                pool.swap_remove(at);
+            }
+            None => unmatched.push(i),
+        }
+    }
+    for i in unmatched.into_iter().take(masks).rev() {
+        a.remove(i);
+    }
+}
+
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     verify_masked(key, actual, what, unordered, None);
 }
@@ -1238,7 +1265,9 @@ fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Op
         expected
     };
     let (mut expected, mut actual) = if unordered {
-        (sorted_array(&expected), sorted_array(actual))
+        let (mut e, mut a) = (sorted_array(&expected), sorted_array(actual));
+        absorb_masked(&mut e, &mut a);
+        (e, a)
     } else {
         (expected, actual.clone())
     };

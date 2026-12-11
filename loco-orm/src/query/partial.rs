@@ -23,6 +23,21 @@ pub struct Partial<M> {
 }
 
 impl<M: Model> Partial<M> {
+    /// Rails `Model.instantiate(attributes)`: a record built from a row's values with no query,
+    /// carrying only the columns the shape sets, in call order; reading any other column is
+    /// [`Error::MissingAttribute`], as Rails' `MissingAttributeError`.
+    #[must_use]
+    pub fn instantiate<R: crate::write::PartialRow<M>>(row: R) -> Self {
+        Self {
+            cells: row
+                .__partial()
+                .into_iter()
+                .map(|(name, bind)| (name, Some(bind)))
+                .collect(),
+            _marker: PhantomData,
+        }
+    }
+
     /// The selected columns, in select order (Rails `attributes.keys`).
     #[must_use]
     pub fn attribute_names(&self) -> Vec<&'static str> {

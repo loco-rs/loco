@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::a2::Firm;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::ar::hm::HmTopic;
 use loco_orm_conformance::models::Developer;
-use loco_orm_conformance::oracle::{check_err, check_match};
+use loco_orm_conformance::oracle::{check_err, check_match, check_unordered};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -24,8 +24,8 @@ async fn relations__test_find_all_with_join() {
         .expect("developers");
     check("L559", &developers.len());
     let names: Vec<Option<String>> = developers.iter().map(|d| d.name.clone()).collect();
-    check("L561", &names);
-    check("L562", &names);
+    check_unordered("L561", &names);
+    check_unordered("L562", &names);
 }
 
 const CATEGORY_JOINS: [&str; 2] = [

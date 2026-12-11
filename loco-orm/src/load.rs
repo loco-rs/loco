@@ -3237,6 +3237,10 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     fn eager_many(&self) -> bool {
         false
     }
+    /// Turn a preload into an `eager_load` of the same relation, because the query refers to its table (Rails
+    /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
     /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
     #[doc(hidden)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
@@ -3292,6 +3296,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
+    /// [`Load::promote`] for every load of the set.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
     /// Plan the members that group (see [`Load::groups`]).
     #[doc(hidden)]
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
@@ -3457,6 +3464,10 @@ where
     }
     fn size(&self) -> usize {
         1 + self.1.size()
+    }
+    fn promote(&mut self, ast: &mut SelectAst) {
+        Load::promote(&mut self.0, ast);
+        self.1.promote(ast);
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
         // Oldest include first: the set nests the newest `with` at the head, and Rails reads in
@@ -4133,6 +4144,21 @@ where
 
     fn eager_many(&self) -> bool {
         self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
+    }
+
+    fn promote(&mut self, ast: &mut SelectAst) {
+        let plain = self.filter.is_none()
+            && self.order.is_empty()
+            && self.pool.is_empty()
+            && self.alias.is_none()
+            && self.nested.size() == 0
+            && !R::DISABLE_JOINS
+            && !R::OWNER_SCOPED
+            && !R::LINK_OWNER_SCOPED;
+        if !self.joined && plain && !self.hop_mode() {
+            self.joined = true;
+            self.eager_joins(ast, None);
+        }
     }
 
     fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {

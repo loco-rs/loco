@@ -26,6 +26,7 @@ mod associations__callbacks;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
 mod associations__deprecation;
 mod associations__misc_xp;
+mod associations__sti_build;
 mod associations__sx_unsaved;
 mod associations_a6;
 mod associations_a6_gaps;

@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `NoSuchKind` found for enum `WhichCompany` in the current scope
+  --> tests/ui/associations__has_one_associations__test_building_the_associated_object_with_an_invalid_type.rs:30:84
+   |
+ 7 | pub enum WhichCompany {
+   | --------------------- variant, associated function, or constant `NoSuchKind` not found for this enum
+...
+30 |     let _ = owner.assoc(Company::account).build(Company::new().type_(WhichCompany::NoSuchKind));
+   |                                                                                    ^^^^^^^^^^ variant, associated function, or constant not found in `WhichCompany`

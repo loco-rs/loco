@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_type_casting_nested_joins"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -338,7 +338,9 @@ area = "querying"
 ruby = "test_where_error"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R03)"
+status = "compile-fail"
+decision = "D3506"
+tags = ["d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__where__test_where_with_table_name"
@@ -549,8 +551,7 @@ area = "querying"
 ruby = "test_where_with_strong_parameters"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R14)", "r17:ActionController::Parameters strong-params gate is Rails-only"]
 
 [[test]]

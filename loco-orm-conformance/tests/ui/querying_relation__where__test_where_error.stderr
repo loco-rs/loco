@@ -1,0 +1,5 @@
+error[E0609]: no field `author_id` on type `post::id`
+  --> tests/ui/querying_relation__where__test_where_error.rs:14:27
+   |
+14 |     Post::filter(Post::id.author_id.eq(10)).first(db).await
+   |                           ^^^^^^^^^ unknown field
