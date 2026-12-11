@@ -169,3 +169,57 @@ async fn arel__insert_manager__test_insert_is_chainable() {
         .row([loco_orm::raw::InsertValue::literal("1")]);
     check_node_sql("L144", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__insert_manager__test_into_converts_to_sql() {
+    let cx = Cx::arel().await;
+    // `im.into table`
+    let q = loco_orm::raw::insert_values("users");
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L158", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__insert_manager__test_columns_converts_to_sql() {
+    let cx = Cx::arel().await;
+    // `im.columns << table[:id]`
+    let q = loco_orm::raw::insert_values("users").columns(["id"]);
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L170", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__insert_manager__test_values_converts_to_sql() {
+    let cx = Cx::arel().await;
+    // `im.values = Nodes::ValuesList.new([[1], [2]])`
+    let q = loco_orm::raw::insert_values("users")
+        .row([loco_orm::raw::InsertValue::literal("1")])
+        .row([loco_orm::raw::InsertValue::literal("2")]);
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L183", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__insert_manager__test_select_accepts_a_select_query_in_place_of_a_values_clause() {
+    let cx = Cx::arel().await;
+    // `im.select(select_manager)` in place of a values list
+    let sub = loco_orm::raw::select_text()
+        .project("1")
+        .project("\"aaron\"");
+    let q = loco_orm::raw::insert_values("users")
+        .columns(["id", "name"])
+        .select_sql(&sub.to_sql());
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L229", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__insert_manager__test_insert_inserts_false() {
+    let cx = Cx::arel().await;
+    // `im.insert [[table[:bool], false]]`
+    let q = loco_orm::raw::insert_values("users")
+        .columns(["bool"])
+        .row([loco_orm::raw::InsertValue::bound(false)]);
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L84", &Sql::of(&q, cx.db().dialect()));
+}

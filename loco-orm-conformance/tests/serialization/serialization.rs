@@ -1500,3 +1500,32 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
     // L35 is the message, which names Ruby classes ("was supposed to be a Array, but was a String").
     check("L32", &TagsTopic::find(1, &tx).await.map(|_| true));
 }
+
+/// `serialize :payload, coder: JSON` over a `json` column: refused (`ColumnNotSerializableError`).
+#[tokio::test]
+async fn json_shared_test_cases__test_not_compatible_with_serialize_json() {
+    use loco_orm::migrate::reflect::Reflect;
+    let m = table().await;
+    check(
+        "L225",
+        &m.db()
+            .schema()
+            .check_coded_columns::<loco_orm_conformance::ar::assoc::xg::CodedJsonPayload>()
+            .await
+            .map(|()| true),
+    );
+}
+
+#[tokio::test]
+async fn json_shared_test_cases__test_not_compatible_with_serialize_active_record_coders_json() {
+    use loco_orm::migrate::reflect::Reflect;
+    let m = table().await;
+    check(
+        "L234",
+        &m.db()
+            .schema()
+            .check_coded_columns::<loco_orm_conformance::ar::assoc::xg::CodedJsonPayload>()
+            .await
+            .map(|()| true),
+    );
+}

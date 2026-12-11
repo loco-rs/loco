@@ -20,8 +20,8 @@ fn limit_of(owner: &Captain) -> usize {
         3
     }
 }
-fn reject_of(owner: &Captain, charm: &CharmParams) -> bool {
-    charm.name.clone().flatten() == owner.name
+fn reject_of(owner: Option<&Captain>, charm: &CharmParams) -> bool {
+    owner.is_some_and(|owner| charm.name.clone().flatten() == owner.name)
 }
 fn two() -> usize {
     2

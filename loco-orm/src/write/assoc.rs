@@ -12,7 +12,7 @@ use std::marker::PhantomData;
 use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
 use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
 use crate::error::{Error, Op, Result};
-use crate::exec::{Executor, Suits};
+use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
 use crate::query::{fetch_models, related_query, Query};
@@ -82,6 +82,15 @@ pub trait PartialRow<M: Model>: Sized {
 pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
     _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for Built<M> {
+    fn clone(&self) -> Self {
+        Self {
+            values: self.values.clone(),
+            _model: PhantomData,
+        }
+    }
 }
 
 impl<M: Model> Built<M> {
@@ -2710,6 +2719,32 @@ where
 
 // ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
 
+/// One member of a collection's target: a stored row, or a new record built with
+/// [`Collection::build`] and not saved (Rails' target holds both).
+pub enum Entry<T: Model> {
+    /// A row the database holds.
+    Stored(T),
+    /// A shape that was built and not saved.
+    Built(Built<T>),
+}
+
+impl<T: Model> Entry<T> {
+    /// Whether this is a new record.
+    #[must_use]
+    pub const fn is_built(&self) -> bool {
+        matches!(self, Self::Built(_))
+    }
+
+    /// The stored row, if this is one.
+    #[must_use]
+    pub fn stored(&self) -> Option<&T> {
+        match self {
+            Self::Stored(row) => Some(row),
+            Self::Built(_) => None,
+        }
+    }
+}
+
 /// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
@@ -2855,6 +2890,49 @@ where
         Ok(self.as_slice())
     }
 
+    /// Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
+    /// or holds new records (see [`Collection::build`]) the target is loaded (one read, the collection
+    /// becomes loaded) and indexed, stored rows first and the new records after them; otherwise one
+    /// read answers and the collection stays unloaded. `n` counts from 0.
+    pub async fn nth<E: Executor>(&mut self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.into_iter().nth(n))
+    }
+
+    /// The last member of the target (Rails `last`); see [`Collection::nth`].
+    pub async fn last_entry<E: Executor>(&mut self, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.pop())
+    }
+
+    /// The first `n` members of the target (Rails `take(n)`); see [`Collection::nth`].
+    pub async fn take<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let mut all = self.entries(db).await?;
+        all.truncate(n);
+        Ok(all)
+    }
+
+    async fn entries<E: Executor>(&mut self, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
+            self.load(db).await?.to_vec()
+        } else {
+            related_query::<R>(&self.key).all(db).await?
+        };
+        let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
+        out.extend(self.built.iter().cloned().map(Entry::Built));
+        Ok(out)
+    }
+
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
     /// `COUNT`.
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
@@ -2928,6 +3006,68 @@ where
         run_after_build::<R::Target>(&values);
         self.built.push(Built::new(values));
         self.built.last().expect("just pushed")
+    }
+
+    /// The shape of one row of a bulk write through this collection: the owner's key wins over one the row names.
+    fn bulk_shape<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+        let mut values = new.__partial();
+        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        Built::new(with_scope_defaults::<R>(values))
+    }
+
+    /// Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
+    /// keeps the collection's own state right (`loaded?` goes false; a target holding unsaved records is kept and reported).
+    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::write::InsertMany::new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many).
+    pub fn upsert_many<N, I>(
+        &self,
+        rows: I,
+    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::upsert::Upsert::__new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+    /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
+    /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
+    /// Rails reports (`ActiveRecord.deprecator`) comes back as [`Written::deprecation`].
+    ///
+    /// # Errors
+    /// What the write returns.
+    pub async fn write<E, W>(&mut self, write: W, db: &E) -> Result<Written<W::Output>>
+    where
+        E: Executor,
+        W: BulkWrite<R::Target, E>,
+    {
+        let unpersisted = self.built.len();
+        let method = write.method();
+        let output = write.run_on(db).await?;
+        let deprecation = if unpersisted == 0 {
+            self.reset();
+            None
+        } else {
+            let found = crate::error::Deprecation::BulkWriteWithUnpersisted {
+                model: R::Target::NAME,
+                method,
+                unpersisted,
+            };
+            tracing::warn!(target: "loco_orm::deprecation", "{}", found.message());
+            Some(found)
+        };
+        Ok(Written {
+            output,
+            deprecation,
+        })
     }
 
     /// Rails `include?` of a record added with `build`: it is in the target. Compared by the
@@ -3824,5 +3964,58 @@ pub(super) fn key_text(bind: &crate::types::Bind) -> String {
 fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
     if let Some(chain) = M::__chain() {
         chain.__built(values);
+    }
+}
+
+/// The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would have reported.
+#[derive(Debug)]
+pub struct Written<T> {
+    /// What the write returned (the rows written for `insert_many(..).run`).
+    pub output: T,
+    /// Set when the collection held unsaved records.
+    pub deprecation: Option<crate::error::Deprecation>,
+}
+
+/// A bulk write [`Collection::write`] can send: `insert_many(..)` and `upsert_many(..).on_conflict(..)..`.
+#[allow(async_fn_in_trait)]
+pub trait BulkWrite<M, E> {
+    /// What the write answers.
+    type Output;
+    /// Rails' name of the method (`insert_all`, `insert_all!`, `upsert_all`).
+    fn method(&self) -> crate::error::BulkMethod;
+    /// Send it.
+    fn run_on(self, db: &E) -> impl Future<Output = Result<Self::Output>> + Send;
+}
+
+impl<M, E> BulkWrite<M, E> for crate::write::InsertMany<M>
+where
+    M: Writable,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        if self.ignores_conflicts() {
+            crate::error::BulkMethod::InsertAll
+        } else {
+            crate::error::BulkMethod::InsertAllBang
+        }
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
+    }
+}
+
+impl<M, S, E> BulkWrite<M, E> for crate::upsert::UpsertOn<M, S, crate::upsert::Bulk>
+where
+    M: Writable,
+    S: crate::upsert::Ready,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        crate::error::BulkMethod::UpsertAll
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
     }
 }

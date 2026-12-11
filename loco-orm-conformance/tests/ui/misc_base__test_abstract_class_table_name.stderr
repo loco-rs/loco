@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `abstract_class_table_name` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_abstract_class_table_name.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `abstract_class_table_name` not found for this struct
+...
+13 |     Topic::abstract_class_table_name();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `base_class_name` with a similar name
+   |
+13 -     Topic::abstract_class_table_name();
+13 +     Topic::base_class_name();
+   |

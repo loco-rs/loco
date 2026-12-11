@@ -64,3 +64,39 @@ async fn arel__update_manager__test_where_chains() {
         &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
     );
 }
+
+#[tokio::test]
+async fn arel__update_manager__test_table_generates_an_update_statement() {
+    let cx = Cx::arel().await;
+    // `um.table table`
+    let q = loco_orm::raw::update("users");
+    check_subject_sql(0, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L114", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__update_manager__test_where_generates_a_where_clause() {
+    let cx = Cx::arel().await;
+    // `um.where table[:id].eq(1)`
+    let cond = User::filter(User::id.eq(Id::new(1)))
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    let text = cond.split_once(" WHERE ").unwrap().1.to_owned();
+    let q = loco_orm::raw::update("users").where_sql(&text);
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L142", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__update_manager__test_handles_limit_properly() {
+    let cx = Cx::arel().await;
+    // `um.key = table[:name]; um.take(1); um.set [[name, nil]]`: the limit goes into the `IN (SELECT ..)` of the key
+    let sub = loco_orm::raw::select_text()
+        .project("'id'")
+        .from_sql("\"users\"")
+        .limit(1);
+    let q = loco_orm::raw::update("users")
+        .set_sql("\"name\" = NULL")
+        .where_sql(&format!("('id') IN ({})", sub.to_sql()));
+    check_sql("L22", &Sql::of(&q, cx.db().dialect()));
+}

@@ -133,6 +133,7 @@ impl<'a, T> NewValues<'a, T> {
 pub struct Attached<'a, T> {
     shape: Option<&'a [(&'static str, Bind)]>,
     key: Option<&'a Bind>,
+    stored: Option<Bind>,
     marked: bool,
     _row: PhantomData<fn() -> T>,
 }
@@ -141,7 +142,7 @@ impl<'a, T> Attached<'a, T> {
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
     pub const fn is_new(&self) -> bool {
-        self.shape.is_some() && self.key.is_none()
+        self.shape.is_some() && self.key.is_none() && self.stored.is_none()
     }
 
     /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
@@ -168,12 +169,41 @@ impl<'a, T> Attached<'a, T> {
     }
 }
 
+/// What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for
+/// destruction), then the records built and not saved.
+#[derive(Debug)]
+pub struct LoadedTarget<'a, T> {
+    /// The stored rows, and whether each is marked for destruction.
+    pub stored: Vec<(T, bool)>,
+    /// The records built and not saved, oldest first.
+    pub built: Vec<Attached<'a, T>>,
+    /// Stored records the graph holds that the read did not return (a relation that was already
+    /// loaded as it stands).
+    pub held: usize,
+}
+
+impl<T> LoadedTarget<'_, T> {
+    /// How many records the target holds (`to_a.size`).
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.stored.len() + self.built.len() + self.held
+    }
+
+    /// Whether the target holds none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 /// A target with its model erased: what a cons list can hand back for any relation.
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct RawTarget<'a> {
     pub(super) shape: Option<&'a [(&'static str, Bind)]>,
     pub(super) key: Option<&'a Bind>,
+    /// The key of a stored record the graph holds (a `Destroy`, a graph over a stored record).
+    pub(super) stored: Option<Bind>,
     pub(super) marked: bool,
 }
 
@@ -182,6 +212,7 @@ impl<'a> RawTarget<'a> {
         Self {
             shape: pending.__shape(),
             key: None,
+            stored: pending.__stored().map(|row| row.key().to_bind()),
             marked: pending.__marked(),
         }
     }
@@ -382,6 +413,68 @@ fn owned_mode<R: Relation>(fresh: bool) -> u8 {
 /// Which way a value is attached (keeps the impls apart).
 #[doc(hidden)]
 pub struct ShapeMark;
+/// A record another attachment of the same graph will have saved by the time it is read: create the
+/// attachment with [`Graph::saved_into`], attach the `Sibling` where the record is wanted (a
+/// polymorphic `belongs_to`, a `has_many`). Reading it before it is saved is `Error::Configuration`.
+pub struct Sibling<T>(std::sync::Arc<std::sync::OnceLock<T>>);
+
+impl<T> Clone for Sibling<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Default for Sibling<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> Sibling<T> {
+    /// A sibling that holds nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self(std::sync::Arc::default())
+    }
+
+    /// The saved record, once the attachment that saves it has run.
+    #[must_use]
+    pub fn get(&self) -> Option<&T> {
+        self.0.get()
+    }
+}
+
+#[doc(hidden)]
+pub struct SiblingMark;
+
+impl<T: Keyed + Writable> IntoChild<T, SiblingMark> for Sibling<T> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
+impl<T: Keyed + Writable + Sync> Pending<T> for Sibling<T> {
+    fn __validate(&self, _errors: &mut ValidationErrors) {}
+    fn __key(&self) -> Option<Bind> {
+        self.0.get().map(|record| record.key().to_bind())
+    }
+    fn __stored(&self) -> Option<&T> {
+        self.0.get()
+    }
+    async fn __persist<E: Executor>(
+        self,
+        _inject: Vec<(&'static str, Bind)>,
+        _mode: u8,
+        _skip: bool,
+        _db: &E,
+    ) -> Result<Option<T>> {
+        self.0.get().cloned().map(Some).ok_or_else(|| {
+            Error::Configuration("a Sibling was read before the attachment that saves it".into())
+        })
+    }
+}
+
 #[doc(hidden)]
 pub struct GraphMark;
 #[doc(hidden)]
@@ -473,6 +566,8 @@ pub struct Graph<M: Keyed + Writable, K = ()> {
     skip: bool,
     indexed: bool,
     marked: bool,
+    /// Where the saved record is handed to a sibling attachment (see [`Sibling`]).
+    sibling: Option<Sibling<M>>,
 }
 
 impl<M: Keyed + Writable> Graph<M, ()> {
@@ -485,10 +580,24 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
     /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
+    /// A new record from the columns it will be written with.
+    #[doc(hidden)]
+    pub(crate) fn __from_values(values: Vec<(&'static str, Bind)>) -> Self {
+        Self {
+            root: Root::New(values),
+            kids: (),
+            skip: false,
+            indexed: false,
+            marked: false,
+            sibling: None,
+        }
+    }
+
     pub(crate) fn unshaped() -> Self {
         Self {
             root: Root::New(Vec::new()),
@@ -496,6 +605,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
@@ -507,6 +617,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
@@ -577,6 +688,34 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Through::new(child.__into_child(), join.__partial()))
     }
 
+    /// Assign the target of a `has_one … through` a `belongs_to` (Rails `MemberDetail.new(member_type: type)`): the join
+    /// record (`member`) is built new and holds the target as its parent, so the owner reports one new record under the
+    /// join relation (`member_detail.member.new_record?`). The save writes the target, then the join record with the
+    /// target's key, then the owner with the join record's key.
+    pub fn through_parent<R, G, I>(
+        self,
+        _relation: R,
+        target: G,
+    ) -> Graph<
+        M,
+        (
+            Belongs<R::JoinRel, Graph<R::Join, (Belongs<R::Via, G::Child>, ())>>,
+            K,
+        ),
+    >
+    where
+        R: super::assoc::ThroughJoin + Relation<Source = M, Card = OptionalOne>,
+        R::JoinRel: Parent<Source = M, Target = R::Join>,
+        R::Via: Parent<Source = R::Join, Target = R::Target>,
+        R::Join: Keyed + Writable,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        let join = Graph::<R::Join, ()>::unshaped()
+            .__push(Belongs::<R::Via, _>::new(target.__into_child()));
+        self.__push(Belongs::<R::JoinRel, _>::new(join))
+    }
+
     /// [`through`](Self::through) with attributes on the join record
     /// (`post.people.where(readers: { skimmer: true })`).
     pub fn through_with<R, G, I, J>(
@@ -623,6 +762,22 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         G: IntoChild<R::Target, I>,
     {
         self.__push(HabtmKid::new(child.__into_child()))
+    }
+
+    /// Attach a record that is already one of the owner's `has_and_belongs_to_many` targets
+    /// (Rails `pirate.parrots.create(..)`, change it, `save`): it is saved when it changed and is
+    /// not linked again, so no query is sent for a link that exists.
+    pub fn habtm_loaded<R, G, I>(
+        self,
+        _relation: R,
+        child: G,
+    ) -> Graph<M, (HabtmKid<R, G::Child>, K)>
+    where
+        R: crate::load::Habtm + Relation<Source = M>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.__push(HabtmKid::loaded(child.__into_child()))
     }
 
     /// Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the
@@ -694,6 +849,15 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         })
     }
 
+    /// Hand the record this graph saves to `sibling`, so another attachment of the same owner can
+    /// refer to it (Rails builds `ship.parts.build(..)` and `ship.treasures.build(looter: part)`
+    /// from one in-memory part). The attachment that reads it must come after this one.
+    #[must_use]
+    pub fn saved_into(mut self, sibling: &Sibling<M>) -> Self {
+        self.sibling = Some(sibling.clone());
+        self
+    }
+
     #[doc(hidden)]
     pub(super) fn __push<H>(self, kid: H) -> Graph<M, (H, K)> {
         Graph {
@@ -702,6 +866,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             skip: self.skip,
             indexed: self.indexed,
             marked: self.marked,
+            sibling: self.sibling,
         }
     }
 }
@@ -914,6 +1079,28 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         Err(errors)
     }
 
+    /// The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
+    /// (Rails `entry.entryable` on an unsaved entry): `None` when the graph attached none.
+    pub fn morph_target<F, T>(&self, _field: F) -> Option<Attached<'_, T>>
+    where
+        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+        T: Keyed + Writable,
+    {
+        let mut raw = Vec::new();
+        self.kids.__morph_targets(
+            F::TYPE_COLUMN,
+            <F as crate::model::MorphTo<T>>::STORED,
+            &mut raw,
+        );
+        raw.pop().map(|t| Attached {
+            shape: t.shape,
+            key: t.key,
+            stored: t.stored,
+            marked: t.marked,
+            _row: PhantomData,
+        })
+    }
+
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
     /// value (D93, D264). Nothing is read from the database.
@@ -924,8 +1111,101 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             .map(|t| Attached {
                 shape: t.shape,
                 key: t.key,
+                stored: t.stored,
                 marked: t.marked,
                 _row: PhantomData,
+            })
+            .collect()
+    }
+
+    /// The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the
+    /// owner), merging what is stored with what is held in memory (`merge_target_lists`): the
+    /// stored rows come first (a stored row the graph holds keeps its `marked_for_destruction`),
+    /// then the records built and not saved, which a load never drops. An owner that is not saved
+    /// reads nothing, and a `belongs_to` with a parent attached is already loaded: neither sends a
+    /// statement.
+    ///
+    /// # Errors
+    /// The failure of the read.
+    pub async fn load_target<R, E>(
+        &self,
+        relation: R,
+        db: &E,
+    ) -> Result<LoadedTarget<'_, R::Target>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let attached = self.targets(relation);
+        // A single-record relation with a record attached is loaded as it stands.
+        let already =
+            !crate::load::RelationInfo::describe(relation).collection && !attached.is_empty();
+        let owner_key = match &self.root {
+            Root::Existing(changes) => changes.__record().and_then(R::source_key),
+            Root::New(_) => None,
+        };
+        let stored = match (&owner_key, already) {
+            (Some(key), false) => crate::query::related_query::<R>(key).all(db).await?,
+            _ => Vec::new(),
+        };
+        let mut rows = Vec::with_capacity(stored.len());
+        for row in stored {
+            let marked = attached
+                .iter()
+                .any(|a| a.marked && a.stored.as_ref().is_some_and(|k| *k == row.key().to_bind()));
+            rows.push((row, marked));
+        }
+        // Stored records the graph holds that the read did not return (a loaded `belongs_to`, a parent
+        // attached as it stands) are still in the target.
+        let held = attached
+            .iter()
+            .filter(|a| {
+                a.stored
+                    .as_ref()
+                    .is_some_and(|k| !rows.iter().any(|(row, _)| row.key().to_bind() == *k))
+            })
+            .count();
+        let built = attached.into_iter().filter(Attached::is_new).collect();
+        Ok(LoadedTarget {
+            stored: rows,
+            built,
+            held,
+        })
+    }
+
+    /// The foreign-key columns a `belongs_to` attachment sets on the owner, as Rails reads them
+    /// right after `owner.parent = new_parent` and before any save (`comment.blog_id` once
+    /// `comment.blog_post = blog_post`): each key column of the link with the value the attached
+    /// parent's create shape holds for the column it points at; `None` for a part the parent does
+    /// not set. Empty when no parent is attached. Nothing is read.
+    #[must_use]
+    pub fn assigned_link<R: Relation<Source = M>>(
+        &self,
+        relation: R,
+    ) -> Vec<(&'static str, Option<Bind>)> {
+        let Some(hop) = R::hops().into_iter().next() else {
+            return Vec::new();
+        };
+        let mut raw = Vec::new();
+        self.kids.__targets(R::NAME, &mut raw);
+        let Some(shape) = raw.iter().find_map(|t| t.shape) else {
+            return Vec::new();
+        };
+        let _ = relation;
+        let mut pairs = vec![(hop.from_col, hop.to_col)];
+        pairs.extend(hop.rest.iter().copied());
+        pairs
+            .into_iter()
+            .map(|(from, to)| {
+                (
+                    from,
+                    shape
+                        .iter()
+                        .rev()
+                        .find(|(name, _)| *name == to)
+                        .map(|(_, b)| b.clone()),
+                )
             })
             .collect()
     }
@@ -1050,6 +1330,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             root,
             mut kids,
             skip: own,
+            sibling,
             ..
         } = self;
         let skip = skip || own;
@@ -1098,6 +1379,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 Saved::new(record, changed)
             }
         };
+        if let Some(sibling) = &sibling {
+            let _ = sibling.0.set((*saved).clone());
+        }
         kids.__after(&saved, fresh, skip, db).await?;
         let mut kept = Vec::new();
         kids.__kept(&mut kept);
@@ -1380,6 +1664,15 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
+    #[doc(hidden)]
+    fn __morph_targets<'a>(
+        &'a self,
+        _type_column: &str,
+        _stored: &str,
+        _out: &mut Vec<RawTarget<'a>>,
+    ) {
+    }
     /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
     #[doc(hidden)]
     fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
@@ -1572,6 +1865,16 @@ where
         self.0.__targets(name, out);
     }
 
+    fn __morph_targets<'a>(
+        &'a self,
+        type_column: &str,
+        stored: &str,
+        out: &mut Vec<RawTarget<'a>>,
+    ) {
+        self.1.__morph_targets(type_column, stored, out);
+        self.0.__morph_targets(type_column, stored, out);
+    }
+
     fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
         self.1.__ids(name, out);
         self.0.__ids(name, out);
@@ -1642,6 +1945,15 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
+    #[doc(hidden)]
+    fn __morph_targets<'a>(
+        &'a self,
+        _type_column: &str,
+        _stored: &str,
+        _out: &mut Vec<RawTarget<'a>>,
+    ) {
+    }
     /// See [`Kids::__ids`].
     #[doc(hidden)]
     fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
@@ -2223,6 +2535,20 @@ where
     T: Keyed + Writable,
     G: Pending<T>,
 {
+    fn __morph_targets<'a>(
+        &'a self,
+        type_column: &str,
+        stored: &str,
+        out: &mut Vec<RawTarget<'a>>,
+    ) {
+        if let Some(parent) = &self.parent
+            && type_column == F::TYPE_COLUMN
+            && stored == <F as crate::model::MorphTo<T>>::STORED
+        {
+            out.push(RawTarget::of::<T>(parent));
+        }
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -2272,6 +2598,9 @@ where
 pub struct HabtmKid<R, G> {
     child: Option<G>,
     attached: bool,
+    /// The record is already one of the owner's targets (Rails `parrots.create` then `save`): it
+    /// is saved when it changed, and never linked again.
+    linked: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2280,6 +2609,16 @@ impl<R, G> HabtmKid<R, G> {
         Self {
             child: Some(child),
             attached: false,
+            linked: false,
+            _relation: PhantomData,
+        }
+    }
+
+    const fn loaded(child: G) -> Self {
+        Self {
+            child: Some(child),
+            attached: false,
+            linked: true,
             _relation: PhantomData,
         }
     }
@@ -2318,7 +2657,7 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() {
+        if child.__marked() || self.linked {
             return Ok(());
         }
         let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
@@ -2395,7 +2734,7 @@ where
             };
         }
         let mode_ = owned_mode::<R>(fresh);
-        if !self.attached {
+        if !self.attached && !self.linked {
             before_add::<R>(record, member(before.as_ref(), &shape))?;
         }
         let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
@@ -2407,6 +2746,9 @@ where
         let Some(row) = saved.or(before) else {
             return Ok(());
         };
+        if self.linked {
+            return Ok(());
+        }
         habtm_ensure::<R, E>(&owner, row.key().to_bind(), fresh, db).await?;
         if self.attached {
             return Ok(());
@@ -2467,6 +2809,7 @@ where
         } else if self.child.is_some() && name == <R as ThroughJoin>::JOIN_NAME {
             // The join record the assignment builds, as `attached` counts it.
             out.push(RawTarget {
+                stored: None,
                 shape: Some(&self.join),
                 key: None,
                 marked: false,
@@ -2613,6 +2956,7 @@ where
         if name == R::NAME {
             for _ in self.ids.iter().flatten() {
                 out.push(RawTarget {
+                    stored: None,
                     shape: None,
                     key: None,
                     marked: false,

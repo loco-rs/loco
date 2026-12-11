@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `columns_hash_abstract` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_columns_hash_raises_an_error_if_the_record_has_an_empty_table_name.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `columns_hash_abstract` not found for this struct
+...
+13 |     Topic::columns_hash_abstract();
+   |            ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

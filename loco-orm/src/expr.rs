@@ -1269,6 +1269,41 @@ pub trait Compare: IntoExpr {
         })
     }
 
+    /// Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as
+    /// Rails' `ArrayHandler` does). An empty list is `1=0`.
+    fn in_values<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: false,
+        })
+    }
+
+    /// Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. An empty list is `1=1`.
+    fn not_in_values<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: true,
+        })
+    }
+
     /// `low <= self AND self <= high`.
     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
     where
@@ -1293,6 +1328,14 @@ pub trait Compare: IntoExpr {
         use std::ops::Bound;
         let expr = self.into_node();
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
+        if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
+            // Arel: a range that starts at +Infinity or ends at -Infinity is `attribute.in([])`, `1=0`.
+            return Cond::from_node(Node::In {
+                expr: Box::new(expr),
+                list: Vec::new(),
+                negated: false,
+            });
+        }
         let node = match (range.start_bound(), range.end_bound()) {
             // Arel writes a range with no bounds `attribute.not_in([])`, `1=1`.
             (Bound::Unbounded, Bound::Unbounded) => Node::In {
@@ -1354,6 +1397,14 @@ pub trait Compare: IntoExpr {
         use std::ops::Bound;
         let expr = self.into_node();
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
+        if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
+            // The range holds no value, so every row is outside it: `attribute.not_in([])`, `1=1`.
+            return Cond::from_node(Node::In {
+                expr: Box::new(expr),
+                list: Vec::new(),
+                negated: true,
+            });
+        }
         let mut parts = Vec::new();
         match range.start_bound() {
             Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Lt, bind(v))),
@@ -3563,6 +3614,33 @@ pub(crate) fn where_attribute<M: Model>(
             .collect(),
         negated: false,
     }))
+}
+
+/// The sign of a float infinity bound: `Some(1)` for `+inf`, `Some(-1)` for `-inf`.
+fn infinity_sign(bind: &crate::types::Bind) -> Option<i8> {
+    use crate::types::Bind;
+    match bind {
+        Bind::F64(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
+        Bind::F32(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
+        _ => None,
+    }
+}
+
+/// Whether a range holds no value at all: it starts at `+inf` or ends at `-inf` (Arel's `between` writes it `1=0`).
+fn empty_by_infinity<R, V>(range: &R, into_bind: impl Fn(&V) -> crate::types::Bind) -> bool
+where
+    R: std::ops::RangeBounds<V>,
+{
+    use std::ops::Bound;
+    let start_inf = match range.start_bound() {
+        Bound::Included(v) | Bound::Excluded(v) => infinity_sign(&into_bind(v)) == Some(1),
+        Bound::Unbounded => false,
+    };
+    let end_inf = match range.end_bound() {
+        Bound::Included(v) | Bound::Excluded(v) => infinity_sign(&into_bind(v)) == Some(-1),
+        Bound::Unbounded => false,
+    };
+    start_inf || end_inf
 }
 
 /// Whether a bound is Ruby's `infinite?`: a float infinity, or `infinity` / `-infinity` in a date column.

@@ -2009,8 +2009,18 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
+        matches!(
+            kind.as_str(),
+            "assert"
+                | "assert_equal"
+                | "assert_empty"
+                | "refute_nil"
+                | "assert_same"
+                | "refute_same"
+                | "assert_predicate"
+                | "refute_predicate"
+        ),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil/assert_same/refute_same",
         st.id
     );
     assert!(

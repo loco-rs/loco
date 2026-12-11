@@ -51,6 +51,8 @@ pub enum PgKind {
     Circle,
     Money,
     Oid,
+    /// A `numeric` that may be `NaN` or infinite ([`PgNumeric`]).
+    Numeric,
     Interval,
     Inet,
     Cidr,
@@ -107,6 +109,7 @@ impl PgKind {
             Self::Money => "money",
             Self::Ltree => "ltree",
             Self::Oid => "oid",
+            Self::Numeric => "numeric",
             Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
@@ -188,6 +191,7 @@ impl PgKind {
             Self::Money => "money columns",
             Self::Ltree => "ltree columns",
             Self::Oid => "oid columns",
+            Self::Numeric => "NaN numerics",
             Self::Interval | Self::IntervalArray => "interval columns",
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
@@ -209,6 +213,7 @@ impl PgKind {
             Self::Timestamptz => "timestamp with time zone",
             Self::Money => "money",
             Self::Oid => "oid",
+            Self::Numeric => "numeric",
             Self::Xml => "xml",
             Self::Interval => "interval",
             Self::Inet => "inet",
@@ -277,6 +282,10 @@ impl<'a> Cur<'a> {
     }
     fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
+    }
+    fn i16(&mut self) -> Result<i16> {
+        let b = self.take(2)?;
+        Ok(i16::from_be_bytes([b[0], b[1]]))
     }
     fn u16(&mut self) -> Result<u16> {
         let b = self.take(2)?;
@@ -652,6 +661,107 @@ pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
     let b = c.take(4)?;
     Ok::<_, Error>(Oid(u32::from_be_bytes([b[0], b[1], b[2], b[3]])))
 });
+
+/// A `numeric` value that may be `NaN` or (PostgreSQL 14+) infinite, which a [`Decimal`] cannot hold
+/// (Rails' `BigDecimal("NaN")`). `NaN` equals `NaN` here, as it does in PostgreSQL, so
+/// `col.eq(PgNumeric::NaN)` finds the rows holding `NaN`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PgNumeric {
+    Finite(Decimal),
+    NaN,
+    Infinity,
+    NegInfinity,
+}
+
+impl PgNumeric {
+    /// Rails `nan?`.
+    #[must_use]
+    pub const fn is_nan(&self) -> bool {
+        matches!(self, Self::NaN)
+    }
+
+    /// The finite value, `None` for `NaN` and the infinities.
+    #[must_use]
+    pub const fn finite(&self) -> Option<Decimal> {
+        match self {
+            Self::Finite(d) => Some(*d),
+            _ => None,
+        }
+    }
+}
+
+impl From<Decimal> for PgNumeric {
+    fn from(d: Decimal) -> Self {
+        Self::Finite(d)
+    }
+}
+
+/// The binary form of a `numeric`: `ndigits`, `weight`, `sign`, `dscale`, then base-10000 digits.
+fn read_numeric(c: &mut Cur<'_>) -> Result<PgNumeric> {
+    let ndigits = c.i16()?;
+    let weight = i32::from(c.i16()?);
+    let sign = c.i16()? as u16;
+    let dscale = usize::try_from(c.i16()?).unwrap_or(0);
+    match sign {
+        0xC000 => return Ok(PgNumeric::NaN),
+        0xD000 => return Ok(PgNumeric::Infinity),
+        0xF000 => return Ok(PgNumeric::NegInfinity),
+        _ => {}
+    }
+    let mut digits = Vec::new();
+    for _ in 0..ndigits {
+        digits.push(c.i16()?);
+    }
+    let mut int_part = String::new();
+    for i in 0..=weight {
+        let d = usize::try_from(i)
+            .ok()
+            .and_then(|i| digits.get(i))
+            .copied()
+            .unwrap_or(0);
+        if int_part.is_empty() {
+            int_part.push_str(&d.to_string());
+        } else {
+            int_part.push_str(&format!("{d:04}"));
+        }
+    }
+    if int_part.is_empty() {
+        int_part.push('0');
+    }
+    let mut frac = String::new();
+    let mut i = weight + 1;
+    while frac.len() < dscale {
+        let d = usize::try_from(i)
+            .ok()
+            .and_then(|i| digits.get(i))
+            .copied()
+            .unwrap_or(0);
+        frac.push_str(&format!("{d:04}"));
+        i += 1;
+    }
+    frac.truncate(dscale);
+    let text = if frac.is_empty() {
+        format!("{}{int_part}", if sign == 0x4000 { "-" } else { "" })
+    } else {
+        format!("{}{int_part}.{frac}", if sign == 0x4000 { "-" } else { "" })
+    };
+    text.parse::<Decimal>()
+        .map(PgNumeric::Finite)
+        .map_err(|_| bad(0, "numeric"))
+}
+
+pg_type!(
+    PgNumeric,
+    PgKind::Numeric,
+    "numeric",
+    |v| match v {
+        PgNumeric::Finite(d) => d.to_string(),
+        PgNumeric::NaN => "NaN".to_owned(),
+        PgNumeric::Infinity => "Infinity".to_owned(),
+        PgNumeric::NegInfinity => "-Infinity".to_owned(),
+    },
+    |c| read_numeric(&mut c)
+);
 
 // ----- interval --------------------------------------------------------------------------
 

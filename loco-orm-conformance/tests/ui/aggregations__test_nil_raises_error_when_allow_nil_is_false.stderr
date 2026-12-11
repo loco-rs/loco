@@ -1,0 +1,19 @@
+error[E0277]: the trait bound `Money: ComposedNil<Customer>` is not satisfied
+  --> tests/ui/aggregations__test_nil_raises_error_when_allow_nil_is_false.rs:41:46
+   |
+41 |     let _ = customer.change().compose_none::<Money>().update(db).await;
+   |                               ------------   ^^^^^ unsatisfied trait bound
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+help: the trait `ComposedNil<Customer>` is not implemented for `Money`
+  --> tests/ui/aggregations__test_nil_raises_error_when_allow_nil_is_false.rs:15:1
+   |
+15 | pub struct Money {
+   | ^^^^^^^^^^^^^^^^
+note: required by a bound in `CustomerChanges::<T>::compose_none`
+  --> tests/ui/aggregations__test_nil_raises_error_when_allow_nil_is_false.rs:8:1
+   |
+ 8 | #[model(table = "customers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomerChanges::<T>::compose_none`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

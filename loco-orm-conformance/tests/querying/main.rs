@@ -46,6 +46,7 @@ mod finder_ep;
 mod finder_fc;
 mod finder_qr;
 mod relations_qr;
+mod xc_misc;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
@@ -110,6 +111,7 @@ mod relation__where;
 mod relation__where_chain;
 mod relation_scoping_xl;
 mod relation_xl;
+mod relation_xl2;
 mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
