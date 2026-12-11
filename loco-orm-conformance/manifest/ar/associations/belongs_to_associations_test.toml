@@ -199,6 +199,7 @@ ruby = "test_proxy_assignment"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__belongs_to_associations__test_type_mismatch"
@@ -1028,6 +1029,7 @@ ruby = "test_belongs_to_proxy_should_not_respond_to_private_methods"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_proxy_should_respond_to_private_methods_via_send"
@@ -1037,6 +1039,7 @@ ruby = "test_belongs_to_proxy_should_respond_to_private_methods_via_send"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__belongs_to_associations__test_save_of_record_with_loaded_belongs_to"

@@ -697,3 +697,17 @@ async fn migration__change_table__test_remove_exclusion_constraint_removes_exclu
     });
     check("L13", &mock.verify(&ops));
 }
+
+/// `with_change_table { |t| assert_equal :delete_me, t.name }` (D3611): the block's table name is
+/// `TableBuilder::table_name`; the block issues nothing, so the mock has nothing to verify.
+#[tokio::test]
+async fn migration__change_table__test_table_name_set() {
+    let _cx = Cx::new(&[]).await;
+    let mock = Mock::new();
+    let mut name = String::new();
+    let ops = mig::change_table("delete_me", |t| {
+        name = t.table_name().to_owned();
+    });
+    check("L348", &serde_json::json!({ "__sym": name }));
+    check("L13", &mock.verify(&ops));
+}
