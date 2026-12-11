@@ -233,3 +233,43 @@ pub struct GComputer {
     pub updated_at: Timestamp,
 }
 crate::ser_model!(GComputer);
+
+// ---- a has_many through a join table with no primary key (`has_many_through_associations_test.rb` `make_no_pk_hm_t`) -------
+
+/// `Lesson`: `has_many :lesson_students`, `has_many :students, through: :lesson_students`.
+#[model(table = "lessons")]
+#[has_many(lesson_students: LessonStudent, foreign_key = lesson_id)]
+#[has_many(students: XStudent, through = lesson_students, source = student)]
+pub struct XLesson {
+    pub id: Id<XLesson>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XLesson);
+
+/// `Student`.
+#[model(table = "students")]
+pub struct XStudent {
+    pub id: Id<XStudent>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XStudent);
+
+/// `LessonStudent`: `lessons_students`, no primary key.
+#[model(table = "lessons_students", key = none, join_hooks)]
+#[belongs_to(lesson: XLesson, foreign_key = lesson_id)]
+#[belongs_to(student: XStudent, foreign_key = student_id)]
+pub struct LessonStudent {
+    pub lesson_id: Option<Id<XLesson>>,
+    pub student_id: Option<Id<XStudent>>,
+}
+
+/// How many `LessonStudent` rows had `after_destroy` run in this process.
+pub static LESSON_STUDENT_DESTROYED: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+impl loco_orm::JoinHooks for LessonStudent {
+    fn after_destroy(&self) -> Result<()> {
+        LESSON_STUDENT_DESTROYED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+}

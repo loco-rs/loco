@@ -11,8 +11,8 @@ error[E0382]: use of moved value: `relation`
 note: `Query::<M, S, L>::all` takes ownership of the receiver `self`, which moves `relation`
   --> $WORKSPACE/loco-orm/src/query.rs
    |
-   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
-   |                                   ^^^^
+   |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>
+   |                                       ^^^^
 help: you can `clone` the value and consume it, but this might not be your desired behavior
    |
 11 |     let _rows = relation.clone().all(db).await;

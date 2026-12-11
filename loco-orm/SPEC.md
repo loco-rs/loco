@@ -2488,7 +2488,9 @@ the ambient connection (R07) and have no counterpart.
   `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
   and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
   and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
-  transaction, connection or replica from it keeps it. No thread-local state. `BEGIN`, `SAVEPOINT`,
+  transaction, connection or replica from it keeps it. A dedicated `Connection` names itself in the context
+  (`QueryContext::connection() -> Option<ConnectionId>`, `Connection::id()`; Rails `context[:connection]`) unless the
+  context already names one (`with_connection`, D3036). No thread-local state. `BEGIN`, `SAVEPOINT`,
   `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment (D250); `COMMIT` and `ROLLBACK` are
   sqlx's own text and stay bare. That is a divergence, not a design choice (Rails tags them too): the
   remaining part of gap `query-log-control-statements` (UPSTREAM U3).
@@ -3787,5 +3789,6 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
 - D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
 - D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.
+- D2808 (XI): `Graph::through_one` (a `has_one … through` target on an unsaved owner, saved with its join row); `#[model(key = none, join_hooks)]` + `JoinHooks::after_destroy` for a keyless join model's removed rows.
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
 - D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
