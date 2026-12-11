@@ -513,6 +513,15 @@ impl ConnectOptions {
         self
     }
 
+    /// [`ConnectOptions::schema_search_path`] with the path as SQL text, written as given (Rails' `schema_search_path:`
+    /// string): `SET search_path TO <path>`. The names are not quoted, so `"$user,public"` is a syntax error.
+    #[must_use]
+    pub fn schema_search_path_sql(mut self, path: &str) -> Self {
+        self.session_variables
+            .push(("search_path".to_owned(), path.to_owned()));
+        self
+    }
+
     /// An extra SQLite pragma, run on every new connection after the defaults
     /// (`.pragma("mmap_size", "0")`). Names and values are plain words.
     /// `Error::Unsupported` on PostgreSQL.

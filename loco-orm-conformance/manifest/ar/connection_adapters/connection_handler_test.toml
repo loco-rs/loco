@@ -270,7 +270,8 @@ area = "adapters"
 ruby = "test_retrieve_connection_pool_copies_schema_cache_from_ancestor_pool"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R09)"
+decision = "D3631"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_pool_from_any_process_for_uses_most_recent_spec"

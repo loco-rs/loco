@@ -102,8 +102,8 @@ area = "fixtures"
 ruby = "test_render_context_lookup_scope"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "na(R09)"
+decision = "D3631"
 
 [[test]]
 id = "fixture_set__file__test_independent_render_contexts"

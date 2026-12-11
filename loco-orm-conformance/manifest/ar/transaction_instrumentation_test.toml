@@ -218,8 +218,8 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_rollback_when_unmaterialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2147"
+status = "na(R09)"
+decision = "D3631"
 tags = ["was:na(R13)"]
 
 [[test]]

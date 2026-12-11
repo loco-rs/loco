@@ -11,8 +11,8 @@ area = "adapters"
 ruby = "test_cache_is_per_pid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::StatementPoolTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2137"
+status = "na(R09)"
+decision = "D3631"
 
 [[test]]
 id = "adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_inactive_connection"

@@ -10,7 +10,7 @@ use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
 use loco_orm::ConnectOptions;
 use loco_orm::NewRow;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_holds, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_holds, check_match, check_raised, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `@connection.schema_names`, one per line.
@@ -2015,4 +2015,22 @@ async fn adapters__postgresql__schema__test_opclass_class_parsing_from_another_s
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_raise_on_unquoted_schema_name() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    // `with_schema_search_path "$user,public"`: the path is SQL text, not names, so the `SET` is a syntax error.
+    let got = Db::connect_with(ConnectOptions::new(&url).schema_search_path_sql("$user,public"))
+        .await
+        .err();
+    check_raised(
+        "L369",
+        "ActiveRecord::StatementInvalid",
+        got.as_ref().map(|e| e.label()),
+    );
 }

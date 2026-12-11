@@ -81,8 +81,8 @@ area = "adapters"
 ruby = "test_connection_pool_starts_reaper_in_fork"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2312"
+status = "na(R09)"
+decision = "D3631"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]

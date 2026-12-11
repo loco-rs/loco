@@ -651,8 +651,8 @@ area = "querying"
 ruby = "test_scopes_are_reset_on_association_reload"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "na(R09)"
+decision = "D3631"
 tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:type-guaranteed:no-scope-cache"]
 
 [[test]]
