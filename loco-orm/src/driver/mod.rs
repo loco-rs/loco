@@ -586,6 +586,19 @@ impl Pool {
         }
     }
 
+    /// [`acquire`](Self::acquire) with one attempt to connect (Rails `reconnect!`).
+    pub(crate) async fn acquire_once(&self) -> Result<Conn> {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(pool.checkout_once().await?)),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
+                Some(pool.checkout_once().await?),
+                copy_at.clone(),
+            )),
+        }
+    }
+
     /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
     pub(crate) async fn begin_pending(&self) -> Result<Tx> {
         Ok(Tx::Pending(self.acquire().await?))

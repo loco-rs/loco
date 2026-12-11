@@ -174,9 +174,9 @@ async fn arel__visitors__dot__test_arel_nodes_case_and_friends() {
     check_match("L14#0", &dot, &edge("case"));
     check_match("L14#1", &dot, &edge("conditions"));
     check_match("L14#2", &dot, &edge("default"));
-    check_match("L131#4", &dot, &label("Arel::Nodes::When"));
-    check_match("L132#5", &dot, &label("Arel::Nodes::Else"));
-    check_match("L133#6", &dot, &label("Arel::Nodes::Else"));
+    check_match("L131", &dot, &label("Arel::Nodes::When"));
+    check_match("L132", &dot, &label("Arel::Nodes::Else"));
+    check_match("L133", &dot, &label("Arel::Nodes::Else"));
 }
 
 #[tokio::test]

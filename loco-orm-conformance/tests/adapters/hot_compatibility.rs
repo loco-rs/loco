@@ -79,15 +79,6 @@ async fn hot_compatibility__test_update_after_remove_column() {
     check("L56", &record.foo);
 }
 
-/// A database of the suite's configuration with a pool of its own: the connection that runs the migration.
-async fn ddl_db(cx: &Cx) -> loco_orm::Db {
-    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
-    let _ = cx;
-    loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url))
-        .await
-        .unwrap()
-}
-
 #[tokio::test]
 async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction() {
     if rails_skipped() {
@@ -101,9 +92,10 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
         .await
         .unwrap();
     let id = record.id;
+    // One connection holds the prepared statement (Rails has the one connection of the test).
+    let conn = cx.db().acquire().await.unwrap();
     // prepare the reload statement in a transaction
-    cx.db()
-        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+    conn.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
         .await
         .unwrap();
     check_held(
@@ -112,13 +104,12 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
         !cx.db().prepared_statements().is_empty(),
     );
     // add a new column, on another connection
-    let ddl = ddl_db(&cx).await;
+    let ddl = cx.db().acquire().await.unwrap();
     loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
         .run(&ddl)
         .await
         .unwrap();
-    let failed = cx
-        .db()
+    let failed = conn
         .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
         .await;
     check_held(
@@ -150,8 +141,9 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
         .await
         .unwrap();
     let id = record.id;
-    cx.db()
-        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+    // One connection holds the prepared statement (Rails has the one connection of the test).
+    let conn = cx.db().acquire().await.unwrap();
+    conn.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
         .await
         .unwrap();
     check_held(
@@ -159,13 +151,12 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
         &["assert_predicate"],
         !cx.db().prepared_statements().is_empty(),
     );
-    let ddl = ddl_db(&cx).await;
+    let ddl = cx.db().acquire().await.unwrap();
     loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
         .run(&ddl)
         .await
         .unwrap();
-    let failed: loco_orm::Result<()> = cx
-        .db()
+    let failed: loco_orm::Result<()> = conn
         .transaction(async |tx| {
             tx.transaction(async |tx| {
                 tx.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))

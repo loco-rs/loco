@@ -23,6 +23,11 @@ fn returning<S: Sink>(out: &mut S, columns: &[&'static str]) {
             if at > 0 {
                 out.push(", ");
             }
+            if *name == "*" {
+                // A `select_star` model reads every column the table has.
+                out.push("*");
+                continue;
+            }
             if let Some(column) = name.strip_prefix(crate::pg_value::MULTIRANGE_MARK) {
                 // A multirange column is read as an array of ranges (D1611).
                 out.push("CASE WHEN ");

@@ -316,7 +316,8 @@ async fn associations__test_getting_a_scope_from_an_association() {
     // `david.projects.scope`: the relation the association reads through.
     let scope = david.related(CDeveloper::projects);
     check("L628", &(scope.to_sql_inline(cx.db().dialect()).is_ok()));
-    check(
+    // The join has no `ORDER BY`: the rows come in the database's own order.
+    loco_orm_conformance::oracle::check_unordered(
         "L629",
         &crate::common::relation("Project", &scope.all(&tx).await),
     );
