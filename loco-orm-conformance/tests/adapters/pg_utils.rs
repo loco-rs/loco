@@ -21,8 +21,16 @@ async fn adapters__postgresql__utils__test_extract_schema_qualified_name() {
         ("schema.\"table.name\"", Some("schema"), "table.name"),
     ];
     for (n, (given, schema, name)) in cases.into_iter().enumerate() {
-        let key = if n == 0 { "L21".to_owned() } else { format!("L21#{n}") };
-        check_held(&key, &["assert_equal"], QualifiedName::parse(given) == QualifiedName::new(schema, name));
+        let key = if n == 0 {
+            "L21".to_owned()
+        } else {
+            format!("L21#{n}")
+        };
+        check_held(
+            &key,
+            &["assert_equal"],
+            QualifiedName::parse(given) == QualifiedName::new(schema, name),
+        );
     }
 }
 
@@ -32,7 +40,10 @@ async fn adapters__postgresql__utils__test_represents_itself_as_schema_name() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L31", &QualifiedName::new(Some("public"), "articles").to_string());
+    check(
+        "L31",
+        &QualifiedName::new(Some("public"), "articles").to_string(),
+    );
 }
 
 #[tokio::test]
@@ -45,13 +56,17 @@ async fn adapters__postgresql__utils__test_without_schema_represents_itself_as_n
 }
 
 #[tokio::test]
-async fn adapters__postgresql__utils__test_quoted_returns_a_string_representation_usable_in_a_query() {
+async fn adapters__postgresql__utils__test_quoted_returns_a_string_representation_usable_in_a_query(
+) {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
     check("L40", &QualifiedName::new(None, "articles").quoted());
-    check("L41", &QualifiedName::new(Some("public"), "articles").quoted());
+    check(
+        "L41",
+        &QualifiedName::new(Some("public"), "articles").quoted(),
+    );
 }
 
 #[tokio::test]
@@ -72,11 +87,31 @@ async fn adapters__postgresql__utils__test_equality_based_on_state() {
     }
     let _cx = Cx::new(&[]).await;
     let n = |s: Option<&str>, t: &str| QualifiedName::new(s, t);
-    check_held("L51", &["assert_equal"], n(Some("access"), "users") == n(Some("access"), "users"));
-    check_held("L52", &["assert_equal"], n(None, "users") == n(None, "users"));
-    check_held("L53", &["refute_equal"], n(None, "users") != n(Some("access"), "users"));
-    check_held("L54", &["refute_equal"], n(Some("access"), "users") != n(Some("public"), "users"));
-    check_held("L55", &["refute_equal"], n(Some("public"), "users") != n(Some("public"), "articles"));
+    check_held(
+        "L51",
+        &["assert_equal"],
+        n(Some("access"), "users") == n(Some("access"), "users"),
+    );
+    check_held(
+        "L52",
+        &["assert_equal"],
+        n(None, "users") == n(None, "users"),
+    );
+    check_held(
+        "L53",
+        &["refute_equal"],
+        n(None, "users") != n(Some("access"), "users"),
+    );
+    check_held(
+        "L54",
+        &["refute_equal"],
+        n(Some("access"), "users") != n(Some("public"), "users"),
+    );
+    check_held(
+        "L55",
+        &["refute_equal"],
+        n(Some("public"), "users") != n(Some("public"), "articles"),
+    );
 }
 
 #[tokio::test]
@@ -86,8 +121,27 @@ async fn adapters__postgresql__utils__test_can_be_used_as_hash_key() {
     }
     let _cx = Cx::new(&[]).await;
     let mut hash = HashMap::new();
-    hash.insert(QualifiedName::new(Some("schema"), "article_seq"), "success".to_owned());
-    check("L60", &hash.get(&QualifiedName::new(Some("schema"), "article_seq")).cloned().unwrap_or_default());
-    check("L61", &hash.get(&QualifiedName::new(Some("schema"), "articles")).cloned());
-    check("L62", &hash.get(&QualifiedName::new(Some("public"), "article_seq")).cloned());
+    hash.insert(
+        QualifiedName::new(Some("schema"), "article_seq"),
+        "success".to_owned(),
+    );
+    check(
+        "L60",
+        &hash
+            .get(&QualifiedName::new(Some("schema"), "article_seq"))
+            .cloned()
+            .unwrap_or_default(),
+    );
+    check(
+        "L61",
+        &hash
+            .get(&QualifiedName::new(Some("schema"), "articles"))
+            .cloned(),
+    );
+    check(
+        "L62",
+        &hash
+            .get(&QualifiedName::new(Some("public"), "article_seq"))
+            .cloned(),
+    );
 }

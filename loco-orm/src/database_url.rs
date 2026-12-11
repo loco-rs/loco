@@ -44,7 +44,10 @@ impl std::fmt::Debug for DatabaseUrl {
             .field("password", &self.password.as_ref().map(|_| "***"))
             .field("database", &self.database)
             .field("params", &self.params)
-            .field("verbatim", &self.verbatim.as_deref().map(crate::exec::redact_url))
+            .field(
+                "verbatim",
+                &self.verbatim.as_deref().map(crate::exec::redact_url),
+            )
             .finish()
     }
 }

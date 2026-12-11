@@ -222,14 +222,15 @@ pub fn redact_url(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
-    let (authority, tail) = rest.split_once('/').map_or((rest, None), |(a, t)| (a, Some(t)));
+    let (authority, tail) = rest
+        .split_once('/')
+        .map_or((rest, None), |(a, t)| (a, Some(t)));
     let Some((credentials, host)) = authority.rsplit_once('@') else {
         return url.to_owned();
     };
-    let redacted = credentials.split_once(':').map_or_else(
-        || credentials.to_owned(),
-        |(user, _)| format!("{user}:***"),
-    );
+    let redacted = credentials
+        .split_once(':')
+        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
     match tail {
         Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
         None => format!("{scheme}://{redacted}@{host}"),
