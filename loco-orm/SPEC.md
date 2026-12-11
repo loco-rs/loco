@@ -3333,7 +3333,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 17 | `update_all`/`insert_all` skip validations | bulk inserts validate; `update_all` does not | values are in hand for inserts; expressions are not values |
 | 18 | `insert_all` fails past the bind limit | chunked, in a required transaction | size must not change behaviour |
 | 19 | `where(id: [])` renders `1=0` | same, and sends nothing when the whole filter is false | — (same result, one less round trip) |
-| 20 | time zone conversion on read (`Time.zone`) | always UTC | presentation is not persistence |
+| 20 | ~~time zone conversion on read (`Time.zone`)~~ **reopened (XK, D3024)**: `loco_orm::zone` has `TimeZone` (Rails friendly names, `TimeZone[n]` lookup), `TimeWithZone`, the ambient `zone::current()` set by `with_zone`, and zone-aware columns `Attr<ZonedAttr>` / `Attr<ZonedTimeAttr>`; a plain `Timestamp` field stays the unaware UTC attribute | the database holds UTC; a zone-aware column shows it in `Time.zone` | a column opts in by its type, not by a global switch |
 | 21 | `decimal` on SQLite silently floats | documented policy §9.2 | same engine limits, stated |
 | 22 | `char(n)` read as the driver returns it | trimmed on both dialects (§9.3) | a value must not depend on the dialect |
 | 23 | columns nullable by default in migrations | NOT NULL by default | matches `T` vs `Option<T>` |
@@ -3743,6 +3743,8 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
 - D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
+- D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
+- D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3751,3 +3753,15 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).
 
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
+
+- D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+- D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
+
+- D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
+
+- D2134 (XB): na(R14) audit, batch 2: `ConnectOptions` and `DatabaseUrl` no longer show a password in `Debug` (`exec::redact_url`); connection_handler invalid adapter, hash_config validate/inspect and encryption config_test rows -> port.
+
+- D2135 (XB): na(R14) audit, batch 3: `merge_and_resolve_default_url_config_test` (25 rows -> port against `DatabaseConfigs`: the environment is a value, not `ENV`); `Adapters` treats `custom_protocol` and `custom-protocol` as one scheme.
+- D2136 (XB): `migrate::DbConfig::from_url(name, url)` reads `schema_dump`, `query_cache`, `replica`, `database_tasks`, `seeds`, `use_metadata_table` from the URL query; `QueryCacheSetting {Off, Size, Named}`.
+- D2137 (XB): `Fixtures::table_as::<M>(yaml)`: the model the caller names wins over `_fixture: model_class:`; an all-zero unquoted scalar is the integer 0 in an integer fixture column.
+- D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.

@@ -116,7 +116,7 @@ macro_rules! sqlite_columns {
     () => {
         "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden, \
             (SELECT count(*) FROM pragma_table_info(m.name) WHERE pk > 0), m.sql \
-     FROM sqlite_master m, pragma_table_xinfo(m.name) p \
+     FROM (SELECT type, name, sql FROM sqlite_master UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) m, pragma_table_xinfo(m.name) p \
      WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
        AND (?1 IS NULL OR m.name = ?1)"
     };
@@ -314,12 +314,14 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
 const fn sqlite(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
-            "SELECT name, NULL FROM sqlite_master WHERE type = 'table' \
+            "SELECT name, NULL FROM (SELECT type, name, sql FROM sqlite_master \
+                 UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) t \
+             WHERE type = 'table' \
              AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) \
              AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' \
              AND NOT EXISTS (SELECT 1 FROM sqlite_master v \
                  WHERE v.sql LIKE 'CREATE VIRTUAL TABLE%' \
-                   AND sqlite_master.name IN (v.name || '_data', v.name || '_idx', \
+                   AND t.name IN (v.name || '_data', v.name || '_idx', \
                        v.name || '_content', v.name || '_docsize', v.name || '_config')) \
              ORDER BY name"
         }
@@ -338,21 +340,22 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         }
         Reflect::Indexes => {
             "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\", \
-                    (SELECT sql FROM sqlite_master WHERE type = 'index' AND name = l.name) \
-             FROM sqlite_master m, pragma_index_list(m.name) l, pragma_index_xinfo(l.name) x \
+                    COALESCE((SELECT sql FROM sqlite_master WHERE type = 'index' AND name = l.name), \
+                        (SELECT sql FROM sqlite_temp_master WHERE type = 'index' AND name = l.name)) \
+             FROM (SELECT type, name, sql FROM sqlite_master UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) m, pragma_index_list(m.name) l, pragma_index_xinfo(l.name) x \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND x.key = 1 \
                AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, l.name, x.seqno"
         }
         Reflect::ForeignKeys => {
             "SELECT m.name, f.id, f.seq, f.\"table\", f.\"from\", f.\"to\", f.on_update, f.on_delete, m.sql \
-             FROM sqlite_master m, pragma_foreign_key_list(m.name) f \
+             FROM (SELECT type, name, sql FROM sqlite_master UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) m, pragma_foreign_key_list(m.name) f \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
                AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, f.id, f.seq"
         }
         Reflect::PrimaryKeys => {
-            "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p \
+            "SELECT m.name, p.name FROM (SELECT type, name, sql FROM sqlite_master UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) m, pragma_table_info(m.name) p \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND p.pk > 0 \
                AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, p.pk"

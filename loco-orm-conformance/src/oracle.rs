@@ -456,6 +456,10 @@ pub fn rails_skipped() -> bool {
         "rails_skipped": true,
         "failed": false,
     }));
+    // A port that asks after opening its `Cx` has been reported here: `end` writes nothing more.
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
     true
 }
 
@@ -502,19 +506,33 @@ fn trace_rel(row: &Row, dialect: Dialect) -> String {
     rel.to_owned()
 }
 
+/// The trace file of an Active Record `rel` on `dialect`. A SQLite run with
+/// `ORM_REVERSE_UNORDERED_SELECTS=1` (`PRAGMA reverse_unordered_selects = ON`) reads
+/// `oracle/traces/sqlite-rev/<rel>.json` when one exists: rows whose Rails result depends on scan
+/// order are recorded again with the same pragma on (`ORACLE_REVERSE_UNORDERED=1`, D3025).
+fn trace_path(rel: &str, dialect: Dialect) -> PathBuf {
+    if dialect.trace_dir() == "sqlite"
+        && std::env::var("ORM_REVERSE_UNORDERED_SELECTS").is_ok_and(|v| v == "1")
+    {
+        let rev = root().join(format!("oracle/traces/sqlite-rev/{rel}.json"));
+        if rev.exists() {
+            return rev;
+        }
+    }
+    root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
+}
+
 /// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
 fn trace_exists(id: &str, dialect: Dialect) -> bool {
     let row = row(id);
     let rel = trace_rel(row, dialect);
-    root()
-        .join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
-        .exists()
+    trace_path(&rel, dialect).exists()
 }
 
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
     let rel = trace_rel(row, dialect);
-    let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
+    let file = trace_path(&rel, dialect);
     if !file.exists() {
         return None;
     }
@@ -543,11 +561,21 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
     let rel = trace_rel(row, dialect);
+    // A row the manifest declares for other dialects only (`dialects = ["postgres"]`) has no
+    // trace here: it is served as Rails' skip, so the port's `rails_skipped()` returns early.
+    if !row.dialects.is_empty() && !row.dialects.iter().any(|d| d == dialect.trace_dir()) {
+        let file = trace_path(&rel, dialect);
+        return (
+            arel,
+            json!({ "outcome": "skip", "line": row.line, "assertions": [] }),
+            file,
+        );
+    }
     let file = if arel {
         let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
     } else {
-        root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
+        trace_path(&rel, dialect)
     };
     let doc = trace_file(&file);
     let tests = doc["tests"].as_array().map_or(&[][..], Vec::as_slice);

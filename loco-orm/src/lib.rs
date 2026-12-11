@@ -70,6 +70,7 @@ pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
 pub mod structure;
+pub mod zone;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
 ///
@@ -93,7 +94,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
-pub use model::{bind_is_blank, secure_token, SecureToken};
+pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
@@ -110,7 +111,7 @@ pub mod write;
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
-pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, Yaml};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
@@ -128,8 +129,11 @@ pub use exec::{
     SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
     TransactionOutcome, TransactionState,
 };
+pub use exec::{
+    disable_prepared_statements, set_disable_prepared_statements, AsDbError, CreateOptions,
+    Isolation, RawConnection, Retry, TxOptions,
+};
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
-pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
     Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
@@ -141,6 +145,7 @@ pub use expr::{
 };
 pub use filter::{AttrFilter, DefaultFilters};
 pub use insert_select::{InsertColumns, InsertSelect};
+pub use inspect::{Inspect, InspectList};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
     inverse_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow,
@@ -183,7 +188,7 @@ pub use write::{
 /// traits whose methods the builders are made of. SQL functions are in [`sql`]
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
-    pub use crate::coded::{Codec, Coded};
+    pub use crate::coded::{Codec, Coded, Yaml};
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
@@ -192,6 +197,7 @@ pub mod prelude {
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
+    pub use crate::inspect::Inspect;
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
@@ -270,6 +276,8 @@ pub mod __private {
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::inspect::Inspect;
+    pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
     pub use crate::load::{
@@ -318,6 +326,7 @@ pub mod __private {
     };
     pub use crate::write::callbacks::Chain;
     pub use crate::write::delete_target;
+    pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;

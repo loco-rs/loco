@@ -9,7 +9,7 @@ use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
 use super::schema::{
-    modes_swapped, singular, ColumnBuilder, DefaultValue, Op, Schema, TableBuilder,
+    modes_swapped, singular, ColumnBuilder, Compat, DefaultValue, Op, Schema, TableBuilder,
 };
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
@@ -27,6 +27,7 @@ fn fold(recorded: RecordedOp, inverse: RecordedOp, target: &str, ops: &[Op]) -> 
         steps,
         inverse: undo.map(|undo| (inverse, undo.concat())),
         irreversible: false,
+        long_names: false,
         only: None,
         data: ops.iter().flat_map(|op| op.data.clone()).collect(),
     }
@@ -164,13 +165,20 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
             .clone()
             .unwrap_or_else(|| join_table_name(first, second));
         let mut inner = Schema::new();
+        inner.compat = self.schema.compat;
+        let compat = self.schema.compat;
         inner.create_table(&name, |t| {
             for table in [a, b] {
                 let key = t.big_integer(&format!(
                     "{}_id",
                     singular(table.rsplit('.').next().unwrap_or(table).trim_matches('"'))
                 ));
-                key.def.ty = crate::ast::ddl::ColType::JoinKey;
+                // `Migration[5.0]` and older: integer keys (`column_options.reverse_merge!(type: :integer)`).
+                key.def.ty = if compat <= Compat::V5_0 {
+                    crate::ast::ddl::ColType::Integer
+                } else {
+                    crate::ast::ddl::ColType::JoinKey
+                };
                 (self.columns)(key);
             }
             f(t);
@@ -378,9 +386,18 @@ impl Schema {
 
     fn timestamps_op(&mut self, table: &str, f: impl Fn(&mut ColumnBuilder)) -> Op {
         let mut inner = Self::new();
+        inner.compat = self.compat;
+        let compat = self.compat;
         for name in ["created_at", "updated_at"] {
             inner.add_column(table, name, |c| {
                 c.timestamp();
+                // `Migration[4.2]`: nullable; `Migration[5.2]` and older: no precision.
+                if compat <= Compat::V4_2 {
+                    c.null();
+                }
+                if compat <= Compat::V5_2 {
+                    c.precision(None);
+                }
                 f(c);
             });
         }

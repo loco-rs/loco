@@ -1,0 +1,529 @@
+//! Time zones for time-zone-aware attributes (Rails `Time.zone`, `ActiveSupport::TimeWithZone`,
+//! `time_zone_aware_attributes`; XK, D3024, reopening SPEC §12 row 20).
+//!
+//! The database keeps an instant in UTC. A [`TimeWithZone`] is that instant plus a [`TimeZone`]
+//! to show it in. `Time.zone` is ambient in Rails; here it is the task-local [`current`] zone,
+//! set for a block with [`with_zone`] (default UTC), as the locale and the encryption context are.
+//! A field of type `Attr<ZonedAttr>` is a time-zone-aware `datetime` column: an assigned string is
+//! read in the current zone, a blank or invalid one is nil, and a value read back is shown in the
+//! current zone. A plain `Timestamp` field is Rails' unaware attribute (a UTC `Time`).
+//!
+//! ```rust
+//! use loco_orm::zone::{TimeZone, TimeWithZone};
+//! let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+//! let t = pacific.parse("2008-01-01 00:00:00 UTC").unwrap();
+//! assert_eq!(t.time().to_string(), "2007-12-31 16:00:00");
+//! ```
+
+use std::future::Future;
+
+use chrono::{
+    DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Offset, TimeZone as _, Utc,
+};
+
+use crate::error::Result;
+use crate::types::{Attr, AttributeInput, AttributeType, Timestamp};
+
+/// A zone Rails would not know (`ArgumentError: Invalid Timezone`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneError(pub String);
+
+impl std::fmt::Display for ZoneError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ZoneError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Tz(chrono_tz::Tz),
+    Fixed(FixedOffset),
+}
+
+/// Rails' friendly zone names and their tz identifiers (`ActiveSupport::TimeZone::MAPPING`, Rails 8.1).
+const FRIENDLY: &[(&str, &str)] = &[
+    ("International Date Line West", "Etc/GMT+12"),
+    ("Midway Island", "Pacific/Midway"),
+    ("American Samoa", "Pacific/Pago_Pago"),
+    ("Hawaii", "Pacific/Honolulu"),
+    ("Alaska", "America/Juneau"),
+    ("Pacific Time (US & Canada)", "America/Los_Angeles"),
+    ("Tijuana", "America/Tijuana"),
+    ("Mountain Time (US & Canada)", "America/Denver"),
+    ("Arizona", "America/Phoenix"),
+    ("Chihuahua", "America/Chihuahua"),
+    ("Mazatlan", "America/Mazatlan"),
+    ("Central Time (US & Canada)", "America/Chicago"),
+    ("Saskatchewan", "America/Regina"),
+    ("Guadalajara", "America/Mexico_City"),
+    ("Mexico City", "America/Mexico_City"),
+    ("Monterrey", "America/Monterrey"),
+    ("Central America", "America/Guatemala"),
+    ("Eastern Time (US & Canada)", "America/New_York"),
+    ("Indiana (East)", "America/Indiana/Indianapolis"),
+    ("Bogota", "America/Bogota"),
+    ("Lima", "America/Lima"),
+    ("Quito", "America/Lima"),
+    ("Atlantic Time (Canada)", "America/Halifax"),
+    ("Caracas", "America/Caracas"),
+    ("La Paz", "America/La_Paz"),
+    ("Santiago", "America/Santiago"),
+    ("Asuncion", "America/Asuncion"),
+    ("Newfoundland", "America/St_Johns"),
+    ("Brasilia", "America/Sao_Paulo"),
+    ("Buenos Aires", "America/Argentina/Buenos_Aires"),
+    ("Montevideo", "America/Montevideo"),
+    ("Georgetown", "America/Guyana"),
+    ("Puerto Rico", "America/Puerto_Rico"),
+    ("Greenland", "America/Nuuk"),
+    ("Mid-Atlantic", "Atlantic/South_Georgia"),
+    ("Azores", "Atlantic/Azores"),
+    ("Cape Verde Is.", "Atlantic/Cape_Verde"),
+    ("Dublin", "Europe/Dublin"),
+    ("Edinburgh", "Europe/London"),
+    ("Lisbon", "Europe/Lisbon"),
+    ("London", "Europe/London"),
+    ("Casablanca", "Africa/Casablanca"),
+    ("Monrovia", "Africa/Monrovia"),
+    ("UTC", "Etc/UTC"),
+    ("Belgrade", "Europe/Belgrade"),
+    ("Bratislava", "Europe/Bratislava"),
+    ("Budapest", "Europe/Budapest"),
+    ("Ljubljana", "Europe/Ljubljana"),
+    ("Prague", "Europe/Prague"),
+    ("Sarajevo", "Europe/Sarajevo"),
+    ("Skopje", "Europe/Skopje"),
+    ("Warsaw", "Europe/Warsaw"),
+    ("Zagreb", "Europe/Zagreb"),
+    ("Brussels", "Europe/Brussels"),
+    ("Copenhagen", "Europe/Copenhagen"),
+    ("Madrid", "Europe/Madrid"),
+    ("Paris", "Europe/Paris"),
+    ("Amsterdam", "Europe/Amsterdam"),
+    ("Berlin", "Europe/Berlin"),
+    ("Bern", "Europe/Zurich"),
+    ("Zurich", "Europe/Zurich"),
+    ("Rome", "Europe/Rome"),
+    ("Stockholm", "Europe/Stockholm"),
+    ("Vienna", "Europe/Vienna"),
+    ("West Central Africa", "Africa/Algiers"),
+    ("Bucharest", "Europe/Bucharest"),
+    ("Cairo", "Africa/Cairo"),
+    ("Helsinki", "Europe/Helsinki"),
+    ("Kyiv", "Europe/Kyiv"),
+    ("Riga", "Europe/Riga"),
+    ("Sofia", "Europe/Sofia"),
+    ("Tallinn", "Europe/Tallinn"),
+    ("Vilnius", "Europe/Vilnius"),
+    ("Athens", "Europe/Athens"),
+    ("Istanbul", "Europe/Istanbul"),
+    ("Minsk", "Europe/Minsk"),
+    ("Jerusalem", "Asia/Jerusalem"),
+    ("Harare", "Africa/Harare"),
+    ("Pretoria", "Africa/Johannesburg"),
+    ("Kaliningrad", "Europe/Kaliningrad"),
+    ("Moscow", "Europe/Moscow"),
+    ("St. Petersburg", "Europe/Moscow"),
+    ("Volgograd", "Europe/Volgograd"),
+    ("Samara", "Europe/Samara"),
+    ("Kuwait", "Asia/Kuwait"),
+    ("Riyadh", "Asia/Riyadh"),
+    ("Nairobi", "Africa/Nairobi"),
+    ("Baghdad", "Asia/Baghdad"),
+    ("Tehran", "Asia/Tehran"),
+    ("Abu Dhabi", "Asia/Muscat"),
+    ("Muscat", "Asia/Muscat"),
+    ("Baku", "Asia/Baku"),
+    ("Tbilisi", "Asia/Tbilisi"),
+    ("Yerevan", "Asia/Yerevan"),
+    ("Kabul", "Asia/Kabul"),
+    ("Ekaterinburg", "Asia/Yekaterinburg"),
+    ("Islamabad", "Asia/Karachi"),
+    ("Karachi", "Asia/Karachi"),
+    ("Tashkent", "Asia/Tashkent"),
+    ("Chennai", "Asia/Kolkata"),
+    ("Kolkata", "Asia/Kolkata"),
+    ("Mumbai", "Asia/Kolkata"),
+    ("New Delhi", "Asia/Kolkata"),
+    ("Kathmandu", "Asia/Kathmandu"),
+    ("Dhaka", "Asia/Dhaka"),
+    ("Sri Jayawardenepura", "Asia/Colombo"),
+    ("Almaty", "Asia/Almaty"),
+    ("Astana", "Asia/Almaty"),
+    ("Novosibirsk", "Asia/Novosibirsk"),
+    ("Rangoon", "Asia/Yangon"),
+    ("Bangkok", "Asia/Bangkok"),
+    ("Hanoi", "Asia/Bangkok"),
+    ("Jakarta", "Asia/Jakarta"),
+    ("Krasnoyarsk", "Asia/Krasnoyarsk"),
+    ("Beijing", "Asia/Shanghai"),
+    ("Chongqing", "Asia/Chongqing"),
+    ("Hong Kong", "Asia/Hong_Kong"),
+    ("Urumqi", "Asia/Urumqi"),
+    ("Kuala Lumpur", "Asia/Kuala_Lumpur"),
+    ("Singapore", "Asia/Singapore"),
+    ("Taipei", "Asia/Taipei"),
+    ("Perth", "Australia/Perth"),
+    ("Irkutsk", "Asia/Irkutsk"),
+    ("Ulaanbaatar", "Asia/Ulaanbaatar"),
+    ("Seoul", "Asia/Seoul"),
+    ("Osaka", "Asia/Tokyo"),
+    ("Sapporo", "Asia/Tokyo"),
+    ("Tokyo", "Asia/Tokyo"),
+    ("Yakutsk", "Asia/Yakutsk"),
+    ("Darwin", "Australia/Darwin"),
+    ("Adelaide", "Australia/Adelaide"),
+    ("Canberra", "Australia/Canberra"),
+    ("Melbourne", "Australia/Melbourne"),
+    ("Sydney", "Australia/Sydney"),
+    ("Brisbane", "Australia/Brisbane"),
+    ("Hobart", "Australia/Hobart"),
+    ("Vladivostok", "Asia/Vladivostok"),
+    ("Guam", "Pacific/Guam"),
+    ("Port Moresby", "Pacific/Port_Moresby"),
+    ("Magadan", "Asia/Magadan"),
+    ("Srednekolymsk", "Asia/Srednekolymsk"),
+    ("Solomon Is.", "Pacific/Guadalcanal"),
+    ("New Caledonia", "Pacific/Noumea"),
+    ("Fiji", "Pacific/Fiji"),
+    ("Kamchatka", "Asia/Kamchatka"),
+    ("Marshall Is.", "Pacific/Majuro"),
+    ("Auckland", "Pacific/Auckland"),
+    ("Wellington", "Pacific/Auckland"),
+    ("Nuku'alofa", "Pacific/Tongatapu"),
+    ("Tokelau Is.", "Pacific/Fakaofo"),
+    ("Chatham Is.", "Pacific/Chatham"),
+    ("Samoa", "Pacific/Apia"),
+];
+
+/// A time zone: a named one (Rails friendly name or IANA) or a fixed offset (`in_time_zone 1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimeZone(Kind);
+
+impl TimeZone {
+    /// UTC.
+    #[must_use]
+    pub const fn utc() -> Self {
+        Self(Kind::Tz(chrono_tz::UTC))
+    }
+
+    /// `ActiveSupport::TimeZone["Pacific Time (US & Canada)"]`, or an IANA name.
+    ///
+    /// # Errors
+    /// `ZoneError` for a name neither Rails nor the time zone database knows.
+    pub fn named(name: &str) -> std::result::Result<Self, ZoneError> {
+        if let Some((_, id)) = FRIENDLY.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            if let Ok(tz) = id.parse::<chrono_tz::Tz>() {
+                return Ok(Self(Kind::Tz(tz)));
+            }
+        }
+        name.parse::<chrono_tz::Tz>()
+            .map(|tz| Self(Kind::Tz(tz)))
+            .map_err(|_| ZoneError(format!("Invalid Timezone: {name}")))
+    }
+
+    /// `ActiveSupport::TimeZone[1]`: the first of Rails' named zones whose standard offset is
+    /// `hours` east of UTC (zones sorted by offset, then name), so `-2` is a named zone that
+    /// may observe DST, as in Rails. A whole hour no named zone has is a fixed offset.
+    ///
+    /// # Panics
+    /// When `hours` is beyond ±24.
+    #[must_use]
+    pub fn hours(hours: i32) -> Self {
+        use chrono_tz::OffsetComponents;
+        let now = Utc::now().naive_utc();
+        let mut zones: Vec<(i32, &str, chrono_tz::Tz)> = FRIENDLY
+            .iter()
+            .filter_map(|(name, id)| {
+                let tz = id.parse::<chrono_tz::Tz>().ok()?;
+                let base = tz
+                    .offset_from_utc_datetime(&now)
+                    .base_utc_offset()
+                    .num_seconds();
+                Some((i32::try_from(base).ok()?, *name, tz))
+            })
+            .collect();
+        zones.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+        match zones.iter().find(|z| z.0 == hours * 3600) {
+            Some(z) => Self(Kind::Tz(z.2)),
+            None => Self(Kind::Fixed(
+                FixedOffset::east_opt(hours * 3600).expect("offset in range"),
+            )),
+        }
+    }
+
+    /// The zone's name (`Pacific Time (US & Canada)`, an IANA name, or `+01:00`).
+    #[must_use]
+    pub fn name(&self) -> String {
+        match self.0 {
+            Kind::Tz(tz) => FRIENDLY
+                .iter()
+                .find(|(_, id)| *id == tz.name())
+                .map_or_else(|| tz.name().to_owned(), |(n, _)| (*n).to_owned()),
+            Kind::Fixed(f) => f.to_string(),
+        }
+    }
+
+    fn offset_at(&self, instant: Timestamp) -> FixedOffset {
+        match self.0 {
+            Kind::Tz(tz) => tz.offset_from_utc_datetime(&instant.naive_utc()).fix(),
+            Kind::Fixed(f) => f,
+        }
+    }
+
+    /// `Time.zone.local(..)` / the instant that reads `wall` here. A wall time that happens twice
+    /// is the earlier instant; one that never happens moves on by the gap.
+    #[must_use]
+    pub fn at(&self, wall: NaiveDateTime) -> TimeWithZone {
+        let instant = match self.0 {
+            Kind::Fixed(f) => {
+                (wall - chrono::Duration::seconds(i64::from(f.local_minus_utc()))).and_utc()
+            }
+            Kind::Tz(tz) => match tz.from_local_datetime(&wall) {
+                chrono::LocalResult::Single(t) => t.with_timezone(&Utc),
+                chrono::LocalResult::Ambiguous(first, _) => first.with_timezone(&Utc),
+                chrono::LocalResult::None => {
+                    let before = tz.offset_from_utc_datetime(&(wall - chrono::Duration::hours(24)));
+                    (wall - chrono::Duration::seconds(i64::from(before.fix().local_minus_utc())))
+                        .and_utc()
+                }
+            },
+        };
+        TimeWithZone {
+            instant,
+            zone: *self,
+        }
+    }
+
+    /// `Time.zone.local(y, m, d, h, mi, s)`.
+    #[must_use]
+    pub fn local(&self, y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<TimeWithZone> {
+        let wall = NaiveDate::from_ymd_opt(y, m, d)?.and_hms_opt(h, mi, s)?;
+        Some(self.at(wall))
+    }
+
+    /// An instant shown in this zone (`time.in_time_zone(zone)`).
+    #[must_use]
+    pub const fn show(&self, instant: Timestamp) -> TimeWithZone {
+        TimeWithZone {
+            instant,
+            zone: *self,
+        }
+    }
+
+    /// `Time.zone.parse(text)`: a date and time read in the zone, or with its own offset; `None`
+    /// for what is not one (Rails returns nil from the attribute).
+    #[must_use]
+    pub fn parse(&self, text: &str) -> Option<TimeWithZone> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        if let Ok(t) = DateTime::parse_from_rfc3339(text) {
+            return Some(self.show(t.with_timezone(&Utc)));
+        }
+        for f in [
+            "%Y-%m-%d %H:%M:%S%.f %z",
+            "%Y-%m-%d %H:%M:%S%.f %Z",
+            "%a %b %d %H:%M:%S %Y %z",
+        ] {
+            if let Ok(t) = DateTime::parse_from_str(text, f) {
+                return Some(self.show(t.with_timezone(&Utc)));
+            }
+        }
+        // `2008-01-01 00:00:00 UTC` (`Time#to_s` of a UTC time).
+        if let Some(rest) = text.strip_suffix(" UTC") {
+            if let Ok(w) = NaiveDateTime::parse_from_str(rest, "%Y-%m-%d %H:%M:%S%.f") {
+                return Some(self.show(w.and_utc()));
+            }
+        }
+        for f in [
+            "%Y-%m-%d %H:%M:%S%.f",
+            "%Y-%m-%dT%H:%M:%S%.f",
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%dT%H:%M",
+            "%a %b %d %H:%M:%S %Y",
+            "%b %d %H:%M:%S %Y",
+        ] {
+            if let Ok(w) = NaiveDateTime::parse_from_str(text, f) {
+                return Some(self.at(w));
+            }
+        }
+        None
+    }
+
+    /// A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column).
+    #[must_use]
+    pub fn parse_time_of_day(&self, text: &str) -> Option<TimeWithZone> {
+        let t = NaiveTime::parse_from_str(text.trim(), "%H:%M:%S%.f")
+            .or_else(|_| NaiveTime::parse_from_str(text.trim(), "%H:%M"))
+            .ok()?;
+        Some(self.at(NaiveDate::from_ymd_opt(2000, 1, 1)?.and_time(t)))
+    }
+}
+
+/// `ActiveSupport::TimeWithZone`: an instant shown in a zone. Equal when the instants are.
+#[derive(Debug, Clone, Copy)]
+pub struct TimeWithZone {
+    instant: Timestamp,
+    zone: TimeZone,
+}
+
+impl PartialEq for TimeWithZone {
+    fn eq(&self, other: &Self) -> bool {
+        self.instant == other.instant
+    }
+}
+
+impl Eq for TimeWithZone {}
+
+impl PartialEq<Timestamp> for TimeWithZone {
+    fn eq(&self, other: &Timestamp) -> bool {
+        self.instant == *other
+    }
+}
+
+impl TimeWithZone {
+    /// An instant shown in `zone`.
+    #[must_use]
+    pub const fn new(instant: Timestamp, zone: TimeZone) -> Self {
+        Self { instant, zone }
+    }
+
+    /// The instant in UTC (`utc`).
+    #[must_use]
+    pub const fn utc(&self) -> Timestamp {
+        self.instant
+    }
+
+    /// The zone it is shown in (`time_zone`).
+    #[must_use]
+    pub const fn time_zone(&self) -> TimeZone {
+        self.zone
+    }
+
+    /// The wall clock in the zone (`time`).
+    #[must_use]
+    pub fn time(&self) -> NaiveDateTime {
+        self.instant
+            .with_timezone(&self.zone.offset_at(self.instant))
+            .naive_local()
+    }
+
+    /// The zone's UTC offset in whole hours at this instant (`utc_offset / 3600`).
+    #[must_use]
+    pub fn offset_hours(&self) -> i32 {
+        self.time_zone().offset_at(self.instant).local_minus_utc() / 3600
+    }
+
+    /// `to_s`: `2007-12-31 16:00:00 -0800`, or `... UTC` in UTC.
+    #[must_use]
+    pub fn to_rails_string(&self) -> String {
+        let offset = self.zone.offset_at(self.instant);
+        let wall = self.time().format("%Y-%m-%d %H:%M:%S");
+        if offset.local_minus_utc() == 0 && self.zone == TimeZone::utc() {
+            format!("{wall} UTC")
+        } else {
+            let secs = offset.local_minus_utc();
+            let sign = if secs < 0 { '-' } else { '+' };
+            format!(
+                "{wall} {sign}{:02}{:02}",
+                secs.abs() / 3600,
+                secs.abs() % 3600 / 60
+            )
+        }
+    }
+
+    /// The same instant in another zone (`in_time_zone`).
+    #[must_use]
+    pub const fn in_time_zone(&self, zone: TimeZone) -> Self {
+        Self {
+            instant: self.instant,
+            zone,
+        }
+    }
+}
+
+impl From<TimeWithZone> for AttributeInput {
+    fn from(t: TimeWithZone) -> Self {
+        Self::Text(t.instant.to_rfc3339())
+    }
+}
+
+tokio::task_local! {
+    static CURRENT: TimeZone;
+}
+
+/// `Time.zone`: the zone set by [`with_zone`], else UTC.
+#[must_use]
+pub fn current() -> TimeZone {
+    CURRENT.try_with(|z| *z).unwrap_or_else(|_| TimeZone::utc())
+}
+
+/// Run `f` with `Time.zone` set to `zone` (Rails `Time.use_zone`, the tests' `in_time_zone`).
+pub async fn with_zone<F: Future>(zone: TimeZone, f: F) -> F::Output {
+    CURRENT.scope(zone, f).await
+}
+
+/// `Time.use_zone` for synchronous code.
+pub fn with_zone_sync<T>(zone: TimeZone, f: impl FnOnce() -> T) -> T {
+    CURRENT.sync_scope(zone, f)
+}
+
+/// A time-zone-aware `datetime` attribute (`time_zone_aware_attributes`): a `timestamp` column
+/// read and assigned as a [`TimeWithZone`] in the current zone. A blank or invalid string is nil.
+pub struct ZonedAttr;
+
+impl AttributeType for ZonedAttr {
+    type Value = TimeWithZone;
+    type Db = Timestamp;
+    fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
+        let zone = current();
+        Ok(match input {
+            AttributeInput::Text(t) => zone.parse(&t),
+            AttributeInput::Time(t) => Some(zone.show(t.and_utc())),
+            _ => None,
+        })
+    }
+    fn deserialize(db: Timestamp) -> TimeWithZone {
+        current().show(db)
+    }
+    fn serialize(value: &TimeWithZone) -> Timestamp {
+        value.instant
+    }
+}
+
+/// A time-zone-aware `time` attribute: `"10:00:00"` is `2000-01-01 10:00` in the current zone.
+pub struct ZonedTimeAttr;
+
+impl AttributeType for ZonedTimeAttr {
+    type Value = TimeWithZone;
+    type Db = Timestamp;
+    fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
+        let zone = current();
+        // A Rails `time` column carries no date: the wall time of day in the zone, on 2000-01-01.
+        let day_one = |t: TimeWithZone| {
+            zone.at(NaiveDate::from_ymd_opt(2000, 1, 1)
+                .unwrap()
+                .and_time(t.time().time()))
+        };
+        Ok(match input {
+            AttributeInput::Text(t) => zone
+                .parse_time_of_day(&t)
+                .or_else(|| zone.parse(&t).map(day_one)),
+            AttributeInput::Time(t) => Some(day_one(zone.show(t.and_utc()))),
+            _ => None,
+        })
+    }
+    fn deserialize(db: Timestamp) -> TimeWithZone {
+        current().show(db)
+    }
+    fn serialize(value: &TimeWithZone) -> Timestamp {
+        value.instant
+    }
+}
+
+/// A zone-aware `datetime` field.
+pub type Zoned = Attr<ZonedAttr>;

@@ -1798,6 +1798,7 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
     }
+    deferred = deferred.first(db.__hooks().is_some_and(|h| h.commit_first()));
     let (writing_before, writing_after) = (shared.clone(), shared.clone());
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
         deferred = deferred.before(move |op| shared.__before_commit(op));

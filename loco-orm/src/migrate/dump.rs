@@ -467,6 +467,26 @@ fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
     literal(text, strip(text), ty)
 }
 
+/// The Rust expression that builds `range`, as the schema dump writes a range default (Rails'
+/// `type_cast_for_schema` for a `Range`): `PgRange::<i32>::from(1_i32..10_i32)`. `None` for a
+/// range the DSL has no literal for.
+#[must_use]
+pub fn range_schema_literal<T: crate::pg_value::RangeBound>(
+    range: &crate::pg_value::PgRange<T>,
+) -> Option<String> {
+    use crate::pg_value::PgKind;
+    let kind = match T::RANGE {
+        PgKind::Int4Range => "int4range",
+        PgKind::Int8Range => "int8range",
+        PgKind::NumRange => "numrange",
+        PgKind::DateRange => "daterange",
+        PgKind::TsRange => "tsrange",
+        PgKind::TstzRange => "tstzrange",
+        _ => return None,
+    };
+    range_literal(kind, &range.to_string())
+}
+
 /// A range default as the Rust value that builds it (Rails `type_cast_for_schema` for ranges:
 /// `1...10`, `nil..10`, `-Float::INFINITY..Float::INFINITY`), or `None` when the text is a
 /// shape the DSL has no literal for (the default then stays `default_sql`).

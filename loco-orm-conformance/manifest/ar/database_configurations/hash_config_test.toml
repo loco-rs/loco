@@ -371,7 +371,7 @@ area = "adapters"
 ruby = "test_default_schema_dump_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_dump_value_set_to_filename"
@@ -479,7 +479,7 @@ area = "adapters"
 ruby = "test_validate_checks_the_adapter_exists"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_inspect_does_not_show_secrets"
@@ -488,7 +488,7 @@ area = "adapters"
 ruby = "test_inspect_does_not_show_secrets"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_seeds_defaults_to_primary"

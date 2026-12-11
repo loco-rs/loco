@@ -176,8 +176,9 @@ area = "querying"
 ruby = "test_finding_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_binds"
@@ -186,8 +187,9 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_binds"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_subquery_without_select_does_not_change_the_select"
@@ -480,7 +482,7 @@ area = "querying"
 ruby = "test_finding_with_desc_order_with_string"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_asc_order_with_string"
@@ -499,7 +501,7 @@ area = "querying"
 ruby = "test_support_upper_and_lower_case_directions"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_raising_exception_on_invalid_hash_params"
@@ -878,8 +880,9 @@ area = "querying"
 ruby = "test_loading_with_one_association"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_to_sql_on_eager_join"
@@ -899,8 +902,9 @@ area = "querying"
 ruby = "test_to_sql_on_scoped_proxy"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_loading_with_one_association_with_non_preload"
@@ -1061,7 +1065,7 @@ area = "querying"
 ruby = "test_typecasting_where_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation"
@@ -1250,8 +1254,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_count_explicit_columns"
@@ -1260,8 +1265,9 @@ area = "querying"
 ruby = "test_count_explicit_columns"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_multiple_selects"
@@ -1344,8 +1350,9 @@ area = "querying"
 ruby = "test_empty_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_any"
@@ -2417,7 +2424,9 @@ area = "querying"
 ruby = "test_relations_show_the_records_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_relations_limit_the_records_in_inspect_at_10"
@@ -2426,7 +2435,9 @@ area = "querying"
 ruby = "test_relations_limit_the_records_in_#inspect_at_10"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_relations_don_t_load_all_records_in_inspect"
@@ -2435,7 +2446,9 @@ area = "querying"
 ruby = "test_relations_don't_load_all_records_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_loading_query_is_annotated_in_inspect"
@@ -2444,9 +2457,9 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)", "was:na(R13)"]
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect"
@@ -2455,7 +2468,9 @@ area = "querying"
 ruby = "test_already-loaded_relations_don't_perform_a_new_query_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_relations_limit_the_records_in_pretty_print_at_10"
@@ -2464,7 +2479,9 @@ area = "querying"
 ruby = "test_relations_limit_the_records_in_#pretty_print_at_10"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_relations_don_t_load_all_records_in_pretty_print"
@@ -2473,7 +2490,9 @@ area = "querying"
 ruby = "test_relations_don't_load_all_records_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_loading_query_is_annotated_in_pretty_print"
@@ -2482,9 +2501,9 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)", "was:na(R13)"]
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_pretty_print"
@@ -2493,7 +2512,9 @@ area = "querying"
 ruby = "test_already-loaded_relations_don't_perform_a_new_query_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3602"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_using_a_custom_table_affects_the_wheres"

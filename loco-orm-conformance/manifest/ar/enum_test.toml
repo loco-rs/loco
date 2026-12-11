@@ -111,7 +111,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_large_number"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -121,7 +121,7 @@ area = "attributes"
 ruby = "test_find_via_where_should_be_type_casted"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -172,7 +172,7 @@ ruby = "test_enum_methods_are_overwritable"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_direct_assignment"
@@ -579,7 +579,7 @@ ruby = "test_overriding_enum_method_should_not_raise"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_validate_uniqueness"
@@ -629,8 +629,9 @@ area = "attributes"
 ruby = "test_attempting_to_modify_enum_raises_error"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "compile-fail"
+decision = "D3606"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "enum__test_declare_multiple_enums_with_prefix_true"
@@ -640,7 +641,7 @@ ruby = "test_declare_multiple_enums_with_prefix:_true"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_declare_multiple_enums_with_suffix_true"
@@ -650,7 +651,7 @@ ruby = "test_declare_multiple_enums_with_suffix:_true"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_enum_with_alias_attribute"
@@ -710,7 +711,7 @@ ruby = "test_enum_methods_with_custom_suffix_defined"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_update_enum_attributes_with_custom_suffix"
@@ -851,7 +852,7 @@ ruby = "test_query_state_by_predicate_with_:prefix"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_suffix"
@@ -861,7 +862,7 @@ ruby = "test_query_state_by_predicate_with_:suffix"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_enum_labels_as_keyword_arguments"
@@ -891,7 +892,7 @@ ruby = "test_scopes_are_named_like_methods"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_capital_characters_for_enum_names"
@@ -931,7 +932,7 @@ ruby = "test_deserialize_enum_value_to_original_hash_key"
 class = "EnumTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3606"
 
 [[test]]
 id = "enum__test_serializable_with_large_number_label"
@@ -940,7 +941,7 @@ area = "attributes"
 ruby = "test_serializable?_with_large_number_label"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]

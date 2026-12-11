@@ -1661,3 +1661,17 @@ assert!(!ledger.table_exists(&db).await?);
 `db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
 
 `loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
+
+## 582. Copying a SQLite table: `copy_table` (XB, D2138)
+
+`db.schema().copy_table("customers", "customers2", &CopyTable::default())` (Rails' SQLite `copy_table`, the method its table rebuild is made of) creates `customers2` with the columns, defaults, primary key, foreign keys and indexes of `customers`, then copies the rows. A generated column is copied with its expression and is left out of the `INSERT`. `CopyTable` takes `.temporary()` (a `TEMPORARY` table), `.force()` (drop the target first) and `.rename("name", "person_name")` (a column copied under another name). An index of the copy is named `<index>_<to>`. PostgreSQL answers `Unsupported`.
+
+`schema().columns(t)`, `column`, `indexes` and `primary_key` read a temporary table too (the pragmas see it); `tables()` and `table_exists` still list the main schema only, as Rails does.
+
+```rust,no_run
+# use loco_orm::{migrate::CopyTable, Db}; # async fn f(db: &Db) -> loco_orm::Result<()> {
+db.schema()
+    .copy_table("customers", "customers_scratch", &CopyTable::default().temporary().rename("name", "person_name"))
+    .await?;
+# Ok(()) }
+```

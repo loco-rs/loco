@@ -1,0 +1,174 @@
+//! Unit XQ (D3601): models of the `core_test.rb` inspect rows.
+//!
+//! - [`TitlePrimaryKeyTopic`] (`topic.rb`: `self.primary_key = :title`): the `topics` row keyed by
+//!   its title, read from a `Topic` with `becomes`.
+//! - [`shouting::Topic`]: Rails' `topic.instance_eval { def attribute_for_inspect(name) .. }`, an
+//!   override of one record's `attribute_for_inspect`. A Rust record has no singleton methods, so
+//!   the override is the model's `impl Inspect` (`#[model(inspect)]`).
+//! - [`inspecting::Topic`]: `Class.new(Topic) { def inspect = "inspecting topic" }`.
+//! - [`NonExistentTable`]: a model whose table the schema does not have.
+#![allow(missing_docs)]
+
+use crate::ar::assoc::t3::WhichTopic;
+use loco_orm::prelude::*;
+use loco_orm::{ColumnRef, Inspect};
+
+/// `TitlePrimaryKeyTopic < Topic` (`self.primary_key = :title`).
+#[model(table = "topics", sti(column = type_))]
+pub struct TitlePrimaryKeyTopic {
+    /// The `id` column, an ordinary attribute here (the key is `title`).
+    #[column(name = "id")]
+    pub topic_id: i64,
+    #[key]
+    #[column(max_len = 250)]
+    pub title: String,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i64>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<WhichTopic>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+macro_rules! topic {
+    ($($opt:tt)*) => {
+        #[model(table = "topics", $($opt)*)]
+        pub struct Topic {
+            pub id: Id<Topic>,
+            #[column(max_len = 250)]
+            pub title: Option<String>,
+            pub author_name: Option<String>,
+            pub author_email_address: Option<String>,
+            pub written_on: Option<NaiveDateTime>,
+            pub bonus_time: Option<Time>,
+            pub last_read: Option<Date>,
+            pub content: Option<String>,
+            pub important: Option<String>,
+            pub binary_content: Option<Vec<u8>>,
+            #[column(default)]
+            pub approved: Option<bool>,
+            #[column(default)]
+            pub replies_count: Option<i32>,
+            #[column(default)]
+            pub unique_replies_count: Option<i32>,
+            pub parent_id: Option<i64>,
+            pub parent_title: Option<String>,
+            #[column(name = "type")]
+            pub type_: Option<String>,
+            #[column(name = "group")]
+            pub group_: Option<String>,
+            #[timestamp(none)]
+            pub created_at: Option<NaiveDateTime>,
+            #[timestamp(none)]
+            pub updated_at: Option<NaiveDateTime>,
+        }
+    };
+}
+
+/// `def attribute_for_inspect(name) = name == "title" ? title.upcase.inspect : super`.
+pub mod shouting {
+    use super::*;
+
+    topic!(inspect);
+
+    impl Inspect for Topic {
+        fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
+            if column.is(Topic::title) {
+                loco_orm::inspect::string(&self.title.clone().unwrap_or_default().to_uppercase())
+            } else {
+                shown
+            }
+        }
+    }
+}
+
+/// `Class.new(Topic) { def inspect = "inspecting topic" }`.
+pub mod inspecting {
+    use super::*;
+
+    topic!(inspect);
+
+    impl Inspect for Topic {
+        fn inspect_override(&self) -> Option<String> {
+            Some("inspecting topic".to_owned())
+        }
+    }
+}
+
+/// `class NonExistentTable < ActiveRecord::Base; end`: no such table.
+#[model(table = "non_existent_tables")]
+pub struct NonExistentTable {
+    pub id: Id<NonExistentTable>,
+}
+
+use crate::ar::assoc::t3::{
+    ConditionalStiPost, Post, SpecialPost, StiPost, SubAbstractStiPost, SubConditionalStiPost,
+    SubStiPost, WhichPost,
+};
+
+/// A `posts` row as its own class (Rails instantiates each row's `type`), for the relation
+/// inspect rows of `relations_test.rb`: `#<SpecialPost id: 2, ..>`.
+#[sti_enum(base = Post, kind = WhichPost, column = type_)]
+pub enum AnyPost {
+    #[base]
+    Untyped(Post),
+    Post(Post),
+    SpecialPost(SpecialPost),
+    StiPost(StiPost),
+    SubStiPost(SubStiPost),
+    SubAbstractStiPost(SubAbstractStiPost),
+    ConditionalStiPost(ConditionalStiPost),
+    SubConditionalStiPost(SubConditionalStiPost),
+}
+
+/// `Topic` with its `serialize :content` (YAML) and `alias_attribute :heading, :title`
+/// (`topic.rb`), for the `attribute_for_inspect` rows: the inspected `content` is the decoded
+/// value (`["some_value"]`), not the YAML text.
+#[model(table = "topics", alias_attribute(heading = "title"))]
+pub struct YamlTopic {
+    pub id: Id<YamlTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Coded<Yaml<serde_json::Value>>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i64>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}

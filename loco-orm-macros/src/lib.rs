@@ -358,6 +358,8 @@ struct ModelArgs {
     constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
+    /// `#[model(inspect)]`: the application provides `impl Inspect for Model` (D3601).
+    inspect: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
@@ -626,6 +628,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         composite: Vec::new(),
         constraints: Vec::new(),
         callbacks: false,
+        inspect: false,
         enumerate_columns: false,
         aliases: Vec::new(),
         table_prefix: None,
@@ -670,6 +673,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
+            ("inspect", Meta::Path(_)) => out.inspect = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
             ("alias_attribute", Meta::List(list)) => {
                 let pairs =
@@ -3920,6 +3924,8 @@ struct Generator<'a> {
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
     callbacks: bool,
+    /// `#[model(inspect)]`: `inspect` asks the application's `Inspect`.
+    inspect: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
     enumerate_columns: bool,
     /// `#[model(alias_attribute(..))]` pairs.
@@ -4004,6 +4010,7 @@ impl<'a> Generator<'a> {
                 .collect(),
             writable: !args.view,
             callbacks: args.callbacks,
+            inspect: args.inspect,
             enumerate_columns: args.enumerate_columns,
             aliases: args.aliases.clone(),
             krate: crate_tokens(args.krate.as_ref()),
@@ -4349,6 +4356,7 @@ impl<'a> Generator<'a> {
                             generated: #generated_col,
                             encryption: <#ty as #p::SqlType>::ENCRYPTION,
                             changed: <#ty as #p::SqlType>::CHANGED,
+                            inspect: <#ty as #p::SqlType>::INSPECT,
                         }
                     });
                     let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
@@ -4442,6 +4450,7 @@ impl<'a> Generator<'a> {
                                 generated: false,
                                 encryption: ::core::option::Option::None,
                                 changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -4461,6 +4470,7 @@ impl<'a> Generator<'a> {
                                     generated: false,
                                     encryption: ::core::option::Option::None,
                                 changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
                                 }
                             });
                         }
@@ -5942,6 +5952,44 @@ impl<'a> Generator<'a> {
             }
         });
         let record_ts = !self.no_record_timestamps;
+        // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
+        // columns). Only a model that has one gets the method.
+        let transient_binds = (!self.transients.is_empty()).then(|| {
+            let pairs = self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let ty = &f.ty;
+                let name = f.column.as_str();
+                if f.nullable {
+                    quote! {
+                        (#name, match &self.#ident {
+                            ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        })
+                    }
+                } else {
+                    quote! { (#name, #p::SqlType::to_bind(&self.#ident)) }
+                }
+            });
+            quote! {
+                fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    ::std::vec![#(#pairs,)*]
+                }
+            }
+        });
+        let inspect_hooks = self.inspect.then(|| {
+            quote! {
+                fn __inspect_attribute(
+                    &self,
+                    column: #p::ColumnRef<Self>,
+                    shown: ::std::string::String,
+                ) -> ::std::string::String {
+                    <Self as #p::Inspect>::inspect_attribute(self, column, shown)
+                }
+                fn __inspect_override(&self) -> ::core::option::Option<::std::string::String> {
+                    <Self as #p::Inspect>::inspect_override(self)
+                }
+            }
+        });
         let integration = self.integration_items();
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
@@ -6149,6 +6197,7 @@ impl<'a> Generator<'a> {
                 #integration
 
                 #filters
+                #inspect_hooks
 
                 type Write = #write_kind;
                 #scoped
@@ -6202,6 +6251,8 @@ impl<'a> Generator<'a> {
                 fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
                     ::std::vec![#(#binds,)*]
                 }
+
+                #transient_binds
             }
 
             #keyed
@@ -12123,6 +12174,7 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut arms = Vec::new();
     let mut kinds = Vec::new();
     let mut base_arm = None;
+    let mut vs = Vec::new();
     for variant in &mut item.variants {
         let Fields::Unnamed(fields) = &variant.fields else {
             return Err(Error::new(
@@ -12138,6 +12190,7 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
         let model = fields.unnamed[0].ty.clone();
         let v = variant.ident.clone();
+        vs.push(v.clone());
         let is_base = variant.attrs.iter().any(|a| a.path().is_ident("base"));
         variant.attrs.retain(|a| !a.path().is_ident("base"));
         if is_base {
@@ -12206,6 +12259,50 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     __out.push(Self::from_base(__row)?);
                 }
                 ::core::result::Result::Ok(__out)
+            }
+
+            /// Rails' `inspect` of the record: its own subtype's text (`#<SpecialPost id: 2, ..>`).
+            #[must_use]
+            pub fn inspect(&self) -> ::std::string::String {
+                match self {
+                    #(#name::#vs(__r) => #p::Model::inspect(__r),)*
+                }
+            }
+
+            /// Ruby's `PP.pp` of the record, as its own subtype.
+            #[must_use]
+            pub fn pretty_print(&self) -> ::std::string::String {
+                match self {
+                    #(#name::#vs(__r) => #p::Model::pretty_print(__r),)*
+                }
+            }
+
+            /// Rails' `Relation#inspect` of the query, each row as its subtype
+            /// (`Query::inspect`).
+            pub async fn inspect_query<E: #p::Executor>(
+                __query: #p::Query<#base>,
+                __db: &E,
+            ) -> #p::Result<::std::string::String> {
+                let __rows = Self::all(__query.for_inspect("loading for inspect"), __db).await?;
+                ::core::result::Result::Ok(#p::relation_text(
+                    __rows.iter().map(Self::inspect).collect(),
+                ))
+            }
+
+            /// Ruby's `PP.pp` of the query, each row as its subtype (`Query::pretty_print`).
+            pub async fn pretty_print_query<E: #p::Executor>(
+                __query: #p::Query<#base>,
+                __db: &E,
+            ) -> #p::Result<::std::string::String> {
+                let __rows = Self::all(__query.for_inspect("loading for pp"), __db).await?;
+                ::core::result::Result::Ok(#p::relation_pretty(
+                    __rows
+                        .iter()
+                        .map(|__r| #p::InspectEntry::Record(match __r {
+                            #(#name::#vs(__m) => #p::Model::__pretty_at(__m, 1),)*
+                        }))
+                        .collect(),
+                ))
             }
 
             /// The row with this key, as its subtype.

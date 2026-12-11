@@ -12,6 +12,7 @@ ruby = "test_check_connection_leaks_does_not_report_connections_held_for_reaper_
 class = "ActiveRecord::TestCaseLeakCheckTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "test_case__test_check_connection_leaks_does_not_report_connections_held_for_async_reaper_maintenance"
@@ -21,3 +22,4 @@ ruby = "test_check_connection_leaks_does_not_report_connections_held_for_async_r
 class = "ActiveRecord::TestCaseLeakCheckTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"

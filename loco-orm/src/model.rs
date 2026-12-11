@@ -44,6 +44,8 @@ pub struct ColumnInfo {
     pub encryption: Option<EncryptedColumn>,
     /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
     pub changed: Option<crate::types::ChangedFn>,
+    /// Set when the column is coded (`Coded<C>`): the stored bind as `inspect` shows it.
+    pub inspect: Option<crate::types::InspectFn>,
 }
 
 pub use crate::types::EncryptedColumn;
@@ -149,13 +151,114 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `filter_attributes` entry matches reads `[FILTERED]`.
     #[must_use]
     fn inspect(&self) -> String {
-        crate::inspect::record::<Self>(&self.__binds())
+        if let Some(text) = self.__inspect_override() {
+            return text;
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
+        crate::inspect::text::<Self>(&lines)
     }
 
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     fn full_inspect(&self) -> String {
-        self.inspect()
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            None,
+            &|c, s| self.__inspect_attribute(c, s),
+        );
+        crate::inspect::text::<Self>(&lines)
+    }
+
+    /// Ruby's `PP.pp(record)` text (Rails `pretty_print`): `#<Topic:0x… id: 1, ..>` with one
+    /// attribute per line once it is wider than 79 columns, the attributes
+    /// [`attributes_for_inspect`](Self::attributes_for_inspect) lists, and a newline at the end.
+    /// A model whose [`Inspect::inspect_override`](crate::inspect::Inspect::inspect_override)
+    /// returns a text prints that text.
+    #[must_use]
+    fn pretty_print(&self) -> String {
+        if let Some(text) = self.__inspect_override() {
+            return format!("{text}\n");
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
+        crate::inspect::pretty::<Self>(std::ptr::from_ref(self) as usize, &lines)
+    }
+
+    /// `pretty_print` as an element of a list, starting at column `indent`, without the newline.
+    #[doc(hidden)]
+    fn __pretty_at(&self, indent: usize) -> String {
+        if let Some(text) = self.__inspect_override() {
+            return text;
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
+        crate::inspect::pretty_at::<Self>(std::ptr::from_ref(self) as usize, &lines, indent)
+    }
+
+    /// Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in
+    /// order; `None` is Rails' `:all` (every column, the default).
+    #[must_use]
+    fn attributes_for_inspect() -> Option<Vec<crate::write::dirty::ColumnRef<Self>>> {
+        crate::inspect::listed::<Self>().map(|names| {
+            names
+                .iter()
+                .map(|n| crate::write::dirty::ColumnRef::named(*n))
+                .collect()
+        })
+    }
+
+    /// Rails `Model.attributes_for_inspect = [:id, :title]`: `inspect` and `pretty_print` list
+    /// only these columns, in this order (`full_inspect` still lists every one). The setting is
+    /// process-wide; dropping the returned guard restores the previous list
+    /// ([`keep`](crate::inspect::InspectList::keep) leaves it set).
+    fn set_attributes_for_inspect(
+        columns: impl crate::inspect::InspectColumns<Self>,
+    ) -> crate::inspect::InspectList<Self> {
+        crate::inspect::InspectList::set(Some(columns.__names()))
+    }
+
+    /// Rails `Model.attributes_for_inspect = :all`: every column (the default).
+    fn set_attributes_for_inspect_all() -> crate::inspect::InspectList<Self> {
+        crate::inspect::InspectList::set(None)
+    }
+
+    /// Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column
+    /// of the live table with Rails' type name, or `Topic(Table doesn't exist)`.
+    fn inspect_class<E: Executor>(db: &E) -> impl Future<Output = Result<String>> + Send {
+        crate::inspect::class::<Self, E>(db)
+    }
+
+    /// `#[model(inspect)]` routes this to [`Inspect::inspect_attribute`](crate::inspect::Inspect).
+    #[doc(hidden)]
+    fn __inspect_attribute(
+        &self,
+        _column: crate::write::dirty::ColumnRef<Self>,
+        shown: String,
+    ) -> String {
+        shown
+    }
+
+    /// `#[model(inspect)]` routes this to [`Inspect::inspect_override`](crate::inspect::Inspect).
+    #[doc(hidden)]
+    fn __inspect_override(&self) -> Option<String> {
+        None
     }
 
     /// Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string
@@ -165,7 +268,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn attribute_inspect<C: Column<Model = Self>>(&self, _column: C) -> String {
         let at = Self::COLUMNS.iter().position(|c| c.name == C::NAME);
         match (at, self.__binds().get(at.unwrap_or(usize::MAX))) {
-            (Some(i), Some(b)) => crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, b),
+            (Some(i), Some(b)) => self.__inspect_attribute(
+                crate::write::dirty::ColumnRef::named(Self::COLUMNS[i].name),
+                crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, b),
+            ),
             _ => "nil".to_owned(),
         }
     }
@@ -686,6 +792,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The `#[transient]` attributes and their values, in declaration order.
+    #[doc(hidden)]
+    fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
 
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
     /// [`DynColumn`].
@@ -1322,6 +1434,27 @@ pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
 // A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
+/// A stored record compared the way Rails compares records (`==`, `eql?` and `hash`): by model
+/// and key, whatever its other values. `HashSet<ByKey<Topic>>` holds a row once however often it
+/// was read, and `a == b` holds for two reads of the same row.
+#[derive(Clone, Debug)]
+pub struct ByKey<M>(pub M);
+
+impl<M: Keyed> PartialEq for ByKey<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.key() == other.0.key()
+    }
+}
+
+impl<M: Keyed> Eq for ByKey<M> {}
+
+impl<M: Keyed> Hash for ByKey<M> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::any::TypeId::of::<M>().hash(state);
+        self.0.key().hash(state);
+    }
+}
+
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;

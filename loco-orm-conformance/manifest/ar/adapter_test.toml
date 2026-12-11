@@ -205,7 +205,8 @@ area = "adapters"
 ruby = "test_disable_prepared_statements"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_table_alias"
@@ -414,7 +415,7 @@ area = "adapters"
 ruby = "test_truncate_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D2619"
 
 [[test]]
@@ -434,7 +435,7 @@ area = "adapters"
 ruby = "test_truncate_tables_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D2619"
 
 [[test]]
@@ -464,7 +465,8 @@ area = "adapters"
 ruby = "test_reconnect_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_materialized_transaction_state_is_reset_after_a_reconnect"
@@ -473,7 +475,9 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_is_reset_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_materialized_transaction_state_can_be_restored_after_a_reconnect"
@@ -482,7 +486,9 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_can_be_restored_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_materialized_transaction_state_is_reset_after_a_disconnect"
@@ -491,7 +497,9 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_is_reset_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_unmaterialized_transaction_state_is_reset_after_a_reconnect"
@@ -500,7 +508,9 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_is_reset_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_unmaterialized_transaction_state_can_be_restored_after_a_reconnect"
@@ -509,7 +519,9 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_can_be_restored_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_unmaterialized_transaction_state_is_reset_after_a_disconnect"
@@ -518,7 +530,9 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_is_reset_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_active_detects_remote_disconnection"
@@ -527,7 +541,8 @@ area = "adapters"
 ruby = "test_active?_detects_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_verify_restores_after_remote_disconnection"
@@ -536,7 +551,8 @@ area = "adapters"
 ruby = "test_verify!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_reconnect_restores_after_remote_disconnection"
@@ -545,7 +561,8 @@ area = "adapters"
 ruby = "test_reconnect!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_querying_a_clean_long_failed_connection_restores_and_succeeds"
@@ -554,7 +571,8 @@ area = "adapters"
 ruby = "test_querying_a_'clean'_long-failed_connection_restores_and_succeeds"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R17)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_querying_a_clean_recently_used_but_now_failed_connection_skips_verification"
@@ -563,7 +581,8 @@ area = "adapters"
 ruby = "test_querying_a_'clean'_recently-used_but_now-failed_connection_skips_verification"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R17)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re_verification"
@@ -572,7 +591,8 @@ area = "adapters"
 ruby = "test_a_non-StandardError_interrupt_marks_the_connection_for_re-verification"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R17)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_prevent_reconnecting"
@@ -581,7 +601,8 @@ area = "adapters"
 ruby = "test_quoting_a_string_on_a_'clean'_failed_connection_will_not_prevent_reconnecting"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R17)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_querying_after_a_failed_non_retryable_query_restores_and_succeeds"
@@ -611,7 +632,7 @@ area = "adapters"
 ruby = "test_query_cacheable_idempotent_SELECT_queries_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R13)"
+status = "port"
 decision = "D2619"
 
 [[test]]
@@ -641,7 +662,9 @@ area = "adapters"
 ruby = "test_transaction_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_active_transaction_is_restored_after_remote_disconnection"
@@ -650,7 +673,9 @@ area = "adapters"
 ruby = "test_active_transaction_is_restored_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconnection"
@@ -659,7 +684,9 @@ area = "adapters"
 ruby = "test_dirty_transaction_cannot_be_restored_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2929"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set"
@@ -709,7 +736,8 @@ area = "adapters"
 ruby = "test_disconnect_and_recover_on_#configure_connection_failure"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_disconnect_and_recover_on_configure_connection_timeout"
@@ -718,7 +746,8 @@ area = "adapters"
 ruby = "test_disconnect_and_recover_on_#configure_connection_timeout"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_active_is_synchronized"
@@ -727,7 +756,8 @@ area = "adapters"
 ruby = "test_#active?_is_synchronized"
 class = "ActiveRecord::AdapterThreadSafetyTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_verify_is_synchronized"
@@ -736,7 +766,8 @@ area = "adapters"
 ruby = "test_#verify!_is_synchronized"
 class = "ActiveRecord::AdapterThreadSafetyTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2928"
 
 [[test]]
 id = "adapter__test_advisory_locks_enabled"

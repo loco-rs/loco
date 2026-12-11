@@ -101,3 +101,15 @@ async fn base__test_attributes_on_dummy_time_with_invalid_time() {
     let _topic = Topic::find(Id::new(topics::FIRST as _), &tx).await.unwrap();
     check("L927", &cast::time("not a time").map(|t| t.to_string()));
 }
+
+#[tokio::test]
+async fn base__test_find_by_slug_with_range() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where(id: "1-meowmeow".."2-hello")`: both ends of a text range are cast to the key.
+    let id = |slug: &str| Id::<Topic>::new(cast::integer(slug).unwrap());
+    let (rows, sql) =
+        capture(Topic::filter(Topic::id.between(id("1-meowmeow"), id("2-hello"))).all(&tx)).await;
+    check_relation_sql("L598", &sql);
+    rows.unwrap();
+}
