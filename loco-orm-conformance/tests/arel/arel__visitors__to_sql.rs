@@ -1034,7 +1034,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_q
     use loco_orm::raw::{condition, ListItem};
     // `BoundSqlLiteral.new("id IN (?)", [[1, [2, 3], inner_literal]], {})`, then `[[1, [2, 3]]]`
     let inner = condition("? * 2").bind(4_i64);
-    let items: [ListItem; 3] = [1_i64.into(), ListItem::from(2_i64), inner.into()];
+    let items: [ListItem; 3] = [1_i64.into(), vec![2_i64, 3].into(), inner.into()];
     check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(items)));
     let pair: [ListItem; 2] = [1_i64.into(), vec![2_i64, 3].into()];
     check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(pair)));

@@ -480,7 +480,7 @@ fn array_type(element: Element) -> &'static str {
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
-fn array_literal(items: &[Bind]) -> Result<String> {
+pub(crate) fn array_literal(items: &[Bind]) -> Result<String> {
     use std::fmt::Write as _;
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
