@@ -516,3 +516,17 @@ async fn arel__attributes__attribute__test_overlaps_should_generate_in_sql() {
     rows.expect("query");
     check_sql("L1109", &sql);
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes() {
+    let cx = Cx::arel().await;
+    // `table["id"].eq(Arel.sql("(select 1)"))`: a raw expression is written as it is, never cast
+    // to the column's type (unit XP, D3513). Compiled, not run.
+    use loco_orm_conformance::arel::{Bar, Foo};
+    let q =
+        Foo::filter(Foo::id.eq(loco_orm::sql::raw_expr::<Id<Bar>>("(select 1)"))).select(Foo::id);
+    check_sql(
+        "L1157",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

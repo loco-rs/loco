@@ -13,6 +13,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2405 | XE | `ActiveModel::RangeError` mapped to `Error::ValueOutOfRange`; unsigned_integer_test (3 rows) ported over `cast::unsigned_integer_serialize` | decisions/D2405.md |
 | D2724 | XH | PG postgresql_adapter_test index rows (12) ported over Reflect::indexes | decisions/D2724.md |
 | D2723 | XH | SchemaCache (dump_to/load, gzip, ignored tables, clear) built; 8 schema_cache_test rows ported | decisions/D2723.md |
+| D3513 | XP | arel R03: 15 SQL-literal argument rows ported (raw_expr / raw::condition / from_raw / sql::select; From<RawCond> for Cond<()>), 2 `SET foo = bar` rows compile-fail | decisions/D3513.md |
 | D3512 | XP | arel R03: sql_literal count/equality/any/all ported on raw_expr; 4 insert_manager SQL-literal values compile-fail | decisions/D3512.md |
 | D3511 | XP | arel R03: to_sql BoundSqlLiteral 6 rows ported on raw::condition (new RawCond::bind_items for value / bound-literal lists) | decisions/D3511.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
