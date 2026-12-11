@@ -83,7 +83,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_no
     // `NamedFunction.new("generate_series", [4, bp])`: `generate_series(4, ?)` (written, not run: SQLite has no such function).
     let q = select(function::<i64>(
         "generate_series",
-        [raw_expr::<i64>("4"), raw_expr::<i64>("?")],
+        [val(4_i64).nullable(), val(1_i64).nullable()],
     ));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
@@ -157,7 +157,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 ) {
     let cx = Cx::arel().await;
     // `NamedFunction.new("ABS", [@table])`: a function that is not an aggregate.
-    let q = select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
+    let q = User::query().select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
     let (rows, _sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     loco_orm_conformance::oracle::check_held("L79", &["assert_equal"], !retryable_once());

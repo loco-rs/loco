@@ -5,8 +5,8 @@ test = "bind_parameter__test_bind_params_to_sql_with_unprepared_statements"
 key = "L231"
 dialect = "all"
 reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'
+rails = '''SELECT "authors" . * FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'''
+loco = '''SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'''
 
 # XB (D2161 follow-up): Rails' abstract boolean quoting, the empty-projection select and a subquery node, as statements here.
 
@@ -15,37 +15,45 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_ha
 key = "L18"
 dialect = "sqlite"
 reason = "bind-vs-literal"
-rails = ''f' = 'f''
-loco = 'SELECT ? = ? FROM "users"'
+rails = "'f' = 'f'"
+loco = '''SELECT ? = ? FROM "users"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false"
 key = "L18"
 dialect = "sqlite"
 reason = "not-equal-spelling+bind-vs-literal"
-rails = '"users"."active" != 'f''
-loco = 'SELECT "users"."active" <> ? FROM "users"'
+rails = "\"users\".\"active\" != 'f'"
+loco = '''SELECT "users"."active" <> ? FROM "users"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
 key = "L18"
 dialect = "sqlite"
 reason = "bind-vs-literal"
-rails = '"users"."bool" = 't''
-loco = 'SELECT "users"."bool" = ? FROM "users"'
+rails = "\"users\".\"bool\" = 't'"
+loco = '''SELECT "users"."bool" = ? FROM "users"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single_space_before_order_by"
 key = "L18"
 dialect = "sqlite"
 reason = "redundant-parentheses+explicit-asc"
-rails = '( SELECT FROM "users" ORDER BY "users"."name" )'
-loco = 'SELECT FROM "users" ORDER BY "users"."name" ASC'
+rails = '''( SELECT FROM "users" ORDER BY "users"."name" )'''
+loco = '''SELECT FROM "users" ORDER BY "users"."name" ASC'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selectmanager_which_is_a_subquery"
 key = "L18"
 dialect = "sqlite"
 reason = "redundant-parentheses"
-rails = '( SELECT BAR FROM "foo" )'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN ( SELECT BAR FROM "foo" )'
+rails = '''( SELECT BAR FROM "foo" )'''
+loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" IN ( SELECT BAR FROM "foo" )'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "GENERATE_SERIES ( 4 , ? )"
+loco = "SELECT GENERATE_SERIES ( ? , ? )"
