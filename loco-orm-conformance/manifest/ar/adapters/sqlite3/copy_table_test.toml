@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_copy_table"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_column_with_default"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_copy_table_with_column_with_default"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_renaming_column"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_copy_table_renaming_column"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_allows_to_pass_options_to_create_table"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_copy_table_allows_to_pass_options_to_create_table"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_index"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_copy_table_with_index"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_without_primary_key"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_copy_table_without_primary_key"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_id_col_that_is_not_primary_key"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_copy_table_with_id_col_that_is_not_primary_key"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_unconventional_primary_key"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_copy_table_with_unconventional_primary_key"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_binary_column"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_copy_table_with_binary_column"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__copy_table__test_copy_table_with_virtual_column"
@@ -92,4 +92,4 @@ area = "adapters"
 ruby = "test_copy_table_with_virtual_column"
 class = "CopyTableTest"
 kind = "def"
-status = "na(R14)"
+status = "port"

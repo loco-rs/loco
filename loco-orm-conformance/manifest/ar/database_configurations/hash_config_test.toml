@@ -371,7 +371,7 @@ area = "adapters"
 ruby = "test_default_schema_dump_value"
 class = "ActiveRecord::DatabaseConfigurations::HashConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__hash_config__test_schema_dump_value_set_to_filename"

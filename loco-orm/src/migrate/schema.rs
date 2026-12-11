@@ -132,6 +132,9 @@ pub struct Op {
     /// The inverse of an operation that has none: running it fails before any
     /// statement with `Error::Irreversible`.
     pub irreversible: bool,
+    /// `Migration[7.0]` and older: the table name is not held to the identifier limit
+    /// (`_uses_legacy_table_name`); the database truncates or accepts it.
+    pub long_names: bool,
     /// Only on this dialect (`Schema::on`).
     pub only: Option<Dialect>,
     /// The Rust closures the `DdlOp::Data` steps of `steps` and of `inverse` name.
@@ -151,6 +154,7 @@ impl Op {
             steps,
             inverse,
             irreversible: false,
+            long_names: false,
             only: None,
             data: Vec::new(),
         }
@@ -168,6 +172,7 @@ impl Op {
                 steps: steps.clone(),
                 inverse: Some((self.recorded.clone(), self.steps.clone())),
                 irreversible: false,
+                long_names: self.long_names,
                 only: self.only,
                 data: self.data.clone(),
             },
@@ -180,6 +185,7 @@ impl Op {
                 steps: Vec::new(),
                 inverse: None,
                 irreversible: true,
+                long_names: self.long_names,
                 only: self.only,
                 data: self.data.clone(),
             },
@@ -726,6 +732,8 @@ impl ColumnBuilder {
 pub struct IndexBuilder {
     def: IndexDef,
     named: bool,
+    /// `Migration[7.0]` and older: the default name is not shortened (`legacy_index_name`).
+    legacy_name: bool,
 }
 
 impl IndexBuilder {
@@ -752,6 +760,7 @@ impl IndexBuilder {
                 undo: false,
             },
             named: false,
+            legacy_name: false,
         }
     }
 
@@ -877,7 +886,15 @@ impl IndexBuilder {
             }
         }
         if !self.named {
-            def.name = default_index_name(&def.table, &def);
+            def.name = if self.legacy_name {
+                super::catalog::legacy_index_name(
+                    &def.table,
+                    &def.columns,
+                    def.expression.as_deref(),
+                )
+            } else {
+                default_index_name(&def.table, &def)
+            };
         } else if let (Some(index_schema), Some(table_schema)) = (
             crate::render::ddl::split_table_name(&def.name).0,
             crate::render::ddl::split_table_name(&def.table).0,
@@ -902,6 +919,8 @@ pub struct ForeignKeyBuilder {
     named: bool,
     /// No columns given: `<referenced table, singular>_<key column>` for each.
     inferred: bool,
+    /// `Migration[7.0]` and older: `deferrable: true` is `:immediate`, not `:deferred`.
+    legacy_deferrable: bool,
 }
 
 impl ForeignKeyBuilder {
@@ -924,6 +943,7 @@ impl ForeignKeyBuilder {
             },
             named: false,
             inferred: false,
+            legacy_deferrable: false,
         }
     }
 
@@ -993,7 +1013,7 @@ impl ForeignKeyBuilder {
     /// adding one to an existing table rebuilds the table, like any foreign key.
     pub const fn deferrable(&mut self) -> &mut Self {
         self.def.deferrable = true;
-        self.def.immediate = false;
+        self.def.immediate = self.legacy_deferrable;
         self
     }
 
@@ -1959,7 +1979,9 @@ impl TableBuilder {
 
     fn push_index(&mut self, columns: Vec<String>, remove: bool) -> &mut IndexBuilder {
         let at = self.indexes.len();
-        self.indexes.push(IndexBuilder::new(&self.name, columns));
+        let mut index = IndexBuilder::new(&self.name, columns);
+        index.legacy_name = !remove && self.compat <= Compat::V7_0;
+        self.indexes.push(index);
         self.items.push(if remove {
             TableItem::RemoveIndex(at)
         } else {
@@ -2181,12 +2203,13 @@ impl TableBuilder {
         ref_table: &str,
         ref_columns: impl Columns,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             &self.name,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, false)
     }
 
@@ -2204,12 +2227,13 @@ impl TableBuilder {
         ref_table: &str,
         ref_columns: impl Columns,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             &self.name,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, true)
     }
 
@@ -3664,6 +3688,13 @@ impl Schema {
         self.items.push(Item::Op(Box::new(op)));
     }
 
+    /// [`push`](Self::push) for an operation `Migration[7.0]` and older do not hold to the
+    /// table-name limit (`create_table`, `rename_table`).
+    fn push_legacy(&mut self, mut op: Op) {
+        op.long_names = self.compat <= Compat::V7_0;
+        self.push(op);
+    }
+
     /// The operations `inner` recorded; its errors become this schema's.
     pub(super) fn absorb(&mut self, inner: &Self) -> Vec<Op> {
         let (ops, errors) = inner.finish();
@@ -3736,7 +3767,7 @@ impl Schema {
             comment: Some(text),
             alter: false,
         });
-        self.push(Op::new(
+        self.push_legacy(Op::new(
             RecordedOp::CreateTable(TableSpec {
                 if_not_exists: skip,
                 ..spec.clone()
@@ -3882,7 +3913,7 @@ impl Schema {
 
     /// Rename a table; inverse swapped.
     pub fn rename_table(&mut self, from: &str, to: &str) {
-        self.push(Op::new(
+        self.push_legacy(Op::new(
             RecordedOp::RenameTable {
                 from: from.to_owned(),
                 to: to.to_owned(),
@@ -4082,8 +4113,9 @@ impl Schema {
 
     fn index_item(&mut self, table: &str, columns: impl Columns, add: bool) -> &mut IndexBuilder {
         let at = self.indexes.len();
-        self.indexes
-            .push(IndexBuilder::new(table, columns.__columns()));
+        let mut index = IndexBuilder::new(table, columns.__columns());
+        index.legacy_name = add && self.compat <= Compat::V7_0;
+        self.indexes.push(index);
         self.items.push(Item::Index(at, add));
         &mut self.indexes[at]
     }
@@ -4138,12 +4170,13 @@ impl Schema {
         ref_columns: impl Columns,
         add: bool,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             table,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, add)
     }
 
@@ -4228,6 +4261,7 @@ impl Schema {
     pub fn validate_foreign_key_named(&mut self, table: &str, name: &str) {
         let at = self.foreign_keys.len();
         let mut fk = ForeignKeyBuilder::new(table, Vec::new(), "", Vec::new());
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         fk.name(name);
         self.foreign_keys.push(fk);
         self.items.push(Item::ValidateForeignKey(at));
@@ -4724,6 +4758,7 @@ impl Schema {
             steps: vec![DdlOp::Data { id: up.id }],
             inverse: None,
             irreversible: false,
+            long_names: false,
             only: None,
             data: vec![up],
         });
@@ -4753,6 +4788,7 @@ impl Schema {
                 vec![DdlOp::Data { id: down.id }],
             )),
             irreversible: false,
+            long_names: false,
             only: None,
             data: vec![up, down],
         });
@@ -4866,7 +4902,12 @@ impl Schema {
                 .iter()
                 .chain(op.inverse.iter().flat_map(|(_, s)| s))
             {
-                validate(step, MAX_IDENTIFIER, &mut errors);
+                let tables = if op.long_names {
+                    usize::MAX
+                } else {
+                    MAX_IDENTIFIER
+                };
+                validate_with(step, MAX_IDENTIFIER, tables, &mut errors);
             }
         }
         (ops, errors)
@@ -5116,8 +5157,8 @@ fn check_table_name(name: &str, limit: usize, errors: &mut Vec<String>) {
     }
 }
 
-fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
-    check_table_name(&def.name, limit, errors);
+fn check_table(def: &TableDef, limit: usize, table_limit: usize, errors: &mut Vec<String>) {
+    check_table_name(&def.name, table_limit, errors);
     for column in &def.columns {
         check_ident(&column.name, limit, errors);
     }
@@ -5129,11 +5170,23 @@ fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
 /// The names of one step, against `limit` bytes: `MAX_IDENTIFIER` while recording,
 /// the dialect's own (`catalog::identifier_limit`) when the step is resolved.
 pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
+    validate_with(step, limit, limit, errors);
+}
+
+/// [`validate`], the table names held to `table_limit` (`usize::MAX` for an operation of
+/// `Migration[7.0]` and older, whose table names are not checked).
+pub(super) fn validate_with(
+    step: &DdlOp,
+    limit: usize,
+    table_limit: usize,
+    errors: &mut Vec<String>,
+) {
     let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
-    let check_name = |name: &str, errors: &mut Vec<String>| check_table_name(name, limit, errors);
+    let check_name =
+        |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
     match step {
         DdlOp::CreateTable { def, indexes, .. } | DdlOp::Rebuild { def, indexes, .. } => {
-            check_table(def, limit, errors);
+            check_table(def, limit, table_limit, errors);
             for index in indexes {
                 check_ident(&index.name, errors);
             }
