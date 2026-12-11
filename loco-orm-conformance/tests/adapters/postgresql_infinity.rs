@@ -216,3 +216,40 @@ async fn adapters__postgresql__infinity__test_type_casting_string_on_a_float_col
         cast("NaN").is_some_and(f64::is_nan),
     );
 }
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_column_with_tz_aware_attributes(
+) {
+    if rails_skipped() {
+        return;
+    }
+    // `in_time_zone "Pacific Time (US & Canada)"`: a zone-aware column reads infinity as it reads it in UTC; the
+    // value is `Infinitable::Infinity` either way (a zone is applied to finite times only).
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new()
+        .datetime("infinity".parse::<Infinitable<NaiveDateTime>>().ok())
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L79", &inf(&r.datetime));
+    check("L80", &inf(&reload(&m, r.id).await.datetime));
+    let r = PostgresqlInfinity::new()
+        .datetime(Some(Infinitable::Infinity))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L83", &inf(&r.datetime));
+    check("L84", &inf(&reload(&m, r.id).await.datetime));
+    // `BigDecimal::INFINITY`: kept as given by Rails; here the same infinite value.
+    let r = PostgresqlInfinity::new()
+        .datetime(Some(Infinitable::Infinity))
+        .create(m.db())
+        .await
+        .unwrap();
+    loco_orm_conformance::oracle::check_held(
+        "L87",
+        &["assert_equal"],
+        r.datetime == Some(Infinitable::Infinity),
+    );
+    check("L88", &inf(&reload(&m, r.id).await.datetime));
+}
