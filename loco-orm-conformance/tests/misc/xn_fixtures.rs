@@ -54,3 +54,86 @@ async fn fixtures__test_fixtures_are_set_up_with_database_env_variable() {
         resolved.is_ok_and(|c| c.database_name() == Some(":memory:")),
     );
 }
+
+// ---- sprint batch A: STI fixtures, default scope (D3308) ------------------------------------------------------
+
+/// The class Rails instantiates for a `parrots` row: its `parrot_sti_class`.
+fn sti_class(parrot: &loco_orm_conformance::ar::assoc::xo::LiveParrot) -> serde_json::Value {
+    serde_json::json!({ "__class": parrot.parrot_sti_class.as_deref().unwrap_or("Parrot") })
+}
+
+#[tokio::test]
+async fn fixtures__test_supports_sti() {
+    use loco_orm_conformance::ar::assoc::xo::{LiveParrot, Pirate};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = super::xo_foxy::foxy();
+    fx.load(&tx).await.unwrap();
+    let polly: LiveParrot = fx.get("polly", &tx).await.unwrap();
+    check("L1477", &sti_class(&polly));
+    let killer: Pirate = polly
+        .related(LiveParrot::killer)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1478", &killer);
+}
+
+#[tokio::test]
+async fn fixtures__test_supports_sti_with_respective_files() {
+    use loco_orm_conformance::ar::assoc::xo::{LiveParrot, Pirate};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `fixtures :live_parrots, :dead_parrots, :pirates`: each file is the set of its own class.
+    let fx = super::xo_foxy::foxy()
+        .table_file::<LiveParrot>(super::xo_foxy::file("live_parrots.yml"))
+        .unwrap()
+        .habtm(LiveParrot::treasures)
+        .table_file::<LiveParrot>(super::xo_foxy::file("dead_parrots.yml"))
+        .unwrap()
+        .refer(LiveParrot::killer)
+        .habtm(LiveParrot::treasures);
+    fx.load(&tx).await.unwrap();
+    let dusty: LiveParrot = fx.get("dusty", &tx).await.unwrap();
+    let deadbird: LiveParrot = fx.get("deadbird", &tx).await.unwrap();
+    check("L1482", &sti_class(&dusty));
+    check("L1483", &sti_class(&deadbird));
+    let killer: Pirate = deadbird
+        .related(LiveParrot::killer)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1484", &killer);
+}
+
+#[tokio::test]
+async fn fixtures__test_inserts_fixtures_excluded_by_a_default_scope() {
+    use loco_orm_conformance::ar::assoc::cw::CwBulb;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let root: PathBuf = oracle::root().join("tests/fixture_files");
+    let fx = Fixtures::new()
+        .table_named::<CwBulb>(root, "bulbs")
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    // `Bulb.count` runs under `default_scope { where(name: "defaulty") }`; `Bulb.unscoped.count` does not.
+    check("L1582", &CwBulb::query().count(&tx).await.unwrap());
+    check("L1583", &CwBulb::unscoped().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope() {
+    use loco_orm_conformance::ar::assoc::cw::CwBulb;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let root: PathBuf = oracle::root().join("tests/fixture_files");
+    let fx = Fixtures::new()
+        .table_named::<CwBulb>(root, "bulbs")
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    // `bulbs(:special)` reads the row by id, past the default scope.
+    let special: CwBulb = fx.get("special", &tx).await.unwrap();
+    check("L1587", &special.name);
+}
