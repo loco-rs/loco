@@ -114,7 +114,10 @@ where
     );
 }
 
-fn locked_sql<M: Model, S, L: loco_orm::load::LoadSet<M>>(q: &Locked<M, S, L>, d: Dialect) -> Result<String> {
+fn locked_sql<M: Model, S, L: loco_orm::load::LoadSet<M>>(
+    q: &Locked<M, S, L>,
+    d: Dialect,
+) -> Result<String> {
     q.to_sql(d)
 }
 

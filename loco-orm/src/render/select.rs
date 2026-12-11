@@ -450,7 +450,9 @@ fn eager_columns<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
 fn column_table(node: &Node) -> Option<&'static str> {
     match node {
         Node::Column { table, .. } => Some(table),
-        Node::Cast(inner, _) | Node::Aliased(inner, _) | Node::Keyed(inner, _) => column_table(inner),
+        Node::Cast(inner, _) | Node::Aliased(inner, _) | Node::Keyed(inner, _) => {
+            column_table(inner)
+        }
         _ => None,
     }
 }
