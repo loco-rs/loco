@@ -18,14 +18,22 @@ async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribut
     check("L944", &made.name);
     let aircraft = Aircraft::find(made.id, &tx).await.unwrap();
     check("L949", &aircraft.name);
-    check_in_delta("L950", Utc::now().naive_utc(), aircraft.manufactured_at.unwrap(), 1.1);
+    check_in_delta(
+        "L950",
+        Utc::now().naive_utc(),
+        aircraft.manufactured_at.unwrap(),
+        1.1,
+    );
 }
 
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_default_function_attribute() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let when = (Utc::now() - Duration::days(365)).naive_utc().with_nanosecond(0).unwrap();
+    let when = (Utc::now() - Duration::days(365))
+        .naive_utc()
+        .with_nanosecond(0)
+        .unwrap();
     let made = Aircraft::new()
         .name("Boeing2")
         .manufactured_at(Some(when))
@@ -33,10 +41,18 @@ async fn dirty__test_partial_insert_off_with_changed_default_function_attribute(
         .await
         .unwrap();
     check("L959", &made.name);
-    check_held("L960", &["assert_equal"], made.manufactured_at == Some(when));
+    check_held(
+        "L960",
+        &["assert_equal"],
+        made.manufactured_at == Some(when),
+    );
     let aircraft = Aircraft::find(made.id, &tx).await.unwrap();
     check("L965", &aircraft.name);
-    check_held("L966", &["assert_equal"], aircraft.manufactured_at == Some(when));
+    check_held(
+        "L966",
+        &["assert_equal"],
+        aircraft.manufactured_at == Some(when),
+    );
 }
 
 // ---- assigning a key: `rekey` -----------------------------------------------------------------
@@ -46,9 +62,18 @@ async fn primary_keys__test_primary_key_update_with_custom_key_name() {
     use loco_orm_conformance::ar::assoc::t1::Dashboard;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let dashboard = Dashboard::new().dashboard_id("1").create(&tx).await.unwrap();
+    let dashboard = Dashboard::new()
+        .dashboard_id("1")
+        .create(&tx)
+        .await
+        .unwrap();
     // `dashboard.id = "2"; dashboard.save!`
-    dashboard.change().rekey("2".to_owned()).update(&tx).await.unwrap();
+    dashboard
+        .change()
+        .rekey("2".to_owned())
+        .update(&tx)
+        .await
+        .unwrap();
     let first = Dashboard::query().first(&tx).await.unwrap().unwrap();
     check("L240", &first.dashboard_id);
 }
@@ -60,7 +85,12 @@ async fn persistence__test_update_columns_changing_id() {
     let tx = cx.tx().await;
     let topic = Topic::find(Id::new(1), &tx).await.unwrap();
     // `topic.update_columns(id: 123)`
-    let moved = topic.change().rekey(Id::new(123)).update_columns(&tx).await.unwrap();
+    let moved = topic
+        .change()
+        .rekey(Id::new(123))
+        .update_columns(&tx)
+        .await
+        .unwrap();
     check("L1411", &*moved.id.get());
     let reloaded = moved.reload(&tx).await.unwrap();
     check("L1413", &*reloaded.id.get());
