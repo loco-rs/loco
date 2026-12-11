@@ -1009,9 +1009,13 @@ async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_e
     let run: loco_orm::Result<()> = async {
         Task::query().find(1, &cache).await?;
         Task::query().find(1, &cache).await?;
-        // `assert_equal 1, query_cache.size`
-        assert_eq!(cache.len(), 1);
-        Err(loco_orm::Error::Configuration("lol borked".to_owned()))
+        // `assert_equal 1, query_cache.size` (a wrong size changes the error the oracle compares).
+        let held = cache.len();
+        Err(loco_orm::Error::Configuration(if held == 1 {
+            "lol borked".to_owned()
+        } else {
+            format!("query cache held {held} statements")
+        }))
     }
     .await;
     check_err("L121", &run);
