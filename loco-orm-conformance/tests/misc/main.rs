@@ -58,6 +58,7 @@ mod small;
 mod sqlite_config;
 mod sqlite_rake;
 mod sqlite_transaction;
+mod test_fixtures;
 mod url_config;
 mod xf_fixtures_bulk;
 mod xg_base;

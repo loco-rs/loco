@@ -374,6 +374,7 @@ end
 
 ActiveSupport::TestCase.prepend(Oracle.hook_module(Oracle::KINDS.keys))
 ActiveRecord::TestCase.prepend(Oracle.hook_module(Oracle::KINDS.keys))
+Minitest::Test.prepend(Oracle.hook_module(Oracle::KINDS.keys))
 Minitest::Test.prepend(Oracle::TestTracking)
 Minitest.after_run do
   conn = ActiveRecord::Base.connection_pool.db_config

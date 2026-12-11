@@ -2952,6 +2952,10 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3046 | XK | Arel nodes as SQL, address-keyed hashes as __pairs; where_clause_test ast rows + hash equality re-recorded | decisions/D3046.md |
 | D3047 | XK | Arel traces: subject node SQL on class assertions; bound_sql for Attribute.new(nil,nil) nodes | decisions/D3047.md |
 | D3048 | XK | Arel traces: per-test `subjects` (tables, attributes, managers built by the test) compiled as node SQL | decisions/D3048.md |
+| D3049 | XK | bind_parameter too_many_binds x2 ported; reselect_with_default_scope_select manifest back to port | decisions/D3049.md |
+| D3050 | XK | adapter_prevent_writes x2, numeric NaN, aggregations x2: R17 -> compile-fail probes | decisions/D3050.md |
+| D3051 | XK | MessageVerifiers public lookup + STI inheritance (SignedFamily); signed_id verifier rows ported | decisions/D3051.md |
+| D3052 | XK | test_fixtures_test: nested Minitest classes recorded; transactional rows ported (Cx::tx rolled back vs cx.db kept) | decisions/D3052.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |

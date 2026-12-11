@@ -36,7 +36,7 @@ pub use log::{
     verbose_query_logs, SqlLogEntry,
 };
 mod signing;
-pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
+pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, SignedFamily, Signing};
 mod tx_options;
 pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]

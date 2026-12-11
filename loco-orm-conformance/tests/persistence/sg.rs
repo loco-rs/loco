@@ -693,3 +693,38 @@ async fn signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifie
             .unwrap(),
     );
 }
+
+/// `assert_same ActiveRecord.message_verifiers["active_record/signed_id"], model_class.signed_id_verifier`:
+/// a model without its own verifier uses the registry's signed-id verifier, the very same one.
+#[tokio::test]
+async fn signed_id__test_signed_id_verifier_is_activerecord_message_verifiers_active_record_signed_id_by_default(
+) {
+    let _cx = Cx::new(&[]).await;
+    let verifiers = MessageVerifiers::new("secret").unwrap();
+    let registry = verifiers.default_signed_id_verifier().unwrap();
+    let model = verifiers.signed_id_for::<Account>().unwrap();
+    loco_orm_conformance::oracle::check_passes("L205", Arc::ptr_eq(&registry, &model));
+}
+
+/// `signed_id_verifier` as a class attribute: the base's until a model sets its own, which a subclass
+/// (here a single-table subtype, `Firm < Company`) inherits and a sibling base does not.
+#[tokio::test]
+async fn signed_id__test_signed_id_verifier_behaves_as_class_attribute() {
+    use loco_orm::MessageVerifier;
+    use loco_orm_conformance::ar::assoc::t2::{Company as BaseCompany, Firm};
+    use loco_orm_conformance::oracle::check_passes;
+    let _cx = Cx::new(&[]).await;
+    let verifiers = MessageVerifiers::new("secret").unwrap();
+    let base = verifiers.default_signed_id_verifier().unwrap();
+    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
+    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    check_passes("L222", Arc::ptr_eq(&base, &model));
+    check_passes("L223", Arc::ptr_eq(&model, &subclass));
+
+    // `model_class.signed_id_verifier = MessageVerifier.new("secret")`
+    let verifiers = verifiers.for_model::<BaseCompany>(MessageVerifier::new("secret").unwrap());
+    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
+    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    check_passes("L227", !Arc::ptr_eq(&base, &model));
+    check_passes("L228", Arc::ptr_eq(&model, &subclass));
+}
