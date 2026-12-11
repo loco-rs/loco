@@ -164,9 +164,9 @@ area = "associations"
 ruby = "test_belongs_to_should_find_inverse_has_many_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_polymorphic_and_has_many_through_relationships_should_not_have_inverses"
@@ -638,9 +638,9 @@ area = "associations"
 ruby = "test_inverse_works_when_the_association_self_references_the_same_object"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_changing_the_association_id_makes_the_inversed_association_target_stale"
@@ -737,9 +737,9 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects"
