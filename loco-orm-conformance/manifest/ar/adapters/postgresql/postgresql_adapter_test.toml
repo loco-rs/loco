@@ -277,7 +277,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_with_collision_pg_class_oid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2726"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_table_alias_length"
@@ -286,7 +288,9 @@ area = "adapters"
 ruby = "test_table_alias_length"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2726"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_no_binds"
@@ -410,7 +414,9 @@ area = "adapters"
 ruby = "test_invalid_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2726"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_not_distinct_nulls"
@@ -581,7 +587,9 @@ area = "adapters"
 ruby = "test_unparsed_defaults_are_at_least_set_when_saving"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2726"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_check_for_insensitive_comparison_capability_once"
