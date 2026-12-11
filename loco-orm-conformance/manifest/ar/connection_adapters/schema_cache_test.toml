@@ -74,7 +74,9 @@ area = "adapters"
 ruby = "test_primary_key_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_primary_key_for_non_existent_table"
@@ -83,7 +85,9 @@ area = "adapters"
 ruby = "test_primary_key_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_for_existent_table"
@@ -92,7 +96,9 @@ area = "adapters"
 ruby = "test_columns_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_for_non_existent_table"
@@ -101,7 +107,9 @@ area = "adapters"
 ruby = "test_columns_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_for_existent_table"
@@ -110,7 +118,9 @@ area = "adapters"
 ruby = "test_columns_hash_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_for_non_existent_table"
@@ -119,7 +129,9 @@ area = "adapters"
 ruby = "test_columns_hash_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_indexes_for_existent_table"
@@ -128,7 +140,9 @@ area = "adapters"
 ruby = "test_indexes_for_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_indexes_for_non_existent_table"
@@ -137,7 +151,9 @@ area = "adapters"
 ruby = "test_indexes_for_non_existent_table"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_clearing"
@@ -200,7 +216,9 @@ area = "adapters"
 ruby = "test_data_source_exist"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_clear_data_source_cache"
@@ -218,7 +236,9 @@ area = "adapters"
 ruby = "test_#columns_hash?_is_populated_by_#columns_hash"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_columns_hash_is_not_populated_by_data_source_exists"
@@ -227,7 +247,9 @@ area = "adapters"
 ruby = "test_#columns_hash?_is_not_populated_by_#data_source_exists?"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2717"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection"
