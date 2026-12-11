@@ -322,7 +322,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_implicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -333,7 +333,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_explicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_sti_subclass"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -355,8 +355,8 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "compile-fail"
+decision = "D2008"
 tags = ["was:na(R05)", "t1e:was:deferred(association-writers)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -366,8 +366,8 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "compile-fail"
+decision = "D2008"
 tags = ["was:na(R05)", "t1e:was:deferred(association-writers)", "t3:was:deferred(sti)"]
 
 [[test]]
