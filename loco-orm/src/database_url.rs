@@ -420,6 +420,18 @@ impl DatabaseConfigs {
             .collect()
     }
 
+    /// Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else `default_env`. The values are
+    /// passed in (nothing is read from the process); an empty string counts as unset.
+    #[must_use]
+    pub fn default_env(rails_env: Option<&str>, rack_env: Option<&str>) -> String {
+        [rails_env, rack_env]
+            .into_iter()
+            .flatten()
+            .find(|e| !e.is_empty())
+            .unwrap_or("default_env")
+            .to_owned()
+    }
+
     /// Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one
     /// of environment `env`.
     #[must_use]

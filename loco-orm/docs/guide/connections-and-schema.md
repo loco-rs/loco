@@ -1678,6 +1678,6 @@ db.schema()
 # Ok(()) }
 ```
 
-## 587. `unprepared_statement`: one scope without prepared statements (XB, D2146)
+## 589. `unprepared_statement`: one scope without prepared statements (XB, D2146)
 
 `db.unprepared_statement(async { .. }).await` (Rails `connection.unprepared_statement { }`) sends the statements of the future unprepared: the values are written into the SQL, as with `ConnectOptions::prepared_statements(false)` for the whole pool, and `db.prepared_statements_enabled()` answers `false` inside the scope. Scopes nest; the pool setting is back outside.
