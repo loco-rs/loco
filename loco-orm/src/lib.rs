@@ -128,8 +128,11 @@ pub use exec::{
     SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
     TransactionOutcome, TransactionState,
 };
+pub use exec::{
+    disable_prepared_statements, set_disable_prepared_statements, AsDbError, CreateOptions,
+    Isolation, RawConnection, Retry, TxOptions,
+};
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
-pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
     Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,

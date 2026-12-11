@@ -1326,6 +1326,21 @@ fn sqlite_file(url: &str) -> Option<&str> {
 }
 
 /// Split a PostgreSQL URL into the admin URL (database `postgres`) and the database name.
+static DISABLE_PREPARED_STATEMENTS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared
+/// statements, whatever its own `prepared_statements` option says.
+pub fn set_disable_prepared_statements(on: bool) {
+    DISABLE_PREPARED_STATEMENTS.store(on, std::sync::atomic::Ordering::Release);
+}
+
+/// The `disable_prepared_statements` setting.
+#[must_use]
+pub fn disable_prepared_statements() -> bool {
+    DISABLE_PREPARED_STATEMENTS.load(std::sync::atomic::Ordering::Acquire)
+}
+
 /// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
 /// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
 /// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
@@ -1667,7 +1682,11 @@ impl Db {
                 .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
-            statement_cache_capacity: options.statement_cache_capacity,
+            statement_cache_capacity: if disable_prepared_statements() {
+                0
+            } else {
+                options.statement_cache_capacity
+            },
             local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1711,7 +1730,7 @@ impl Db {
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
-        hooks.set_prepared_capacity(options.statement_cache_capacity);
+        hooks.set_prepared_capacity(config.statement_cache_capacity);
         hooks.set_dialect(dialect);
         hooks.set_local(options.default_timezone == DefaultTimezone::Local);
         for hook in options.hooks {
