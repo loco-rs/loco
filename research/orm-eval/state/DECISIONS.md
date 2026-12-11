@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3607 | XQ | adapter and AES cipher inspect-secrets ported (`Cipher: Debug`); finder dynamic-hash 2 to na(R02); dirty 7, named_scoping 8, cache_key 5, mutation 15, quoting 4, finder 3 stay na(R09) | decisions/D3607.md |
 | D3606 | XQ | batch enumerators 4 ported (`InBatches` lazy, `first_n`, `each_record`); enum frozen mapping compile-fail; 9 enum `respond_to?`/override rows, 6 calculations block/stub rows, 1 batches row stay na(R09) | decisions/D3606.md |
 | D3505 | XP | R03 audit: associations/eager_test 3 rows ported (raw::condition beside eager_load / with) | decisions/D3505.md |
 | D3504 | XP | R03 audit: calculations_test 5 rows ported (typed group, per-dialect long column model, raw_expr pluck/pick, count_values of a raw select); COUNT of a raw fragment renders bare as Arel does | decisions/D3504.md |

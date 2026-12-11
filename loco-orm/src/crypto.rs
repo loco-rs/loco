@@ -447,7 +447,9 @@ pub(crate) fn pbkdf2<M: Mac + KeyInit + Clone>(
 
 // ---- Cipher -----------------------------------------------------------------------------------
 
-/// AES-256-GCM (Rails `Cipher::Aes256Gcm`).
+/// AES-256-GCM (Rails `Cipher::Aes256Gcm`). It holds no key (each call takes one), so its `Debug`
+/// is the bare name: nothing secret can show (Rails' `inspect does not show secrets`).
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Cipher;
 
 type HmacSha256 = Hmac<Sha256>;
