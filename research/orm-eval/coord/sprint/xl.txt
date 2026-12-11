@@ -5,3 +5,4 @@ column_definition__test_should_specify_not_null_if_null_option_is_false: same
 (not run, owner rule) all ports of D3116/D3117 (relation_xl2.rs, base_xl.rs, insert_all_up.rs, inverse_xl.rs): compile-checked only
 base__test_column_types_on_queries_on_sqlite, _on_postgresql, relation__mutation__test_regroup, _create_with: ported, compile-checked only (not run).
 inverse L81, L303, L441 (first read only), L678, L688: ported, compile-checked only (not run).
+fix phase (XL): SQLite green for my targets; PostgreSQL green except column_definition x3 (Loco's PG CREATE TABLE writes `NULL`/`NOT NULL DEFAULT`, Rails' dummy adapter `DEFAULT .. NOT NULL`, nullable silent: render/ddl.rs column_spec, shared with other units' DDL expectations, left for the coordinator) and xc_misc::spaces_in_scope_names (XC's file: its port of a row that is compile-fail in the manifest).

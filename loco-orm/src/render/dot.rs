@@ -257,7 +257,25 @@ pub(crate) fn node(n: &Node) -> DotNode {
             BinOp::JsonContains => infix("@>", node(l), node(r)),
             BinOp::Pg(op) => infix(op, node(l), node(r)),
         },
-        Node::Not(e) => DotNode::new("Arel::Nodes::Not").edge("expr", node(e)),
+        Node::Not(e) => match &**e {
+            // `not_in` / `does_not_match`: Arel has a node of its own for each.
+            Node::In {
+                expr,
+                list,
+                negated: false,
+            } => binary(
+                "Arel::Nodes::NotIn",
+                node(expr),
+                array(list.iter().map(node).collect()),
+            ),
+            Node::Like {
+                expr,
+                pattern,
+                negated: false,
+                ..
+            } => binary("Arel::Nodes::DoesNotMatch", node(expr), node(pattern)),
+            other => DotNode::new("Arel::Nodes::Not").edge("expr", node(other)),
+        },
         Node::BitNot(e) => DotNode::new("Arel::Nodes::UnaryOperation")
             .edge("operator", leaf("Symbol", "~"))
             .edge("expr", node(e)),

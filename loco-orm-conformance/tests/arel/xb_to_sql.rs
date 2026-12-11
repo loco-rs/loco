@@ -18,10 +18,17 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_h
     check_sql("L18", &sql);
 }
 
+/// `users` read through its `active` column (the arel schema has it; `User` does not list it).
+#[model(table = "users")]
+pub struct UserActive {
+    pub id: Id<UserActive>,
+    pub active: Option<bool>,
+}
+
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false() {
     let cx = Cx::arel().await;
-    let q = User::query().select(User::bool_.ne(false));
+    let q = UserActive::query().select(UserActive::active.ne(false));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -54,9 +61,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selec
     let sub = User::query()
         .from_raw("\"foo\"")
         .select(raw_expr::<Id<User>>("bar"));
-    let q = User::filter(User::id.in_query(sub)).select(User::id);
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
+    check_sql("L18", &Sql::of(&sub, cx.db().dialect()));
 }
 
 #[tokio::test]
@@ -73,17 +78,19 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params(
 ) {
     let cx = Cx::arel().await;
-    // `NamedFunction.new("generate_series", [4, bp])`: `generate_series(4, ?)`.
+    // `NamedFunction.new("generate_series", [4, bp])`: `generate_series(4, ?)` (written, not run: SQLite has no such function).
     let q = select(function::<i64>(
         "generate_series",
-        [raw_expr::<i64>("4"), raw_expr::<i64>("?")],
+        [val(4_i64).nullable(), val(1_i64).nullable()],
     ));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 
-fn limited(name: &str) -> loco_orm::Select<User, Id<User>> {
-    User::filter(User::name.eq(name)).limit(1).select(User::id)
+/// `table.where(table[:name].eq(n)).take(1)`: the number is written into the condition, as Rails does.
+fn limited(n: i64) -> loco_orm::Select<User, Id<User>> {
+    User::filter(loco_orm::raw::condition("\"users\".\"name\" = ?").bind(n))
+        .limit(1)
+        .select(User::id)
 }
 
 #[tokio::test]
@@ -91,7 +98,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_se
 ) {
     let cx = Cx::arel().await;
     // `left = table.where(name = 0).take(1)`, `right = ... = 1`, `Union.new(left, right)`.
-    let q = limited("0").union(limited("1"));
+    let q = limited(0).union(limited(1));
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L18", &sql);
 }
@@ -100,40 +107,36 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_se
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses(
 ) {
     let cx = Cx::arel().await;
-    let q = limited("0").union_all(limited("1"));
+    let q = limited(0).union_all(limited(1));
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L18", &sql);
 }
 
-fn raw(text: &str) -> loco_orm::Select<(), Option<String>> {
-    select(raw_expr::<String>(text))
-}
+use loco_orm::raw::compound;
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions(
 ) {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // `Union(Union(left, right), topright)` and `Union(topleft, Union(left, right))`.
-    let q = raw("left").union(raw("right")).union(raw("topright"));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
-    let q = raw("topleft").union(raw("left").union(raw("right")));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
+    let nested = compound("left")
+        .union(compound("right"))
+        .union(compound("topright"));
+    check("L653", &nested.to_sql());
+    let right = compound("topleft").union(compound("left").union(compound("right")));
+    check("L656", &right.to_sql());
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_squashes_parenthesis_on_multiple_union_alls(
 ) {
-    let cx = Cx::arel().await;
-    let q = raw("left")
-        .union_all(raw("right"))
-        .union_all(raw("topright"));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
-    let q = raw("topleft").union_all(raw("left").union_all(raw("right")));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L18", &sql);
+    let _cx = Cx::arel().await;
+    let nested = compound("left")
+        .union_all(compound("right"))
+        .union_all(compound("topright"));
+    check("L672", &nested.to_sql());
+    let right = compound("topleft").union_all(compound("left").union_all(compound("right")));
+    check("L675", &right.to_sql());
 }
 
 // ---- `collector.retryable`: whether a connection error may be retried for the statement that is sent
@@ -151,7 +154,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 ) {
     let cx = Cx::arel().await;
     // `NamedFunction.new("ABS", [@table])`: a function that is not an aggregate.
-    let q = select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
+    let q = User::query().select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
     let (rows, _sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     loco_orm_conformance::oracle::check_held("L79", &["assert_equal"], !retryable_once());

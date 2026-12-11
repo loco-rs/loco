@@ -80,7 +80,7 @@
         {
           "line": 36,
           "at": 36,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "hello2",

@@ -746,7 +746,6 @@ impl Conn {
     /// The pool slot this connection is checked out of (Rails: the leased adapter object): stable while the slot
     /// is leased, and the same for any later lease of the same slot.
     pub(crate) fn slot_id(&self) -> u64 {
-        use crate::driver::slots::LeaseOps as _;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => slots::LeaseOps::id(conn),
@@ -768,6 +767,16 @@ impl Conn {
                     conn.discard();
                 }
             }
+        }
+    }
+
+    /// A SQLite connection opened again in its own slot (the pool may hold only this one).
+    #[cfg(feature = "sqlite")]
+    pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
+        match self {
+            Self::Sqlite(conn) => Some(conn.reopen().await),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => None,
         }
     }
 

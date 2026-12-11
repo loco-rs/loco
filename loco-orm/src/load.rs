@@ -831,6 +831,11 @@ impl HopScope {
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
+        for name in other.references {
+            if !self.references.contains(&name) {
+                self.references.push(name);
+            }
+        }
     }
 }
 
@@ -2352,6 +2357,9 @@ where
     fn eager() -> Self::Eager {
         I::eager()
     }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
+    }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
@@ -2391,6 +2399,9 @@ where
     type Eager = (StrictMark, I::Eager);
     fn eager() -> Self::Eager {
         (StrictMark, I::eager())
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -4436,20 +4447,18 @@ where
             // table a `through` or habtm chain passes on the way. The root keeps its own name
             // (typed columns name it); a nested load that reaches the root's table again reads
             // it under the candidate (`Developer.includes(projects: :developers)`:
-            // `developers_projects_2`). A first-level load back to the root is a self-join,
-            // which `eager_load_as` names.
-            let nested = from.is_some();
+            // `developers_projects_2`). A first-level load back to the root is a self-join and is
+            // named the same way (`Person.eager_load(:primary_contact)`: `primary_contacts_people`),
+            // as Rails' alias tracker does (D2227); `eager_load_as` names it by a typed alias instead.
             let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
                 let mut taken: Vec<&'static str> = vec![ast.table];
                 taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
-                (taken.contains(&last.to_table) && (last.to_table != ast.table || nested)).then(
-                    || {
-                        rails_alias(
-                            &format!("{}_{}", plural_name::<R>(), first.from_table),
-                            &taken,
-                        )
-                    },
-                )
+                taken.contains(&last.to_table).then(|| {
+                    rails_alias(
+                        &format!("{}_{}", plural_name::<R>(), first.from_table),
+                        &taken,
+                    )
+                })
             });
             let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
             // Set once: the joins of a query are built once, when `eager_load` adds the include,

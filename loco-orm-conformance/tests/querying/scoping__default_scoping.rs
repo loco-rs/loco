@@ -1600,7 +1600,11 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
         .rev()
         .find(|s| s.starts_with("INSERT"))
         .expect("the write was sent");
-    check_match("L117", write, "AND$");
+    check_match(
+        "L117",
+        write.split(" RETURNING ").next().unwrap_or(write),
+        "AND$",
+    );
 }
 
 #[tokio::test]
@@ -1621,7 +1625,11 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update() {
         .rev()
         .find(|s| s.starts_with("UPDATE"))
         .expect("the write was sent");
-    check_match("L148", write, "mentor_id");
+    check_match(
+        "L148",
+        write.split(" RETURNING ").next().unwrap_or(write),
+        "mentor_id",
+    );
 }
 
 #[tokio::test]
@@ -1641,7 +1649,11 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
         .rev()
         .find(|s| s.starts_with("UPDATE"))
         .expect("the write was sent");
-    check_match("L163", write, "AND$");
+    check_match(
+        "L163",
+        write.split(" RETURNING ").next().unwrap_or(write),
+        "AND$",
+    );
 }
 
 #[tokio::test]
@@ -1662,7 +1674,11 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_destroy() {
         .rev()
         .find(|s| s.starts_with("DELETE"))
         .expect("the write was sent");
-    check_match("L194", write, "mentor_id");
+    check_match(
+        "L194",
+        write.split(" RETURNING ").next().unwrap_or(write),
+        "mentor_id",
+    );
 }
 
 #[tokio::test]
@@ -1682,5 +1698,9 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
         .rev()
         .find(|s| s.starts_with("DELETE"))
         .expect("the write was sent");
-    check_match("L209", write, "AND$");
+    check_match(
+        "L209",
+        write.split(" RETURNING ").next().unwrap_or(write),
+        "AND$",
+    );
 }

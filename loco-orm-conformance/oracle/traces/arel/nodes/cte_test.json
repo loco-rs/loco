@@ -98,7 +98,7 @@
         {
           "line": 41,
           "at": 41,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",

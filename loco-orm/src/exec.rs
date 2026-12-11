@@ -3637,7 +3637,8 @@ impl Connection {
         if restoring {
             *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
         }
-        if self.dialect == Dialect::Sqlite {
+        let was_disconnected = self.disconnected.load(std::sync::atomic::Ordering::Acquire);
+        if self.dialect == Dialect::Sqlite && !was_disconnected {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
             // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
             if was.materialized && !restore {
@@ -3650,6 +3651,14 @@ impl Connection {
                     events.statement("MATERIALIZE");
                 }
             }
+            self.disconnected
+                .store(false, std::sync::atomic::Ordering::Release);
+            return Ok(());
+        }
+        #[cfg(feature = "sqlite")]
+        if self.dialect == Dialect::Sqlite {
+            // Disconnected earlier: open it again in the same slot.
+            conn.reopen_sqlite().await.transpose()?;
             self.disconnected
                 .store(false, std::sync::atomic::Ordering::Release);
             return Ok(());
@@ -4243,7 +4252,9 @@ impl TxCore {
             rollback_only: AtomicBool::new(false),
             uuid: std::sync::OnceLock::new(),
         };
-        let sends = explicit || !self.plan.lazy;
+        // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
+        // `begin_transaction(_lazy: false)` is the outer one only).
+        let sends = explicit || (!self.plan.lazy && !self.fixture.load(Ordering::Relaxed));
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.

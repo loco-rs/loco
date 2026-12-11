@@ -120,9 +120,15 @@ impl Renders for loco_orm::raw::RawDelete {
     }
 }
 
+impl Renders for loco_orm::raw::RawCompound {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
 impl Renders for loco_orm::raw::RawSelect {
     fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
-        Ok((self.to_sql_for(dialect), Vec::new()))
+        Ok((self.try_to_sql_for(dialect)?, Vec::new()))
     }
 }
 
@@ -463,6 +469,103 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
     )
 }
 
+/// Index of the `)` that closes the `(` at `open`.
+fn closing_paren(toks: &[Tok], open: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (at, t) in toks.iter().enumerate().skip(open) {
+        if let Tok::Op(o) = t {
+            if o == "(" {
+                depth += 1;
+            } else if o == ")" {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// `SELECT * FROM ( member ) AS "__setN"` written as `( member )`, and how many were.
+fn unwrap_compound_members(toks: &[Tok]) -> (Vec<Tok>, usize) {
+    let mut out = Vec::new();
+    let mut count = 0;
+    let mut i = 0;
+    while i < toks.len() {
+        let head = matches!(
+            toks.get(i..i + 4),
+            Some([Tok::Word(s), Tok::Op(star), Tok::Word(f), Tok::Op(open)])
+                if s == "SELECT" && star == "*" && f == "FROM" && open == "("
+        );
+        if head && let Some(close) = closing_paren(toks, i + 3) {
+            let tail = matches!(
+                toks.get(close + 1..close + 3),
+                Some([Tok::Word(a), Tok::Ident(alias)]) if a == "AS" && alias.starts_with("__set")
+            );
+            if tail {
+                out.extend_from_slice(&toks[i + 3..=close]);
+                count += 1;
+                i = close + 3;
+                continue;
+            }
+        }
+        out.push(toks[i].clone());
+        i += 1;
+    }
+    (out, count)
+}
+
+/// `( A | B ) - ( A & B )` written as `A ^ B`; the second pair's binds are dropped. `None` when the statement
+/// holds no such pair.
+fn fold_xor(toks: &[Tok], binds: &[Value]) -> Option<(Vec<Tok>, Vec<Value>)> {
+    let split = |inner: &[Tok], op: &str| -> Option<(Vec<Tok>, Vec<Tok>)> {
+        let at = inner
+            .iter()
+            .position(|t| matches!(t, Tok::Op(o) if o == op))?;
+        Some((inner[..at].to_vec(), inner[at + 1..].to_vec()))
+    };
+    let placeholders = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Placeholder).count();
+    let mut out = Vec::new();
+    let mut kept = Vec::new();
+    let mut seen = 0_usize; // placeholders of `toks` already passed
+    let mut folded = false;
+    let mut i = 0;
+    while i < toks.len() {
+        if matches!(&toks[i], Tok::Op(o) if o == "(")
+            && let Some(c1) = closing_paren(toks, i)
+            && matches!(toks.get(c1 + 1), Some(Tok::Op(o)) if o == "-")
+            && matches!(toks.get(c1 + 2), Some(Tok::Op(o)) if o == "(")
+            && let Some(c2) = closing_paren(toks, c1 + 2)
+            && let Some((a1, b1)) = split(&toks[i + 1..c1], "|")
+            && let Some((a2, b2)) = split(&toks[c1 + 3..c2], "&")
+            && a1 == a2
+            && b1 == b2
+        {
+            let first = placeholders(&a1) + placeholders(&b1);
+            let second = placeholders(&a2) + placeholders(&b2);
+            let range = seen + first..seen + first + second;
+            if binds.get(seen..seen + first) == binds.get(range.clone()) {
+                out.extend(a1);
+                out.push(Tok::Op("^".into()));
+                out.extend(b1);
+                kept.extend_from_slice(binds.get(seen..seen + first)?);
+                seen += first + second;
+                folded = true;
+                i = c2 + 1;
+                continue;
+            }
+        }
+        if toks[i] == Tok::Placeholder {
+            kept.push(binds.get(seen)?.clone());
+            seen += 1;
+        }
+        out.push(toks[i].clone());
+        i += 1;
+    }
+    folded.then_some((out, kept))
+}
+
 /// `JOIN "t" [AS] "alias"`: every alias renamed to `"~j<n>"` (n by position), and the
 /// original names in order.
 fn canon_join_aliases(toks: &[Tok]) -> (Vec<Tok>, Vec<String>) {
@@ -546,6 +649,7 @@ pub fn reason_holds(
     let mut empty_projection = false;
     let mut unbounded_limit = false;
     let mut array_cast = false;
+    let (mut member_wrap, mut xor_spelling) = (false, false);
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -565,6 +669,8 @@ pub fn reason_holds(
             "empty-projection" => empty_projection = true,
             "unbounded-limit" => unbounded_limit = true,
             "array-cast" => array_cast = true,
+            "compound-member-wrap" => member_wrap = true,
+            "xor-spelling" => xor_spelling = true,
             _ => return None,
         }
     }
@@ -578,6 +684,24 @@ pub fn reason_holds(
         match fold_unbounded_limit(&rails, &loco, &owned_binds) {
             Some((r, l, b)) => {
                 rails = r;
+                loco = l;
+                owned_binds = b;
+            }
+            None => return Some(false),
+        }
+    }
+    if member_wrap {
+        // D2163: SQLite refuses a parenthesised member of a compound select, so each member of `a UNION b` is
+        // sent as `SELECT * FROM (a) AS "__setN"`; Rails writes `(a) UNION (b)`.
+        match unwrap_compound_members(&loco) {
+            (l, n) if n > 0 => loco = l,
+            _ => return Some(false),
+        }
+    }
+    if xor_spelling {
+        // D2163: SQLite has no `^`; loco-orm writes `(a | b) - (a & b)`, the same exclusive or.
+        match fold_xor(&loco, &owned_binds) {
+            Some((l, b)) => {
                 loco = l;
                 owned_binds = b;
             }
@@ -1754,6 +1878,8 @@ fn number_matches(lit: &str, value: &Value) -> bool {
 fn text_matches(lit: &str, value: &Value) -> bool {
     let text = match value {
         Value::Text(s) => return s == lit,
+        // Rails' abstract quoting writes a boolean as `'t'` / `'f'` (D83).
+        Value::Bool(b) => return lit == if *b { "t" } else { "f" },
         Value::Uuid(u) => u.to_string(),
         Value::Date(d) => d.to_string(),
         Value::Time(t) => t.to_string(),

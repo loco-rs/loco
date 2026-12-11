@@ -25,6 +25,9 @@ pub struct User {
     #[column(max_len = 255)]
     pub last_name: Option<String>,
     pub age: Option<i64>,
+    #[column(max_len = 255)]
+    pub nickname: Option<String>,
+    pub active: Option<bool>,
 }
 crate::ser_model!(User);
 

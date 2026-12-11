@@ -415,13 +415,26 @@ async fn arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_par
 
 #[tokio::test]
 async fn arel__visitors__postgres__test_should_support_distinct_on() {
+    // Arel's SQLite visitor raises `NotImplementedError` for `DISTINCT ON`: the Rails test errors there.
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
     let cx = Cx::arel().await;
     // `SelectCore` with `DistinctOn.new(Arel.sql("aaron"))`: a statement of nothing else.
     let q = loco_orm::raw::select_text().distinct_on_sql("aaron");
-    check_sql(
-        "L15",
-        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
-    );
+    // SQLite has no `DISTINCT ON`: refused, as Arel raises `NotImplementedError`; nothing is sent.
+    let sql = match loco_orm_conformance::sql::Renders::render(&q, cx.db().dialect()) {
+        Ok((text, binds)) => loco_orm_conformance::sql::Sql {
+            statements: vec![text],
+            binds: vec![binds],
+        },
+        Err(loco_orm::Error::Unsupported { .. }) => loco_orm_conformance::sql::Sql {
+            statements: Vec::new(),
+            binds: Vec::new(),
+        },
+        Err(e) => panic!("{e}"),
+    };
+    check_sql("L15", &sql);
 }
 
 #[tokio::test]

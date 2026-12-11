@@ -1909,7 +1909,7 @@
         {
           "line": 386,
           "at": 386,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_nil",
           "value": null,
           "passed": true
@@ -2713,7 +2713,7 @@
         {
           "line": 395,
           "at": 395,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": 1,
           "value": 1,
@@ -2722,7 +2722,7 @@
         {
           "line": 396,
           "at": 396,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_kind_of",
           "expected": {
             "__class": "Arel::Nodes::Equality"
@@ -4059,7 +4059,7 @@
         {
           "line": 99,
           "at": 99,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "\"users\".\"created_at\" > '2026-12-11 12:27:00 +0000'",
           "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-11 12:27:00 +0000'",
@@ -4749,7 +4749,7 @@
         {
           "line": 158,
           "at": 158,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "\"users\".\"created_at\" >= '2026-12-11 12:27:00 +0000'",
           "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-11 12:27:00 +0000'",
@@ -6213,7 +6213,7 @@
         {
           "line": 217,
           "at": 217,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "\"users\".\"created_at\" < '2026-12-11 12:27:00 +0000'",
           "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-11 12:27:00 +0000'",
@@ -6903,7 +6903,7 @@
         {
           "line": 276,
           "at": 276,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_match",
           "expected": "\"users\".\"created_at\" <= '2026-12-11 12:27:00 +0000'",
           "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-11 12:27:00 +0000'",
@@ -11302,7 +11302,7 @@
         {
           "line": 1129,
           "at": 1129,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"foo\".\"id\" = '1'",
           "value": "\"foo\".\"id\" = '1'",
@@ -11392,7 +11392,7 @@
         {
           "line": 1145,
           "at": 1145,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'",
           "value": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'",
@@ -11497,7 +11497,7 @@
         {
           "line": 1157,
           "at": 1157,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"foo\".\"id\" = (select 1)",
           "value": "\"foo\".\"id\" = (select 1)",

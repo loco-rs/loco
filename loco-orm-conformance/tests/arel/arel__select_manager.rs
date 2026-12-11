@@ -183,7 +183,14 @@ async fn arel__select_manager__test_joins_joins_itself() {
                 User::created_at,
                 User::karma,
             ),
-            (User::income, User::first_name, User::last_name, User::age),
+            (
+                User::income,
+                User::first_name,
+                User::last_name,
+                User::age,
+                User::nickname,
+                User::active,
+            ),
             (
                 Users2::col(User::id),
                 Users2::col(User::name),
@@ -196,6 +203,8 @@ async fn arel__select_manager__test_joins_joins_itself() {
                 Users2::col(User::first_name),
                 Users2::col(User::last_name),
                 Users2::col(User::age),
+                Users2::col(User::nickname),
+                Users2::col(User::active),
             ),
         ));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -862,7 +871,7 @@ async fn arel__select_manager__test_distinct_chains() {
         "L1189",
         &compiled(&cx, &loco_orm::raw::select_text().distinct()),
     );
-    check_node_sql("L1190#1", &compiled(&cx, &loco_orm::raw::select_text()));
+    check_node_sql("L1190", &compiled(&cx, &loco_orm::raw::select_text()));
 }
 
 #[tokio::test]
@@ -977,7 +986,7 @@ async fn arel__select_manager__test_update_copies_limits() {
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
         .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check_node_sql("L1015", &compiled(&cx, &q));
+    check("L1015", &compiled(&cx, &q).statements[0]);
 }
 
 #[tokio::test]
@@ -991,7 +1000,7 @@ async fn arel__select_manager__test_update_copies_order() {
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
         .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check_node_sql("L1029", &compiled(&cx, &q));
+    check("L1029", &compiled(&cx, &q).statements[0]);
 }
 
 #[tokio::test]

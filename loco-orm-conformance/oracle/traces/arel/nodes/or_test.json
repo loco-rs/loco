@@ -52,7 +52,7 @@
         {
           "line": 15,
           "at": 15,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::Equality",
@@ -88,7 +88,7 @@
         {
           "line": 18,
           "at": 18,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::Grouping",
@@ -124,7 +124,7 @@
         {
           "line": 19,
           "at": 19,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::Equality",

@@ -2309,6 +2309,15 @@ where
 
 impl<X: IntoExpr> RawKey for X where X::Type: KeyType {}
 
+impl<S, T> Expr<S, T, NotNull> {
+    /// The same expression read as nullable, for an argument a function takes as nullable (Rails types
+    /// nothing, so `NamedFunction.new("generate_series", [4, bind])` takes any node).
+    #[must_use]
+    pub fn nullable(self) -> Expr<S, T, Nullable> {
+        Expr::from_node(self.node)
+    }
+}
+
 /// A bound value as an expression.
 #[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {

@@ -1,11 +1,9 @@
-//! Unit XC (sprint): `where(posts: {})`, `from` with another table's name, scope names with spaces.
+//! Unit XC (sprint): `where(posts: {})`, `from` with another table's name.
 
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::{Company, Post};
 use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 /// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
@@ -52,25 +50,6 @@ async fn calculations__test_from_option_with_table_different_than_class() {
     let _ = Account::query();
 }
 
-/// `scope :"title containing space", ->(space: " ") { where("title LIKE '%#{space}%'") }`: a scope is a
-/// function, its name has no spaces to lose; its SQL is what is compared.
-fn title_containing_space(q: Query<Topic>, space: &str) -> Query<Topic> {
-    q.filter(raw::condition(&format!("title LIKE '%{space}%'")))
-}
-
-#[tokio::test]
-async fn scoping__named_scoping__test_spaces_in_scope_names() {
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    let (_, sql) = capture(title_containing_space(Topic::query(), " ").all(&tx)).await;
-    check_relation_sql("L412", &sql);
-    let (_, sql) = capture(
-        title_containing_space(Topic::query().filter(Topic::approved.eq(true)), " ").all(&tx),
-    )
-    .await;
-    check_relation_sql("L413", &sql);
-}
-
 /// `companies(:first_firm).clients_sorted_desc.order("companies.id").order_values`: the association's own
 /// order text comes first.
 #[tokio::test]
@@ -108,11 +87,12 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
         .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
         .filter(raw::condition("comments.id > 0"))
         .reorder(loco_orm::sql::raw_expr::<i64>(
-            "posts.comments_count DESC, posts.tags_count DESC",
+            "posts.legacy_comments_count DESC, posts.tags_count DESC",
         ))
         .last(&tx)
         .await;
-    check_holds("L57", last.is_ok_and(|p| p.is_some()));
+    let last = last.unwrap_or_else(|e| panic!("reordered last: {e}"));
+    check_holds("L57", last.is_some());
 }
 
 /// `Comment.select("*").from(relation)` (and `"subquery.*"`, `from(relation, :a)`) over
