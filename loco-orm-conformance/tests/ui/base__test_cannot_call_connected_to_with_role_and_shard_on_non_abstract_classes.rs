@@ -8,6 +8,8 @@ pub struct Bird {
     pub id: Id<Bird>,
 }
 
-fn main() {
-    let _ = Scope::new().on(&[Bird]).connected_to(loco_orm::Role::Reading, ShardKey::DEFAULT);
+fn takes(bird: Bird) {
+    let _ = Scope::new().on(&[bird]).connected_to(loco_orm::Role::Reading, ShardKey::DEFAULT);
 }
+
+fn main() {}
