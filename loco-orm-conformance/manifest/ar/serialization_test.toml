@@ -11,7 +11,7 @@ area = "serialization"
 ruby = "test_include_root_in_json_is_false_by_default"
 class = "SerializationTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:type-guaranteed:no-root-in-json"]
 
@@ -52,7 +52,7 @@ area = "serialization"
 ruby = "test_include_root_in_json_allows_inheritance"
 class = "SerializationTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
