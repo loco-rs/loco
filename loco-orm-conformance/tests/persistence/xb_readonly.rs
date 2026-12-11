@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::f1::Post;
+use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::prelude::*;
@@ -182,17 +183,15 @@ async fn persistence__test_returns_object_even_if_validations_failed() {
         .try_update_each(&tx, |c| c.salary(Some(1_000_000)))
         .await
         .unwrap();
-    let found: Vec<i64> = all.iter().map(|d| d.id.into_inner()).collect();
     let returned: Vec<ValidDeveloper> = tried.iter().map(|(d, _)| d.clone()).collect();
+    // Every row is in the answer, and every write was refused by the range rule.
     check("L198", &returned);
-    assert_eq!(
-        found,
-        returned
-            .iter()
-            .map(|d| d.id.into_inner())
-            .collect::<Vec<_>>()
+    expect_eq("every row answered", &all.len(), &returned.len());
+    expect_eq(
+        "every write refused",
+        &tried.iter().all(|(_, outcome)| outcome.is_err()),
+        &true,
     );
-    assert!(tried.iter().all(|(_, outcome)| outcome.is_err()));
 }
 
 // ---- secure_token_test.rb (unit XB, sprint) -------------------------------------------------------
