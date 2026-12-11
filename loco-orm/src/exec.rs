@@ -178,6 +178,8 @@ pub struct ConnectOptions {
     preconnect: bool,
     advisory_locks: bool,
     foreign_keys: bool,
+    schema_cache_path: Option<std::path::PathBuf>,
+    lazily_load_schema_cache: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -257,6 +259,8 @@ impl ConnectOptions {
             preconnect: false,
             advisory_locks: true,
             foreign_keys: true,
+            schema_cache_path: None,
+            lazily_load_schema_cache: false,
             max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
@@ -424,6 +428,21 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// Rails `schema_cache_path` in the connection configuration: the dump the pool's schema cache loads from.
+    #[must_use]
+    pub fn schema_cache_path(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.schema_cache_path = Some(path.into());
+        self
+    }
+
+    /// Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified),
+    /// not when the cache is first read. Default off.
+    #[must_use]
+    pub const fn lazily_load_schema_cache(mut self, on: bool) -> Self {
+        self.lazily_load_schema_cache = on;
         self
     }
 
@@ -1321,6 +1340,10 @@ struct DbInner {
     advisory_locks: bool,
     /// `ConnectOptions::foreign_keys`.
     foreign_keys: bool,
+    /// `ConnectOptions::schema_cache_path` / `lazily_load_schema_cache`, and whether the cache has been loaded.
+    schema_cache_path: Option<std::path::PathBuf>,
+    schema_cache_lazy: bool,
+    schema_cache_loaded: std::sync::atomic::AtomicBool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -1916,6 +1939,9 @@ impl Db {
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
                 foreign_keys: options.foreign_keys,
+                schema_cache_path: options.schema_cache_path,
+                schema_cache_lazy: options.lazily_load_schema_cache,
+                schema_cache_loaded: std::sync::atomic::AtomicBool::new(false),
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
@@ -2618,6 +2644,59 @@ impl Db {
         self.inner.hooks.forget_table(table);
     }
 
+    /// Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil).
+    #[must_use]
+    pub fn schema_cache_loaded(&self) -> bool {
+        self.inner
+            .schema_cache_loaded
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Load the schema cache from `schema_cache_path` once: a missing or empty file leaves the cache to fill from the database.
+    fn load_schema_cache_file(&self) {
+        if self
+            .inner
+            .schema_cache_loaded
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            return;
+        }
+        if let Some(text) = self
+            .inner
+            .schema_cache_path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .filter(|t| !t.trim().is_empty())
+        {
+            let _ = self.inner.hooks.load_schema_cache(&text);
+        }
+    }
+
+    /// Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then
+    /// answers the schema version the database is at (`0` when no migration ran).
+    ///
+    /// # Errors
+    /// The version read failed.
+    pub async fn schema_cache_version(&self) -> Result<i64> {
+        self.load_schema_cache_file();
+        let has = crate::raw::query::<(i64,)>("SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = 'schema_migrations' AND table_schema = ANY (current_schemas(false))")
+            .first(self)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|(n,)| n > 0);
+        if !has {
+            return Ok(0);
+        }
+        Ok(
+            crate::raw::query::<(Option<i64>,)>("SELECT MAX(version::int8) FROM schema_migrations")
+                .first(self)
+                .await?
+                .and_then(|(v,)| v)
+                .unwrap_or(0),
+        )
+    }
+
     /// Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
     /// [`clear_schema_cache`](Self::clear_schema_cache)).
     #[must_use]
@@ -3124,6 +3203,9 @@ impl Connection {
     /// # Errors
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     pub async fn verify(&self) -> Result<()> {
+        if self.home.inner.schema_cache_lazy {
+            self.home.load_schema_cache_file();
+        }
         let mut conn = self.conn.lock().await;
         self.verify_locked(&mut conn).await
     }

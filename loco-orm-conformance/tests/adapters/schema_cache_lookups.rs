@@ -478,3 +478,43 @@ async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
     }
     check("L486", &dumped.get("version").is_some());
 }
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection(
+) {
+    // Rails: `unless in_memory_db?`; an in-memory SQLite database has no second connection to configure.
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let (_guard, path) = Temp::new("lazy", "schema_cache.yml");
+    std::fs::write(&path, "").unwrap();
+    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let connect = |lazy: bool| {
+        let options = loco_orm::ConnectOptions::new(&url)
+            .schema_cache_path(&path)
+            .lazily_load_schema_cache(lazy);
+        async move { Db::connect_with(options).await.unwrap() }
+    };
+    let db = connect(false).await;
+    // The cache starts empty.
+    check("L426", &db.schema_cache_loaded().then_some(true));
+    // Reading it loads it.
+    check("L429", &db.schema_cache_version().await.unwrap());
+    check("L431", &path.exists());
+    check_held_loaded("L432", db.schema_cache_loaded());
+    // A new connection starts empty again.
+    let db = connect(false).await;
+    check("L438", &path.exists());
+    check("L439", &db.schema_cache_loaded().then_some(true));
+    // With lazy loading on, making the connection loads it.
+    let db = connect(true).await;
+    db.acquire().await.unwrap().verify().await.unwrap();
+    check("L447", &path.exists());
+    check_held_loaded("L448", db.schema_cache_loaded());
+    let _ = &cx;
+}
+
+fn check_held_loaded(key: &str, loaded: bool) {
+    loco_orm_conformance::oracle::check_held(key, &["refute_nil"], loaded);
+}
