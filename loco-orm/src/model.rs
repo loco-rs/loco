@@ -101,6 +101,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `enumerate_columns_in_select_statements`).
     #[doc(hidden)]
     const ENUMERATE_COLUMNS: bool = false;
+
+    /// `#[model(select_star)]`: a read selects `"table".*`, and a column the table lost reads as NULL (Rails' cached
+    /// columns after `remove_column`, `hot_compatibility_test`).
+    #[doc(hidden)]
+    const SELECT_STAR: bool = false;
     /// The columns of a composite key in key order, when that is not the struct's field order
     /// (empty otherwise): the implicit order follows it (D243).
     #[doc(hidden)]
@@ -714,6 +719,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn is_base_class() -> bool {
         !Self::STI
+    }
+
+    /// Rails `abstract_class?`: a model maps a table, so it never is (an abstract parent is an
+    /// [`AbstractModel`], which has no table and no create shape).
+    #[must_use]
+    fn is_abstract_class() -> bool {
+        false
     }
 
     /// Rails `descends_from_active_record?`: the model is a base model (a subtype of a
@@ -2661,6 +2673,66 @@ pub trait ExecutorGuards: Executor {
 }
 
 impl<E: Executor> ExecutorGuards for E {}
+
+/// Rails `self.abstract_class = true` (D2813): a parent that maps no table. Its descendants
+/// are ordinary models, each the base of its own family (`LooseDescendant.base_class ==
+/// LooseDescendant`); the abstract parent itself has no create shape, so `instantiate` on it
+/// does not compile (Rails raises `NotImplementedError` at run time).
+pub trait AbstractModel {
+    /// The class name (Rails `name`).
+    const NAME: &'static str;
+
+    /// Rails `abstract_class?`.
+    #[must_use]
+    fn is_abstract_class() -> bool {
+        true
+    }
+
+    /// Rails `base_class`: an abstract class is its own base.
+    #[must_use]
+    fn base_class_name() -> &'static str {
+        Self::NAME
+    }
+
+    /// Rails `base_class?`.
+    #[must_use]
+    fn is_base_class() -> bool {
+        true
+    }
+}
+
+/// `ActiveRecord::Base` (D2813): the root every model descends from. It maps no table and is not
+/// instantiable, yet `abstract_class?` reads false (Rails only sets it on subclasses).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Base;
+
+impl Base {
+    /// Rails `ActiveRecord::Base.abstract_class?`.
+    #[must_use]
+    pub const fn is_abstract_class() -> bool {
+        false
+    }
+}
+
+/// A class that can be instantiated (Rails `new`): every writable `#[model]`. An
+/// [`AbstractModel`] and [`Base`] are not, so `instantiate::<AbstractCompany>()` is a compile
+/// error carrying Rails' `NotImplementedError` message (D2813).
+#[diagnostic::on_unimplemented(
+    message = "{Self} is an abstract class and cannot be instantiated.",
+    label = "abstract: no table, no create shape"
+)]
+pub trait Instantiable {
+    /// The create shape with nothing set.
+    type Shape;
+    /// `Model.new` (the same as the model's own `new()`).
+    fn instantiate() -> Self::Shape;
+}
+
+/// `M.new` through [`Instantiable`]: compiles only for a class that can be instantiated.
+#[must_use]
+pub fn instantiate<M: Instantiable>() -> M::Shape {
+    M::instantiate()
+}
 
 /// A model whose empty create shape has a name the macros can write (D235). `#[delegated_type]`
 /// builds a delegate of a class chosen at run time: the variant of its `Built` enum holds this

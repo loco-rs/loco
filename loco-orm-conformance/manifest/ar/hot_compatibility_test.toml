@@ -11,8 +11,9 @@ area = "adapters"
 ruby = "test_insert_after_remove_column"
 class = "HotCompatibilityTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "hot_compatibility__test_update_after_remove_column"
@@ -21,8 +22,9 @@ area = "adapters"
 ruby = "test_update_after_remove_column"
 class = "HotCompatibilityTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction"
@@ -31,8 +33,9 @@ area = "adapters"
 ruby = "test_cleans_up_after_prepared_statement_failure_in_a_transaction"
 class = "HotCompatibilityTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions"
@@ -41,5 +44,6 @@ area = "adapters"
 ruby = "test_cleans_up_after_prepared_statement_failure_in_nested_transactions"
 class = "HotCompatibilityTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]

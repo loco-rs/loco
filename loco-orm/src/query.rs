@@ -4,7 +4,7 @@
 mod alias;
 mod batches;
 pub mod collectors;
-mod compose;
+pub(crate) mod compose;
 pub(crate) mod references;
 #[doc(hidden)]
 pub use compose::SameRows;
@@ -54,6 +54,9 @@ use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
+    if M::SELECT_STAR {
+        return vec![Node::TableStar(M::TABLE)];
+    }
     M::COLUMNS
         .iter()
         .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
@@ -1116,6 +1119,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub const fn offset_value(&self) -> Option<u64> {
         self.ast.offset
+    }
+
+    /// Take the terms the default scope of `J` adds off this query (Rails `FirstPost.unscoped { .. }` around a read that
+    /// reaches `J` through a link): the scope of a model the query joins, not of the query's own.
+    #[must_use]
+    pub fn unscope_default_of<J: Model>(mut self) -> Self {
+        crate::load::lift_default_scope::<J>(&mut self.ast);
+        self
     }
 
     /// Rails `order_values`: each order term as text. A raw text term is its text with its values written in

@@ -1,0 +1,20 @@
+error: You tried to define an enum named "status" on the model "Book", but this will generate a class method "new", which is already defined by Loco.
+ --> tests/ui/attributes_enum__test_reserved_enum_values.rs:9:5
+  |
+9 |     New = 0,
+  |     ^^^
+
+error[E0425]: cannot find type `Status` in this scope
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:16:24
+   |
+12 | #[model(table = "books")]
+   | ------------------------- similarly named struct `status` defined here
+...
+16 |     pub status: Option<Status>,
+   |                        ^^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+16 -     pub status: Option<Status>,
+16 +     pub status: Option<status>,
+   |

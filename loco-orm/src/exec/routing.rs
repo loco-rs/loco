@@ -81,6 +81,12 @@ impl ShardKey {
 pub struct Base(pub &'static str);
 
 impl Base {
+    /// Rails `ActiveRecord::Base`: the root every model hangs off.
+    pub const ROOT: Self = Self("ActiveRecord::Base");
+
+    /// Rails `ApplicationRecord`, the abstract class an application's models inherit from.
+    pub const APPLICATION_RECORD: Self = Self("ApplicationRecord");
+
     /// Rails `AbstractClass.table_name`: an abstract class has none.
     #[must_use]
     pub const fn table_name(self) -> Option<&'static str> {
@@ -117,6 +123,11 @@ pub struct Registry {
     /// The shard a base uses when none is named: the one set with `with_default_shard`, else the first one it was connected to
     /// (Rails `Base.default_shard`).
     default_shards: Arc<BTreeMap<Base, ShardKey>>,
+    /// The class set with `primary_abstract_class` (Rails `Base.application_record_class`).
+    primary_abstract: Option<Base>,
+    /// The connection specification name a primary class connected under (Rails
+    /// `connection_specification_name`): a primary class shares `ActiveRecord::Base`'s pool.
+    spec_names: Arc<BTreeMap<Base, Base>>,
     /// Subscribers of `!connection.active_record`, called when a pool is registered.
     connect_hooks: Arc<Vec<ConnectHook>>,
 }
@@ -151,10 +162,68 @@ impl Registry {
         Self::default()
     }
 
+    /// Rails `primary_abstract_class`: `base` is the application's primary class, the one that shares
+    /// `ActiveRecord::Base`'s connection. Naming the same class again is fine.
+    ///
+    /// # Errors
+    /// [`Error::Configuration`] (Rails `ArgumentError`) when another class is already the primary
+    /// abstract class: there can only be one.
+    pub fn primary_abstract_class(mut self, base: Base) -> Result<Self> {
+        if let Some(current) = self.primary_abstract {
+            if current != base {
+                return Err(Error::Configuration(format!(
+                    "The `primary_abstract_class` is already set to {}(abstract). There can only be one `primary_abstract_class` in an application.",
+                    current.0
+                )));
+            }
+        }
+        self.primary_abstract = Some(base);
+        Ok(self)
+    }
+
+    /// Rails `application_record_class?`: the primary abstract class when one is set, else
+    /// `ApplicationRecord`.
+    #[must_use]
+    pub fn application_record_class(&self, base: Base) -> bool {
+        match self.primary_abstract {
+            Some(primary) => base == primary,
+            None => base == Base::APPLICATION_RECORD,
+        }
+    }
+
+    /// Rails `primary_class?`: `ActiveRecord::Base` or the application record class.
+    #[must_use]
+    pub fn primary_class(&self, base: Base) -> bool {
+        base == Base::ROOT || self.application_record_class(base)
+    }
+
+    /// Rails `abstract_class?` of a class the registry knows: every class but `ActiveRecord::Base`.
+    #[must_use]
+    pub fn abstract_class(&self, base: Base) -> bool {
+        base != Base::ROOT
+    }
+
+    /// Rails `connection_specification_name`: the name `base` connected under, `ActiveRecord::Base` for a primary class.
+    #[must_use]
+    pub fn connection_specification_name(&self, base: Base) -> Base {
+        self.spec_names.get(&base).copied().unwrap_or(base)
+    }
+
+    /// The name `base` connects under now (fixed when `connects_to` runs, as Rails does).
+    fn bind_name(&mut self, base: Base) -> Base {
+        if self.primary_class(base) {
+            Arc::make_mut(&mut self.spec_names).insert(base, Base::ROOT);
+            Base::ROOT
+        } else {
+            base
+        }
+    }
+
     /// Register `db` as `base` on `shard` (Rails `connects_to shards: { shard => { writing:
     /// .., reading: .. } }`; the `Db` carries both roles). Returns the registry, so calls chain.
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+        let base = self.bind_name(base);
         let event = ConnectEvent {
             config: crate::exec::Executor::dialect(&db),
             connection_name: base.0,
@@ -179,6 +248,7 @@ impl Registry {
     /// [`ShardKey::DEFAULT`] for a base with none.
     #[must_use]
     pub fn default_shard(&self, base: Base) -> ShardKey {
+        let base = self.connection_specification_name(base);
         self.default_shards
             .get(&base)
             .copied()
@@ -202,12 +272,14 @@ impl Registry {
     /// Rails `handler.retrieve_connection_pool(name, shard:)`: the database registered for `base` on `shard`, if any.
     #[must_use]
     pub fn retrieve_connection_pool(&self, base: Base, shard: ShardKey) -> Option<&Db> {
+        let base = self.connection_specification_name(base);
         self.databases.get(&(base, shard))
     }
 
     /// Rails `handler.remove_connection_pool(name, shard:)`: `base` on `shard` is no longer registered (the other shards stay).
     #[must_use]
     pub fn remove_connection_pool(mut self, base: Base, shard: ShardKey) -> Self {
+        let base = self.connection_specification_name(base);
         Arc::make_mut(&mut self.databases).remove(&(base, shard));
         Arc::make_mut(&mut self.writing_only).remove(&(base, shard));
         self
@@ -216,6 +288,7 @@ impl Registry {
     /// Rails `handler.connected?(name, shard:)`: a pool is registered there and it holds a connection.
     #[must_use]
     pub fn connected(&self, base: Base, shard: ShardKey) -> bool {
+        let base = self.connection_specification_name(base);
         self.databases
             .get(&(base, shard))
             .is_some_and(|db| db.connection_pool().connected())
@@ -225,6 +298,7 @@ impl Registry {
     /// `Error::ConnectionNotDefined` (Rails `connects_to shards: { two: { writing: :default } }`).
     #[must_use]
     pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+        let base = self.bind_name(base);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self.note_shard(base, shard);
@@ -241,6 +315,7 @@ impl Registry {
         role: &'static str,
         db: Db,
     ) -> Self {
+        let base = self.bind_name(base);
         Arc::make_mut(&mut self.named).insert((base, shard, role), db);
         self.note_shard(base, shard);
         self
@@ -305,6 +380,7 @@ impl Registry {
         role: Role,
         config: RoleConfig,
     ) -> Self {
+        let base = self.bind_name(base);
         Arc::make_mut(&mut self.configs).insert((base, shard, role_name(role)), config);
         self
     }
@@ -345,6 +421,7 @@ impl Registry {
     /// The shards registered for `base`, in name order.
     #[must_use]
     pub fn shards(&self, base: Base) -> Vec<ShardKey> {
+        let base = self.connection_specification_name(base);
         self.databases
             .keys()
             .filter(|(b, _)| *b == base)
@@ -385,10 +462,12 @@ impl Registry {
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
         let mut role = self.writing_role();
         let mut shard = self.default_shard(base);
+        let named = base;
+        let base = self.connection_specification_name(base);
         let mut prevent: Option<bool> = None;
         let mut prohibited = false;
         for layer in &scope.layers {
-            if layer.bases.as_ref().is_some_and(|b| !b.contains(&base)) {
+            if layer.bases.as_ref().is_some_and(|b| !b.contains(&named)) {
                 continue;
             }
             if layer.prohibit_shard {
@@ -438,7 +517,7 @@ impl Registry {
         })?;
         Ok(Routed {
             db,
-            base,
+            base: named,
             shard,
             role,
             kind,
