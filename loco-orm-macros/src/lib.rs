@@ -395,6 +395,8 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(database = "name")]`: the base (database) this model's queries route to.
+    database: Option<String>,
     /// `#[model(timestamps)]` (D1971): injects `created_at` / `updated_at` unless listed.
     timestamps: bool,
     /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
@@ -647,6 +649,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        database: None,
         timestamps: false,
         validators: Vec::new(),
         sti: None,
@@ -666,6 +669,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("database", Meta::NameValue(pair)) => out.database = Some(string_value(&pair.value)?),
             ("table_prefix", Meta::NameValue(pair)) => {
                 out.table_prefix = Some(string_value(&pair.value)?);
             }
@@ -3972,6 +3976,7 @@ struct Generator<'a> {
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
+    database: Option<String>,
     validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     join_hooks: bool,
@@ -4054,6 +4059,7 @@ impl<'a> Generator<'a> {
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
+            database: args.database.clone(),
             validators: args.validators.clone(),
             params: args.params,
             join_hooks: args.join_hooks,
@@ -5998,6 +6004,8 @@ impl<'a> Generator<'a> {
             }
         });
         let record_ts = !self.no_record_timestamps;
+        let database = self.database.as_deref().map(|name| quote!(#p::Base(#name)));
+        let database_const = database.map(|b| quote!(const DATABASE: #p::Base = #b;));
         // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
         // columns). Only a model that has one gets the method.
         let transient_binds = (!self.transients.is_empty()).then(|| {
@@ -6258,6 +6266,7 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #database_const
                 #initial_values
                 #integration
 

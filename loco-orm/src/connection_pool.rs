@@ -281,6 +281,7 @@ impl PoolHandle {
                     .to_owned(),
                 dialect: crate::error::Dialect::Sqlite,
                 statement: None,
+            connection_pool: None,
             }));
         }
         let conn = if preventing_permanent {

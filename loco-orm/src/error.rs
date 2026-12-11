@@ -74,6 +74,10 @@ pub struct DatabaseError {
     /// The statement that was running when it failed (Rails `StatementInvalid#sql`); `None`
     /// for an error no statement caused (a connect, a pool).
     pub statement: Option<std::sync::Arc<str>>,
+    /// The pool the statement ran on (Rails `StatementInvalid#connection_pool`, compared with the
+    /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
+    /// known (a connect, a migration reading the catalog).
+    pub connection_pool: Option<u64>,
 }
 
 /// Something a validation error is recorded on: a typed column constant. Every
@@ -1159,6 +1163,25 @@ impl Error {
             Self::Database(e) => e.statement.as_deref(),
             _ => None,
         }
+    }
+
+    /// The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`),
+    /// comparable with [`Db::pool_id`](crate::Db::pool_id).
+    #[must_use]
+    pub const fn connection_pool(&self) -> Option<u64> {
+        match self {
+            Self::Database(e) => e.connection_pool,
+            _ => None,
+        }
+    }
+
+    /// Record the pool a database error came from, unless one is already named.
+    #[must_use]
+    pub fn in_pool(mut self, pool: u64) -> Self {
+        if let Self::Database(e) = &mut self {
+            e.connection_pool.get_or_insert(pool);
+        }
+        self
     }
 
     /// A row that had to exist does not (`NotFound` without a key to name).

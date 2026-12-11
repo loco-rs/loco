@@ -18,12 +18,17 @@ use crate::exec::{Executor, Primary};
 use crate::model::Model;
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
+fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
+    name.map(|n| crate::ast::Label::new(n, crate::ast::StatementKind::Raw))
+}
+
 /// A raw statement that returns no rows; built by [`execute`].
 #[derive(Clone, Debug)]
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
     portable: bool,
+    name: Option<&'static str>,
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`.
@@ -33,10 +38,19 @@ pub fn execute(text: &str) -> RawExecute {
         sql: text.into(),
         binds: Vec::new(),
         portable: false,
+        name: None,
     }
 }
 
 impl RawExecute {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     pub fn bind<T: crate::types::IntoBind>(mut self, value: T) -> Self {
@@ -71,7 +85,7 @@ impl RawExecute {
             skip_cache: false,
             asynchronous: false,
             internal: false,
-            label: None,
+            label: raw_label(self.name),
             sql: self.sql.into(),
             binds: self.binds,
         })
@@ -627,6 +641,7 @@ pub struct SelectAll {
     sql: String,
     binds: Vec<Bind>,
     dirties: bool,
+    name: Option<&'static str>,
 }
 
 /// `connection.select_all(text)`: run `text` and keep every row with its column names.
@@ -636,10 +651,19 @@ pub fn select_all(text: &str) -> SelectAll {
         sql: text.into(),
         binds: Vec::new(),
         dirties: false,
+        name: None,
     }
 }
 
 impl SelectAll {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
@@ -668,7 +692,7 @@ impl SelectAll {
                 skip_cache: self.dirties,
                 asynchronous: false,
                 internal: false,
-                label: None,
+                label: raw_label(self.name),
                 sql: self.sql.clone().into(),
                 binds: self.binds.clone(),
             })
@@ -804,6 +828,7 @@ impl ExecQuery {
                 sql: self.sql,
                 binds: self.binds,
                 dirties: true,
+                name: None,
             }
             .run(db)
             .await?;
@@ -844,6 +869,7 @@ pub struct RawInsert {
     id_value: Option<i64>,
     /// An id of any type the caller chose (`insert(sql, nil, nil, "vuvuzela")`), handed back by `run_value`.
     id_bind: Option<Bind>,
+    name: Option<&'static str>,
 }
 
 /// Start a raw `INSERT`:
@@ -857,10 +883,19 @@ pub fn insert(text: &str) -> RawInsert {
         sequence: None,
         id_value: None,
         id_bind: None,
+        name: None,
     }
 }
 
 impl RawInsert {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     #[must_use]
@@ -951,7 +986,7 @@ impl RawInsert {
             skip_cache: false,
             asynchronous: false,
             internal: false,
-            label: None,
+            label: raw_label(self.name),
             sql: sql.into(),
             binds,
         };

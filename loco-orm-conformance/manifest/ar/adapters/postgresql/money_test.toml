@@ -102,8 +102,8 @@ area = "adapters"
 ruby = "test_update_all_with_money_string"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1805"
+status = "port"
+decision = "D2529"
 tags = ["d1805:was:deferred(pg-money)"]
 
 [[test]]
@@ -113,8 +113,8 @@ area = "adapters"
 ruby = "test_update_all_with_money_big_decimal"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D1805"
+status = "port"
+decision = "D2529"
 tags = ["d1805:was:deferred(pg-money)"]
 
 [[test]]

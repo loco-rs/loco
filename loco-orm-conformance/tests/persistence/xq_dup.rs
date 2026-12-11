@@ -91,3 +91,31 @@ async fn dup__test_dup_without_primary_key() {
         }),
     );
 }
+
+/// `Topic.validates_presence_of :title` (`repair_validations(Topic)`).
+#[model(table = "topics")]
+pub struct XqValidTopic {
+    #[key]
+    pub id: i64,
+    #[validate(presence)]
+    pub title: Option<String>,
+}
+
+/// `topic = Topic.new(title: "Literature"); duped = topic.dup`: a copy of an unsaved record validates on
+/// its own; blanking one title leaves the other record's validity alone, in both directions.
+#[tokio::test]
+async fn dup__test_dup_validity_is_independent() {
+    let _cx = Cx::new(&["topics"]).await;
+    let topic = XqValidTopic::new().title(Some("Literature".to_owned()));
+    let topic_valid_first = topic.validate().is_ok();
+    let duped = topic.clone().title(None);
+    check_held("L159", &["assert_predicate"], duped.validate().is_err());
+    let topic = topic.title(None);
+    let duped = duped.title(Some("Mathematics".to_owned()));
+    check_held("L163", &["assert_predicate"], topic.validate().is_err());
+    check_held(
+        "L164",
+        &["assert_predicate"],
+        duped.validate().is_ok() && topic_valid_first,
+    );
+}

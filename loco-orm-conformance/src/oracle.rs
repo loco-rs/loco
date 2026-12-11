@@ -1756,6 +1756,39 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
     }
 }
 
+/// Rails' `assert_equal configured_database, connection.current_database`: both sides are the name of the
+/// database the run connected to (it differs per run, so the recorded text cannot be compared). Rails must
+/// have passed the assertion; the port's `actual` must equal the database its own connection is configured
+/// for. Perturbed, the expected name is corrupted.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal`, or `actual` is not `configured`.
+#[track_caller]
+pub fn check_equals_configured(key: &str, actual: &str, configured: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal") && rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key} is not a passing assert_equal",
+        st.id
+    );
+    let want = if perturb_on() {
+        format!("{configured} PERTURBED")
+    } else {
+        configured.to_owned()
+    };
+    if want == actual {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: value differs in `{id}` at {key}: configured {want:?}, got {actual:?}");
+    }
+}
+
 /// [`check_equals_recorded_expected`] where some attributes of the recorded record text are the
 /// instants of the recording run (`created_at: "2026-.."`): the values of the `volatile` attributes
 /// are replaced by `~` on both sides before the texts are compared, everything else must be equal.

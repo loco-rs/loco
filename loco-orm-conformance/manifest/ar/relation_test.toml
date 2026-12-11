@@ -56,7 +56,8 @@ area = "querying"
 ruby = "test_extensions"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2528"
 
 [[test]]
 id = "relation__test_empty_where_values_hash"
@@ -121,8 +122,8 @@ area = "querying"
 ruby = "test_create_with_value"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D2527"
 tags = ["spec-gap:12.7", "d217:was:deferred(create-with)", "spec:type-guaranteed:create-with-key"]
 
 [[test]]

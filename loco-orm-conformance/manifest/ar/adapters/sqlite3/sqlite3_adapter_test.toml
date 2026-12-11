@@ -356,8 +356,7 @@ area = "adapters"
 ruby = "test_select_rows_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R13)"
-decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_transaction"
