@@ -11,4 +11,5 @@ area = "adapters"
 ruby = "test_inspect_on_Model_class_does_not_raise"
 class = "TestAdapterWithInvalidConnection"
 kind = "test"
-status = "na(R09)"
+status = "na(R15)"
+tags = ["was:na(R09)"]
