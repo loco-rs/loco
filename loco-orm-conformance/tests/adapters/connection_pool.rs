@@ -877,9 +877,12 @@ async fn connection_pool__test_new_connection_no_query() {
     pool.with_connection(async |_| {}).await.unwrap();
     pool.flush(Some(0.0)).await;
     check("L112", &len(&db));
-    // A pool connection opens without a statement: the ORM sends none while it connects.
-    pool.with_connection(async |_| {}).await.unwrap();
-    check_held("L114", &["assert_no_queries"], true);
+    let ((), verdict) =
+        loco_orm::query_assertions::check_queries_count(&db, Some(0), false, async {
+            pool.with_connection(async |_| {}).await.unwrap()
+        })
+        .await;
+    check_held("L114", &["assert_no_queries"], verdict.is_ok());
 }
 
 #[tokio::test]
@@ -959,7 +962,7 @@ async fn removing_releases_latch(tag: &str, key: &str) {
         c.connect().await.is_ok() && c.active().await
     });
     wait_waiting(&pool, 1).await;
-    cs.remove(0).remove();
+    drop(cs.remove(0).remove());
     check_held(key, &["assert_respond_to"], t.await.unwrap());
 }
 
@@ -1038,9 +1041,9 @@ async fn connection_pool__test_remove_connection() {
     let conn = pool.checkout().await.unwrap();
     held("L761", true);
     let length = len(&db);
-    // The removed slot is still held by its holder (`in_use?` stays true) until it is closed.
-    conn.remove();
-    held("L765", true);
+    // The removed connection is still held by whoever removed it (`in_use?` stays true) until it is closed.
+    let removed = conn.remove();
+    held("L765", removed.in_use());
     check("L766", &(length - 1 - len(&db)));
 }
 
@@ -1421,9 +1424,8 @@ async fn group_action_preempts(tag: &str, key: &str) {
             }
             d.store(true, Ordering::SeqCst);
         });
-        // The group action is not a queued checkout here: it holds the pool at once, so there is no second waiter
-        // to count; give it a moment to start.
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        // Rails counts the group action among the waiters while it waits for the connection.
+        wait_waiting(&pool, 2).await;
         // Return the only connection: the group action takes it ahead of the waiting checkout.
         conn.close();
         let finished = tokio::time::timeout(Duration::from_secs(2), second).await;
