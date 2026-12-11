@@ -38,6 +38,7 @@ mod dup;
 mod inheritance;
 /// `inheritance_test.rb`, the rows D116 deferred (D165).
 mod inheritance_i2;
+mod inheritance_xb;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
 mod insert_all_i3;

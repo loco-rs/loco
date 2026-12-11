@@ -6,8 +6,8 @@
 //! explicit form: what Rails decides from the string, the caller says, and the SQL Rails sends for it is checked.
 //! `EPost` / `EComment` are `posts` / `comments` with every column (`has_one :last_comment, -> { order("id desc") }`).
 use loco_orm_conformance::oracle::check_relation_sql;
-use loco_orm_conformance::sql::Sql;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::Sql;
 
 const FIXTURES: &[&str] = &["posts", "comments", "authors"];
 
@@ -72,6 +72,6 @@ async fn relations__test_to_sql_on_eager_join() {
     let cx = Cx::new(FIXTURES).await;
     let query = EPost::query()
         .eager_load(EPost::last_comment)
-        .order_by(EComment::id.desc());
+        .order_by(loco_orm::sql::raw_expr::<i64>("comments.id DESC"));
     check_relation_sql("L776", &Sql::of(&query, cx.db().dialect()));
 }

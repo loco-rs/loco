@@ -69,7 +69,7 @@ area = "arel"
 ruby = "test_backwards compat join noops on nil"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["g2:was:na(R12)"]
 
 [[test]]

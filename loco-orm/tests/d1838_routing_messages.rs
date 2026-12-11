@@ -8,6 +8,12 @@ use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 fn message(e: Error) -> String {
     match e {
         Error::Configuration(m) => m,
+        // D2712: Rails' `ConnectionNotDefined` is its own error, carrying the selector.
+        Error::ConnectionNotDefined {
+            connection_name,
+            shard,
+            role,
+        } => Error::connection_not_defined_text(&connection_name, &shard, &role),
         other => panic!("{other:?}"),
     }
 }

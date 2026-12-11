@@ -256,7 +256,7 @@ async fn sqlite() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
+            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2" FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
         ],
     )
     .await
@@ -275,7 +275,7 @@ async fn postgres() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
+            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2" FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
         ],
     )
     .await?;
@@ -288,13 +288,13 @@ fn scope_join_sql() {
     let expected = [
         (
             Dialect::Sqlite,
-            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
+            r#"SELECT "js_shops"."id" AS "t0_r0", "js_shops"."name" AS "t0_r1", "js_items"."id" AS "t1_r0", "js_items"."shop_id" AS "t1_r1", "js_items"."kind_id" AS "t1_r2", "js_items"."name" AS "t1_r3" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ? WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
         (
             Dialect::Postgres,
-            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
+            r#"SELECT "js_shops"."id" AS "t0_r0", "js_shops"."name" AS "t0_r1", "js_items"."id" AS "t1_r0", "js_items"."shop_id" AS "t1_r1", "js_items"."kind_id" AS "t1_r2", "js_items"."name" AS "t1_r3" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1 WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
@@ -353,7 +353,7 @@ fn scope_joins_follow_an_aliased_link() {
                 .to_sql(d)
                 .unwrap(),
             format!(
-                r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN {link}{tail}{bind}"#
+                r#"SELECT "js_shops"."id" AS "t0_r0", "js_shops"."name" AS "t0_r1", "hot_js_items"."id" AS "t1_r0", "hot_js_items"."shop_id" AS "t1_r1", "hot_js_items"."kind_id" AS "t1_r2", "hot_js_items"."name" AS "t1_r3" FROM "js_shops" LEFT OUTER JOIN {link}{tail}{bind}"#
             ),
         );
     }

@@ -814,7 +814,7 @@ area = "arel"
 ruby = "test_#in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["g2:was:na(R12)"]
 
 [[test]]
@@ -1055,7 +1055,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["g2:was:na(R12)"]
 
 [[test]]

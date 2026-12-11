@@ -1,11 +1,12 @@
 //! PostgreSQL through sqlx.
 
 use std::str::FromStr;
+use std::time::Duration;
 
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgRow};
+use sqlx::postgres::{PgConnectOptions, PgRow};
 use sqlx::Row as _;
 
-use super::{translate, PoolConfig, Row, RowInner};
+use super::{translate, translate_for, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -16,7 +17,7 @@ use crate::types::{
 pub(super) async fn connect(
     config: &PoolConfig,
     lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
-) -> Result<sqlx::PgPool> {
+) -> Result<super::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
     let started = std::time::Instant::now();
@@ -57,71 +58,109 @@ pub(super) async fn connect(
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
         .options(startup);
-    PgPoolOptions::new()
-        .after_connect(move |conn, _meta| {
+    let connect: super::slots::Connector<sqlx::PgConnection> = {
+        let options = options.clone();
+        std::sync::Arc::new(move || {
+            let options = options.clone();
             let variables = variables.clone();
             let local_zone = local_zone.clone();
             Box::pin(async move {
+                use sqlx::Connection as _;
+                let mut conn = sqlx::PgConnection::connect_with(&options)
+                    .await
+                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 if let Some(zone) = &local_zone {
                     let sql = format!("SET TIME ZONE '{zone}'");
                     sqlx::query(sqlx::AssertSqlSafe(sql))
-                        .execute(&mut *conn)
-                        .await?;
+                        .execute(&mut conn)
+                        .await
+                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 }
                 for (name, rhs) in &variables {
                     let sql = format!("SET {name} TO {rhs}");
                     sqlx::query(sqlx::AssertSqlSafe(sql))
-                        .execute(&mut *conn)
-                        .await?;
+                        .execute(&mut conn)
+                        .await
+                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 }
-                Ok(())
+                Ok(conn)
             })
         })
-        .acquire_timeout(config.acquire_timeout)
-        .test_before_acquire(config.test_before_acquire)
-        .before_acquire(|conn, meta| {
-            Box::pin(async move {
-                use sqlx::Connection as _;
-                // A connection idle for a while is pinged (Rails' `verify!`); a dead one is
-                // dropped and the pool opens another. A busy pool pays nothing.
-                if meta.idle_for < super::VERIFY_AFTER_IDLE {
-                    return Ok(true);
-                }
-                Ok(conn.ping().await.is_ok())
-            })
-        })
-        .after_release({
-            let limit = config.client_timeout;
-            move |conn, _meta| {
-                let lost = lost.clone();
-                Box::pin(async move {
-                    use sqlx::Connection as _;
-                    // With a client deadline a connection returned mid-statement may be on a
-                    // dead path; one that cannot answer a ping in time is closed, not pooled.
-                    let Some(d) = limit else { return Ok(true) };
-                    match tokio::time::timeout(d, conn.ping()).await {
-                        Ok(Ok(())) => Ok(true),
-                        _ => {
-                            lost.store(true, std::sync::atomic::Ordering::Release);
-                            Err(sqlx::Error::PoolTimedOut)
-                        }
-                    }
-                })
-            }
-        })
-        .max_connections(config.max_connections)
-        .min_connections(config.min_connections)
-        .idle_timeout(config.idle_timeout)
-        .max_lifetime(config.max_lifetime)
-        .connect_with(options)
+    };
+    let settings = super::slots::Settings {
+        max: Some(config.max_connections as usize),
+        min: config.min_connections as usize,
+        checkout_timeout: config.acquire_timeout,
+        idle_timeout: config.idle_timeout,
+        max_age: config.max_lifetime,
+        keepalive: config.keepalive,
+        max_jitter: config.max_age_jitter,
+        always_verify: config.test_before_acquire,
+    };
+    let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
+    // The first connection opens now, so a bad URL or a refused login fails here.
+    match pool
+        .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
         .await
-        .map_err(|e| {
-            super::with_wait(
-                translate(e, Dialect::Postgres),
+    {
+        Ok(mut first) => {
+            if config.lazy && !false {
+                first.discard();
+            }
+        }
+        Err(e) => {
+            return Err(super::with_wait(
+                e,
                 config.acquire_timeout,
                 started.elapsed(),
-            )
-        })
+            ));
+        }
+    }
+    if config.lazy {
+        pool.set_activated(false);
+    } else {
+        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+        pool.prepopulate().await.ok();
+    }
+    // Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`, `keepalive`;
+    // `nil`: none).
+    let every = match config.reaping {
+        Some(every) => every,
+        None => Some(
+            [
+                Some(Duration::from_secs(20)),
+                config.idle_timeout,
+                config.max_lifetime,
+                config.keepalive,
+            ]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(Duration::from_secs(20)),
+        ),
+    };
+    if let Some(every) = every {
+        pool.start_reaper(every.max(Duration::from_millis(10)));
+    }
+    // The release check starts after the probe above, which went back untested.
+    // With a client deadline a connection returned mid-statement may be on a dead path; one that
+    // cannot answer a ping in time is closed, not pooled.
+    if let Some(d) = config.client_timeout {
+        pool.set_after_release(std::sync::Arc::new(move |conn: &mut sqlx::PgConnection| {
+            let lost = lost.clone();
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                match tokio::time::timeout(d, conn.ping()).await {
+                    Ok(Ok(())) => true,
+                    _ => {
+                        lost.store(true, std::sync::atomic::Ordering::Release);
+                        false
+                    }
+                }
+            })
+        }));
+    }
+    Ok(pool)
 }
 
 /// A text parameter the server types from context (parameter type OID 0).

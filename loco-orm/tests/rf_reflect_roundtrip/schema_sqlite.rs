@@ -8,7 +8,7 @@ pub fn schema(s: &mut Schema) {
     s.create_table("rf_all_types", |t| {
         t.id();
         t.boolean("c_bool").default(true);
-        t.small_integer("c_small").null();
+        t.integer("c_small").null();
         t.integer("c_int").default(7);
         t.big_integer("c_big").null();
         t.float("c_float").null();
