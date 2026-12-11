@@ -482,7 +482,7 @@ area = "querying"
 ruby = "test_finding_with_desc_order_with_string"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_asc_order_with_string"
@@ -501,7 +501,7 @@ area = "querying"
 ruby = "test_support_upper_and_lower_case_directions"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_raising_exception_on_invalid_hash_params"
@@ -1065,7 +1065,7 @@ area = "querying"
 ruby = "test_typecasting_where_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation"

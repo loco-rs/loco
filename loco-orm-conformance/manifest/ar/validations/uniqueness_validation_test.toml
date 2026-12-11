@@ -218,7 +218,7 @@ area = "validations"
 ruby = "test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

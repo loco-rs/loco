@@ -1187,6 +1187,15 @@ impl RawCond {
             }
             i += 1;
         }
+        // Values left over (Rails' `where("id=?", 2, 3, 4)`): kept, so the renderer reports
+        // "too many binds" (Rails' `PreparedStatementInvalid`) instead of dropping them.
+        for piece in positional {
+            match piece {
+                Piece::One(bind) => binds.push(bind),
+                Piece::List(list) => binds.extend(list),
+                Piece::Sql(_) => binds.push(Bind::Null(crate::types::LogicalType::Text)),
+            }
+        }
         (out, binds)
     }
 

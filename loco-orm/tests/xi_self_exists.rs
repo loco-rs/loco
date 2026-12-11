@@ -20,11 +20,15 @@ pub struct Person {
 }
 
 async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
-    q.order_by(Person::id)
-        .select(Person::name)
+    // The ordering column is selected too: PostgreSQL rejects `SELECT DISTINCT` with an `ORDER BY` outside the select
+    // list, as Rails sends it (D2513).
+    let rows: Vec<(String, Id<Person>)> = q
+        .order_by(Person::id)
+        .select((Person::name, Person::id))
         .all(db)
         .await
-        .unwrap()
+        .unwrap();
+    rows.into_iter().map(|(name, _)| name).collect()
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
