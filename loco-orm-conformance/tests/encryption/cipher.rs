@@ -299,3 +299,72 @@ async fn encryption__read_only_null_encryptor__test_encrypt_raises_an_encryption
         ReadOnlyNull.encrypt(b"x", &key("a"), false),
     );
 }
+
+// ---- aes256_gcm_test.rb (unit XN, D3304): `Cipher::Aes256Gcm` through `Cipher`. -------------------
+
+/// `assert_cipher_encrypts(cipher, content)`: the encrypted message is not the clear text, and
+/// decrypting it gives the clear text back (L47, L48).
+fn cipher_encrypts(deterministic: bool, clear: &str) {
+    let key = plain_key();
+    let encrypted = Cipher::encrypt(clear.as_bytes(), &key, deterministic).unwrap();
+    check_held(
+        "L47",
+        &["refute_equal"],
+        // The message (payload and headers), not only its payload, is compared with the clear text.
+        !(encrypted.headers.is_empty() && encrypted.payload.as_deref() == Some(clear.as_bytes())),
+    );
+    check(
+        "L48",
+        &string(Cipher::decrypt(&encrypted, &[&key]).unwrap()),
+    );
+}
+
+#[tokio::test]
+async fn encryption__cipher__aes256_gcm__test_encrypts_strings() {
+    let _cx = Cx::new(&[]).await;
+    cipher_encrypts(false, "Some clear text");
+}
+
+#[tokio::test]
+async fn encryption__cipher__aes256_gcm__test_works_with_empty_strings() {
+    let _cx = Cx::new(&[]).await;
+    cipher_encrypts(false, "");
+}
+
+#[tokio::test]
+async fn encryption__cipher__aes256_gcm__test_uses_non_deterministic_encryption_by_default() {
+    let _cx = Cx::new(&[]).await;
+    let key = plain_key();
+    let a = Cipher::encrypt(b"Some text", &key, false).unwrap();
+    let b = Cipher::encrypt(b"Some text", &key, false).unwrap();
+    check_held("L20", &["refute_equal"], a.payload != b.payload);
+}
+
+#[tokio::test]
+async fn encryption__cipher__aes256_gcm__test_in_deterministic_mode_it_generates_the_same_ciphertext_for_the_same_inputs(
+) {
+    let _cx = Cx::new(&[]).await;
+    cipher_encrypts(true, "Some clear text");
+    let key = plain_key();
+    let a = Cipher::encrypt(b"Some text", &key, true).unwrap();
+    let b = Cipher::encrypt(b"Some text", &key, true).unwrap();
+    let other = Cipher::encrypt(b"Some other text", &key, true).unwrap();
+    check_held("L28", &["assert_equal"], a.payload == b.payload);
+    check_held("L29", &["refute_equal"], a.payload != other.payload);
+}
+
+#[tokio::test]
+async fn encryption__cipher__aes256_gcm__test_it_generates_different_ivs_for_different_ciphertexts()
+{
+    let _cx = Cx::new(&[]).await;
+    let key = plain_key();
+    let a = Cipher::encrypt(b"Some text", &key, true).unwrap();
+    let b = Cipher::encrypt(b"Some text", &key, true).unwrap();
+    let other = Cipher::encrypt(b"Some other text", &key, true).unwrap();
+    check_held("L35", &["assert_equal"], a.headers.iv() == b.headers.iv());
+    check_held(
+        "L36",
+        &["refute_equal"],
+        a.headers.iv() != other.headers.iv(),
+    );
+}

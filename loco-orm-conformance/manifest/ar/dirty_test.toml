@@ -626,8 +626,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_unchanged_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D163"
+status = "port"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -637,8 +636,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D163"
+status = "port"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
