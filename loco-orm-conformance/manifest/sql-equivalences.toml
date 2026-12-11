@@ -1664,7 +1664,7 @@ key = "L677"
 dialect = "sqlite"
 reason = "star-vs-columns"
 rails = 'SELECT * FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active", "users_2"."id", "users_2"."name", "users_2"."bool", "users_2"."created_at", "users_2"."karma", "users_2"."income", "users_2"."first_name", "users_2"."last_name", "users_2"."age" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active", "users_2"."id", "users_2"."name", "users_2"."bool", "users_2"."created_at", "users_2"."karma", "users_2"."income", "users_2"."first_name", "users_2"."last_name", "users_2"."age", "users_2"."nickname", "users_2"."active" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_joins_joins_itself"
@@ -1672,7 +1672,7 @@ key = "L677"
 dialect = "postgres"
 reason = "star-vs-columns+explicit-as"
 rails = 'SELECT * FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active", "users_2"."id", "users_2"."name", "users_2"."bool", "users_2"."created_at", "users_2"."karma", "users_2"."income", "users_2"."first_name", "users_2"."last_name", "users_2"."age" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active", "users_2"."id", "users_2"."name", "users_2"."bool", "users_2"."created_at", "users_2"."karma", "users_2"."income", "users_2"."first_name", "users_2"."last_name", "users_2"."age", "users_2"."nickname", "users_2"."active" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_exists_should_create_an_exists_clause"

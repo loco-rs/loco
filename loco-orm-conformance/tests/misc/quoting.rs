@@ -956,16 +956,25 @@ async fn quoting__test_quoted_time_dst_local() {
 #[tokio::test]
 async fn quoting__test_quote_string() {
     let _cx = Cx::new(&[]).await;
-    // `quote_string(..)`: the text with the delimiter doubled, no surrounding quotes.
-    check("L48", &loco_orm::raw::quoting::quote_string("'"));
-    check("L49", &loco_orm::raw::quoting::quote_string("\\"));
-    check("L50", &loco_orm::raw::quoting::quote_string("hi'i"));
-    check("L51", &loco_orm::raw::quoting::quote_string("hi\\i"));
+    // `quote_string(..)` of the abstract `Quoting` (backslash and delimiter doubled, no surrounding quotes).
+    check("L48", &loco_orm::raw::quoting::abstract_quote_string("'"));
+    check("L49", &loco_orm::raw::quoting::abstract_quote_string("\\"));
+    check(
+        "L50",
+        &loco_orm::raw::quoting::abstract_quote_string("hi'i"),
+    );
+    check(
+        "L51",
+        &loco_orm::raw::quoting::abstract_quote_string("hi\\i"),
+    );
 }
 
 #[tokio::test]
 async fn quoting__test_quote_string_no_column() {
-    let cx = Cx::new(&[]).await;
-    // `quote('lo\\l')`: a string literal.
-    check("L189", &quoted(cx.db(), "lo\\l".to_owned()));
+    let _cx = Cx::new(&[]).await;
+    // `quote('lo\\l')` of the abstract `Quoting`: a string literal with the backslash doubled.
+    check(
+        "L189",
+        &loco_orm::raw::quoting::abstract_quote_text("lo\\l"),
+    );
 }

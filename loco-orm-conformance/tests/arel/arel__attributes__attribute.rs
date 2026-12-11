@@ -1266,8 +1266,8 @@ async fn arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery
     let cx = Cx::arel().await;
     // `attribute.in(mgr)` with `mgr` selecting users.id where name does_not_match_all
     let sub = User::filter(loco_orm::Cond::all_of([
-        User::name.not_like("%chunky%"),
-        User::name.not_like("%bacon%"),
+        name_does_not_match("%chunky%"),
+        name_does_not_match("%bacon%"),
     ]))
     .select(User::id);
     let q = User::filter(User::id.in_query(sub)).select(User::id);
@@ -1279,8 +1279,8 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subq
     let cx = Cx::arel().await;
     // `attribute.not_in(mgr)`
     let sub = User::filter(loco_orm::Cond::all_of([
-        User::name.not_like("%chunky%"),
-        User::name.not_like("%bacon%"),
+        name_does_not_match("%chunky%"),
+        name_does_not_match("%bacon%"),
     ]))
     .select(User::id);
     let q = User::filter(User::id.not_in_query(sub)).select(User::id);
