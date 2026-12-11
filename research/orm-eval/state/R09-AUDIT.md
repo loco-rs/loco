@@ -102,3 +102,14 @@ Totals: rust 109, ruby 129, unsure 271.
 ## Claimed / done (XM)
 
 - DONE D3213: `core_test` inspect_instance, with_attributes_for_inspect_all, full_inspect, inspect_new_instance (4). Next in XM's queue: the other `core_test` inspect / pretty_print rows, `attribute_methods_test` attribute_for_inspect (5), `relations_test` inspect rows, `associations_test` inspect rows.
+
+## Claimed / done (XQ)
+
+Split with XE confirmed by message: XE takes the "unsure" files nested_attributes, type_map, adapter_specific_registry, yaml_serialization,
+persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109 "rust" rows, inspect family first.
+
+- DONE D3601: core_test 13 inspect / pretty_print rows ported, `pretty_print_uninitialized` + attribute_methods
+  `allocated_objects_can_be_inspected` compile-fail, `inspect_singleton_instance` stays R09.
+- DONE D3602: relations_test 9 inspect / pretty_print rows ported.
+- Next: core_test `inspect_relation_with_virtual_field`; associations_test 2 (collection inspect does not reload); attribute_methods
+  attribute_for_inspect 5 (+ PG array 2, attributes_test virtual attribute); then equality / hash / to_param / frozen / readonly rows.

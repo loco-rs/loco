@@ -41,6 +41,49 @@ impl<M: Model> Partial<M> {
         self.cells.is_empty()
     }
 
+    /// Rails' `inspect` of a partially loaded record: the attributes
+    /// [`Model::attributes_for_inspect`] lists that the query selected (`#<Topic id: 1>` for
+    /// `select(:id)`), else every selected column in select order.
+    #[must_use]
+    pub fn inspect(&self) -> String {
+        crate::inspect::text::<M>(&self.inspect_lines(crate::inspect::listed::<M>().as_deref()))
+    }
+
+    /// Rails' `full_inspect`: every selected column, in select order.
+    #[must_use]
+    pub fn full_inspect(&self) -> String {
+        crate::inspect::text::<M>(&self.inspect_lines(None))
+    }
+
+    /// Ruby's `PP.pp` of the record (see [`Model::pretty_print`]).
+    #[must_use]
+    pub fn pretty_print(&self) -> String {
+        let lines = self.inspect_lines(crate::inspect::listed::<M>().as_deref());
+        crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
+    }
+
+    fn inspect_lines(&self, only: Option<&[&'static str]>) -> Vec<(&'static str, String)> {
+        let shown = |(name, bind): &(&'static str, Option<Bind>)| {
+            let field = M::COLUMNS
+                .iter()
+                .find(|c| c.name == *name)
+                .map_or(*name, |c| c.field);
+            let text = bind.as_ref().map_or_else(
+                || "nil".to_owned(),
+                |b| crate::inspect::attribute::<M>(field, b),
+            );
+            (*name, text)
+        };
+        match only {
+            None => self.cells.iter().map(shown).collect(),
+            Some(names) => names
+                .iter()
+                .filter_map(|n| self.cells.iter().find(|(c, _)| c == n))
+                .map(shown)
+                .collect(),
+        }
+    }
+
     /// Rails `has_attribute?`: was the column selected?
     #[must_use]
     pub fn has<C: Column<Model = M>>(&self, _column: C) -> bool {

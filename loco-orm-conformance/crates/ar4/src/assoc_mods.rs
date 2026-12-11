@@ -73,3 +73,7 @@ pub mod ea;
 /// Unit CB (D128): `Sink` habtm `Source` with a `belongs_to :kitchen` (`src/ar/assoc/hs.rs`).
 #[path = "../../../src/ar/assoc/hs.rs"]
 pub mod hs;
+
+/// Unit XQ (D3601): the `core_test` inspect models (`src/ar/assoc/xq.rs`).
+#[path = "../../../src/ar/assoc/xq.rs"]
+pub mod xq;
