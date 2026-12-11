@@ -54,7 +54,8 @@ area = "adapters"
 ruby = "test_yaml_loads_5_1_dump"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2737"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes"
@@ -63,7 +64,8 @@ area = "adapters"
 ruby = "test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2737"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one"
@@ -72,7 +74,8 @@ area = "adapters"
 ruby = "test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2737"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_primary_key_for_existent_table"

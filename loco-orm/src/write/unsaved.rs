@@ -110,6 +110,16 @@ impl<M: Model> Unsaved<M> {
             .unwrap_or_else(|| "nil".to_owned())
     }
 
+    /// Rails `attributes`: every column and its value, in column order (`NULL` for a column nothing set).
+    #[must_use]
+    pub fn attributes(&self) -> Vec<(&'static str, Bind)> {
+        M::COLUMNS
+            .iter()
+            .zip(&self.binds)
+            .map(|(column, bind)| (column.name, bind.clone()))
+            .collect()
+    }
+
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     pub fn full_inspect(&self) -> String {

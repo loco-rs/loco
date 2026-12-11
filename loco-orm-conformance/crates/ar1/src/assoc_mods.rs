@@ -16,6 +16,10 @@ pub mod j1;
 #[path = "../../../src/ar/assoc/n2.rs"]
 pub mod n2;
 
+/// Unit XF: nested-attributes models (`src/ar/assoc/xf.rs`).
+#[path = "../../../src/ar/assoc/xf.rs"]
+pub mod xf;
+
 /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
 #[path = "../../../src/ar/assoc/r3.rs"]
 pub mod r3;

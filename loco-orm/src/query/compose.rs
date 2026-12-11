@@ -193,6 +193,45 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The Graphviz text of this query's node tree (Rails `Arel::Visitors::Dot`).
+    #[must_use]
+    pub fn to_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::select(&self.ast))
+    }
+
+    /// The Graphviz text of the `DELETE` that `delete_all` would send for this query.
+    #[must_use]
+    pub fn delete_all_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::delete(&crate::ast::DeleteAst {
+            table: self.ast.table,
+            filter: self.ast.filter.clone(),
+        }))
+    }
+
+    /// The Graphviz text of an `UPDATE` of this query's rows (no assignments yet).
+    #[must_use]
+    pub fn update_all_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::update(&crate::ast::UpdateAst {
+            table: self.ast.table,
+            sets: Vec::new(),
+            filter: self.ast.filter.clone(),
+            returning: Vec::new(),
+        }))
+    }
+
+    /// The Graphviz text of an `INSERT` into this query's table (no values yet).
+    #[must_use]
+    pub fn insert_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::insert(&crate::ast::InsertAst {
+            table: self.ast.table,
+            columns: Vec::new(),
+            rows: Vec::new(),
+            conflict: None,
+            returning: Vec::new(),
+            returning_exprs: Vec::new(),
+        }))
+    }
+
     /// The SQL this query sends to `all`, for logs and tests. Binds stay
     /// placeholders. A construct the dialect lacks is `Error::Unsupported`.
     pub fn to_sql(&self, dialect: Dialect) -> Result<String>
@@ -596,6 +635,12 @@ impl<S, T> Select<S, T> {
     pub fn reverse_order(mut self) -> Self {
         reverse_terms(&mut self.ast, |_| {});
         self
+    }
+
+    /// The Graphviz text of this select's node tree (Rails `Arel::Visitors::Dot`).
+    #[must_use]
+    pub fn to_dot(&self) -> String {
+        crate::render::dot::write(&crate::render::dot::select(&self.ast))
     }
 
     /// The SQL this select sends, for logs and tests.

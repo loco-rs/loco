@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/adapters_connection_management__test_cancel_asynchronous_queries_if_an_exception_is_raised.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no associated function or constant named `lease_connection` found for struct `loco_orm_conformance::models::Post` in the current scope
+ --> tests/ui/adapters_connection_management__test_cancel_asynchronous_queries_if_an_exception_is_raised.rs:7:19
+  |
+7 |     let _ = Post::lease_connection();
+  |                   ^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::models::Post`

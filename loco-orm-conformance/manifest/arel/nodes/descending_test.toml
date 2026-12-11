@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_reverse"
 class = "Arel::Nodes::TestDescending"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__descending__test_direction"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestDescending"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]
 
 [[test]]
@@ -66,5 +66,5 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestDescending"
 kind = "def"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]

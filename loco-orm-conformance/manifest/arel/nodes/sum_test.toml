@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::SumTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["recon:was:na(R09)"]
 
 [[test]]
@@ -30,7 +30,7 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::SumTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["recon:was:na(R09)"]
 
 [[test]]

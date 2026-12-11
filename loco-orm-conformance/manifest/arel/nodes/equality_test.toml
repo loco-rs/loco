@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_or makes an OR node"
 class = "Arel::Nodes::EqualityTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__equality__test_and_makes_and_and_node"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_and makes and AND node"
 class = "Arel::Nodes::EqualityTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__equality__test_is_equal_with_equal_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_is equal with equal ivars"
 class = "Arel::Nodes::EqualityTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__equality__test_is_not_equal_with_different_ivars"
@@ -47,4 +47,4 @@ area = "arel"
 ruby = "test_is not equal with different ivars"
 class = "Arel::Nodes::EqualityTest"
 kind = "it"
-status = "na(R12)"
+status = "port"

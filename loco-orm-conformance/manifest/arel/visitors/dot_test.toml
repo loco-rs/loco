@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_#{klass.name.gsub('::', '_')}"
 class = "Arel::Visitors::TestDot"
 kind = "define_method"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_named_function"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_named_function"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_klass_name_gsub_2"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_#{klass.name.gsub('::', '_')}"
 class = "Arel::Visitors::TestDot"
 kind = "define_method"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_klass_name_gsub_3"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_#{klass.name.gsub('::', '_')}"
 class = "Arel::Visitors::TestDot"
 kind = "define_method"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_klass_name_gsub_4"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_#{klass.name.gsub('::', '_')}"
 class = "Arel::Visitors::TestDot"
 kind = "define_method"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_bindparam"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_BindParam"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_activemodel_attribute"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_ActiveModel_Attribute"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_currentrow"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_CurrentRow"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_distinct"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_Distinct"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_case_and_friends"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_Case_and_friends"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_infixoperation"
@@ -101,7 +101,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_InfixOperation"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_regexp"
@@ -110,7 +110,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_RegExp"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_notregexp"
@@ -119,7 +119,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_NotRegExp"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_unaryoperation"
@@ -128,7 +128,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_UnaryOperation"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_with"
@@ -137,7 +137,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_With"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_selectcore"
@@ -146,7 +146,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_SelectCore"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_selectstatement"
@@ -155,7 +155,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_SelectStatement"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_insertstatement"
@@ -164,7 +164,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_InsertStatement"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_updatestatement"
@@ -173,7 +173,7 @@ area = "arel"
 ruby = "test_Arel_Nodes_UpdateStatement"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__dot__test_arel_nodes_deletestatement"
@@ -182,4 +182,4 @@ area = "arel"
 ruby = "test_Arel_Nodes_DeleteStatement"
 class = "Arel::Visitors::TestDot"
 kind = "def"
-status = "na(R12)"
+status = "port"

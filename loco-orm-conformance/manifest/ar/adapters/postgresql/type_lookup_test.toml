@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_array_delimiters_are_looked_up_correctly"
 class = "PostgresqlTypeLookupTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2738"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__type_lookup__test_array_types_correctly_respect_registration_of_subtypes"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_array_types_correctly_respect_registration_of_subtypes"
 class = "PostgresqlTypeLookupTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2738"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__type_lookup__test_range_types_correctly_respect_registration_of_subtypes"
@@ -29,4 +33,7 @@ area = "adapters"
 ruby = "test_range_types_correctly_respect_registration_of_subtypes"
 class = "PostgresqlTypeLookupTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2738"
+dialects = ["postgres"]
+

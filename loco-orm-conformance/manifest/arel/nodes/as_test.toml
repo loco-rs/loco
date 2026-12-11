@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_#as makes an AS node"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_#as converts right to SqlLiteral if a string"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_#as converts right to SqlLiteral if a symbol"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__as__test_equality_is_equal_with_equal_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]
 
 [[test]]
@@ -48,7 +48,7 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]
 
 [[test]]

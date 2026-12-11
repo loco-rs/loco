@@ -693,3 +693,79 @@ async fn signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifie
             .unwrap(),
     );
 }
+
+/// `assert_same ActiveRecord.message_verifiers["active_record/signed_id"], model_class.signed_id_verifier`:
+/// a model without its own verifier uses the registry's signed-id verifier, the very same one.
+#[tokio::test]
+async fn signed_id__test_signed_id_verifier_is_activerecord_message_verifiers_active_record_signed_id_by_default(
+) {
+    let _cx = Cx::new(&[]).await;
+    let verifiers = MessageVerifiers::new("secret").unwrap();
+    let registry = verifiers.default_signed_id_verifier().unwrap();
+    let model = verifiers.signed_id_for::<Account>().unwrap();
+    loco_orm_conformance::oracle::check_passes("L205", Arc::ptr_eq(&registry, &model));
+}
+
+/// `signed_id_verifier` as a class attribute: the base's until a model sets its own, which a subclass
+/// (here a single-table subtype, `Firm < Company`) inherits and a sibling base does not.
+#[tokio::test]
+async fn signed_id__test_signed_id_verifier_behaves_as_class_attribute() {
+    use loco_orm::MessageVerifier;
+    use loco_orm_conformance::ar::assoc::t2::{Company as BaseCompany, Firm};
+    use loco_orm_conformance::oracle::check_passes;
+    let _cx = Cx::new(&[]).await;
+    let verifiers = MessageVerifiers::new("secret").unwrap();
+    let base = verifiers.default_signed_id_verifier().unwrap();
+    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
+    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    check_passes("L222", Arc::ptr_eq(&base, &model));
+    check_passes("L223", Arc::ptr_eq(&model, &subclass));
+
+    // `model_class.signed_id_verifier = MessageVerifier.new("secret")`
+    let verifiers = verifiers.for_model::<BaseCompany>(MessageVerifier::new("secret").unwrap());
+    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
+    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    check_passes("L227", !Arc::ptr_eq(&base, &model));
+    check_passes("L228", Arc::ptr_eq(&model, &subclass));
+}
+
+/// `:lookup` declared once for a base model and its single-table subtype (Rails: the subclass
+/// inherits `generates_token_for`).
+#[derive(Clone, Copy, Debug)]
+struct FamilyLookup;
+
+impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t2::Company> for FamilyLookup {
+    const NAME: &'static str = "lookup";
+    type Data = ();
+    fn data(_record: &loco_orm_conformance::ar::assoc::t2::Company) {}
+}
+
+impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t2::Firm> for FamilyLookup {
+    const NAME: &'static str = "lookup";
+    type Data = ();
+    fn data(_record: &loco_orm_conformance::ar::assoc::t2::Firm) {}
+}
+
+/// `User.find_by_token_for` through a subclass: a token the base class issued is found through its
+/// subtype, which answers with a subtype record of the same id.
+#[tokio::test]
+async fn token_for__test_finds_record_through_subclass() {
+    use loco_orm_conformance::ar::assoc::t2::{Company as BaseCompany, Firm};
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::new().create(&tx).await.unwrap();
+    // the same row, read through the base class
+    let company = BaseCompany::find(Id::new(*firm.id.get()), &tx)
+        .await
+        .unwrap();
+    let token = company.generate_token_for::<FamilyLookup, _>(&tx).unwrap();
+    let found = Firm::find_by_token_for::<FamilyLookup, _>(&token, &tx)
+        .await
+        .unwrap();
+    // `assert_instance_of subclass, subclassed_user`: a `Firm` came back
+    loco_orm_conformance::oracle::check_passes("L122", found.is_some());
+    loco_orm_conformance::oracle::check_passes(
+        "L123",
+        found.is_some_and(|f| f.id.get() == firm.id.get()),
+    );
+}

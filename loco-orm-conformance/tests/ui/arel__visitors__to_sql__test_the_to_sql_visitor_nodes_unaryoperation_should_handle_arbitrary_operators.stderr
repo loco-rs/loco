@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_arbitrary_operators.rs:3:5
+  |
+3 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `unary` found for struct `bool_` in the current scope
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_arbitrary_operators.rs:7:25
+  |
+7 |     let _ = User::bool_.unary("!");
+  |                         ^^^^^ method not found in `bool_`

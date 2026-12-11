@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_set_quantifier"
 class = "Arel::Nodes::TestSelectCore"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__select_core__test_equality_with_same_ivars"

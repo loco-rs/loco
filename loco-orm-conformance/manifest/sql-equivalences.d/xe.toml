@@ -7,3 +7,44 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = '"users"."id" = 10'
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'
+
+# Collectors (arel/collectors/*): `ast_with_binds` compiled with two text binds.
+[[equivalent]]
+test = "arel__collectors__sql_string__test_compile"
+key = "L32"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+loco = 'SELECT "users" . "name" FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+
+[[equivalent]]
+test = "arel__collectors__composite__test_composite_collector_performs_multiple_collections_at_once"
+key = "L38"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+loco = 'SELECT "users" . "name" FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+
+[[equivalent]]
+test = "arel__collectors__composite__test_composite_collector_performs_multiple_collections_at_once"
+key = "L42"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+loco = 'SELECT "users" . "name" FROM "users" WHERE "users" . "age" = ? AND "users" . "name" = ?'
+
+[[equivalent]]
+test = "arel__collectors__substitute_bind_collector__test_compile"
+key = "L35"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" WHERE "users" . "age" = hello AND "users" . "name" = world'
+loco = 'SELECT "users" . "name" FROM "users" WHERE "users" . "age" = hello AND "users" . "name" = world'
+
+[[equivalent]]
+test = "arel__collectors__substitute_bind_collector__test_quoting_is_delegated_to_quoter"
+key = "L44"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" WHERE "users" . "age" = "hello" AND "users" . "name" = "world"'
+loco = 'SELECT "users" . "name" FROM "users" WHERE "users" . "age" = "hello" AND "users" . "name" = "world"'
