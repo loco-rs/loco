@@ -27,7 +27,7 @@ async fn db() -> Db {
     db
 }
 
-fn sql<L>(q: &Query<Post, Post, L>) -> String {
+fn sql<L: loco_orm::load::LoadSet<Post>>(q: &Query<Post, Post, L>) -> String {
     q.to_sql(Dialect::Postgres).unwrap()
 }
 

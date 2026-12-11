@@ -475,7 +475,10 @@ async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal()
 }
 
 /// Whether a query reads from a derived table (`Relation#from_clause` is not empty).
-fn has_from<M: loco_orm::Model, S, L>(query: &Query<M, S, L>, dialect: loco_orm::Dialect) -> bool {
+fn has_from<M: loco_orm::Model, S, L: loco_orm::load::LoadSet<M>>(
+    query: &Query<M, S, L>,
+    dialect: loco_orm::Dialect,
+) -> bool {
     Sql::of(query, dialect).only().contains(" FROM (SELECT ")
 }
 

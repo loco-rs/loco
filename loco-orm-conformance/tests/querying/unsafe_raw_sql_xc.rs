@@ -1,0 +1,179 @@
+//! `unsafe_raw_sql_test.rb`: the string and `Arel.sql` rows once ruled n/a(R03) (unit XC, D2218). A column name or
+//! SQL text Rails accepts in `order` / `pluck` is `sql::raw_expr::<T>(text)` (an explicit raw opt-in; a bare `&str` is a
+//! compile error, which is the "disallows" rows' compile-fail probes); a text with values is `raw::condition(text)
+//! .bind(..).expr::<T>()`.
+use loco_orm::raw;
+use loco_orm::sql::raw_expr;
+use loco_orm::types::SqlType;
+use loco_orm_conformance::ar::assoc::Post;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["posts", "comments"];
+
+async fn ordered_by(tx: &Transaction<'_>, text: &str) -> loco_orm::Result<Vec<Id<Post>>> {
+    Post::query()
+        .order_by(raw_expr::<String>(text))
+        .select(Post::id)
+        .all(tx)
+        .await
+}
+
+async fn plucked<T: SqlType + 'static>(
+    tx: &Transaction<'_>,
+    text: &str,
+) -> loco_orm::Result<Vec<Option<T>>> {
+    Post::query()
+        .order_by(Post::id.asc())
+        .select(raw_expr::<T>(text))
+        .all(tx)
+        .await
+}
+
+macro_rules! order_row {
+    ($name:ident, $key:literal, $text:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::new(FIXTURES).await;
+            let tx = cx.tx().await;
+            check($key, &ordered_by(&tx, $text).await);
+        }
+    };
+}
+
+order_row!(
+    unsafe_raw_sql__test_order_allows_string_column_name,
+    "L15",
+    "title"
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_table_and_column_names,
+    "L71",
+    "posts.title"
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_quoted_table_and_column_names,
+    "L79",
+    "\"posts\".\"title\""
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_column_name_and_direction_in_string,
+    "L87",
+    "title desc"
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_table_name_column_name_and_direction_in_string,
+    "L95",
+    "posts.title desc"
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_valid_array_arguments,
+    "L165",
+    "author_id, length(title)"
+);
+order_row!(
+    unsafe_raw_sql__test_order_allows_nested_functions,
+    "L188",
+    "author_id, length(trim(title))"
+);
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_valid_arguments_with_collate() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let collation = match tx.dialect() {
+        loco_orm::Dialect::Postgres => "C",
+        _ => "binary",
+    };
+    check(
+        "L180",
+        &ordered_by(
+            &tx,
+            &format!("author_id, title COLLATE \"{collation}\" DESC"),
+        )
+        .await,
+    );
+}
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_arel_sql_with_binds() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = Post::query()
+        .order_by(
+            raw::condition("REPLACE(title, ?, ?), id")
+                .bind("misc".to_owned())
+                .bind("zzzz".to_owned())
+                .expr::<String>(),
+        )
+        .select(Post::id)
+        .all(&tx)
+        .await;
+    check("L145", &ids);
+}
+
+/// PostgreSQL only: `type::text <direction> nulls <position>`, six orderings of a column with a NULL and a value.
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_nulls_first_and_nulls_last_too() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    raw::execute("UPDATE posts SET type = NULL WHERE id = (SELECT MIN(id) FROM posts)")
+        .run(&tx)
+        .await
+        .expect("first");
+    raw::execute("UPDATE posts SET type = 'Programming' WHERE id = (SELECT MAX(id) FROM posts)")
+        .run(&tx)
+        .await
+        .expect("last");
+    for direction in ["asc", "desc", ""] {
+        for position in ["first", "last"] {
+            let text = format!("type::text {direction} nulls {position}");
+            check("L111", &ordered_by(&tx, &text).await);
+        }
+    }
+}
+
+macro_rules! pluck_row {
+    ($name:ident, $key:literal, $ty:ty, $text:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::new(FIXTURES).await;
+            let tx = cx.tx().await;
+            check($key, &plucked::<$ty>(&tx, $text).await);
+        }
+    };
+}
+
+pluck_row!(
+    unsafe_raw_sql__test_pluck_allows_string_column_name,
+    "L204",
+    String,
+    "title"
+);
+pluck_row!(
+    unsafe_raw_sql__test_pluck_allows_string_column_name_with_function_and_alias,
+    "L212",
+    String,
+    "UPPER(title) AS title"
+);
+pluck_row!(
+    unsafe_raw_sql__test_pluck_allows_table_and_column_names,
+    "L252",
+    String,
+    "posts.title"
+);
+pluck_row!(
+    unsafe_raw_sql__test_pluck_allows_quoted_table_and_column_names,
+    "L260",
+    String,
+    "\"posts\".\"title\""
+);
+pluck_row!(
+    unsafe_raw_sql__test_pluck_allows_nested_functions,
+    "L268",
+    i64,
+    "length(trim(title))"
+);
