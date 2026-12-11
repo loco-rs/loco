@@ -11,8 +11,8 @@ area = "adapters"
 ruby = "test_multiple_connections_works_in_a_threaded_environment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2941"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_loading_relations_with_multi_db_connections"
@@ -51,8 +51,8 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config_with_non_default_handlers"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2941"
 
 [[test]]
 id = "connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_url"
@@ -81,7 +81,7 @@ area = "adapters"
 ruby = "test_switching_connections_without_database_and_role_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "compile-fail"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -91,7 +91,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_symbol_uses_default_role"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_switching_connections_with_database_hash_uses_passed_role_and_database"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -111,7 +111,7 @@ area = "adapters"
 ruby = "test_connects_to_with_single_configuration"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -121,7 +121,7 @@ area = "adapters"
 ruby = "test_connects_to_using_top_level_key_in_two_level_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -131,7 +131,7 @@ area = "adapters"
 ruby = "test_connects_to_returns_array_of_established_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -191,7 +191,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_handler_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2941"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -211,5 +212,5 @@ area = "adapters"
 ruby = "test_an_application_can_change_the_default_handlers"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2941"

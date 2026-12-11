@@ -1165,11 +1165,11 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
             by: TimeoutSource::Server,
         }),
-        // SQLITE_READONLY (8) and its subcodes: a write on a database opened `mode=ro`. Rails'
-        // `translate_exception` maps "attempt to write a readonly database" to `ReadOnlyError`.
-        (Dialect::Sqlite, Some("8" | "264" | "520" | "776" | "1032" | "1288" | "1544")) => {
-            Some(Error::read_only(""))
-        }
+        // SQLITE_READONLY (8) is not mapped: Rails' `translate_exception` has no case for
+        // `SQLite3::ReadOnlyException`, so a write on a database opened `mode=ro` is a plain
+        // `StatementInvalid` (`Error::Database`), not `ReadOnlyError` (that one is the
+        // `preventing_writes` guard and PostgreSQL's 25006). The recorded trace of
+        // `sqlite3_adapter_test#test_writes_are_not_permitted_to_readonly_databases` says so.
         // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
         // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
         (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),

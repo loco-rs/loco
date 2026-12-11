@@ -7,7 +7,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
@@ -177,6 +177,7 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    foreign_keys: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -255,6 +256,7 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            foreign_keys: true,
             max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
@@ -422,6 +424,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// Rails `foreign_keys: false` in the connection configuration: `add_foreign_key` creates nothing on this
+    /// database (`use_foreign_keys?`). Default on.
+    #[must_use]
+    pub const fn foreign_keys(mut self, on: bool) -> Self {
+        self.foreign_keys = on;
         self
     }
 
@@ -1266,6 +1276,8 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// `ConnectOptions::foreign_keys`.
+    foreign_keys: bool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -1514,6 +1526,12 @@ impl Db {
     #[must_use]
     pub fn advisory_locks_enabled(&self) -> bool {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
+    }
+
+    /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
+    #[must_use]
+    pub fn foreign_keys_enabled(&self) -> bool {
+        self.inner.foreign_keys
     }
 
     /// Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost.
@@ -1820,6 +1838,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                foreign_keys: options.foreign_keys,
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
@@ -2152,6 +2171,7 @@ impl Db {
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
             events: StdMutex::new(None),
+            health: StdMutex::new(Health::fresh()),
         })
     }
 
@@ -2804,6 +2824,9 @@ pub enum Role {
     Writing,
     /// The replica: reads only.
     Reading,
+    /// A role the application names (Rails `connected_to(role: :secondary)`): it is registered with a database of its own
+    /// ([`Registry::connect_named`]), writes like the primary, and prevents writes only when asked to.
+    Named(&'static str),
 }
 
 /// An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
@@ -2849,7 +2872,7 @@ impl Executor for RoleDb {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__fetch(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__fetch(statement).await,
                 Role::Reading => self.db.replica().__fetch(statement).await,
             }
         }
@@ -2857,7 +2880,7 @@ impl Executor for RoleDb {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__execute(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__execute(statement).await,
                 Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
@@ -2883,6 +2906,28 @@ pub struct Connection {
     /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
     /// `Started`, and how it ends.
     events: StdMutex<Option<Arc<TxEvents>>>,
+    /// What this connection knows about its own health (Rails `@verified`, `@last_activity`): a statement
+    /// on a connection that is neither verified nor used within `VERIFY_TIMEOUT` is preceded by a check.
+    health: StdMutex<Health>,
+}
+
+/// Rails `verify_timeout` (2 seconds): a connection used this recently is trusted without a check.
+const VERIFY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A held connection's own bookkeeping of whether it can be trusted (D2151).
+#[derive(Clone, Copy, Debug)]
+struct Health {
+    verified: bool,
+    last_activity: Option<Instant>,
+}
+
+impl Health {
+    fn fresh() -> Self {
+        Self {
+            verified: true,
+            last_activity: Some(Instant::now()),
+        }
+    }
 }
 
 /// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
@@ -2911,7 +2956,12 @@ impl Connection {
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     pub async fn verify(&self) -> Result<()> {
         let mut conn = self.conn.lock().await;
+        self.verify_locked(&mut conn).await
+    }
+
+    async fn verify_locked(&self, conn: &mut driver::Conn) -> Result<()> {
         if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
+            self.trusted();
             return Ok(());
         }
         let was = *lock(&self.tx);
@@ -2935,10 +2985,75 @@ impl Connection {
                 dirty: false,
             };
             if was.materialized {
-                self.materialize(&mut conn).await?;
+                self.materialize(conn).await?;
             }
         }
+        self.trusted();
         Ok(())
+    }
+
+    /// The connection answered: it is verified and was just used (Rails `@verified = true`,
+    /// `@last_activity = now`).
+    fn trusted(&self) {
+        *lock(&self.health) = Health::fresh();
+    }
+
+    /// A statement ran: the connection was just used (Rails `@last_activity = now`).
+    fn touched(&self) {
+        lock(&self.health).last_activity = Some(Instant::now());
+    }
+
+    /// Something went wrong that may have broken the connection (a failed statement that is not a
+    /// query error, or a statement future dropped half way): it can no longer be trusted on the
+    /// strength of recent use (Rails `@last_activity = nil; @verified = false`).
+    fn distrust(&self) {
+        *lock(&self.health) = Health {
+            verified: false,
+            last_activity: None,
+        };
+    }
+
+    /// Rails `clean!`, what a pool does when it hands a connection out: nothing is known about it
+    /// since it was last used.
+    pub fn clean(&self) {
+        lock(&self.health).verified = false;
+    }
+
+    /// Rails `verified?`: the connection answered since it was handed out.
+    #[must_use]
+    pub fn is_verified(&self) -> bool {
+        lock(&self.health).verified
+    }
+
+    /// Rails `seconds_since_last_activity`: `None` when it never talked to the server or was distrusted.
+    #[must_use]
+    pub fn seconds_since_last_activity(&self) -> Option<f64> {
+        lock(&self.health)
+            .last_activity
+            .map(|at| at.elapsed().as_secs_f64())
+    }
+
+    /// Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago.
+    pub fn set_last_activity_ago(&self, ago: Duration) {
+        lock(&self.health).last_activity = Instant::now().checked_sub(ago);
+    }
+
+    /// Before a statement (Rails `with_raw_connection`): a connection that is verified, or was used within
+    /// the verify timeout, is trusted; otherwise it is checked first, and replaced when dead, because the
+    /// statement cannot be retried safely.
+    async fn ensure_trusted(&self, conn: &mut driver::Conn) -> Result<()> {
+        let health = *lock(&self.health);
+        let recent = health
+            .last_activity
+            .is_some_and(|at| at.elapsed() < VERIFY_TIMEOUT);
+        if health.verified || recent || self.dialect == Dialect::Sqlite {
+            return Ok(());
+        }
+        // A connection holding writes of an open transaction cannot be replaced, only run and hoped.
+        if lock(&self.tx).dirty {
+            return Ok(());
+        }
+        self.verify_locked(conn).await
     }
 
     /// Rails `connection.active?`: whether the server still answers on this connection. A
@@ -3289,17 +3404,22 @@ impl Executor for Connection {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.ensure_trusted(&mut conn).await?;
             self.materialize(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
-            instrument::fetched(traced, conn.fetch(statement).await)
+            let flight = InFlight::new(self);
+            let out = instrument::fetched(traced, conn.fetch(statement).await);
+            flight.finish(&out);
+            out
         }
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.ensure_trusted(&mut conn).await?;
             self.materialize(&mut conn).await?;
             {
                 let mut t = lock(&self.tx);
@@ -3308,11 +3428,46 @@ impl Executor for Connection {
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
-            instrument::executed(traced, conn.execute(statement).await)
+            let flight = InFlight::new(self);
+            let out = instrument::executed(traced, conn.execute(statement).await);
+            flight.finish(&out);
+            out
         }
     }
 }
 impl Primary for Connection {}
+
+/// A statement on a held connection that has not finished: dropped before it does (a cancelled
+/// future, Rails' non-`StandardError` interrupt), the connection is distrusted and checked before its
+/// next statement (D2151).
+struct InFlight<'a> {
+    on: &'a Connection,
+    armed: bool,
+}
+
+impl<'a> InFlight<'a> {
+    fn new(on: &'a Connection) -> Self {
+        Self { on, armed: true }
+    }
+
+    /// The statement finished: a connection-level failure distrusts the connection, anything else
+    /// (a query error) is a statement that talked to the server.
+    fn finish<T>(mut self, out: &Result<T>) {
+        self.armed = false;
+        match out {
+            Err(Error::ConnectionLost { .. }) => self.on.distrust(),
+            _ => self.on.touched(),
+        }
+    }
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.on.distrust();
+        }
+    }
+}
 
 /// The rows a delete call chain is deleting: `(table, key)`.
 pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
@@ -4369,6 +4524,17 @@ pub enum TxRef<'a> {
     Tx(&'a Transaction<'a>),
     /// A savepoint inside one.
     Savepoint(&'a Savepoint<'a>),
+}
+
+impl TxRef<'_> {
+    /// Rails `current_transaction.joinable?` of the transaction or savepoint this is.
+    #[must_use]
+    pub fn is_joinable(&self) -> bool {
+        match self {
+            Self::Tx(t) => t.is_joinable(),
+            Self::Savepoint(s) => s.is_joinable(),
+        }
+    }
 }
 
 impl sealed::Sealed for Transaction<'_> {}
