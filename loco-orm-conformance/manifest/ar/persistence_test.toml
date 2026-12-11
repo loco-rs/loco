@@ -981,7 +981,7 @@ area = "persistence"
 ruby = "test_delete_new_record"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 
 [[test]]
 id = "persistence__test_delete_record_with_associations"
@@ -990,7 +990,7 @@ area = "persistence"
 ruby = "test_delete_record_with_associations"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 
 [[test]]
 id = "persistence__test_destroy_new_record"
@@ -999,7 +999,7 @@ area = "persistence"
 ruby = "test_destroy_new_record"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 
 [[test]]
 id = "persistence__test_destroy_record_with_associations"
@@ -1008,7 +1008,7 @@ area = "persistence"
 ruby = "test_destroy_record_with_associations"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 
 [[test]]
 id = "persistence__test_update_attribute"
