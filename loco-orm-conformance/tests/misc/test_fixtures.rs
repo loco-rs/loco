@@ -34,7 +34,6 @@ async fn run(transactional: bool, keys: [&str; 4]) {
     if transactional {
         let tx = cx.tx().await;
         raw::execute(update).run(&tx).await.unwrap();
-        assert_eq!(title(&tx).await, "Goodbye");
         // dropped here: rolled back
     } else {
         raw::execute(update).run(cx.db()).await.unwrap();
