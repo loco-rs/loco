@@ -446,6 +446,33 @@ macro_rules! in_tx {
     };
 }
 
+/// [`in_tx!`] for a writer that Rails runs in `transaction do ... end` and that raises on failure
+/// (`replace`): under a transaction that is not joinable (the test harness's fixture transaction)
+/// that block is a real savepoint, so a failure inside takes back everything the block wrote,
+/// the leavers of a replacement included.
+macro_rules! in_tx_nested {
+    ($db:expr, $body:expr ; $($arg:expr),*) => {
+        match $db.__pool() {
+            Some(pool) => pool.transaction(async |tx| $body($($arg,)* tx).await).await,
+            None if $db.__tx_ref().is_some_and(|t| !t.is_joinable()) => {
+                match $db.__savepoint().await? {
+                    Some(savepoint) => {
+                        let out = $body($($arg,)* &savepoint).await;
+                        if out.is_ok() {
+                            savepoint.commit().await?;
+                        } else {
+                            savepoint.rollback().await.ok();
+                        }
+                        out
+                    }
+                    None => $body($($arg,)* $db).await,
+                }
+            }
+            None => $body($($arg,)* $db).await,
+        }
+    };
+}
+
 pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
     let mut values = hop.to_sets(key.to_bind());
     if let Some((_, type_column, stored)) = hop.extra {
@@ -1075,7 +1102,7 @@ where
             Ok((added, now))
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, children, &fresh, read_back)
+        in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, read_back)
     }
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
