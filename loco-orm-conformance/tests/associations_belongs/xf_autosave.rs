@@ -304,7 +304,9 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
         let (r, sql, control) = capture_counted(Graph::of(&ship).save(&tx)).await;
         r.unwrap();
         let (r, sql, control) = capture_counted(
-            Graph::of(&ship).belongs_to(XfCycShip::pirate, Graph::of(&pirate)).save(&tx),
+            Graph::of(&ship)
+                .belongs_to(XfCycShip::pirate, Graph::of(&pirate))
+                .save(&tx),
         )
         .await;
         r.unwrap();
@@ -403,4 +405,3 @@ async fn autosave_association__test_should_not_reversed_has_one_through_model() 
     let outcome = Graph::of(&author).save(&tx).await;
     check_held("L1910", &["assert_nothing_raised"], outcome.is_ok());
 }
-
