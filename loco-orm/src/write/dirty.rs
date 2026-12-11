@@ -435,7 +435,7 @@ impl<M: Model> Saved<M> {
         &self,
         relation: R,
         db: &E,
-    ) -> crate::Result<bool>
+    ) -> std::result::Result<bool, crate::error::Error>
     where
         R: crate::load::Relation<Source = M>,
         E: crate::exec::Executor,
