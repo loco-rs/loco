@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `instantiate` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_column_types_typecast.rs:13:20
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `instantiate` not found for this struct
+...
+13 |     let _ = Topic::instantiate(std::collections::HashMap::<String, String>::new(), std::collections::HashMap::<String, String>::new());
+   |                    ^^^^^^^^^^^ associated function or constant not found in `Topic`

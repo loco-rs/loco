@@ -30,7 +30,7 @@ area = "serialization"
 ruby = "test_coder_with_symbolize_names"
 class = "ActiveRecord::Coders::JSONTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
