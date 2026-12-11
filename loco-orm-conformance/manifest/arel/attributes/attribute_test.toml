@@ -848,9 +848,9 @@ area = "arel"
 ruby = "test_#in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3532"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_list"
@@ -889,7 +889,9 @@ area = "arel"
 ruby = "test_#in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_any_should_generate_ors_in_sql"
@@ -907,7 +909,9 @@ area = "arel"
 ruby = "test_#in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_all_should_generate_ands_in_sql"
@@ -1079,9 +1083,9 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3532"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
@@ -1130,7 +1134,9 @@ area = "arel"
 ruby = "test_#not_in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql"
@@ -1148,7 +1154,9 @@ area = "arel"
 ruby = "test_#not_in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql"

@@ -1257,6 +1257,41 @@ pub trait Compare: IntoExpr {
         })
     }
 
+    /// Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as
+    /// Rails' `ArrayHandler` does). An empty list is `1=0`.
+    fn in_values<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: false,
+        })
+    }
+
+    /// Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. An empty list is `1=1`.
+    fn not_in_values<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: true,
+        })
+    }
+
     /// `low <= self AND self <= high`.
     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
     where

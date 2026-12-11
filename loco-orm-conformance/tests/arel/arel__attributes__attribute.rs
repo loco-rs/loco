@@ -1260,3 +1260,81 @@ async fn arel__attributes__attribute__test_desc_should_create_a_descending_node(
     let q = User::query().order_by(User::id.desc()).select(User::id);
     check_node_sql("L1072", &Sql::of(&q, cx.db().dialect()));
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery() {
+    let cx = Cx::arel().await;
+    // `attribute.in(mgr)` with `mgr` selecting users.id where name does_not_match_all
+    let sub = User::filter(loco_orm::Cond::all_of([
+        User::name.not_like("%chunky%"),
+        User::name.not_like("%bacon%"),
+    ]))
+    .select(User::id);
+    let q = User::filter(User::id.in_query(sub)).select(User::id);
+    check_node_sql("L730", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery() {
+    let cx = Cx::arel().await;
+    // `attribute.not_in(mgr)`
+    let sub = User::filter(loco_orm::Cond::all_of([
+        User::name.not_like("%chunky%"),
+        User::name.not_like("%bacon%"),
+    ]))
+    .select(User::id);
+    let q = User::filter(User::id.not_in_query(sub)).select(User::id);
+    check_node_sql("L955", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_any_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::any_of([
+        User::id.in_values([Id::new(1)]),
+        User::id.in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L771",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_all_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::all_of([
+        User::id.in_values([Id::new(1)]),
+        User::id.in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L787",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_any_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::any_of([
+        User::id.not_in_values([Id::new(1)]),
+        User::id.not_in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L1008",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_all_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::all_of([
+        User::id.not_in_values([Id::new(1)]),
+        User::id.not_in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L1024",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
