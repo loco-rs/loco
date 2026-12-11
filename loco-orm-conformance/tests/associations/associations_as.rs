@@ -158,11 +158,48 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
 
 #[tokio::test]
 async fn associations__test_preload_does_not_group_same_class_different_scope() {
-    // Not the `Query::with` planner (D422): `Preloader::on(..).also(..)` already takes two record classes. The row needs `author_with_the_letter_a` (a `belongs_to` with a raw-SQL scope), `author_with_address` (a scope with a nested preload) and `Postesque.author_id`, a string key to an integer target (a typed relation has no key type for it, EP block 2); no count is compared until they exist.
-    if gap("preload-grouped-statements") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-statements");
+    use loco_orm_conformance::ar::assoc::xd::{XdAuthor, XdPost, XdPostesque};
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let post = XdPost::find(1, &tx).await.unwrap();
+    let last = XdAuthor::query()
+        .order_by(XdAuthor::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `Postesque.create(author: Author.last)`: `author_id` is a string column holding the id.
+    let postesque = XdPostesque::new()
+        .author_id(last.id.to_string())
+        .create(&tx)
+        .await
+        .unwrap();
+    // The scopes differ in the generated SQL (`name LIKE '%a%'` on one side): two statements.
+    let (_, sql) = capture(async {
+        Preloader::on(vec![post.clone()])
+            .with(XdPost::author_with_the_letter_a)
+            .also(
+                Preloader::on(vec![postesque.clone()]).with(XdPostesque::author_with_the_letter_a),
+            )
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1222", &sql.statements.len());
+    // `assert_no_queries { post.author_with_the_letter_a; postesque.author_with_the_letter_a }`
+    // reads loaded accessors: no value of ours (D178).
+    // The generated SQL is identical, but one scope has preload values: three statements.
+    let (_, sql) = capture(async {
+        Preloader::on(vec![post])
+            .with(XdPost::author_with_address)
+            .also(Preloader::on(vec![postesque]).with(XdPostesque::author_with_address))
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1236", &sql.statements.len());
 }
 
 #[tokio::test]

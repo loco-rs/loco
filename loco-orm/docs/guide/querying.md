@@ -3492,3 +3492,8 @@ In a `Preloader`, a `distinct` `through` relation (`has_many :similar_posts, -> 
 is read stage by stage with a `SELECT DISTINCT` last stage, and the stages two branches share (`mary.similar_posts` and
 `mary.favorite_authors.similar_posts`) are one statement each. `tests/associations/associations_as.rs`
 (`test_preload_can_group_multi_level_ping_pong_through`) counts 9 statements, and 8 with the inverse declared, as Rails does.
+
+A `belongs_to` over a text column (`pub author_id: Option<String>`, Rails' `postesques.author_id`) reads it as the target's integer key
+(`" 12 "` is 12; a value that is not an integer reaches no row), so a preload sends `authors.id IN (12)` on SQLite and PostgreSQL. Two
+includes whose scopes read the same SQL but preload different relations stay two statements (`test_preload_does_not_group_same_class_different_scope`:
+2 statements, and 3 when one scope preloads `author_address`).

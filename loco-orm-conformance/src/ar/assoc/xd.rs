@@ -9,6 +9,7 @@ use super::f1::Comment;
 use loco_orm::prelude::*;
 
 #[model(table = "authors")]
+#[belongs_to(author_address: XdAuthorAddress)]
 #[has_many(posts: XdPost, foreign_key = author_id)]
 #[has_many(tags: XdTag, through = posts, source = tags)]
 #[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = |q| q.distinct())]
@@ -22,7 +23,7 @@ use loco_orm::prelude::*;
 pub struct XdAuthor {
     pub id: Id<XdAuthor>,
     pub name: String,
-    pub author_address_id: Option<i64>,
+    pub author_address_id: Option<Id<XdAuthorAddress>>,
     pub author_address_extra_id: Option<i64>,
     pub organization_id: Option<String>,
     pub owned_essay_id: Option<String>,
@@ -44,6 +45,8 @@ crate::ser_model!(XdAuthorFavorite);
 /// `Post`: `has_many :comments`, `:taggings, as: :taggable`, `:tags, through: :taggings`.
 #[model(table = "posts")]
 #[belongs_to(author: XdAuthor)]
+#[belongs_to(author_with_address: XdAuthor, foreign_key = author_id, scope = |q| q.with(XdAuthor::author_address))]
+#[belongs_to(author_with_the_letter_a: XdAuthor, foreign_key = author_id, scope = |q| q.filter(XdAuthor::name.contains("a")))]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(taggings: XdPostTagging, as = taggable)]
 #[has_many(tags: XdTag, through = taggings, source = tag)]
@@ -99,6 +102,25 @@ pub struct XdPostTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XdPostTagging);
+
+/// `AuthorAddress`.
+#[model(table = "author_addresses")]
+pub struct XdAuthorAddress {
+    pub id: Id<XdAuthorAddress>,
+}
+crate::ser_model!(XdAuthorAddress);
+
+/// `Postesque` (`postesques`): `author_id` is a `string` column that `belongs_to :author_with_address`
+/// and `:author_with_the_letter_a` read as the author's integer id.
+#[model(table = "postesques")]
+#[belongs_to(author_with_address: XdAuthor, foreign_key = author_id)]
+#[belongs_to(author_with_the_letter_a: XdAuthor, foreign_key = author_id)]
+pub struct XdPostesque {
+    pub id: Id<XdPostesque>,
+    pub author_name: Option<String>,
+    pub author_id: Option<String>,
+}
+crate::ser_model!(XdPostesque);
 
 // ---- the same models with the inverse declared (`with_automatic_scope_inversing(tag_reflection,
 // taggings_reflection)`, associations_test.rb:1204): `Tagging.tag` names `Tag.tagging` as its

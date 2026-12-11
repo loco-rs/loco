@@ -49,6 +49,8 @@ type BuildFn = Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>;
 type Follower = Box<dyn Fn(&Fetched, &mut Plan) + Send + Sync>;
 
 struct PlanEntry {
+    /// What tells two statements of one shape apart (see [`ScopeLoads::tag`]).
+    tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
     seen: std::collections::HashSet<String>,
@@ -61,8 +63,21 @@ impl Plan {
     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
     /// makes the statement for a chunk of keys.
     pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
+        self.add_tagged(shape, keys, build, "");
+    }
+
+    /// As [`Plan::add`], for a statement that only merges with one of the same `tag`.
+    pub(crate) fn add_tagged(
+        &mut self,
+        shape: SelectAst,
+        keys: Vec<Bind>,
+        build: BuildFn,
+        tag: &str,
+    ) {
         let at = match self.entries.iter().position(|entry| {
-            !entry.ran && (entry.shape == shape || star_twin(&entry.shape, &shape))
+            !entry.ran
+                && entry.tag == tag
+                && (entry.shape == shape || star_twin(&entry.shape, &shape))
         }) {
             Some(at) => {
                 // A middle stage (`t.*`) and a plain read of the same table share one statement
@@ -76,6 +91,7 @@ impl Plan {
             }
             None => {
                 self.entries.push(PlanEntry {
+                    tag: tag.to_owned(),
                     shape,
                     keys: Vec::new(),
                     seen: std::collections::HashSet::new(),
@@ -625,18 +641,22 @@ pub struct HopScope {
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct ScopeLoads {
+    /// The relations the scope preloads: two scopes with equal statements but other preloads
+    /// are other loaders (Rails' `LoaderQuery` compares the preload values).
+    pub tag: String,
     plan: std::sync::Arc<dyn Fn(&[&crate::driver::Row], &mut Plan) + Send + Sync>,
+    models: std::sync::Arc<dyn Fn(&dyn std::any::Any, &mut Plan) + Send + Sync>,
 }
 
 impl std::fmt::Debug for ScopeLoads {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScopeLoads")
+        write!(f, "ScopeLoads({})", self.tag)
     }
 }
 
 impl PartialEq for ScopeLoads {
     fn eq(&self, other: &Self) -> bool {
-        std::sync::Arc::ptr_eq(&self.plan, &other.plan)
+        self.tag == other.tag
     }
 }
 
@@ -649,14 +669,25 @@ impl ScopeLoads {
         if loads.size() == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
             return None;
         }
+        let tag = names.join(",");
+        let for_rows = loads.clone();
+        let for_models = loads;
         Some(Self {
+            tag,
             plan: std::sync::Arc::new(move |rows, plan| {
                 let models: Vec<M> = rows
                     .iter()
                     .filter_map(|row| M::__from_row(row, 0).ok())
                     .collect();
                 if !models.is_empty() {
-                    loads.plan(&models, plan);
+                    for_rows.plan(&models, plan);
+                }
+            }),
+            models: std::sync::Arc::new(move |models, plan| {
+                if let Some(models) = models.downcast_ref::<Vec<M>>()
+                    && !models.is_empty()
+                {
+                    for_models.plan(models, plan);
                 }
             }),
         })
@@ -4169,7 +4200,13 @@ where
             let deleted = self.deleted;
             let per_parent = self.per_parent;
             let hops = self.hops();
-            plan.add(
+            let tag = self
+                .hops()
+                .last()
+                .and_then(|hop| hop.scope.loads.as_ref())
+                .map(|loads| loads.tag.clone())
+                .unwrap_or_default();
+            plan.add_tagged(
                 self.shape(),
                 to_read.iter().map(SqlType::to_bind).collect(),
                 Box::new(move |chunk| {
@@ -4182,7 +4219,27 @@ where
                         chunk,
                     )
                 }),
+                &tag,
             );
+            // A scope that preloads (`-> { includes(:author_address) }`) plans its loads on the
+            // rows this statement reads.
+            if let Some(loads) = self.hops().last().and_then(|hop| hop.scope.loads.clone()) {
+                let this = self.clone();
+                let owners = parents.to_vec();
+                let done = std::sync::atomic::AtomicBool::new(false);
+                plan.follow(Box::new(move |fetched, plan| {
+                    use std::sync::atomic::Ordering;
+                    if done.load(Ordering::SeqCst) || !fetched.has(&this.shape()) {
+                        return;
+                    }
+                    done.store(true, Ordering::SeqCst);
+                    if let Ok(rows) = this.planned_rows(&owners, fetched) {
+                        let targets: Vec<R::Target> =
+                            rows.into_iter().map(|(target, _)| target).collect();
+                        (loads.models)(&targets, plan);
+                    }
+                }));
+            }
         }
         if self.nests_planned() {
             // The relations nested under this one are asked for once its rows are in, so that
@@ -6417,6 +6474,23 @@ impl<K: Clone> KeyField<K> for K {
 impl<K: Clone> KeyField<K> for Option<K> {
     fn key_option(&self) -> Self {
         self.clone()
+    }
+}
+
+/// A text column that holds an integer key (Rails' `postesques.author_id` is a `string` that
+/// `belongs_to :author` reads as the author's integer id): the text is cast to the key type the
+/// way Rails' attribute cast does, and a value that is not an integer reaches no row.
+impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+    fn key_option(&self) -> Option<crate::types::Id<M>> {
+        self.as_deref()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+            .map(crate::types::Id::new)
+    }
+}
+
+impl<M> KeyField<crate::types::Id<M>> for String {
+    fn key_option(&self) -> Option<crate::types::Id<M>> {
+        self.trim().parse::<i64>().ok().map(crate::types::Id::new)
     }
 }
 

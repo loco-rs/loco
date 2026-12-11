@@ -903,3 +903,5 @@ Measured on a clean worktree of 2a6a856ee, then again on `claude/orm-unit-co`; t
 | associations | `oracle-trace-contaminated` CLOSED (XD): `test_association_enum_works_properly` ported. XK re-recorded it isolated (count still 2), so the trace is sound; the assertion is `assert_not_equal 0`, which the port checks as a held comparison (the incidental 2 vs the 3 our fixtures give is not compared) | — | — | §2.4 |
 
 | associations | `preload-grouped-statements` NARROWED (XD, D2313): `test_preload_can_group_multi_level_ping_pong_through` ported (9 statements, 8 with the inverse declared: hop-mode scheduling, `distinct` through hops, relation scopes that preload). Left: `test_preload_does_not_group_same_class_different_scope` | a typed key over a varchar foreign key; a raw-SQL scope model | SPEC D2313 |
+
+| associations | `preload-grouped-statements` CLOSED (XD, D2313): `test_preload_does_not_group_same_class_different_scope` ported (2 and 3 statements: text key cast to the integer key, scope preloads on a plain include, tagged plan entries) | — | — | SPEC D2313 |
