@@ -2667,9 +2667,9 @@ area = "querying"
 ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D162"
-tags = ["spec-gap:11:unscope", "spec:11:string-column"]
+status = "compile-fail"
+decision = "D3510"
+tags = ["spec-gap:11:unscope", "spec:11:string-column", "d3510:was:na(R03)"]
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"

@@ -60,8 +60,8 @@ pub fn derive_row(input: TokenStream) -> TokenStream {
 }
 
 /// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
-/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression),
-/// selected with `Book::query().select_as::<Struct>()`.
+/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
+/// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
 #[proc_macro_attribute]
 pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
     match projection_impl(args.into(), input.into()) {
@@ -11645,11 +11645,19 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
         field.attrs = kept;
+        let named = expr.is_some();
         let expr = expr.map_or_else(|| quote!(#model::#ident), |e| quote!(#e));
         let span = field.ty.span();
-        nodes.push(quote_spanned! {span=>
-            #q::__projection_node::<#model, _, _>(#expr, out);
-        });
+        if named {
+            let label = ident.to_string();
+            nodes.push(quote_spanned! {span=>
+                #q::__projection_node_named::<#model, _, _>(#expr, #label, out);
+            });
+        } else {
+            nodes.push(quote_spanned! {span=>
+                #q::__projection_node::<#model, _, _>(#expr, out);
+            });
+        }
         reads.push(quote_spanned! {span=>
             #ident: #q::__projection_read::<#model, _, _>(#expr, row, index)?
         });
