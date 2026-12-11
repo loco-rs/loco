@@ -822,3 +822,55 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         &human.related(Human::interests).count(&tx).await.unwrap(),
     );
 }
+
+/// `book.subscribers.new(nick: ..)`, saved: the reloaded collection holds the subscriber, once (`:203`, unit XI, D2808). Rails finds the plural
+/// inverse of `Subscription#book` by itself (`automatically_invert_plural_associations`); here it is declared, which `has_inverse` reads.
+#[tokio::test]
+async fn associations__inverse_associations__test_belongs_to_should_find_inverse_has_many_automatically(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XBook, XSubscriber, XSubscription};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    check_held("L204", &["assert_equal"], has_inverse(XSubscription::book));
+    let book = XBook::new().create(&tx).await.unwrap();
+    Graph::of(&book)
+        .through(XBook::subscribers, XSubscriber::new().nick("Nickname"))
+        .save(&tx)
+        .await
+        .unwrap();
+    let subscribers = book.related(XBook::subscribers).all(&tx).await.unwrap();
+    check(
+        "L211",
+        &loco_orm_conformance::ar::assoc::q3::Relation("Subscriber", subscribers),
+    );
+    check(
+        "L212",
+        &book.related(XBook::subscribers).count(&tx).await.unwrap(),
+    );
+}
+
+/// `with_has_many_inversing`: reading `interest.human_with_callbacks` sets the inverse collection without running
+/// the parent's `after_add` (`:812`, unit XI, D2808). Reading a row never adds to a collection here.
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{CbInterest, ADD_CALLED};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = ADD_CALLED.load(Ordering::SeqCst);
+    let interest = CbInterest::query()
+        .with(CbInterest::human_with_callbacks)
+        .find(
+            Id::new(loco_orm_conformance::fixtures::interests::TRAINSPOTTING),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let human = interest.human_with_callbacks();
+    check_held(
+        "L815",
+        &["refute_predicate"],
+        human.is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
+    );
+}
