@@ -1239,6 +1239,18 @@ pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     fn from_db(value: &str) -> Option<Self>;
 }
 
+/// Rails `compute_type(name)` from a model named `scope` (D2813): the class a stored type name
+/// stands for, typed as the `DbEnum` of the names the family knows. A name no variant stores is
+/// Rails' `NameError` (`uninitialized constant Company::NonexistentModel`).
+///
+/// # Errors
+/// `Error::Configuration` when no variant of `K` stores `name`.
+pub fn compute_type<K: DbEnum>(scope: &str, name: &str) -> crate::error::Result<K> {
+    K::from_db(name).ok_or_else(|| {
+        crate::error::Error::Configuration(format!("uninitialized constant {scope}::{name}"))
+    })
+}
+
 /// An enum stored as an integer (`#[db_enum(int)]`): each variant's discriminant is the
 /// stored value, as in Rails' `enum :status, { active: 0, archived: 2 }`.
 pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
@@ -1362,6 +1374,21 @@ pub fn decode_nullable<T: SqlType>(
     column: &'static str,
 ) -> Result<Option<T>> {
     T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// [`decode_nullable`] for a `select_star` model: a column the result no longer has (it was removed after
+/// the model was declared) reads as NULL, as Rails' cached column does.
+#[doc(hidden)]
+pub fn decode_nullable_lenient<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
+    if index >= row.len() {
+        return Ok(None);
+    }
+    decode_nullable::<T>(row, index, model, column)
 }
 
 /// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an

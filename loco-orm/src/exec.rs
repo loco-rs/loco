@@ -52,8 +52,8 @@ pub use instrument::{
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{
-    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
-    Session, SessionStore, ShardKey,
+    Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
+    SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
 };
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -782,6 +782,11 @@ pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clon
     db.__pool()
         .filter(|pool| pool.supports_concurrent_connections())
         .cloned()
+}
+
+/// The executor scope the current task is in ([`Db::with_executor`]), for a query started in it.
+pub(crate) fn session_of(db: &impl Executor) -> Option<Arc<AtomicBool>> {
+    db.__hooks()?.current_session()
 }
 
 /// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
@@ -2475,6 +2480,7 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 invalidated: AtomicBool::new(false),
+                cache_expired: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
                 uuid: std::sync::OnceLock::new(),
@@ -2494,10 +2500,40 @@ impl Db {
             },
             _db: PhantomData,
         };
+        self.inner
+            .hooks
+            .note_transaction(tx.core.state.clone(), tx.core.joinable);
         if eager {
             tx.core.send_pending().await?;
         }
         Ok(tx)
+    }
+
+    /// Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the
+    /// task's leased connection back to the pool unless the task has a joinable transaction open, and cancel every
+    /// `load_async` query started inside. A nested call only runs its block.
+    pub async fn with_executor<T, Er>(
+        &self,
+        app: impl AsyncFnOnce() -> Result<T, Er>,
+    ) -> Result<T, Er> {
+        let Some(flag) = self.inner.hooks.open_session() else {
+            return app().await;
+        };
+        struct Scope<'a> {
+            db: &'a Db,
+            flag: Arc<AtomicBool>,
+        }
+        impl Drop for Scope<'_> {
+            fn drop(&mut self) {
+                self.db.inner.hooks.close_session(&self.flag);
+                let pool = self.db.connection_pool();
+                if pool.active_connection() && !self.db.inner.hooks.task_open_joinable_txn() {
+                    pool.release_connection();
+                }
+            }
+        }
+        let _scope = Scope { db: self, flag };
+        app().await
     }
 
     /// Run `f` in a transaction: `Ok` commits, `Err` rolls back. The block's error type
@@ -2516,7 +2552,11 @@ impl Db {
                 Ok(value)
             }
             Err(error) => {
+                let expired = tx.core.cache_expired.load(Ordering::Relaxed);
                 tx.rollback().await.ok();
+                if expired {
+                    self.clear_statement_cache().await;
+                }
                 Err(error)
             }
         }
@@ -2783,6 +2823,29 @@ impl Db {
         } else {
             base
         }
+    }
+
+    /// Rails `adapter.lease`: take the slot `id` for the caller. A slot somebody holds is `ActiveRecordError` ("Cannot lease
+    /// connection, it is already leased"): a connection checked out of the pool is held already.
+    ///
+    /// # Errors
+    /// The slot is in use.
+    pub fn lease_slot(&self, id: u64) -> Result<()> {
+        let busy = self
+            .connection_pool()
+            .connections()
+            .into_iter()
+            .any(|c| c.id == id && c.in_use);
+        if busy {
+            return Err(Error::Database(crate::error::DatabaseError {
+                code: None,
+                message: "Cannot lease connection, it is already leased".to_owned(),
+                dialect: self.inner.dialect,
+                statement: None,
+                connection_pool: Some(self.pool_id(Role::Writing)),
+            }));
+        }
+        Ok(())
     }
 
     /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
@@ -3729,6 +3792,9 @@ pub(crate) struct TxCore {
     /// A transaction-rollback error (deadlock, serialization failure) ended a statement on PostgreSQL: the
     /// transaction cannot go on (Rails `Transaction#invalidated?`).
     invalidated: AtomicBool,
+    /// A statement failed with "cached plan must not change result type" (Rails `PreparedStatementCacheExpired`): when
+    /// the outermost transaction rolls back, the connection's statement cache is cleared (`after_failure_actions`).
+    cache_expired: AtomicBool,
     /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
     state: Arc<AtomicU8>,
     deferred: StdMutex<Vec<Deferred>>,
@@ -3747,6 +3813,12 @@ pub(crate) struct TxCore {
     pool: Db,
     /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
     uuid: std::sync::OnceLock<String>,
+}
+
+/// PostgreSQL's "cached plan must not change result type": a prepared `SELECT *` outlived a `DDL` change of its table
+/// (Rails `PreparedStatementCacheExpired`).
+fn is_cached_plan_failure(error: &Error) -> bool {
+    matches!(error, Error::Database(e) if e.message.contains("cached plan must not change result type"))
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -4018,7 +4090,14 @@ impl TxCore {
             .hooks
             .start(&statement, self.dialect)
             .map(|p| p.in_transaction(self.events.current()));
-        instrument::fetched(traced, tx.fetch(statement).await)
+        let result = tx.fetch(statement).await;
+        if let Err(error) = &result {
+            if is_cached_plan_failure(error) {
+                self.cache_expired.store(true, Ordering::Relaxed);
+                self.pool.inner.hooks.clear_prepared();
+            }
+        }
+        instrument::fetched(traced, result)
     }
 
     async fn execute(&self, mut statement: Statement) -> Result<u64> {

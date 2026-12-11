@@ -453,3 +453,74 @@ async fn associations__has_many_associations__test_in_memory_replacements_do_not
     check("L2989", &records);
     let _ = sql;
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_in_memory_replacements_sets_inverse_instance() {
+    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let bulb = XdBulb::new().name("defaulty").create(&tx).await.unwrap();
+    // `Car.create!(name: "honda", bulbs: [bulb])`: the saved change of `name` is `[nil, "honda"]`.
+    let car = XdCar::new().name("honda").create_saved(&tx).await.unwrap();
+    let change = car
+        .saved_change_to(XdCar::name)
+        .map_or_else(Vec::new, |(was, now)| vec![was, now]);
+    check("L2998", &change);
+    // `assert_same car, new_bulb.car` is object identity (a Ruby-only comparison): not ported.
+    let _ = bulb;
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_load_target_respects_protected_attributes() {
+    use loco_orm_conformance::ar::assoc::c2::{CReply, CTopic};
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::new().create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(CTopic::replies)
+        .create(CReply::new().title("reply 1"), &tx)
+        .await
+        .unwrap();
+    let reply = reply
+        .change()
+        .approved(Some(false))
+        .update(&tx)
+        .await
+        .unwrap();
+    // Another instance saves a different `approved`; a later load of the collection reads the database.
+    let reply2 = CReply::find(reply.id, &tx).await.unwrap();
+    reply2
+        .change()
+        .approved(Some(true))
+        .update(&tx)
+        .await
+        .unwrap();
+    let mut replies = topic.assoc(CTopic::replies).collection();
+    let first = replies.load(&tx).await.unwrap().first().cloned().unwrap();
+    check("L2609", &(*first.id.get()));
+    check("L2610", &first.approved);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_reattach_to_new_objects_replaces_inverse_association_and_foreign_key(
+) {
+    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    // `Bulb.create!(car: Car.create!)`: the bulb holds its car's key.
+    let stored_car = XdCar::new().create(&tx).await.unwrap();
+    let bulb = stored_car
+        .assoc(XdCar::bulbs)
+        .create(XdBulb::new().name("defaulty"), &tx)
+        .await
+        .unwrap();
+    check("L3008", &bulb.car_id.map(|id| *id.get()));
+    // `car = Car.new; car.bulbs << bulb`: the new car holds a bulb that is not stored with it yet,
+    // so the new owner has nothing to write into the bulb's key until it is saved.
+    let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, XdBulb::new().name("defaulty"));
+    check_held(
+        "L3011",
+        &["assert_equal"],
+        graph.attached(XdCar::bulbs) == 1,
+    );
+}

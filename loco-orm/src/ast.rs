@@ -318,6 +318,9 @@ pub enum Node {
     TableStar(&'static str),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
+    /// An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes the two sides of
+    /// `WhereClause#or`). It is the node it holds, to every reader but the renderer.
+    Flat(Box<Self>),
     /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a
     /// `GROUP BY` element. A [`Node::Row`] among the items is one parenthesised dimension.
     Grouping(GroupingKind, Vec<Self>),
@@ -606,6 +609,22 @@ impl Node {
             (Some(false), _) | (_, Some(true)) => other,
             (Some(true), _) | (_, Some(false)) => self,
             (None, None) => Self::Binary(Box::new(self), BinOp::Or, Box::new(other)),
+        }
+    }
+
+    /// `a OR b` as Rails' `WhereClause#or` writes it: an `AND` side is not parenthesised.
+    #[must_use]
+    pub fn or_flat(self, other: Self) -> Self {
+        let flat = |n: Self| {
+            if matches!(n, Self::Binary(_, BinOp::And, _)) {
+                Self::Flat(Box::new(n))
+            } else {
+                n
+            }
+        };
+        match (self.truth(), other.truth()) {
+            (None, None) => Self::Binary(Box::new(flat(self)), BinOp::Or, Box::new(flat(other))),
+            _ => self.or(other),
         }
     }
 

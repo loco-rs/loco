@@ -77,6 +77,11 @@ crate::ser_model!(XcFirm);
 #[model(table = "authors")]
 #[has_many(posts_with_comments_sorted_by_comment_id: crate::ar::assoc::k1::Post, foreign_key = author_id,
     scope = |q| q.left_join(crate::ar::assoc::k1::Post::comments).order_by(crate::ar::assoc::k1::Comment::id))]
+#[has_many(posts: crate::ar::assoc::k1::Post, foreign_key = author_id)]
+#[has_many(comments_for_first_author: crate::ar::assoc::k1::Comment, through = posts, source = comments,
+    scope = |q| q.join(crate::ar::assoc::k1::Comment::post).filter(loco_orm::raw::condition("posts.author_id = 1")))]
+#[has_many(categorizations: crate::ar::assoc::k1::Categorization, foreign_key = author_id)]
+#[has_many(categories: crate::ar::assoc::k1::Category, through = categorizations, source = category)]
 pub struct XcAuthor {
     pub id: Id<XcAuthor>,
     pub name: String,

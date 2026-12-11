@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_should create join nodes"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_should_create_join_nodes_with_a_klass"
@@ -20,7 +22,9 @@ area = "arel"
 ruby = "test_should create join nodes with a klass"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_should_create_join_nodes_with_a_klass_2"
@@ -29,7 +33,9 @@ area = "arel"
 ruby = "test_should create join nodes with a klass"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_should_create_join_nodes_with_a_klass_3"
@@ -38,7 +44,9 @@ area = "arel"
 ruby = "test_should create join nodes with a klass"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_skip_should_add_an_offset"

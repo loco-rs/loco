@@ -366,6 +366,9 @@ struct ModelArgs {
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`, and a column the table no longer has
+    /// reads as NULL (Rails' cached columns after `remove_column`).
+    select_star: bool,
     /// `#[model(alias_attribute(new_name = "name"))]`: Rails `alias_attribute :new_name, :name`.
     aliases: Vec<(String, String)>,
     /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
@@ -638,6 +641,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         inspect: false,
         wire: false,
         enumerate_columns: false,
+        select_star: false,
         aliases: Vec::new(),
         table_prefix: None,
         table_suffix: None,
@@ -687,6 +691,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("inspect", Meta::Path(_)) => out.inspect = true,
             ("wire", Meta::Path(_)) => out.wire = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("select_star", Meta::Path(_)) => out.select_star = true,
             ("alias_attribute", Meta::List(list)) => {
                 let pairs =
                     list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -985,7 +990,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -3998,6 +4003,8 @@ struct Generator<'a> {
     wire: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
     enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`; a column the table lost reads as NULL.
+    select_star: bool,
     /// `#[model(alias_attribute(..))]` pairs.
     aliases: Vec<(String, String)>,
     /// The path of the ORM crate.
@@ -4085,6 +4092,7 @@ impl<'a> Generator<'a> {
             inspect: args.inspect,
             wire: args.wire,
             enumerate_columns: args.enumerate_columns,
+            select_star: args.select_star,
             aliases: args.aliases.clone(),
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
@@ -4466,6 +4474,8 @@ impl<'a> Generator<'a> {
                             .is_some_and(|(sti_column, _)| *sti_column == field.ident)
                         {
                             quote!(decode_nullable_strict)
+                        } else if self.select_star {
+                            quote!(decode_nullable_lenient)
                         } else {
                             quote!(decode_nullable)
                         };
@@ -5999,6 +6009,7 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let select_star = self.select_star;
         // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
         // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
         let id_value_alias = self.fields.iter().any(|f| f.column == "id")
@@ -6307,6 +6318,7 @@ impl<'a> Generator<'a> {
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
+                const SELECT_STAR: bool = #select_star;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
                 #database_const
@@ -6572,6 +6584,14 @@ impl<'a> Generator<'a> {
                         impl #p::Reflected for #ident {
                             fn __has_inverse(&self) -> bool {
                                 false
+                            }
+                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
+                                None
+                            }
+                            fn __klass(&self) -> #p::Result<&'static str> {
+                                Err(#p::Error::Configuration(
+                                    "Polymorphic associations do not support computing the class.".into(),
+                                ))
                             }
                         }
                     });
@@ -7739,6 +7759,21 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let source_const =
+                            if relation.source_type.is_some() {
+                                quote! {}
+                            } else {
+                                let source_name = relation.source.clone().unwrap_or_else(|| {
+                                    match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    }
+                                });
+                                let text = source_name.unraw().to_string();
+                                quote! { const SOURCE_NAME: &'static str = #text; }
+                            };
                         let via = if relation.source_type.is_some() {
                             quote!(#p::MorphVia)
                         } else {
@@ -7765,6 +7800,7 @@ impl<'a> Generator<'a> {
                                 type Join = <#through as #p::Relation>::Target;
                                 type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
+                                #source_const
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }
@@ -9799,6 +9835,12 @@ impl<'a> Generator<'a> {
                 impl #p::Blank for #model {
                     type Shape = #new_shape<(#(#state,)*)>;
                     fn blank() -> Self::Shape {
+                        #model::new()
+                    }
+                }
+                impl #p::Instantiable for #model {
+                    type Shape = #new_shape<(#(#state,)*)>;
+                    fn instantiate() -> Self::Shape {
                         #model::new()
                     }
                 }

@@ -256,7 +256,8 @@ fn full_purpose<M: Keyed, P: TokenFor<M>>() -> String {
     let expires = P::EXPIRES_IN
         .map(|d| d.as_secs().to_string())
         .unwrap_or_default();
-    format!("{}\n{}\n{expires}", M::NAME, P::NAME)
+    // Rails keys a token to the family's base class, so a subtype accepts what its base issued.
+    format!("{}\n{}\n{expires}", M::base_class_name(), P::NAME)
 }
 
 fn payload<M: Keyed, P: TokenFor<M>>(record: &M) -> Result<serde_json::Value>

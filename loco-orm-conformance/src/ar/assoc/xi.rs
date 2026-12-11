@@ -644,3 +644,212 @@ pub struct XiMemberDetail {
     pub extra_data: Option<String>,
 }
 crate::ser_model!(XiMemberDetail);
+
+// ---- belongs_to_associations_test 235 and 1471 ---------------------------------------------------
+
+thread_local! {
+    static SCOPE_COUNTER: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+/// The number of times the default scope of [`XiCntPost`] was evaluated (the test's `counter`).
+pub fn scope_counter() -> i64 {
+    SCOPE_COUNTER.with(std::cell::Cell::get)
+}
+
+/// Reset the counter (a new test's `counter = 0`).
+pub fn reset_scope_counter() {
+    SCOPE_COUNTER.with(|c| c.set(0));
+}
+
+/// `posts` with `default_scope -> { counter += 1; where("id = :inc", inc: counter) }`.
+#[model(table = "posts", default_scope = counted_post)]
+pub struct XiCntPost {
+    pub id: Id<XiCntPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiCntPost);
+
+fn counted_post(q: Query<XiCntPost>) -> Query<XiCntPost> {
+    let n = SCOPE_COUNTER.with(|c| {
+        c.set(c.get() + 1);
+        c.get()
+    });
+    q.filter(XiCntPost::id.eq(Id::<XiCntPost>::new(n)))
+}
+
+/// `comments`: `belongs_to :post, inverse_of: false`.
+#[model(table = "comments")]
+#[belongs_to(post: XiCntPost)]
+pub struct XiCntComment {
+    pub id: Id<XiCntComment>,
+    pub post_id: Id<XiCntPost>,
+    pub body: String,
+}
+crate::ser_model!(XiCntComment);
+
+/// `records`: the row `Attachment#record` points at, as a `Blob` (`polymorphic_name`).
+#[model(table = "records")]
+pub struct XiBlob {
+    pub id: Id<XiBlob>,
+}
+crate::ser_model!(XiBlob);
+
+/// `records` as a `Document`.
+#[model(table = "records")]
+pub struct XiDocument {
+    pub id: Id<XiDocument>,
+}
+crate::ser_model!(XiDocument);
+
+/// `Attachment`: `belongs_to :record, polymorphic: true`, over a `Blob` or a `Document`.
+#[model(table = "attachments")]
+pub struct XiAttachment {
+    pub id: Id<XiAttachment>,
+    #[morph_to(XiBlob = "Blob", XiDocument = "Document")]
+    pub record: XiAttachmentRecord,
+}
+crate::ser_model!(XiAttachment);
+
+// ---- inverse_associations_test 706: changing the key drops the inversed target (D2813) -----------------
+
+/// `Post` with every column of `posts`: `has_many :comments` (the inverse of `Comment#post`).
+#[model(table = "posts")]
+#[has_many(comments: XiStalePostComment, foreign_key = post_id, inverse_of = post)]
+pub struct XiStalePost {
+    pub id: Id<XiStalePost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(XiStalePost);
+
+/// `Comment`: `belongs_to :post, counter_cache: :legacy_comments_count`, the inverse of `Post#comments`.
+#[model(table = "comments")]
+#[belongs_to(post: XiStalePost, counter_cache = legacy_comments_count, inverse_of = comments)]
+pub struct XiStalePostComment {
+    pub id: Id<XiStalePostComment>,
+    pub post_id: Id<XiStalePost>,
+    pub body: String,
+}
+crate::ser_model!(XiStalePostComment);
+
+// ---- inverse_associations_test 971/983/993: the inversed human after a save (D2813) --------------------
+
+/// `Human`: `has_one :face, inverse_of: :human`. `add_callback_called` is a Ruby attribute, false here.
+#[model(table = "humans")]
+#[has_one(face: XiStaleFace, foreign_key = human_id, inverse_of = human)]
+pub struct XiStaleHuman {
+    pub id: Id<XiStaleHuman>,
+    pub name: Option<String>,
+}
+impl crate::ser::Ser for XiStaleHuman {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["add_callback_called"] = serde_json::json!(false);
+        v
+    }
+}
+
+/// `Face`: `belongs_to :human, inverse_of: :face`.
+#[model(table = "faces")]
+#[belongs_to(human: XiStaleHuman, inverse_of = face)]
+pub struct XiStaleFace {
+    pub id: Id<XiStaleFace>,
+    pub description: Option<String>,
+    pub human_id: Option<Id<XiStaleHuman>>,
+}
+crate::ser_model!(XiStaleFace);
+
+/// `Human`: `has_one :autosave_face, class_name: "Face", autosave: true, foreign_key: :human_id,
+/// inverse_of: :autosave_human`.
+#[model(table = "humans")]
+#[has_one(autosave_face: XiAhFace, foreign_key = human_id, autosave, inverse_of = autosave_human)]
+pub struct XiAhHuman {
+    pub id: Id<XiAhHuman>,
+    pub name: Option<String>,
+}
+impl crate::ser::Ser for XiAhHuman {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["add_callback_called"] = serde_json::json!(false);
+        v
+    }
+}
+
+/// `Face`: `belongs_to :autosave_human, class_name: "Human", foreign_key: :human_id, inverse_of: :autosave_face`.
+#[model(table = "faces")]
+#[belongs_to(autosave_human: XiAhHuman, foreign_key = human_id, inverse_of = autosave_face)]
+pub struct XiAhFace {
+    pub id: Id<XiAhFace>,
+    pub description: Option<String>,
+    pub human_id: Option<Id<XiAhHuman>>,
+}
+crate::ser_model!(XiAhFace);
+
+// ---- inheritance_test 161/180: abstract classes and the base of a family (D2813) ----------------------
+
+/// `LoosePerson`: `self.abstract_class = true` over `people`.
+pub struct LoosePerson;
+
+impl loco_orm::model::AbstractModel for LoosePerson {
+    const NAME: &'static str = "LoosePerson";
+}
+
+/// `LooseDescendant < LoosePerson`: the first concrete class under an abstract one is a base.
+#[model(table = "people")]
+pub struct LooseDescendant {
+    pub id: Id<LooseDescendant>,
+    pub first_name: String,
+}
+crate::ser_model!(LooseDescendant);
+
+/// The class names `TightPerson`'s inheritance column would hold.
+#[db_enum]
+pub enum WhichTightPerson {
+    #[stored("TightPerson")]
+    TightPerson,
+    #[stored("TightDescendant")]
+    TightDescendant,
+}
+
+/// `TightPerson`: a concrete class over `people`, the base of its family. The rows only reflect on the
+/// classes (nothing reads the table, which has no `type` column).
+#[model(table = "people", sti(column = type_))]
+pub struct TightPerson {
+    pub id: Id<TightPerson>,
+    pub first_name: String,
+    #[column(name = "type")]
+    pub type_: Option<WhichTightPerson>,
+}
+crate::ser_model!(TightPerson);
+
+/// `TightDescendant < TightPerson`.
+#[model(
+    table = "people",
+    sti(column = type_, kinds = [WhichTightPerson::TightDescendant], within = [TightPerson])
+)]
+pub struct TightDescendant {
+    pub id: Id<TightDescendant>,
+    pub first_name: String,
+    #[column(name = "type")]
+    pub type_: WhichTightPerson,
+}
+crate::ser_model!(TightDescendant);

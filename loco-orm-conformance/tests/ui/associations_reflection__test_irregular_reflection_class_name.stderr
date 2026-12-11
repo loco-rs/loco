@@ -1,0 +1,13 @@
+error[E0433]: cannot find `inflections` in `loco_orm`
+ --> tests/ui/associations_reflection__test_irregular_reflection_class_name.rs:6:15
+  |
+6 |     loco_orm::inflections::irregular("plural_irregular", "plurales_irregulares");
+  |               ^^^^^^^^^^^ could not find `inflections` in `loco_orm`
+
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_reflection__test_irregular_reflection_class_name.rs:3:5
+  |
+3 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

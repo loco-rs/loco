@@ -183,7 +183,8 @@ area = "adapters"
 ruby = "test_marshal_dump_and_load"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_marshal_dump_and_load_via_disk"
@@ -300,5 +301,5 @@ ruby = "test_#encode_with_sorts_members"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
 status = "port"
-decision = "D2743"
+tags = ["was:na(R10)"]
 

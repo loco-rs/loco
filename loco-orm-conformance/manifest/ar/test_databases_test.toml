@@ -11,8 +11,9 @@ area = "adapters"
 ruby = "test_databases_are_created"
 class = "TestDatabasesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_databases__test_create_databases_after_fork"
@@ -21,8 +22,9 @@ area = "adapters"
 ruby = "test_create_databases_after_fork"
 class = "TestDatabasesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_databases__test_create_databases_skipped_if_parallelize_test_databases_is_false"
@@ -31,8 +33,9 @@ area = "adapters"
 ruby = "test_create_databases_skipped_if_parallelize_test_databases_is_false"
 class = "TestDatabasesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_databases__test_order_of_configurations_isnt_changed_by_test_databases"
@@ -41,8 +44,9 @@ area = "adapters"
 ruby = "test_order_of_configurations_isnt_changed_by_test_databases"
 class = "TestDatabasesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_databases__test_create_databases_after_fork_with_replica"
@@ -51,5 +55,6 @@ area = "adapters"
 ruby = "test_create_databases_after_fork_with_replica"
 class = "TestDatabasesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2134"
+status = "port"
+decision = "D3630"
+tags = ["was:na(R14)"]

@@ -347,10 +347,7 @@ impl Cardinality for One {
         owner: Option<&I::Target>,
         loads: L,
     ) -> (Seeded<I>, L) {
-        (
-            Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))),
-            loads,
-        )
+        (Seeded::lazy(owner), loads)
     }
     type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
     fn rows_in_n<R: Relation<Card = Self>>(
@@ -396,10 +393,7 @@ impl Cardinality for OptionalOne {
         owner: Option<&I::Target>,
         loads: L,
     ) -> (Seeded<I>, L) {
-        (
-            Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))),
-            loads,
-        )
+        (Seeded::lazy(owner), loads)
     }
     type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
     fn rows_in_n<R: Relation<Card = Self>>(
@@ -2126,6 +2120,9 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     fn eager() -> Self::Eager;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
+    /// Run the `after_find_with` / `after_initialize_with` callbacks of `target`, loaded through
+    /// `owner` (its inverse slot was just filled).
+    fn found(_target: &R::Target, _owner: &R::Source) {}
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
     /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
     fn declared() -> bool {
@@ -2290,6 +2287,9 @@ where
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
     }
+    fn found(target: &R::Target, owner: &R::Source) {
+        found_through::<I>(target, owner);
+    }
 }
 
 /// `inverse_of = I` on a `through` relation (SX, D536): a declaration only. A through relation
@@ -2403,18 +2403,44 @@ pub type LazyLoads<R> =
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
 /// in hand with `Query::with_owner` (D1104).
 #[doc(hidden)]
-pub struct Seeded<I: Relation>(Option<<I::Card as Cardinality>::Wrap<I::Target>>);
+pub struct Seeded<I: Relation>(
+    Option<<I::Card as Cardinality>::Wrap<I::Target>>,
+    Option<std::sync::Arc<dyn Fn(&I::Source) + Send + Sync>>,
+);
 
 impl<I: Relation> Clone for Seeded<I> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self(self.0.clone(), self.1.clone())
     }
 }
 
 impl<I: Relation> Seeded<I> {
     /// The slot of a read whose owner is in hand.
-    pub(crate) fn of(owner: <I::Card as Cardinality>::Wrap<I::Target>) -> Self {
-        Self(Some(owner))
+    pub(crate) fn of(slot: <I::Card as Cardinality>::Wrap<I::Target>, owner: &I::Target) -> Self {
+        Self(Some(slot), Some(found_hook::<I>(owner)))
+    }
+    /// The slot of a lazy read: `None` when no owner is in hand.
+    fn lazy(owner: Option<&I::Target>) -> Self {
+        match owner {
+            Some(o) => Self::of(<I::Card as Cardinality>::single(o.clone()), o),
+            None => Self(None, None),
+        }
+    }
+}
+
+/// What runs for each row of a read once the slot holds `owner`: the `after_find_with` /
+/// `after_initialize_with` callbacks registered for relation `I`.
+fn found_hook<I: Relation>(owner: &I::Target) -> std::sync::Arc<dyn Fn(&I::Source) + Send + Sync> {
+    let owner = owner.clone();
+    std::sync::Arc::new(move |row| found_through::<I>(row, &owner))
+}
+
+/// Run the callbacks of `row`, a row loaded through `owner` (the inverse of `I` was set first).
+fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
+    if <I::Source as Model>::HOOKED
+        && let Some(chain) = <I::Source as Model>::__chain()
+    {
+        chain.__found_through::<I>(row, owner);
     }
 }
 
@@ -2428,6 +2454,11 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
         let dialect = db.dialect();
         let value = self.0.clone();
         let count = parents.len();
+        if let Some(hook) = &self.1 {
+            for parent in parents {
+                hook(parent);
+            }
+        }
         async move {
             match value {
                 Some(value) => Ok(vec![value; count]),
@@ -3017,6 +3048,9 @@ pub struct RelationInfo {
     pub target: &'static str,
     /// The table of the target (Rails `reflection.table_name`).
     pub target_table: &'static str,
+    /// The path of the target type, module included (`my_app::business::Firm`): what tells two models of
+    /// the same name in different modules apart (Rails `reflection.klass` resolved through `Module::Name`).
+    pub target_path: &'static str,
     /// Declared with `through = ..` (Rails `ThroughReflection`).
     pub through: bool,
     /// Reaches many rows (Rails `reflection.collection?`).
@@ -3068,6 +3102,7 @@ impl RelationInfo {
             deprecated: R::DEPRECATED,
             target: <R::Target as Model>::NAME,
             target_table: <R::Target as Model>::TABLE,
+            target_path: std::any::type_name::<R::Target>(),
             through: R::THROUGH,
             collection: R::KIND == "has_many" || habtm,
             chain: hops.len(),
@@ -3277,17 +3312,36 @@ pub fn has_inverse<R: Reflected>(relation: R) -> bool {
 pub trait Reflected {
     /// Whether an inverse is declared.
     fn __has_inverse(&self) -> bool;
+    /// The declared inverse (`None` for a polymorphic `belongs_to`).
+    fn __inverse_of(&self) -> Option<RelationInfo>;
+    /// The target model's name; an error for a polymorphic `belongs_to`.
+    fn __klass(&self) -> Result<&'static str>;
 }
 
 impl<R: Relation> Reflected for R {
     fn __has_inverse(&self) -> bool {
         <R::Inv as Inverse<R>>::declared()
     }
+    fn __inverse_of(&self) -> Option<RelationInfo> {
+        <R::Inv as Inverse<R>>::info()
+    }
+    fn __klass(&self) -> Result<&'static str> {
+        Ok(<R::Target as Model>::NAME)
+    }
+}
+
+/// The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`,
+/// whose class is only known per row.
+///
+/// # Errors
+/// [`Error::Configuration`](crate::Error::Configuration) with Rails' sentence for a polymorphic relation.
+pub fn klass_of<R: Reflected>(relation: R) -> Result<&'static str> {
+    relation.__klass()
 }
 
 /// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
-pub fn inverse_of<R: Relation>(_relation: R) -> Option<RelationInfo> {
-    <R::Inv as Inverse<R>>::info()
+pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
+    relation.__inverse_of()
 }
 
 /// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
@@ -4769,6 +4823,7 @@ where
             for (parent, targets) in parents.iter().zip(per_parent) {
                 let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
                 for target in targets {
+                    <R::Inv as Inverse<R>>::found(&target, parent);
                     items.push(
                         <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
                             target,
@@ -5513,6 +5568,7 @@ where
                         .map(|rows| {
                             rows.iter()
                                 .map(|(target, nested)| {
+                                    <R::Inv as Inverse<R>>::found(target, parent);
                                     <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
                                         target.clone(),
                                         <R::Inv as Inverse<R>>::values::<N>(parent, nested.clone()),
@@ -5583,6 +5639,7 @@ where
             for (parent, span) in parents.iter().zip(spans) {
                 let items: Vec<Reached<R, N>> = span
                     .map(|i| {
+                        <R::Inv as Inverse<R>>::found(&flat[i], parent);
                         <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
                             flat[i].clone(),
                             <R::Inv as Inverse<R>>::values::<N>(parent, values[i].clone()),

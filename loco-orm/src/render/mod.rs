@@ -5,6 +5,7 @@ mod compound;
 pub mod ddl;
 pub(crate) mod dialect;
 mod dml;
+pub(crate) mod dot;
 mod expr;
 #[cfg(test)]
 mod mut_tests;

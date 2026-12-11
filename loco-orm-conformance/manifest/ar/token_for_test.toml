@@ -129,9 +129,9 @@ area = "persistence"
 ruby = "test_finds_record_through_subclass"
 class = "TokenForTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R14)", "spec:12.32"]
+status = "port"
+decision = "D3053"
+tags = ["was:na(R14)", "spec:12.32", "was:na(R17)"]
 
 [[test]]
 id = "token_for__test_subclasses_can_redefine_tokens"

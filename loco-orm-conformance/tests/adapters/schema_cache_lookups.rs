@@ -445,38 +445,33 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     );
 }
 
+/// `Marshal.load(Marshal.dump(cache))`: a populated cache copied by value (the in-memory counterpart of the dump
+/// files above) answers `courses` with no statement sent.
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    cache.add(cx.db(), "courses").await.unwrap();
+    let mut copy = cache.clone();
+    assert_answers_without_queries(cx.db(), &mut copy, "L263").await;
+}
+
+/// `#encode_with sorts members`: the dump lists the tables of every section in order, and carries a version.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
     let cx = Cx::new(&[]).await;
-    let db = cx.db();
-    // Read three tables in reverse name order, then dump: every member lists its tables sorted.
-    let mut cache = SchemaCache::new();
-    for table in ["topics", "posts", "accounts"] {
-        cache.columns(db, table).await.unwrap();
-        cache.primary_keys(db, table).await.unwrap();
-        cache.indexes(db, table).await.unwrap();
-        cache.data_source_exists(db, table).await.unwrap();
-    }
     let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
-    cache.dump_to(db, &path).await.unwrap();
-    let dumped: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let keys = |member: &str| -> Vec<String> {
-        dumped[member]
-            .as_object()
-            .map(|m| m.keys().cloned().collect())
-            .unwrap_or_default()
+    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let sorted = |section: &str| {
+        let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
+        !keys.is_empty() && keys.windows(2).all(|pair| pair[0] <= pair[1])
     };
-    for (line, member) in [
-        ("L482", "columns"),
-        ("L483", "primary_keys"),
-        ("L484", "data_sources"),
-        ("L485", "indexes"),
-    ] {
-        let mut sorted = keys(member);
-        sorted.sort();
-        loco_orm_conformance::oracle::check_pair_equal(line, &keys(member), &sorted);
-    }
-    check("L486", &dumped.get("version").is_some());
+    loco_orm_conformance::oracle::check_passes("L482", sorted("columns"));
+    loco_orm_conformance::oracle::check_passes("L483", sorted("primary_keys"));
+    loco_orm_conformance::oracle::check_passes("L484", sorted("data_sources"));
+    loco_orm_conformance::oracle::check_passes("L485", sorted("indexes"));
+    loco_orm_conformance::oracle::check_passes("L486", dump.get("version").is_some());
 }
 
 #[tokio::test]

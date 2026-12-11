@@ -32,7 +32,9 @@ area = "arel"
 ruby = "test_having sets having"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_string"
@@ -41,7 +43,9 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a String"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_symbol"
@@ -50,7 +54,9 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a Symbol"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3056"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_set_updates_with_null"
@@ -121,8 +127,9 @@ area = "arel"
 ruby = "test_table generates an update statement with joins"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+decision = "D3537"
+tags = ["t1e:was:port", "d3537:was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_where_generates_a_where_clause"

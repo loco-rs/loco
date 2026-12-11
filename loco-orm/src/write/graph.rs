@@ -359,6 +359,9 @@ pub trait Pending<T: Keyed + Writable>: Send {
     fn __shape(&self) -> Option<&[(&'static str, Bind)]> {
         None
     }
+    /// The records attached under the relation `name` of this record (a nested graph).
+    #[doc(hidden)]
+    fn __kid_targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// Whether the record's own `size(..)` rules need the database (a stored record's children
     /// are not all attached: the rest are counted from the table).
     #[doc(hidden)]
@@ -512,6 +515,91 @@ impl<T: Keyed + Writable> IntoChild<T, DestroyMark> for Destroy<T> {
     type Child = Self;
     fn __into_child(self) -> Self {
         self
+    }
+}
+
+#[doc(hidden)]
+pub struct SharedMark;
+
+/// One new record that two paths of a graph reach (Rails `club.simple_members.build` and `program.members << member`, the
+/// same member under two owners): it is written once, by whichever path saves first, and the path that comes second links
+/// the row the first wrote.
+pub struct Shared<T: Keyed + Writable> {
+    state: std::sync::Arc<std::sync::Mutex<SharedState<T>>>,
+}
+
+enum SharedState<T: Keyed + Writable> {
+    Waiting(Option<Graph<T, ()>>),
+    Saved(T),
+}
+
+impl<T: Keyed + Writable> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Self {
+            state: self.state.clone(),
+        }
+    }
+}
+
+impl<T: Keyed + Writable> Shared<T> {
+    /// A new record, not written yet.
+    pub fn new<N: PartialRow<T> + Send>(new: N) -> Self {
+        Self {
+            state: std::sync::Arc::new(std::sync::Mutex::new(SharedState::Waiting(Some(
+                Graph::create(new),
+            )))),
+        }
+    }
+}
+
+impl<T: Keyed + Writable> IntoChild<T, SharedMark> for Shared<T> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
+impl<T: Keyed + Writable> Pending<T> for Shared<T> {
+    fn __validate(&self, errors: &mut ValidationErrors) {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let SharedState::Waiting(Some(graph)) = &*state {
+            graph.__validate(errors);
+        }
+    }
+
+    async fn __persist<E: Executor>(
+        self,
+        inject: Vec<(&'static str, Bind)>,
+        mode_: u8,
+        skip: bool,
+        db: &E,
+    ) -> Result<Option<T>> {
+        // The state is taken out of the lock: nothing waits on it across a write.
+        let waiting = {
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match &mut *state {
+                SharedState::Saved(row) => return Ok(Some(row.clone())),
+                SharedState::Waiting(graph) => graph.take(),
+            }
+        };
+        let Some(graph) = waiting else {
+            return Ok(None);
+        };
+        let row = graph.__persist(inject, mode_, skip, db).await?;
+        if let Some(row) = &row {
+            *self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                SharedState::Saved(row.clone());
+        }
+        Ok(row)
     }
 }
 
@@ -1079,6 +1167,29 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         Err(errors)
     }
 
+    /// The records a `through` relation reaches among the new records of the graph (Rails `author.comments` on an author
+    /// whose `posts.build` holds a `comments.build`): those attached under the source relation of each record attached
+    /// under the join relation. Nothing is read from the database.
+    pub fn through_targets<R: super::assoc::ThroughJoin<Source = M>>(
+        &self,
+        _relation: R,
+    ) -> Vec<Attached<'_, R::Target>> {
+        let mut raw = Vec::new();
+        self.kids.__through_targets(
+            <R as super::assoc::ThroughJoin>::JOIN_NAME,
+            <R as super::assoc::ThroughJoin>::SOURCE_NAME,
+            &mut raw,
+        );
+        raw.into_iter()
+            .map(|t| Attached {
+                shape: t.shape,
+                key: t.key,
+                stored: t.stored,
+                marked: t.marked,
+                _row: PhantomData,
+            })
+            .collect()
+    }
     /// The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
     /// (Rails `entry.entryable` on an unsaved entry): `None` when the graph attached none.
     pub fn morph_target<F, T>(&self, _field: F) -> Option<Attached<'_, T>>
@@ -1406,6 +1517,10 @@ where
         self.sizes_deferred() || self.kids.__reads()
     }
 
+    fn __kid_targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        self.kids.__targets(name, out);
+    }
+
     async fn __resolve<E: Executor>(
         &mut self,
         errors: &mut ValidationErrors,
@@ -1664,6 +1779,10 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The records a `through` relation reaches: those attached under the `source` relation of each record attached under the
+    /// join relation `join`.
+    #[doc(hidden)]
+    fn __through_targets<'a>(&'a self, _join: &str, _source: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
     #[doc(hidden)]
     fn __morph_targets<'a>(
@@ -1865,6 +1984,11 @@ where
         self.0.__targets(name, out);
     }
 
+    fn __through_targets<'a>(&'a self, join: &str, source: &str, out: &mut Vec<RawTarget<'a>>) {
+        self.1.__through_targets(join, source, out);
+        self.0.__through_targets(join, source, out);
+    }
+
     fn __morph_targets<'a>(
         &'a self,
         type_column: &str,
@@ -1945,6 +2069,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// See [`Kids::__through_targets`].
+    #[doc(hidden)]
+    fn __through_targets<'a>(&'a self, _join: &str, _source: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
     #[doc(hidden)]
     fn __morph_targets<'a>(
@@ -2207,6 +2334,12 @@ where
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
         if let (Some(child), true) = (&self.child, name == R::NAME) {
             out.push(RawTarget::of::<R::Target>(child));
+        }
+    }
+
+    fn __through_targets<'a>(&'a self, join: &str, source: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(child), true) = (&self.child, join == R::NAME) {
+            child.__kid_targets(source, out);
         }
     }
 

@@ -21,8 +21,8 @@ area = "adapters"
 ruby = "test_reconnection_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_bad_connection"
@@ -41,8 +41,8 @@ area = "adapters"
 ruby = "test_bad_connection_to_postgres_database"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_0_return"
@@ -51,8 +51,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_0_return"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_native_exception"
@@ -61,8 +61,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_native_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reconnect"
@@ -542,7 +542,6 @@ ruby = "test_raise_error_when_cannot_translate_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "compile-fail"
-decision = "D2742"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_translate_no_connection_exception_to_not_established"
@@ -628,8 +627,7 @@ area = "adapters"
 ruby = "test_ignores_warnings_when_behavior_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
-decision = "D2619"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log"
@@ -638,8 +636,7 @@ area = "adapters"
 ruby = "test_logs_warnings_when_behavior_log"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
-decision = "D2619"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raises_warnings_when_behavior_raise"
