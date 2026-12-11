@@ -2505,6 +2505,19 @@ impl Db {
         }
     }
 
+    /// A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a
+    /// `replica_url` reads from its primary), two numbers when the reading role has a pool of its own. The conformance
+    /// stand-in for comparing Rails connection objects.
+    #[must_use]
+    pub fn pool_id(&self, role: Role) -> u64 {
+        let base = Arc::as_ptr(&self.inner) as usize as u64;
+        if role == Role::Reading && self.inner.replica.is_some() {
+            base + 1
+        } else {
+            base
+        }
+    }
+
     /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
     #[must_use]
     pub fn replica_pool_status(&self) -> Option<PoolStatus> {

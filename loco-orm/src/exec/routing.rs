@@ -333,6 +333,12 @@ impl Routed {
         self.role
     }
 
+    /// The identity of the pool this executor sends to ([`Db::pool_id`] for its role).
+    #[must_use]
+    pub fn pool_id(&self) -> u64 {
+        self.db.pool_id(self.role)
+    }
+
     /// `base:shard:role`, what Rails shows as `connection_pool.db_config.name`.
     #[must_use]
     pub fn label(&self) -> String {
