@@ -268,7 +268,7 @@ ruby = "test_signed_id_verifier_is_ActiveRecord.message_verifiers['active_record
 class = "SignedIdTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["was:na(R14)", "spec:12.32"]
 
 [[test]]
@@ -297,7 +297,7 @@ ruby = "test_signed_id_verifier_behaves_as_class_attribute"
 class = "SignedIdTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["was:na(R14)", "spec:12.32"]
 
 [[test]]
@@ -347,8 +347,7 @@ area = "persistence"
 ruby = "test_cannot_get_a_signed_ID_for_a_new_record"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R14)", "spec:type-guaranteed:signed-id-new-record"]
 
 [[test]]

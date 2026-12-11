@@ -747,9 +747,9 @@ area = "associations"
 ruby = "test_find_all"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D843"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_each"
@@ -788,9 +788,9 @@ area = "associations"
 ruby = "test_find_all_sanitized"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D843"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_first"
@@ -809,9 +809,9 @@ area = "associations"
 ruby = "test_find_first_sanitized"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D843"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_first_after_reset_scope"
@@ -3253,7 +3253,7 @@ area = "associations"
 ruby = "test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D454"
 tags = ["h3:was:deferred(dependent-destroy-async)", "was:port"]
 

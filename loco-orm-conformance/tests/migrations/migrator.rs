@@ -597,3 +597,14 @@ async fn migrator__test_migrations_status_from_two_directories() {
     let status = Migrator::new(m.db(), migrations).status().await;
     check("L236", &status.map(|s| migrations_status(&s)));
 }
+
+// A row that was `na(R13)` (unit XN, D3303): `migration/logger_test.rb`.
+#[tokio::test]
+async fn migration__logger__test_migration_should_be_run_without_logger() {
+    use loco_orm_conformance::oracle::check_holds;
+    let m = Mig::new().await;
+    // `ActiveRecord::Base.logger = nil`: no `tracing` subscriber is installed here, so the
+    // runner's log events go nowhere.
+    let migrated = Migrator::new(m.db(), sensors(3)).up().await;
+    check_holds("L34", migrated.is_ok());
+}

@@ -67,4 +67,4 @@ error[E0308]: mismatched types
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(..., ())>>, ...>`
    |
    = note: expected enum `std::result::Result<Vec<Essay>, loco_orm::Error>`
-              found enum `std::result::Result<Vec<LoadedEssay<(Include<essay::writer>, ())>>, loco_orm::Error>`
+              found enum `std::result::Result<Vec<LoadedEssay<(Include<essay::writer, _>, ())>>, loco_orm::Error>`

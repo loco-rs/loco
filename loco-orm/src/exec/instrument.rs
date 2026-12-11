@@ -9,6 +9,8 @@ use crate::error::{Dialect, Error, Result};
 use crate::types::Value;
 
 type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
+/// A subscriber whose error comes back to the caller of the statement (a Rails subscriber that raises).
+type FallibleHook = Arc<dyn Fn(&StatementEvent<'_>) -> Result<()> + Send + Sync>;
 
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
@@ -181,6 +183,7 @@ pub struct Hooks {
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
     pub dynamic: DynamicCallbacks,
     list: RwLock<Vec<Hook>>,
+    fallible: RwLock<Vec<FallibleHook>>,
     /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
     /// callbacks registered through `add_with_cached`, so plain hooks never count them.
     cached_list: RwLock<Vec<Hook>>,
@@ -583,6 +586,15 @@ impl Hooks {
         }
     }
 
+    /// Register a subscriber whose `Err` is returned by the statement it saw (Rails does not
+    /// translate an exception a `sql.active_record` subscriber raises).
+    pub fn add_fallible(&self, hook: FallibleHook) {
+        match self.fallible.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
     /// Register `hook` for sent statements and for query-cache answers.
     pub fn add_with_cached(&self, hook: Hook) {
         match self.cached_list.write() {
@@ -623,8 +635,17 @@ impl Hooks {
     }
 
     /// Report a lazy read on a strict row that ran because the action is `:log`.
-    pub fn strict_violated(&self, owner: &'static str, association: &'static str) {
-        let event = StrictLoadingEvent { owner, association };
+    pub fn strict_violated(
+        &self,
+        owner: &'static str,
+        association: &'static str,
+        target: &'static str,
+    ) {
+        let event = StrictLoadingEvent {
+            owner,
+            association,
+            target,
+        };
         let list = match self.strict_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -730,11 +751,23 @@ impl Hooks {
         }
     }
 
+    fn snapshot_fallible(&self) -> Vec<FallibleHook> {
+        match self.fallible.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
     fn active(&self) -> bool {
-        match self.list.read() {
+        let plain = match self.list.read() {
             Ok(list) => !list.is_empty(),
             Err(poisoned) => !poisoned.into_inner().is_empty(),
-        }
+        };
+        plain
+            || match self.fallible.read() {
+                Ok(list) => !list.is_empty(),
+                Err(poisoned) => !poisoned.into_inner().is_empty(),
+            }
     }
 
     /// Start timing `statement`; `None` when nothing listens (the fast path) or a
@@ -844,7 +877,7 @@ impl Pending {
         self
     }
 
-    fn emit(&self, outcome: Outcome<'_>) {
+    fn emit(&self, outcome: Outcome<'_>) -> Option<Error> {
         let event = StatementEvent {
             sql: &self.sql,
             binds: &self.binds,
@@ -860,74 +893,84 @@ impl Pending {
         for hook in self.hooks.snapshot() {
             hook(&event);
         }
+        self.hooks
+            .snapshot_fallible()
+            .iter()
+            .find_map(|hook| hook(&event).err())
     }
 
-    pub fn fetched<T>(self, result: &Result<Vec<T>>) {
+    pub fn fetched<T>(self, result: &Result<Vec<T>>) -> Option<Error> {
         self.emit(match result {
             Ok(rows) => Outcome::Returned(u64::try_from(rows.len()).unwrap_or(u64::MAX)),
             Err(error) => Outcome::Failed(error),
-        });
+        })
     }
 
-    pub fn executed(self, result: &Result<u64>) {
+    pub fn executed(self, result: &Result<u64>) -> Option<Error> {
         self.emit(match result {
             Ok(n) => Outcome::Affected(*n),
             Err(error) => Outcome::Failed(error),
-        });
+        })
     }
 
-    pub fn finished(self, result: &Result<()>) {
+    pub fn finished(self, result: &Result<()>) -> Option<Error> {
         self.emit(match result {
             Ok(()) => Outcome::Done,
             Err(error) => Outcome::Failed(error),
-        });
+        })
     }
 }
 
 /// Report the outcome of `pending`, if any, and hand `result` back.
 pub fn fetched<T>(pending: Option<Pending>, result: Result<Vec<T>>) -> Result<Vec<T>> {
-    if let Some(p) = pending {
-        p.fetched(&result);
+    match pending.and_then(|p| p.fetched(&result)) {
+        Some(error) if result.is_ok() => Err(error),
+        _ => result,
     }
-    result
 }
 
 /// [`fetched`] for a read of at most one row.
 pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> Result<Option<T>> {
-    if let Some(p) = pending {
+    let error = pending.and_then(|p| {
         p.emit(match &result {
             Ok(row) => Outcome::Returned(u64::from(row.is_some())),
             Err(error) => Outcome::Failed(error),
-        });
+        })
+    });
+    match error {
+        Some(error) if result.is_ok() => Err(error),
+        _ => result,
     }
-    result
 }
 
 /// Report the outcome of `pending`, if any, and hand `result` back.
 pub fn executed(pending: Option<Pending>, result: Result<u64>) -> Result<u64> {
-    if let Some(p) = pending {
-        p.executed(&result);
+    match pending.and_then(|p| p.executed(&result)) {
+        Some(error) if result.is_ok() => Err(error),
+        _ => result,
     }
-    result
 }
 
 /// Report the outcome of `pending`, if any, and hand `result` back.
 pub fn finished(pending: Option<Pending>, result: Result<()>) -> Result<()> {
-    if let Some(p) = pending {
-        p.finished(&result);
+    match pending.and_then(|p| p.finished(&result)) {
+        Some(error) if result.is_ok() => Err(error),
+        _ => result,
     }
-    result
 }
 
 /// Report a `BEGIN`, if traced, and hand the opened transaction back.
 pub fn opened<T>(pending: Option<Pending>, result: Result<T>) -> Result<T> {
-    if let Some(p) = pending {
+    let error = pending.and_then(|p| {
         p.emit(match &result {
             Ok(_) => Outcome::Done,
             Err(error) => Outcome::Failed(error),
-        });
+        })
+    });
+    match error {
+        Some(error) if result.is_ok() => Err(error),
+        _ => result,
     }
-    result
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -981,6 +1024,7 @@ pub enum Operation {
 pub struct StrictLoadingEvent<'a> {
     owner: &'a str,
     association: &'a str,
+    target: &'a str,
 }
 
 impl StrictLoadingEvent<'_> {
@@ -994,6 +1038,19 @@ impl StrictLoadingEvent<'_> {
     #[must_use]
     pub const fn association(&self) -> &str {
         self.association
+    }
+
+    /// The model the association reaches.
+    #[must_use]
+    pub const fn target(&self) -> &str {
+        self.target
+    }
+
+    /// The text Rails logs for it (`StrictLoadingViolationError#message`):
+    /// "`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded."
+    #[must_use]
+    pub fn message(&self) -> String {
+        crate::error::strict_loading_message(self.owner, self.association, self.target)
     }
 }
 

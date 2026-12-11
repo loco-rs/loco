@@ -2,7 +2,7 @@
 //! `schema_things` table; one connection switches between them with `SET SESSION AUTHORIZATION` and the
 //! `'$user',public` search path.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_unordered, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const USERS: [&str; 2] = ["rails_pg_schema_user1", "rails_pg_schema_user2"];
@@ -159,5 +159,37 @@ async fn adapters__postgresql__schema_authorization__test_sequence_schema_cachin
         conn.set_session_auth(None).await.unwrap();
     }
     check("L81", &USERS.to_vec());
+    teardown(&conn).await;
+}
+
+/// The tables of Rails' second database (`arunit2`); the shared schema holds them beside the first database's.
+const SECOND_DATABASE: [&str; 4] = ["colleges", "courses", "courses_professors", "professors"];
+
+/// `@connection.tables`: Rails lists them in catalog order, so the comparison ignores order.
+async fn tables_of_first_database(conn: &loco_orm::Connection) -> Vec<String> {
+    conn.schema()
+        .tables()
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|t| !SECOND_DATABASE.contains(&t.as_str()))
+        .collect()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema_authorization__test_tables_in_current_schemas() {
+    if rails_skipped() {
+        return;
+    }
+    // The shared schema of the suite: the table list Rails recorded is that schema's.
+    let cx = Cx::new(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    setup(&conn).await;
+    check_unordered("L94", &tables_of_first_database(&conn).await);
+    for u in USERS {
+        conn.set_session_auth(Some(u)).await.unwrap();
+        check_unordered("L97", &tables_of_first_database(&conn).await);
+        conn.set_session_auth(None).await.unwrap();
+    }
     teardown(&conn).await;
 }

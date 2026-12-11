@@ -1,12 +1,41 @@
-//! `adapters/postgresql/timestamp_test.rb`, the `timestamp with zone values` rows (D2924). Rails switches its time-zone
-//! settings and reconnects, then reads `PostgresqlTimestampWithZone.find(1).time`. loco-orm's `Timestamp` is always the
-//! UTC instant, whatever the session time zone, so the value is what is checked; `assert_instance_of Time` /
-//! `TimeWithZone` is the Ruby class of the value (no equivalent: the type is `Timestamp`).
+//! `adapters/postgresql/timestamp_test.rb`, the `timestamp with zone values` rows (D2924, D2933). Rails switches its
+//! time-zone settings and reconnects, then reads `PostgresqlTimestampWithZone.find(1).time`. A plain `Timestamp` column is
+//! Ruby's `Time` (an instant, whatever the session time zone); a column typed `Attr<ZonedAttr>` is a time-zone-aware
+//! attribute (`aware_types` has the column's type) and reads as `ActiveSupport::TimeWithZone` in `Time.zone`.
 use loco_orm::raw;
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::p::PostgresqlTimestampWithZone;
+use loco_orm_conformance::ser::Ser;
+
+/// A Ruby class in the trace: `{"__class": name}`.
+struct Class(&'static str);
+
+impl Ser for Class {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": self.0 })
+    }
+}
+
+/// The same table read as a time-zone-aware attribute.
+#[model(table = "postgresql_timestamp_with_zones")]
+pub struct AwareStamp {
+    pub id: Id<AwareStamp, i32>,
+    pub time: Option<Attr<ZonedAttr>>,
+}
+
+/// `assert_instance_of ActiveSupport::TimeWithZone`: the value is one by its type.
+fn time_with_zone_class(_: &TimeWithZone) -> Class {
+    Class("ActiveSupport::TimeWithZone")
+}
+
+/// `assert_instance_of Time`: a `Timestamp` is an instant.
+fn time_class(_: &Timestamp) -> Class {
+    Class("Time")
+}
 
 /// `INSERT INTO postgresql_timestamp_with_zones (id, time) VALUES (1, '2010-01-01 10:00:00-1')`, then `reconnect!`.
 async fn setup() -> Mig {
@@ -33,6 +62,18 @@ async fn find_time(m: &Mig) -> Option<Timestamp> {
         .time
 }
 
+/// `Time.zone = "Pacific Time (US & Canada)"`, the column aware: the instant, read as a `TimeWithZone`.
+async fn aware_check(m: &Mig, l_value: &str, l_class: &str) {
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific, async {
+        let row = AwareStamp::find(1, m.db()).await.unwrap();
+        let time = row.time.unwrap().0;
+        check(l_value, &time.utc());
+        check(l_class, &time_with_zone_class(&time));
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_rails_time_zone_support_and_no_time_zone_set(
 ) {
@@ -40,7 +81,9 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
         return;
     }
     let m = setup().await;
-    check("L26", &find_time(&m).await);
+    let time = find_time(&m).await;
+    check("L26", &time);
+    check("L27", &time_class(&time.unwrap()));
 }
 
 #[tokio::test]
@@ -55,7 +98,9 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_withou
         .run(m.db())
         .await
         .unwrap();
-    check("L40", &find_time(&m).await);
+    let time = find_time(&m).await;
+    check("L40", &time);
+    check("L41", &time_class(&time.unwrap()));
 }
 
 #[tokio::test]
@@ -65,7 +110,7 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
         return;
     }
     let m = setup().await;
-    check("L67", &find_time(&m).await);
+    aware_check(&m, "L67", "L68").await;
 }
 
 #[tokio::test]
@@ -75,7 +120,9 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
         return;
     }
     let m = setup().await;
-    check("L97", &find_time(&m).await);
+    let time = find_time(&m).await;
+    check("L97", &time);
+    check("L98", &time_class(&time.unwrap()));
 }
 
 #[tokio::test]
@@ -85,5 +132,5 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
         return;
     }
     let m = setup().await;
-    check("L111", &find_time(&m).await);
+    aware_check(&m, "L111", "L112").await;
 }

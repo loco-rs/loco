@@ -1,6 +1,7 @@
 //! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
 
 pub mod cast;
+pub mod registry;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
@@ -1743,6 +1744,35 @@ impl<T: AttributeType> SqlType for Attr<T> {
             return held.get::<Self>().cloned();
         }
         <T::Db as SqlType>::from_bind(bind).map(|db| Self(T::deserialize(db)))
+    }
+}
+
+/// An attribute type whose stored type is an array element is one too: `Vec<Attr<ZonedAttr>>` is a time-zone-aware `timestamp[]`
+/// (Rails casts every element of an array column with the element's type).
+impl<T: AttributeType> ArrayItem for Attr<T>
+where
+    T::Db: ArrayItem,
+{
+    const ELEMENT: Element = <T::Db as ArrayItem>::ELEMENT;
+    fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
+        Ok(
+            <T::Db as ArrayItem>::decode_array(row, index)?.map(|items| {
+                items
+                    .into_iter()
+                    .map(|db| Self(T::deserialize(db)))
+                    .collect()
+            }),
+        )
+    }
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        Ok(
+            <T::Db as ArrayItem>::decode_array_nullable(row, index)?.map(|items| {
+                items
+                    .into_iter()
+                    .map(|db| db.map(|db| Self(T::deserialize(db))))
+                    .collect()
+            }),
+        )
     }
 }
 
