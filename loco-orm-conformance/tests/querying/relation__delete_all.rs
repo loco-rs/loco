@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::rq::*;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::oracle::{check_err, check_match};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -405,4 +405,22 @@ async fn relation__delete_all__test_delete_all_composite_model_with_join_subquer
     check("L163", &join_scope.delete_all(&tx).await.map(n));
     // Every order the join selects (whole keys) is gone, the others stay.
     expect_survivors(&keys().await, &keys_before, &gone);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_unpermitted_relation_raises_error() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_raises(ActiveRecordError) { Author.distinct.delete_all }`: nothing is deleted.
+    let before = authors(&tx).await.unwrap();
+    let distinct = RqAuthor::query().distinct().delete_all(&tx).await;
+    check_err("L100", &distinct);
+    // `Author.with(limited: Author.limit(2)).delete_all` ("delete_all doesn't support with"):
+    // the common table is a posts one here, the test models of this area have no authors one.
+    let with = RqPost::query()
+        .with_cte(&RqPost::with_tags_cte())
+        .delete_all(&tx)
+        .await;
+    check_err("L101", &with);
+    expect_eq("nothing deleted", &authors(&tx).await.unwrap(), &before);
 }

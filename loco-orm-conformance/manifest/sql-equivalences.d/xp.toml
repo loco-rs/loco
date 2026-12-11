@@ -23,3 +23,27 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors"'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_equality_makes_an_equality_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = 'foo = 1'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ?'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_or_equality_makes_a_grouping_node_with_an_or_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 OR foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE ((foo) = ? OR (foo) = ?)'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_node_with_an_and_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 AND foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ? AND (foo) = ?'

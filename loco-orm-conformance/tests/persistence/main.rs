@@ -49,6 +49,7 @@ mod insert_all_q3;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
 mod normalize_once;
+mod xb_becomes;
 mod xb_partial_insert;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}

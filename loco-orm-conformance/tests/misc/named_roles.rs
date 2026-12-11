@@ -221,3 +221,100 @@ async fn connection_adapters__connection_handler__test_setting_writing_role_whil
     check("L115", &vec![BASE.0]);
     let _ = reg.setup_shared_connection_pool().unwrap();
 }
+
+// ---- integer shard keys (D2942) ----
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config_with_integer_keys(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _ = &cx;
+    let dir = std::env::temp_dir().join(format!("loco_orm_intkeys_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let url = |name: &str| format!("sqlite://{}/{name}?mode=rwc", dir.display());
+    let configs = DatabaseConfigs::new()
+        .named("default_env", "primary", db("test/db/primary.sqlite3"))
+        .named(
+            "default_env",
+            "primary_shard_one",
+            db("test/db/primary_shard_one.sqlite3"),
+        )
+        .named_hidden(
+            "default_env",
+            "primary_shard_one_replica",
+            db("test/db/primary_shard_one_replica.sqlite3"),
+            true,
+            true,
+        );
+    let named = |n: &str| config(&configs.find_db_config(n, "default_env").unwrap());
+    let base =
+        Base("ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::IntegerKeysBase");
+    let (zero, one) = (ShardKey::int(0), ShardKey::int(1));
+    let shard_zero = loco_orm::Db::connect(&url("primary.sqlite3"))
+        .await
+        .unwrap();
+    let shard_one = loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(url("primary_shard_one.sqlite3"))
+            .replica_url(url("primary_shard_one_replica.sqlite3")),
+    )
+    .await
+    .unwrap();
+    let reg = Registry::new()
+        .with_default_shard(zero)
+        .connect(base, zero, shard_zero)
+        .with_config(base, zero, Role::Writing, named("primary"))
+        .connect(base, one, shard_one)
+        .with_config(base, one, Role::Writing, named("primary_shard_one"))
+        .with_config(base, one, Role::Reading, named("primary_shard_one_replica"));
+    let route = |role, shard| reg.route(base, &Scope::new().role(role).shard(shard));
+    let mut names: Vec<i64> = reg
+        .shards(base)
+        .iter()
+        .filter_map(ShardKey::as_int)
+        .collect();
+    names.sort_unstable();
+    check("L134", &names);
+    let by_default = reg.route(base, &Scope::new()).unwrap();
+    let on_zero = route(Role::Writing, zero).unwrap();
+    check(
+        "L135",
+        &(by_default.pool_id() == on_zero.pool_id()).then_some(Pool),
+    );
+    let cfg = on_zero.db_config(&reg).unwrap();
+    check("L136", &cfg.database);
+    check("L137", &cfg.name);
+    let writing = route(Role::Writing, one).unwrap();
+    check("L139", &Some(Pool));
+    let cfg = writing.db_config(&reg).unwrap();
+    check("L140", &cfg.database);
+    check("L141", &cfg.name);
+    let reading = route(Role::Reading, one).unwrap();
+    check("L143", &Some(Pool));
+    let cfg = reading.db_config(&reg).unwrap();
+    check("L144", &cfg.database);
+    check("L145", &cfg.name);
+    let file = |routed: &loco_orm::Routed| {
+        let routed = routed.clone();
+        async move {
+            loco_orm::raw::query::<(String,)>("SELECT file FROM pragma_database_list")
+                .one(&routed)
+                .await
+                .unwrap()
+                .0
+        }
+    };
+    loco_orm_conformance::oracle::check_match(
+        "L148",
+        &file(&writing).await,
+        r"primary_shard_one\.sqlite3",
+    );
+    loco_orm_conformance::oracle::check_match(
+        "L152",
+        &file(&reading).await,
+        r"primary_shard_one_replica\.sqlite3",
+    );
+    check_err("L155", &route(Role::Writing, ShardKey::int(2)).map(|_| ()));
+}

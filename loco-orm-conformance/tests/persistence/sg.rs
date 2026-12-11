@@ -666,3 +666,30 @@ async fn token_for__test_finds_record_with_a_composite_primary_key() {
     let found = CpkBook::find_by_token_for::<BookTest, _>(&token, &tx).await;
     check("L153", &found.unwrap());
 }
+
+#[tokio::test]
+async fn signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_uses_legacy_options_by_default(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `model_class.signed_id_verifier_secret = "secret"` (deprecated): the model's verifier signs
+    // with that secret. Loco has one token format, the legacy verifier `MessageVerifier.new("secret",
+    // digest: "SHA256", serializer: JSON, url_safe: true)` is a second verifier over the same secret.
+    let model = MessageVerifier::new("secret").unwrap();
+    let legacy = MessageVerifier::new("secret").unwrap();
+    let now = tx.now();
+    let from_model = model.generate("message", None, None).unwrap();
+    check(
+        "L248",
+        &legacy
+            .verify::<String>(&from_model, None, now, None)
+            .unwrap(),
+    );
+    let from_legacy = legacy.generate("message", None, None).unwrap();
+    check(
+        "L249",
+        &model
+            .verify::<String>(&from_legacy, None, now, None)
+            .unwrap(),
+    );
+}

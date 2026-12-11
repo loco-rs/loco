@@ -68,3 +68,20 @@ async fn references_names_the_table_of_a_relation() {
     let none = Post::query().references(());
     assert!(none.references_values().is_empty());
 }
+
+#[tokio::test]
+async fn a_projection_preloads_the_record_its_key_names() {
+    let db = db().await;
+    let rows = Comment::query()
+        .select((Comment::post_id, Comment::label))
+        .with_related(Comment::post, |(post_id, _)| Some(*post_id), &db)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|(_, post)| post.is_some()));
+    let titles: Vec<String> = rows
+        .iter()
+        .map(|(_, p)| p.as_ref().unwrap().title.clone())
+        .collect();
+    assert_eq!(titles, ["a", "a", "b"]);
+}

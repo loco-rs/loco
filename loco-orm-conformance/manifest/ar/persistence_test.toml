@@ -61,6 +61,7 @@ ruby = "test_fills_auto_populated_columns_on_creation"
 class = "PersistenceTest"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "persistence__test_update_many"
@@ -485,8 +486,7 @@ area = "persistence"
 ruby = "test_becomes_initializes_missing_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
-decision = "D126"
+status = "port"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -497,7 +497,6 @@ ruby = "test_becomes_keeps_extra_attributes"
 class = "PersistenceTest"
 kind = "def"
 status = "compile-fail"
-decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -711,7 +710,6 @@ ruby = "test_create_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
 status = "compile-fail"
-decision = "D151"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 
 [[test]]
@@ -749,7 +747,6 @@ ruby = "test_update_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
 status = "compile-fail"
-decision = "D151"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 
 [[test]]

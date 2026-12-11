@@ -1634,13 +1634,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             }
         }
     }
-    if let Some((key, _)) = &decl.ensuring_owner_was {
-        if decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async") {
-            return Err(Error::new(
-                key.span(),
-                format!("relation option `{key}` is not supported here (SPEC §5.1)"),
-            ));
-        }
+    if let Some((key, _)) = &decl.ensuring_owner_was
+        && decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async")
+    {
+        return Err(Error::new(
+            key.span(),
+            format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+        ));
     }
     if decl.through.is_some() {
         for (set, what) in [
@@ -4067,13 +4067,12 @@ impl<'a> Generator<'a> {
                 .as_ref()
                 .map(|s| {
                     let mut within = s.within.clone();
-                    if let Some(base) = &s.base {
-                        if !within
+                    if let Some(base) = &s.base
+                        && !within
                             .iter()
                             .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
-                        {
-                            within.insert(0, base.clone());
-                        }
+                    {
+                        within.insert(0, base.clone());
                     }
                     within
                 })
@@ -5207,7 +5206,7 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if how.to_string() == "destroy_async" => match &relation.ensuring_owner_was {
+                    None if *how == "destroy_async" => match &relation.ensuring_owner_was {
                         Some((_, check)) => quote! {
                             db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                             #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
@@ -5483,7 +5482,6 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
-                        let stmt = stmt;
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {

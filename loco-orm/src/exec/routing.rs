@@ -50,6 +50,29 @@ pub struct ShardKey(pub &'static str);
 impl ShardKey {
     /// Rails `ActiveRecord::Base.default_shard`.
     pub const DEFAULT: Self = Self("default");
+
+    /// An integer shard key (Rails `connects_to shards: { 0 => .., 1 => .. }`): its decimal text, interned once per number.
+    #[must_use]
+    pub fn int(n: i64) -> Self {
+        use std::sync::{Mutex, OnceLock};
+        static KEYS: OnceLock<Mutex<std::collections::HashMap<i64, &'static str>>> =
+            OnceLock::new();
+        let mut keys = KEYS
+            .get_or_init(Mutex::default)
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Self(
+            *keys
+                .entry(n)
+                .or_insert_with(|| Box::leak(n.to_string().into_boxed_str())),
+        )
+    }
+
+    /// The number of an integer key.
+    #[must_use]
+    pub fn as_int(&self) -> Option<i64> {
+        self.0.parse().ok()
+    }
 }
 
 /// A family of models that share one `connects_to` (a Rails abstract class such as
@@ -70,6 +93,8 @@ pub struct Registry {
     named: Arc<BTreeMap<(Base, ShardKey, &'static str), Db>>,
     /// What Rails calls `ActiveRecord.writing_role` / `reading_role`: `Writing` / `Reading` unless the application renamed them.
     roles: Option<(Role, Role)>,
+    /// Rails `ActiveRecord::Base.default_shard = ..`.
+    default_shard: Option<ShardKey>,
 }
 
 impl Registry {
@@ -152,6 +177,19 @@ impl Registry {
             }
         }
         Ok(())
+    }
+
+    /// Rails `ActiveRecord::Base.default_shard = shard`: the shard a request without an explicit one runs on.
+    #[must_use]
+    pub fn with_default_shard(mut self, shard: ShardKey) -> Self {
+        self.default_shard = Some(shard);
+        self
+    }
+
+    /// Rails `ActiveRecord::Base.default_shard`.
+    #[must_use]
+    pub fn default_shard(&self) -> ShardKey {
+        self.default_shard.unwrap_or(ShardKey::DEFAULT)
     }
 
     /// The role of a write request (Rails `ActiveRecord.writing_role`).
@@ -254,7 +292,7 @@ impl Registry {
     /// resolves to is not registered for the base (Rails `ConnectionNotEstablished`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
         let mut role = self.writing_role();
-        let mut shard = ShardKey::DEFAULT;
+        let mut shard = self.default_shard();
         let mut prevent: Option<bool> = None;
         let mut prohibited = false;
         for layer in &scope.layers {

@@ -425,7 +425,10 @@ async fn query_logs__test_connection_is_passed_to_tagging_proc() {
 #[tokio::test]
 async fn query_logs__test_connection_does_not_override_already_existing_connection_in_context() {
     let cx = Cx::isolated(FIXTURES).await;
-    let fake = cx.db().acquire().await.unwrap().id();
+    // `Object.new`: a connection of another pool, so its id is not the executing one's.
+    let elsewhere = loco_orm::Db::connect("sqlite::memory:").await.unwrap();
+    let other = elsewhere.acquire().await.unwrap();
+    let fake = other.id();
     let connection = cx
         .db()
         .with_query_context(QueryContext::new().with_connection(fake))

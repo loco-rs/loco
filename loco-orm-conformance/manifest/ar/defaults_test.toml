@@ -156,6 +156,7 @@ ruby = "test_schema_dump_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly"
@@ -165,6 +166,7 @@ ruby = "test_schema_dump_includes_default_expression_with_single_quotes_reflecte
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_default_expression"
@@ -174,6 +176,7 @@ ruby = "test_schema_dump_datetime_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_precise_default_expression"
@@ -183,6 +186,7 @@ ruby = "test_schema_dump_datetime_includes_precise_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_precise_default_expression_with_on_update"
@@ -192,6 +196,7 @@ ruby = "test_schema_dump_datetime_includes_precise_default_expression_with_on_up
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_default_expression"
@@ -201,6 +206,7 @@ ruby = "test_schema_dump_timestamp_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_precise_default_expression"
@@ -210,6 +216,7 @@ ruby = "test_schema_dump_timestamp_includes_precise_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_precise_default_expression_with_on_update"
@@ -219,6 +226,7 @@ ruby = "test_schema_dump_timestamp_includes_precise_default_expression_with_on_u
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_without_default_expression"
@@ -228,6 +236,7 @@ ruby = "test_schema_dump_timestamp_without_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_mysql_not_null_defaults_non_strict"
@@ -237,6 +246,7 @@ ruby = "test_mysql_not_null_defaults_non_strict"
 class = "DefaultsTestWithoutTransactionalFixtures"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_mysql_not_null_defaults_strict"
@@ -246,6 +256,7 @@ ruby = "test_mysql_not_null_defaults_strict"
 class = "DefaultsTestWithoutTransactionalFixtures"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_3"
