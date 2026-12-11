@@ -1,0 +1,8 @@
+error[E0599]: no method named `old_type` found for struct `NewFirm<State>` in the current scope
+  --> tests/ui/persistence_inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache.rs:15:25
+   |
+ 8 | #[model(table = "companies")]
+   | ----------------------------- method `old_type` not found for this struct
+...
+15 |     let _ = Firm::new().old_type("Firm");
+   |                         ^^^^^^^^ method not found in `NewFirm<()>`

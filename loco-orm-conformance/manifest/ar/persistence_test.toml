@@ -135,8 +135,7 @@ area = "persistence"
 ruby = "test_returns_object_even_if_validations_failed"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
 tags = ["spec:6.3"]
 
 [[test]]
@@ -1628,8 +1627,7 @@ area = "persistence"
 ruby = "test_query_constraints_list_is_nil_if_primary_key_is_nil"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
 tags = ["spec:2.2"]
 
 [[test]]

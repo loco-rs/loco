@@ -1357,6 +1357,54 @@ where
         self.set_linked(target, db).await.map(|(stored, _)| stored)
     }
 
+    /// `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the assignment): the changed
+    /// attributes are written in one `UPDATE`. A target already linked to this owner needs nothing else, so its foreign key is
+    /// not written again and no member is read; any other target is linked as [`set`](Self::set) does, after its own changes.
+    pub async fn set_tracked<E>(
+        &self,
+        target: &mut super::tracked::Tracked<R::Target>,
+        db: &E,
+    ) -> Result<()>
+    where
+        R::Target: Model + Clone,
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        let links = link_values::<R>(&one_hop::<R>(), &self.key());
+        let already = links.iter().all(|(column, bind)| {
+            super::tracked::read_attribute::<R::Target>(target, column).as_ref() == Some(bind)
+        });
+        let sets: Vec<(&'static str, Bind)> = target
+            .changes()
+            .into_iter()
+            .map(|(name, _, new)| (name, new))
+            .collect();
+        async fn run<R, E>(
+            record: &R::Target,
+            sets: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            if sets.is_empty() {
+                Ok(record.clone())
+            } else {
+                write_columns::<R::Target, E>(record, sets, false, db).await
+            }
+        }
+        // The changes are written against the record as it was read, so the `UPDATE` sees them as changes.
+        let record: R::Target = target.original().clone();
+        let written = in_tx!(db, run::<R, _>; &record, sets)?;
+        if !already {
+            self.set(&written, db).await?;
+        }
+        target.changes_applied();
+        Ok(())
+    }
+
     /// [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count
     /// columns the target's `belongs_to(.., counter_cache = col)` keeps on this owner's table
     /// move in memory by the one the new link adds (`posts(:thinking).tagging = tagging` leaves
@@ -2785,15 +2833,19 @@ where
 
 impl<R> Collection<R>
 where
-    R: Owns,
+    R: Relation,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     /// `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
-    /// target and not written. No query runs and the collection does not become loaded.
+    /// target and not written. No query runs and the collection does not become loaded. A
+    /// `has_and_belongs_to_many` target has no key of the owner's to start with: the join row
+    /// is written when the record is saved.
     pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
         let mut values = new.__partial();
-        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        if R::hops().len() == 1 {
+            values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        }
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
         self.built.push(Built::new(values));
@@ -2815,8 +2867,16 @@ where
     {
         let built = std::mem::take(&mut self.built);
         let count = built.len();
+        let hops = if R::hops().len() == 1 {
+            None
+        } else {
+            Some(through_hops::<R>(db.dialect())?)
+        };
         for shape in built {
             let row = shape.create(db).await?;
+            if let Some(hops) = &hops {
+                habtm_link(hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
+            }
             self.append(row);
         }
         Ok(count)

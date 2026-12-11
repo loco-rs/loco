@@ -190,3 +190,56 @@ async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_wit
     let out = dump_table(&cx, "pg_uuids").await;
     check_match("L345", &out, r#"t\.uuid\("id"\)\.primary_key\(\);"#);
 }
+
+/// `Class.new(ActiveRecord::Migration[5.0]) { create_table("pg_uuids_4", id: :uuid ..) }`, then `dump_table_schema`.
+async fn legacy_uuid_dump(no_default: bool) -> (String, loco_orm_conformance::mig::Mig) {
+    use loco_orm::migrate::Compat;
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
+        .await
+        .unwrap();
+    m.execute("DROP TABLE IF EXISTS pg_uuids_4").await.unwrap();
+    m.apply(move |s| {
+        s.compat(Compat::V5_0);
+        s.create_table("pg_uuids_4", |t| {
+            let id = t.uuid_id();
+            if no_default {
+                id.no_default();
+            }
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("pg_uuids_4: {e}"));
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["pg_uuids_4"]))
+        .await
+        .unwrap()
+        .render();
+    m.execute("DROP TABLE IF EXISTS pg_uuids_4").await.unwrap();
+    (out, m)
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (out, _m) = legacy_uuid_dump(false).await;
+    check_match(
+        "L311",
+        &out,
+        r#"t\.uuid\("id"\)\.primary_key\(\)\.default_sql\("uuid_generate_v4\(\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (out, _m) = legacy_uuid_dump(true).await;
+    check_match("L363", &out, r#"t\.uuid\("id"\)\.primary_key\(\);"#);
+}

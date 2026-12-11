@@ -8272,7 +8272,14 @@ impl<'a> Generator<'a> {
                         ).await?;
                     };
                 }
-                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+                quote! {
+                    let #map = match #p::database_of::<#ty, E>(__db) {
+                        ::core::option::Option::Some(__routed) => {
+                            #p::load_by_keys::<#ty, #p::Db>(#list, &__routed).await?
+                        }
+                        ::core::option::Option::None => #p::load_by_keys::<#ty, E>(#list, __db).await?,
+                    };
+                }
             })
             .collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
@@ -11248,6 +11255,13 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn skip_validation(self) -> Self {
                         Self(self.0.skip_validation())
+                    }
+
+                    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this update's `WHERE`
+                    /// (Rails `scoping(all_queries: true)` reaches the record's own `UPDATE`).
+                    #[must_use]
+                    pub fn within<S, L: ::core::clone::Clone>(self, scoped: &#krate::Scoped<#model, S, L>) -> Self {
+                        Self(self.0.within(scoped))
                     }
 
                     /// Check the `#[validate]` rules on the columns set (`valid?`), sending

@@ -68,7 +68,6 @@ error[E0277]: `AccountInvalid` doesn't implement `Debug`
  7 | #[has_one(account_invalid: AccountInvalid)]
    |                            ^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `AccountInvalid`
    |
-   = note: add `#[derive(Debug)]` to `AccountInvalid` or manually `impl Debug for AccountInvalid`
 note: required by a bound in `__has_account_invalid::Item`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
@@ -123,7 +122,6 @@ error[E0277]: `AccountInvalid` doesn't implement `Debug`
  6 | #[model(table = "users")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `AccountInvalid`
    |
-   = note: add `#[derive(Debug)]` to `AccountInvalid` or manually `impl Debug for AccountInvalid`
 note: required by a bound in `loco_orm::load::Cardinality::Wrap`
   --> $WORKSPACE/loco-orm/src/load.rs
    |

@@ -36,6 +36,7 @@ mod common;
 mod counter_cache;
 mod deprecated_z1;
 mod dy;
+mod habtm_xn;
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
 mod nested_attributes;
 mod xd_belongs;

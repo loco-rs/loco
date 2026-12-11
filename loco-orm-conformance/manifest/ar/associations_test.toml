@@ -700,8 +700,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -711,8 +710,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -722,8 +720,7 @@ area = "associations"
 ruby = "test_target_merging_recognizes_updated_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -733,8 +730,7 @@ area = "associations"
 ruby = "test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1057,8 +1053,8 @@ area = "associations"
 ruby = "test_multi_database_polymorphic_preload_with_same_table_name"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R07)"
-decision = "D625"
+status = "port"
+decision = "D2946"
 
 [[test]]
 id = "associations__test_preload_with_available_records"

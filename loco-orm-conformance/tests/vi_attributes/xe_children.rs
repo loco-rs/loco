@@ -43,3 +43,38 @@ async fn attributes__test_serialize_boolean_for_both_string_types() {
     check("L415", &written(true));
     check("L416", &written(false));
 }
+
+fn lol() -> String {
+    "lol".to_owned()
+}
+
+/// `Class.new(ActiveRecord::Base) { self.table_name = "topics"; attribute :foo, :string, default: "lol" }`.
+#[model(table = "topics")]
+pub struct ViFooTopic {
+    pub id: Id<ViFooTopic>,
+    #[transient]
+    #[column(initial = lol)]
+    pub foo: Option<String>,
+}
+
+#[tokio::test]
+async fn attributes__test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty(
+) {
+    use loco_orm::write::tracked::Tracked;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `child.create!; model = child.last`
+    let created = ViFooTopic::new().create(&tx).await.unwrap();
+    let mut model = Tracked::new(ViFooTopic::find(created.id, &tx).await.unwrap());
+    // `model.foo << "asdf"` (the recorded L348 holds the Ruby String that this mutates afterwards)
+    model.foo.as_mut().unwrap().push_str("asdf");
+    check("L348", &model.foo);
+    check("L351", &model.foo);
+    check("L352", &model.attribute_changed(ViFooTopic::foo));
+    // `model.reload`
+    let mut model = Tracked::new(ViFooTopic::find(created.id, &tx).await.unwrap());
+    check("L355", &model.foo);
+    // `model.foo = "lol"`
+    model.foo = Some("lol".to_owned());
+    check("L358", &!model.changed());
+}

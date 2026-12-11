@@ -42,7 +42,6 @@ ruby = "test_cache_key_for_relation_with_custom_select_and_limit"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D3043"
 tags = ["was:deferred(cache-key)", "was:na(R17)"]
 
 [[test]]

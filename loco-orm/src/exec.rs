@@ -1335,6 +1335,19 @@ impl GuardSet {
 pub(crate) struct Guards {
     no_touch: GuardSet,
     suppress: GuardSet,
+    /// The databases of the application ([`Db::routed_by`]): a polymorphic preload reads each
+    /// target model from the database the model declares.
+    routes: Routes,
+}
+
+/// A [`Registry`] a handle routes by (no `Debug` of its own).
+#[derive(Clone, Default)]
+pub(crate) struct Routes(Option<Registry>);
+
+impl std::fmt::Debug for Routes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Routes")
+    }
 }
 
 /// One caller counted as waiting for a connection while it lives.
@@ -2281,6 +2294,30 @@ impl Db {
 
     /// A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
     /// `tables` (or all of them): the transactions it opens keep the guard.
+    /// This handle, routing model reads that name another database (`#[model(database = "..")]`) by
+    /// `registry`: a polymorphic `preload` reads each target from the database its model declares
+    /// (Rails: each class has its own connection, so `Dog` and `OtherDog` are two queries).
+    #[must_use]
+    pub fn routed_by(&self, registry: Registry) -> Db {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        guards.routes = Routes(Some(registry));
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: Some(Arc::new(guards)),
+        }
+    }
+
+    /// The database `M` is read from when this handle routes by a registry; `None` otherwise.
+    pub(crate) fn routed_database(&self, base: Base) -> Option<Db> {
+        let registry = self.guards.as_deref()?.routes.0.as_ref()?;
+        registry
+            .route(base, &Scope::new())
+            .ok()
+            .map(|routed| routed.db().clone())
+    }
+
     pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
         let set = if touch {

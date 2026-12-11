@@ -71,4 +71,6 @@ area = "adapters"
 ruby = "test_schema_dump_with_default_value"
 class = "PostgresqlIntervalTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
