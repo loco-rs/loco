@@ -21,6 +21,7 @@ mod arel__attributes__math;
 mod arel__collectors;
 /// `arel/attributes_test.rb`: 3 manifest rows, 0 `port`.
 mod xb_to_sql;
+mod xk_arel_rows;
 /// `arel/collectors/bind_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__collectors__bind {}
 /// `arel/collectors/composite_test.rb`: 2 manifest rows, 0 `port`.

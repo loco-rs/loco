@@ -7,3 +7,4 @@ fn main() {
     let registry = Registry::new();
     registry.set_connection_handler(Registry::new());
 }
+// probe-expects: E0599

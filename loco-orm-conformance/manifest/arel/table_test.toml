@@ -261,7 +261,9 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_equality_is_not_equal_with_different_ivars"
@@ -270,4 +272,7 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3057"
+tags = ["was:na(R12)"]
+

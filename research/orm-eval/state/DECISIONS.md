@@ -51,6 +51,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2738 | XH | SchemaReader::pg_type (PG type map by OID, array/range subtypes); 3 type_lookup rows | decisions/D2738.md |
 | D2739 | XH | Rails-guarded create_enum; multi-schema dump qualifies enum columns; 4 enum_test rows + base columns_hash row | decisions/D2739.md |
 | D2740 | XH | #[column(stored(..Parent, keys))]; store per-subclass row | decisions/D2740.md |
+| D2742 | XH | compile-fail probe: execute(nil) | decisions/D2742.md |
+| D2743 | XH | schema_cache encode_with sorts members row | decisions/D2743.md |
+| D2744 | XH | ConnectOptions schema_cache_path + lazily_load_schema_cache; Db::schema_cache_loaded/version; lazy load row | decisions/D2744.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -2980,6 +2983,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3053 | XK | token purposes keyed by base class; token_for finds-through-subclass ported | decisions/D3053.md |
 | D3054 | XK | R10/R13 second pass: pg enum schemas x4, schema_cache marshal/encode_with, deprecation warn-mode x2 ported | decisions/D3054.md |
 | D3056 | XK | arel select_manager/table/update_manager string-operand rows (12) as compile-fail probes | decisions/D3056.md |
+| D3057 | XK | last 8 arel R12 rows: 5 ported on node SQL, 3 compile-fail probes | decisions/D3057.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
