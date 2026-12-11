@@ -77,3 +77,7 @@ pub mod hs;
 /// Unit XQ (D3601): the `core_test` inspect models (`src/ar/assoc/xq.rs`).
 #[path = "../../../src/ar/assoc/xq.rs"]
 pub mod xq;
+
+/// Unit XI (D2807): the strict-loading audit models (`src/ar/assoc/xi.rs`).
+#[path = "../../../src/ar/assoc/xi.rs"]
+pub mod xi;

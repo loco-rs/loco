@@ -199,3 +199,17 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     .await;
     check_match("L89", &registry(&cx), &key(replies.only()));
 }
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().clear_statement_cache().await;
+    // `Topic.where("topics.id = ?", 1)` (unit XP, D3507): a raw condition with a bind is cached
+    // like a typed one.
+    let topics = Topic::filter(loco_orm::raw::condition("topics.id = ?").bind(1_i64));
+    let (rows, sql) = capture(topics.all(&tx)).await;
+    let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
+    check("L104", &ids);
+    check_match("L105", &registry(&cx), &key(sql.only()));
+}

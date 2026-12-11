@@ -1144,6 +1144,11 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
             by: TimeoutSource::Server,
         }),
+        // SQLITE_READONLY (8) and its subcodes: a write on a database opened `mode=ro`. Rails'
+        // `translate_exception` maps "attempt to write a readonly database" to `ReadOnlyError`.
+        (Dialect::Sqlite, Some("8" | "264" | "520" | "776" | "1032" | "1288" | "1544")) => {
+            Some(Error::read_only(""))
+        }
         // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
         // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
         (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),
@@ -1382,6 +1387,18 @@ impl Row {
             #[cfg(feature = "postgres")]
             RowInner::Postgres(row) => row.len(),
         }
+    }
+
+    /// Whether the column at `index` is NULL, whatever its type (the key of a `LEFT JOIN` that matched nothing).
+    pub(crate) fn is_null(&self, index: usize) -> Result<bool> {
+        use sqlx::{Row as _, ValueRef as _};
+        let null = match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.try_get_raw(index).map(|v| v.is_null()),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.try_get_raw(index).map(|v| v.is_null()),
+        };
+        null.map_err(|e| Error::decode(index, e.to_string()))
     }
 
     /// True when the row has no columns.

@@ -1868,6 +1868,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `with(..)` preload reads as usual and its rows are not marked.
     #[doc(hidden)]
     const STRICT_LAZY: bool = false;
+    /// Declared `strict_loading = false` (Rails `belongs_to :x, strict_loading: false`): the relation reads lazily
+    /// whatever the record says, on a strict-by-default model too (`Association#violates_strict_loading?`:
+    /// `return reflection.strict_loading? if reflection.options.key?(:strict_loading)`, D2807).
+    const STRICT_LAZY_OFF: bool = false;
     /// Declared with `through = ..` (HB, D218).
     #[doc(hidden)]
     const THROUGH: bool = false;
@@ -1988,6 +1992,12 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// [`Inverse::Lazy`] as a value: `owner` is the record the rows are read through, handed to each
     /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`, D1913).
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L>;
+    /// The nested loads an `eager_load` of the relation carries: the mark a relation declared
+    /// `strict_loading` puts on the rows its join reads (Rails `join_dependency.rb`:
+    /// `model.strict_loading! if node.strict_loading?`, D2807). A preload leaves the rows alone.
+    type Eager: LoadSet<R::Target>;
+    /// [`Inverse::Eager`] as a value.
+    fn eager() -> Self::Eager;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
@@ -2020,6 +2030,8 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
     fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
     fn info() -> Option<RelationInfo> {
         None
     }
@@ -2096,6 +2108,8 @@ where
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
         (SeededMorph(owner.map(P::seed), PhantomData), loads)
     }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
     fn info() -> Option<RelationInfo> {
         None
     }
@@ -2118,6 +2132,8 @@ impl<R: Relation> Inverse<R> for NoInverse {
     fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
     fn info() -> Option<RelationInfo> {
         None
     }
@@ -2143,6 +2159,8 @@ where
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
         <I::Card as Cardinality>::lazy_seed::<I, L>(owner, loads)
     }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
     }
@@ -2166,6 +2184,8 @@ where
     fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
     }
@@ -2193,6 +2213,10 @@ where
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
         I::lazy(owner, loads)
     }
+    type Eager = I::Eager;
+    fn eager() -> Self::Eager {
+        I::eager()
+    }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
@@ -2208,7 +2232,8 @@ where
 /// true`): a lazy read of the relation, `record.related(rel)`, is refused with
 /// `Error::StrictLoading` whatever the record says. The rows a preload reads are not marked
 /// (Rails `Association#violates_strict_loading?` answers `reflection.strict_loading?` for the
-/// association itself and leaves the loaded records alone).
+/// association itself and leaves the loaded records alone); the rows an `eager_load` joins are
+/// (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`, D2807).
 #[doc(hidden)]
 pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
 
@@ -2224,9 +2249,13 @@ where
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
         <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
-    type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
-        (StrictMark, I::lazy(owner, loads))
+        I::lazy(owner, loads)
+    }
+    type Eager = (StrictMark, I::Eager);
+    fn eager() -> Self::Eager {
+        (StrictMark, I::eager())
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -3475,6 +3504,10 @@ impl<R: Relation, N> EagerStep for Include<R, N> {
     type Step<S: crate::scope::Scope> = S;
 }
 
+impl EagerStep for StrictMark {
+    type Step<S: crate::scope::Scope> = S;
+}
+
 /// [`EagerStep`] over a whole list of nested loads.
 #[doc(hidden)]
 pub trait EagerScope {
@@ -3575,14 +3608,14 @@ pub trait EagerSpec: Sized {
 
 impl<R: Relation> EagerSpec for R {
     type Rel = R;
-    type Include = Include<R, ()>;
+    type Include = Include<R, <R::Inv as Inverse<R>>::Eager>;
     type Scope<S: crate::scope::Scope> =
         <S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         (None, false)
     }
-    fn __into_include(self) -> Include<R, ()> {
-        Include::joined(None)
+    fn __into_include(self) -> Self::Include {
+        Include::<R, ()>::joined(None).with_loads(<R::Inv as Inverse<R>>::eager())
     }
 }
 
@@ -4056,9 +4089,6 @@ where
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect();
         }
-        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(
-            self.read_alias(),
-        ))));
         columns.extend(self.nested.eager_columns());
         columns
     }
@@ -5241,7 +5271,9 @@ where
                 let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
                 for &index in group {
                     let row = &rows[index];
-                    if <bool as SqlType>::decode(row, offset + width)? != Some(true) {
+                    // A `LEFT JOIN` that matched no row leaves the target's key columns NULL (Rails reads
+                    // presence the same way, from the key, with no marker column of its own).
+                    if !joined_present::<R>(row, offset)? {
                         continue;
                     }
                     let target = <R::Target as Model>::__found(row, offset)?;
@@ -5261,7 +5293,7 @@ where
                 self.nested.load(&flat, db).await?
             } else {
                 self.nested
-                    .load_rows(&flat, &target_rows, rows, offset + width + 1, db)
+                    .load_rows(&flat, &target_rows, rows, offset + width, db)
                     .await?
             };
             let mut out = Vec::with_capacity(parents.len());
@@ -5284,14 +5316,26 @@ where
     }
 }
 
-/// The column of the last link's target that is non-null exactly when the `LEFT JOIN`
-/// matched a row (the marker `eager_load` reads, D174).
-fn joined_marker<R: Relation>(alias: Option<&'static str>) -> Node {
-    let hops = R::hops();
-    hops.last().map_or_else(
-        || Node::column(<R::Target as Model>::TABLE, "id"),
-        |hop| Node::column(alias.unwrap_or(hop.to_table), hop.to_col),
-    )
+/// Whether a joined row of `eager_load` matched a target: the target's key columns (or, with no key, the column the
+/// last link joins on) are non-NULL in the row, whose target columns start at `offset` (D174, D2523).
+fn joined_present<R: Relation>(row: &crate::driver::Row, offset: usize) -> Result<bool> {
+    let columns = <R::Target as Model>::COLUMNS;
+    let mut keys: Vec<usize> = columns
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.primary_key)
+        .map(|(i, _)| i)
+        .collect();
+    if keys.is_empty() {
+        let joined = R::hops().last().map_or("id", |hop| hop.to_col);
+        keys.extend(columns.iter().position(|c| c.name == joined));
+    }
+    for at in keys {
+        if row.is_null(offset + at)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the

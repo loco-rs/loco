@@ -18,4 +18,5 @@ mod date_time;
 mod numeric_data;
 mod r04;
 mod type__date_time;
+mod type_registry;
 mod types;

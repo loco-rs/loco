@@ -11,8 +11,7 @@ area = "persistence"
 ruby = "test_cant_save_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
@@ -22,8 +21,7 @@ area = "persistence"
 ruby = "test_cant_touch_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
@@ -44,8 +42,7 @@ area = "persistence"
 ruby = "test_cant_update_column_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
@@ -55,8 +52,7 @@ area = "persistence"
 ruby = "test_cant_update_columns_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]

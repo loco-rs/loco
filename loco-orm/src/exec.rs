@@ -31,6 +31,10 @@ mod log;
 pub(crate) use log::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
 pub use log::MASK as LOG_MASK;
+pub use log::{
+    benchmark, format_sql_log, set_verbose_query_logs, sql_log_lines, sql_log_lines_here,
+    verbose_query_logs, SqlLogEntry,
+};
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
@@ -833,6 +837,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
         false
+    }
+
+    /// Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run
+    /// in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`).
+    fn transaction_uuid(&self) -> Option<String> {
+        None
     }
     /// The transaction or savepoint statements run in, for writes that must hold records
     /// of other types behind one erased handle (a hook's `Pending` children, D416).
@@ -1974,6 +1984,16 @@ impl Db {
             .set_strict_log(action == StrictLoadingAction::Log);
     }
 
+    /// `ActiveRecord.action_on_strict_loading_violation` (D2807).
+    #[must_use]
+    pub fn action_on_strict_loading_violation(&self) -> StrictLoadingAction {
+        if self.inner.hooks.strict_log() {
+            StrictLoadingAction::Log
+        } else {
+            StrictLoadingAction::Raise
+        }
+    }
+
     /// Call `hook` for every lazy read on a strict row that ran because the action is `Log`
     /// (Rails `strict_loading_violation.active_record`: `owner`, `reflection`).
     pub fn on_strict_loading_violation<F>(&self, hook: F)
@@ -2238,6 +2258,7 @@ impl Db {
                 invalidated: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
+                uuid: std::sync::OnceLock::new(),
                 callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
@@ -3212,6 +3233,8 @@ pub(crate) struct TxCore {
     open: TxOpen,
     /// The pool this transaction came from: an `after_commit_in` hook writes on it (D395).
     pool: Db,
+    /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
+    uuid: std::sync::OnceLock<String>,
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -3596,6 +3619,7 @@ impl TxCore {
             depth,
             joinable,
             rollback_only: AtomicBool::new(false),
+            uuid: std::sync::OnceLock::new(),
         };
         let sends = explicit || !self.plan.lazy;
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
@@ -3836,6 +3860,16 @@ impl Transaction<'_> {
             self.core.invalidated.store(true, Ordering::Relaxed);
         }
         out
+    }
+
+    /// Rails `Transaction#uuid`: a random (v4) UUID naming this transaction, made the first time it
+    /// is asked for and the same for every later call. A statement outside a transaction has none
+    /// (Rails' `NULL_TRANSACTION.uuid` is `nil`): see [`Executor::transaction_uuid`].
+    #[must_use]
+    pub fn uuid(&self) -> &str {
+        self.core
+            .uuid
+            .get_or_init(|| uuid::Uuid::new_v4().to_string())
     }
 
     /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
@@ -4219,6 +4253,9 @@ impl Executor for Transaction<'_> {
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Tx(self))
     }
+    fn transaction_uuid(&self) -> Option<String> {
+        Some(self.uuid().to_owned())
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -4276,6 +4313,8 @@ impl Primary for Transaction<'_> {}
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
     pub(crate) core: &'a TxCore,
+    /// Rails `SavepointTransaction#uuid`: its own, made when first asked for.
+    uuid: std::sync::OnceLock<String>,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -4568,6 +4607,13 @@ impl Executor for Savepoint<'_> {
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))
     }
+    fn transaction_uuid(&self) -> Option<String> {
+        Some(
+            self.uuid
+                .get_or_init(|| uuid::Uuid::new_v4().to_string())
+                .clone(),
+        )
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -4667,10 +4713,10 @@ pub(crate) fn strict_checked<'a, E: Executor>(
     ast: &'a crate::ast::SelectAst,
     db: &E,
 ) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
-    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
+    if let (Some((owner, association, target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
     {
         if hooks.strict_log() {
-            hooks.strict_violated(owner, association);
+            hooks.strict_violated(owner, association, target);
             let mut quiet = ast.clone();
             quiet.strict_violation = None;
             return std::borrow::Cow::Owned(quiet);

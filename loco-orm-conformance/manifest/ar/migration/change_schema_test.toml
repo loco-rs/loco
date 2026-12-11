@@ -207,7 +207,6 @@ ruby = "test_add_column_with_postgresql_datetime_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]

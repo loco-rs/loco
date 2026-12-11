@@ -1045,6 +1045,8 @@ struct RelationDecl {
     readonly: bool,
     /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict (D1345).
     strict_loading: bool,
+    /// `strict_loading = false` (Rails `strict_loading: false`): the relation reads lazily on a strict row (D2807).
+    strict_loading_off: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -1201,6 +1203,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         disable_joins: false,
         readonly: false,
         strict_loading: false,
+        strict_loading_off: false,
         through: None,
         source: None,
         source_type: None,
@@ -1292,11 +1295,14 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
                     ..
-                }) => decl.strict_loading = flag.value,
+                }) => {
+                    decl.strict_loading = flag.value;
+                    decl.strict_loading_off = !flag.value;
+                }
                 other => {
                     return Err(Error::new(
                         other.span(),
-                        "`strict_loading` is a flag: write `strict_loading`",
+                        "`strict_loading` is a flag: write `strict_loading`, or `strict_loading = false`",
                     ))
                 }
             },
@@ -6092,6 +6098,12 @@ impl<'a> Generator<'a> {
                 };
             }
             let own = &kinds[0];
+            let base_name = match self.sti_within.first() {
+                Some(base) => quote!(::core::option::Option::Some(
+                    <#base as #p::Model>::NAME
+                )),
+                None => quote!(::core::option::Option::None),
+            };
             let column_name = self
                 .fields
                 .iter()
@@ -6108,6 +6120,9 @@ impl<'a> Generator<'a> {
                 const STI: bool = true;
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
+                }
+                fn __sti_base_name() -> ::core::option::Option<&'static str> {
+                    #base_name
                 }
                 fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                     ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))
@@ -7356,9 +7371,15 @@ impl<'a> Generator<'a> {
                 quote!(#p::NoInverse)
             };
             // `strict_loading` on the declaration refuses a lazy `related(..)` (STRICT_LAZY below); the rows
-            // a preload reads are not marked (Rails: the option guards the association, not its records).
-            let inv = quote!(#p::Declared<#inv>);
+            // a preload reads are not marked (Rails: the option guards the association, not its records); the
+            // rows an `eager_load` joins are (`DeclaredStrict`, D2807).
+            let inv = if relation.strict_loading {
+                quote!(#p::DeclaredStrict<#p::Declared<#inv>>)
+            } else {
+                quote!(#p::Declared<#inv>)
+            };
             let strict_lazy = relation.strict_loading;
+            let strict_lazy_off = relation.strict_loading_off;
             let opt = |flag: Option<bool>| match flag {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
@@ -7486,6 +7507,7 @@ impl<'a> Generator<'a> {
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
                     const STRICT_LAZY: bool = #strict_lazy;
+                    const STRICT_LAZY_OFF: bool = #strict_lazy_off;
                     const THROUGH: bool = #through_flag;
                     const DISABLE_JOINS: bool = #disable_joins;
                     #counter_fn
@@ -9635,6 +9657,18 @@ impl<'a> Generator<'a> {
                     /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
                     #[must_use]
                     pub const fn is_strict_loading(&self) -> bool {
+                        true
+                    }
+
+                    /// Rails `strict_loading_all?`: the mode of this model is `n_plus_one_only`.
+                    #[must_use]
+                    pub const fn is_strict_loading_all(&self) -> bool {
+                        false
+                    }
+
+                    /// Rails `strict_loading_n_plus_one_only?`.
+                    #[must_use]
+                    pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
                         true
                     }
                 }

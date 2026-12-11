@@ -122,5 +122,9 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
 - DONE D3606: batches enumerators 4 ported; enum frozen mapping compile-fail; enum 9, calculations 6, batches 1 stay R09.
 - Coordinator (2026-12-11): frozen_encryption 2 go to XB; XE keeps persistence, nested_attributes, type_map,
   adapter_specific_registry, yaml_serialization, message_pack; XQ takes everything else (primary_keys, postgresql_rake included).
-- Next by file: cache_key_test, dirty_test, named_scoping, quoting, finder, serialized, json_shared, clone, adapter/aes inspect
-  secrets, invalid_connection, relation/mutation_test, transactions, base_test, attribute_methods, then the "unsure" files.
+- DONE D3607: adapter + AES inspect-secrets ported; finder 2 -> na(R02); dirty 7, named_scoping 8, cache_key 5, mutation 15,
+  quoting 4, finder 3 stay R09.
+- invalid_connection_test `inspect_on_model_class_does_not_raise`: Rails defines the class only under MySQL (empty traces on
+  SQLite and PostgreSQL); left for the coordinator (needs an `adapter:other-only` tag or a reason, not R09).
+- DONE D3608: `Transaction::uuid` built (2 ported), transaction-state 3 compile-fail, transactions 11 + clone 2 + serialized 2 R09.
+- Next: json_shared 4, base_test 24, attribute_methods 24, then the "unsure" files incl. primary_keys, postgresql_rake.
