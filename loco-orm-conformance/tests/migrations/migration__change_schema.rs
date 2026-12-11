@@ -439,6 +439,10 @@ async fn migration__change_schema__test_create_table_with_array_column() {
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
+    // PostgreSQL-only row (`dialects = ["postgres"]`): no SQLite trace is loaded.
+    if rails_skipped() {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
