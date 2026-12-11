@@ -67,7 +67,8 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_excep
     let sp = tx.begin_savepoint().await.unwrap();
     let loaded = fx.load(&sp).await;
     sp.rollback().await.ok();
-    check_err("L125", &loaded);
+    // `assert_raises(NotNullViolation)`: the second row breaks the set, and none is written.
+    assert!(matches!(loaded, Err(loco_orm::Error::NotNullViolation(_))), "{loaded:?}");
     let after = Aircraft::query().count(&tx).await.unwrap();
     check("L124", &(after - before));
 }

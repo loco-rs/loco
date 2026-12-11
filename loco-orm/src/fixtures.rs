@@ -1074,7 +1074,9 @@ impl Fixtures {
                 .map(|s| crate::render::inline_binds(&s.sql, &s.binds, Dialect::Postgres).ok())
                 .collect();
             if let Some(texts) = inlined {
-                statements = vec![plain(&texts.join(";\n"))];
+                let mut batch = plain(&texts.join(";\n"));
+                batch.label = Some(&BATCH_LABEL);
+                statements = vec![batch];
             }
         }
         for statement in statements {
@@ -1560,6 +1562,13 @@ macro_rules! fixture_accessors {
         }
     };
 }
+
+/// `Fixtures Load`: the name Rails gives a fixture set's batch.
+static BATCH_LABEL: crate::ast::Label = crate::ast::Label {
+    model: "Fixtures",
+    kind: crate::ast::StatementKind::Load,
+    retryable: false,
+};
 
 fn plain(sql: &str) -> Statement {
     Statement {
