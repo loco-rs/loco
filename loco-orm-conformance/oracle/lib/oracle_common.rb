@@ -205,9 +205,14 @@ module Oracle
       # A test run from inside another test (fixtures_test's nested test case):
       # its assertions belong to the test being recorded, which stays current.
       return super if Oracle.current
+
+      run_tracked { super }
+    end
+
+    def run_tracked
       Oracle.current = self
       Oracle.on_test_start(self) if Oracle.respond_to?(:on_test_start)
-      result = super
+      result = yield
       id = Oracle.test_id(self)
       outcome = if result.skipped? then "skip"
                 elsif result.passed? then "pass"
