@@ -29,7 +29,8 @@ area = "arel"
 ruby = "test_Case #clone clones case, conditions and default"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R09)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__case__test_case_equality_is_equal_with_equal_ivars"

@@ -374,3 +374,108 @@ pub struct XdBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(XdBulb);
+
+// ---- `find_should_append_to_association_order` (has_many_associations_test.rb:673) -------------------
+
+/// `Firm`: `has_many :clients_sorted_desc, -> { order("id DESC") }, class_name: "Client"`.
+#[model(table = "companies")]
+#[has_many(clients_sorted_desc: XdClient, foreign_key = client_of, scope = |q| q.order_by(XdClient::id.desc()))]
+pub struct XdFirm {
+    pub id: Id<XdFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdFirm);
+
+/// `Client` (`companies`).
+#[model(table = "companies")]
+pub struct XdClient {
+    pub id: Id<XdClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub client_of: Option<Id<XdFirm>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdClient);
+
+// ---- `reset_counter_works_with_select_declared_on_association` (counter_cache_test.rb:285) -----------
+
+/// `SpecialTopic < Topic`: `has_many :lightweight_special_replies, -> { select("topics.id, topics.title") },
+/// class_name: "SpecialReply", counter_cache: "replies_count"`.
+#[model(table = "topics")]
+#[has_many(
+    lightweight_special_replies: XdLightReply,
+    foreign_key = parent_id,
+    counter_cache = replies_count
+)]
+pub struct XdSpecialTopic {
+    pub id: Id<XdSpecialTopic>,
+    pub title: Option<String>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XdSpecialTopic);
+
+/// The replies read through the `select` of that relation: the key, the title and the parent.
+#[model(table = "topics")]
+#[belongs_to(topic: XdSpecialTopic, foreign_key = parent_id)]
+pub struct XdLightReply {
+    pub id: Id<XdLightReply>,
+    pub title: Option<String>,
+    pub parent_id: Option<Id<XdSpecialTopic>>,
+}
+crate::ser_model!(XdLightReply);
+
+// ---- custom STI type (inheritance_test.rb:644, 664): the discriminator is stored as `omg_<path>` ------
+
+/// The kinds of `Company` in `InheritanceAttributeMappingTest`, as the `OmgStiType` column writes them.
+#[db_enum]
+pub enum XdOmgKind {
+    #[stored("omg_inheritance_attribute_mapping_test/startup")]
+    Startup,
+    #[stored("omg_inheritance_attribute_mapping_test/empire")]
+    Empire,
+}
+
+/// `Company` with `attribute :type, :omg_sti`.
+#[model(table = "companies", sti(column = type_))]
+pub struct XdOmgCompany {
+    pub id: Id<XdOmgCompany>,
+    #[column(name = "type")]
+    pub type_: Option<XdOmgKind>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdOmgCompany);
+
+/// `Startup < Company`.
+#[model(table = "companies", sti(column = type_, kinds = [XdOmgKind::Startup], within = [XdOmgCompany]))]
+pub struct XdStartup {
+    pub id: Id<XdStartup>,
+    #[column(name = "type")]
+    pub type_: XdOmgKind,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdStartup);
+
+/// `Empire < Company`.
+#[model(table = "companies", sti(column = type_, kinds = [XdOmgKind::Empire], within = [XdOmgCompany]))]
+pub struct XdEmpire {
+    pub id: Id<XdEmpire>,
+    #[column(name = "type")]
+    pub type_: XdOmgKind,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdEmpire);
+
+/// `Sponsor` with `attribute :sponsorable_type, :omg_sti` and `belongs_to :sponsorable, polymorphic: true`:
+/// the polymorphic name of a `Startup` is its base class's.
+#[model(table = "sponsors")]
+pub struct XdOmgSponsor {
+    pub id: Id<XdOmgSponsor>,
+    #[morph_to(XdStartup = "omg_inheritance_attribute_mapping_test/company", no_from)]
+    pub sponsorable: Option<XdOmgSponsorable>,
+}
+crate::ser_model!(XdOmgSponsor);

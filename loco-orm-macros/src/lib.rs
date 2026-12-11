@@ -6557,6 +6557,14 @@ impl<'a> Generator<'a> {
                             fn __has_inverse(&self) -> bool {
                                 false
                             }
+                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
+                                None
+                            }
+                            fn __klass(&self) -> #p::Result<&'static str> {
+                                Err(#p::Error::Configuration(
+                                    "Polymorphic associations do not support computing the class.".into(),
+                                ))
+                            }
                         }
                     });
                     let marker = format_ident!("__{}_is_set", ident.unraw());

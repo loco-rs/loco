@@ -187,8 +187,8 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port"]
 
 [[test]]
@@ -1131,8 +1131,8 @@ area = "associations"
 ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1238,8 +1238,8 @@ area = "associations"
 ruby = "test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R01)", "t1e:was:port", "dt:was:deferred(polymorphic)", "spec:type-guaranteed:morph-key-enum"]
 
 [[test]]

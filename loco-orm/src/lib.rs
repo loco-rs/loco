@@ -144,8 +144,8 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
-    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
-    Session, SessionStore, ShardKey,
+    Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
+    SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
 };
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
@@ -156,9 +156,9 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use inspect::{Inspect, InspectList};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
-    inverse_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow,
-    Nested, OverRows, Participant, Preloader, RelColumn, Relation, RelationInfo, RelationOps, Row,
-    ThroughScope, With,
+    inverse_of, klass_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet,
+    LoadedRow, Nested, OverRows, Participant, Preloader, RelColumn, Relation, RelationInfo,
+    RelationOps, Row, ThroughScope, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
