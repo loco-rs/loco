@@ -2935,6 +2935,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3045 | XK | Column definitions recorded as comparable parts + `equal`; sqlite3_adapter column equality rows re-recorded | decisions/D3045.md |
 | D3046 | XK | Arel nodes as SQL, address-keyed hashes as __pairs; where_clause_test ast rows + hash equality re-recorded | decisions/D3046.md |
 | D3047 | XK | Arel traces: subject node SQL on class assertions; bound_sql for Attribute.new(nil,nil) nodes | decisions/D3047.md |
+| D3048 | XK | Arel traces: per-test `subjects` (tables, attributes, managers built by the test) compiled as node SQL | decisions/D3048.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
