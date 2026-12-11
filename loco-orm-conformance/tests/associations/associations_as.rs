@@ -92,13 +92,68 @@ async fn associations__test_preload_group_with_klass() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
-    // Rails reads `[mary]` with `similar_posts: :comments` and `favorite_authors` nested in 9
-    // statements (8 with automatic scope inversing): one statement per relation per level here,
-    // with no cross-class grouping or inverse-scope sharing to fix those counts.
-    if gap("preload-grouped-statements") {
-        return;
-    }
-    unreachable!("known gap: preload-grouped-statements");
+    use loco_orm_conformance::ar::assoc::xd::{
+        XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI,
+    };
+    let cx = Cx::new(&[
+        "posts",
+        "comments",
+        "authors",
+        "author_addresses",
+        "tags",
+        "taggings",
+        "author_favorites",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let find = async |name: &str| {
+        XdAuthor::query()
+            .filter(XdAuthor::name.eq(name))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let mary = find("Mary").await;
+    let bob = find("Bob").await;
+    XdAuthorFavorite::new()
+        .author_id(mary.id)
+        .favorite_author_id(bob.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `{ similar_posts: :comments, favorite_authors: { similar_posts: :comments } }`
+    let (_, sql) = capture(async {
+        Preloader::on(vec![mary.clone()])
+            .with(XdAuthor::similar_posts.with(XdPost::comments))
+            .with(XdAuthor::favorite_authors.with(XdAuthor::similar_posts.with(XdPost::comments)))
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1187", &sql.statements.len());
+    // `assert_no_queries { mary.similar_posts ... }` reads loaded accessors: no value of ours (D178).
+    // `with_automatic_scope_inversing(tag_reflection, taggings_reflection)`: the models that
+    // declare `Tagging.tag`'s inverse, so the scope's `includes(:tagging)` is already held.
+    let mary = XdAuthorI::query()
+        .filter(XdAuthorI::name.eq("Mary"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async {
+        Preloader::on(vec![mary])
+            .with(XdAuthorI::similar_posts.with(XdPostI::comments))
+            .with(
+                XdAuthorI::favorite_authors.with(XdAuthorI::similar_posts.with(XdPostI::comments)),
+            )
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1207", &sql.statements.len());
 }
 
 #[tokio::test]

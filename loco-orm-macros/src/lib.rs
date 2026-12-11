@@ -7310,11 +7310,18 @@ impl<'a> Generator<'a> {
             } else {
                 card
             };
+            let inverse_name = match &relation.inverse_of {
+                Some(inverse) => {
+                    let inverse = inverse.to_string();
+                    quote!(::core::option::Option::Some(#inverse))
+                }
+                None => quote!(::core::option::Option::None),
+            };
             let hops = match &relation.scope {
                 Some(scope) => quote! {
                     {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
-                        #p::scope_last::<#target, _>(&mut __hops, #scope);
+                        #p::scope_last::<#target, _, _>(&mut __hops, #scope, #inverse_name);
                         __hops
                     }
                 },

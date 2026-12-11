@@ -177,6 +177,11 @@ pub struct Fetched {
 }
 
 impl Fetched {
+    /// Whether a statement of this shape has been sent.
+    pub(crate) fn has(&self, shape: &SelectAst) -> bool {
+        self.entries.iter().any(|(known, _)| known == shape)
+    }
+
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
         // The statement itself; only when none ran, the twin that reads the same rows with
         // named columns (see `Plan::add`).
@@ -611,6 +616,51 @@ pub struct HopScope {
     pub group_by: Vec<Node>,
     /// `HAVING` of that grouped scope.
     pub having: Option<Node>,
+    /// The scope preloads (`-> { includes(:tagging) }`): planned once the link's rows are in.
+    pub loads: Option<ScopeLoads>,
+}
+
+/// What a relation scope preloads, erased: given the rows its link read, it plans the
+/// statements of the nested loads (Rails reads a scope's `includes` after the rows it scopes).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopeLoads {
+    plan: std::sync::Arc<dyn Fn(&[&crate::driver::Row], &mut Plan) + Send + Sync>,
+}
+
+impl std::fmt::Debug for ScopeLoads {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ScopeLoads")
+    }
+}
+
+impl PartialEq for ScopeLoads {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.plan, &other.plan)
+    }
+}
+
+impl ScopeLoads {
+    fn of<M: Model, L: LoadSet<M>>(loads: L, inverse: Option<&'static str>) -> Option<Self> {
+        // A declared `inverse_of` already holds the relation the scope preloads (Rails'
+        // automatic scope inversing seeds it from the rows that were read), so there is
+        // nothing left to load.
+        let names = loads.relation_names();
+        if loads.size() == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
+            return None;
+        }
+        Some(Self {
+            plan: std::sync::Arc::new(move |rows, plan| {
+                let models: Vec<M> = rows
+                    .iter()
+                    .filter_map(|row| M::__from_row(row, 0).ok())
+                    .collect();
+                if !models.is_empty() {
+                    loads.plan(&models, plan);
+                }
+            }),
+        })
+    }
 }
 
 /// Why a join, `exists` or `with` refuses a relation scope that groups.
@@ -733,6 +783,7 @@ impl HopScope {
         }
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
+        self.loads = other.loads.or_else(|| self.loads.take());
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
@@ -795,11 +846,16 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
 
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
-pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
+pub fn scope_last<M: Model, S, L: LoadSet<M>>(
+    hops: &mut [Hop],
+    f: fn(Query<M>) -> Query<M, S, L>,
+    inverse: Option<&'static str>,
+) {
     // The default scope is already on the link (`default_hop_scope`).
-    let ast = f(Query::<M>::raw()).into_ast();
+    let (ast, loads) = f(Query::<M>::raw()).into_ast_and_loads();
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
     let mut scope = hop_scope_of(ast);
+    scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
     // `unscope(:order)` drops the order of the links before this one (HT, D202).
     scope.unorders = clauses.contains(&crate::ast::Clause::Order);
     if let Some(last) = hops.last_mut() {
@@ -911,6 +967,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         lead: None,
         group_by: ast.group_by,
         having: ast.having,
+        loads: None,
     }
 }
 
@@ -3212,6 +3269,11 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Note the statements a later round of this load will ask for (see [`Plan::expect`]).
     #[doc(hidden)]
     fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relation this load reads, when it reads one.
+    #[doc(hidden)]
+    fn relation_name(&self) -> Option<&'static str> {
+        None
+    }
     /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
@@ -3295,6 +3357,11 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// Note the statements a later round of these loads will ask for.
     #[doc(hidden)]
     fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relations this set loads, newest first.
+    #[doc(hidden)]
+    fn relation_names(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
@@ -3464,6 +3531,11 @@ where
         self.0.anticipate(plan);
         self.1.anticipate(plan);
     }
+    fn relation_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.0.relation_name().into_iter().collect();
+        names.extend(self.1.relation_names());
+        names
+    }
     fn size(&self) -> usize {
         1 + self.1.size()
     }
@@ -3608,6 +3680,9 @@ where
     }
     fn anticipate(&self, plan: &mut Plan) {
         self.0.anticipate(plan);
+    }
+    fn relation_name(&self) -> Option<&'static str> {
+        self.0.relation_name()
     }
     fn groups(&self) -> bool {
         self.0.groups()
@@ -4052,6 +4127,10 @@ where
         // A hop-by-hop through joins the batch's plan too: Rails' `Preloader` reads the rows two
         // includes share (`post` under `author` through `post`) once.
         true
+    }
+
+    fn relation_name(&self) -> Option<&'static str> {
+        Some(R::NAME)
     }
 
     fn anticipate(&self, plan: &mut Plan) {
@@ -4842,6 +4921,28 @@ where
         let asked = stage.clone();
         let last_stage = hops.len();
         plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        // A link whose scope preloads (`-> { includes(:tagging) }`) plans those loads once its
+        // stage has been read.
+        for (at, hop) in hops.iter().enumerate() {
+            let Some(loads) = hop.scope.loads.clone() else {
+                continue;
+            };
+            let shape = stage_select::<R>(&hops, at, None);
+            let asked = stage.clone();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst)
+                    || asked.load(Ordering::SeqCst) <= at
+                    || !fetched.has(&shape)
+                {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                let rows: Vec<&crate::driver::Row> = fetched.rows(&shape).collect();
+                (loads.plan)(&rows, plan);
+            }));
+        }
         if nested {
             // The relations nested under this one are asked for once the last stage is in
             // (Rails' `Preloader` takes the levels below a through together).

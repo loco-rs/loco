@@ -66,6 +66,10 @@ pub mod mg;
 #[path = "../../../src/ar/assoc/py.rs"]
 pub mod py;
 
+/// Unit XD: models for the preload-grouping rows (`src/ar/assoc/xd.rs`).
+#[path = "../../../src/ar/assoc/xd.rs"]
+pub mod xd;
+
 /// Unit EA (D525-D529): aliased eager loads and association grouping (`src/ar/assoc/ea.rs`).
 #[path = "../../../src/ar/assoc/ea.rs"]
 pub mod ea;
