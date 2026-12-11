@@ -420,3 +420,30 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_ind
     let sent = queries_sent(0, &verdict);
     check("L178", &(indexes == 1 && sent >= 1).then_some(true));
 }
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one(
+) {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_8_0.yml")).unwrap();
+    let db = cx.db();
+    let postgres = db.dialect() == loco_orm::Dialect::Postgres;
+    let (answers, verdict) =
+        check_queries_count(db, if postgres { None } else { Some(0) }, true, async {
+            let columns = cache.columns(db, "courses").await.unwrap();
+            let cast = cache.fetch_cast_type(db, "courses", "name").await.unwrap();
+            (columns.len(), cast)
+        })
+        .await;
+    let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
+    // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog (at least one statement).
+    let key = if postgres { "L187" } else { "L195" };
+    check(
+        key,
+        &if held {
+            queries_sent(0, &verdict)
+        } else {
+            usize::MAX
+        },
+    );
+}

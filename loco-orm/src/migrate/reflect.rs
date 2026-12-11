@@ -191,31 +191,7 @@ impl DbColumn {
     /// [`DbColumn::enum_type`] says so, which this method cannot tell: it returns the type's name).
     #[must_use]
     pub fn rails_type(&self) -> String {
-        let t = self.rails_sql_type().to_ascii_lowercase();
-        let base = t.split('(').next().unwrap_or(&t).trim();
-        let base = base.trim_matches('"');
-        let word = match base {
-            "character varying" | "varchar" | "character" | "char" | "bpchar" | "name"
-            | "nvarchar" | "nchar" => "string",
-            "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
-            "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
-            | "bigserial" => "integer",
-            "numeric" | "decimal" => "decimal",
-            "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
-            "boolean" | "bool" => "boolean",
-            "date" => "date",
-            "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
-            "timestamp"
-            | "timestamp without time zone"
-            | "timestamp with time zone"
-            | "timestamptz"
-            | "datetime" => "datetime",
-            "bytea" | "blob" | "binary" | "varbinary" => "binary",
-            "bit varying" | "varbit" => "bit_varying",
-            "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
-            other => other,
-        };
-        word.to_owned()
+        rails_type_of(self.rails_sql_type())
     }
 
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
@@ -2588,4 +2564,34 @@ pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::D
         .unwrap_or(0);
     let exact = crate::types::Decimal::try_from(value).ok()?;
     Some(exact.round_dp(scale))
+}
+
+/// Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`]).
+#[must_use]
+pub fn rails_type_of(sql_type: &str) -> String {
+    let t = sql_type.to_ascii_lowercase();
+    let base = t.split('(').next().unwrap_or(&t).trim();
+    let base = base.trim_matches('"');
+    let word = match base {
+        "character varying" | "varchar" | "character" | "char" | "bpchar" | "name" | "nvarchar"
+        | "nchar" => "string",
+        "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
+        "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
+        | "bigserial" => "integer",
+        "numeric" | "decimal" => "decimal",
+        "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
+        "boolean" | "bool" => "boolean",
+        "date" => "date",
+        "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
+        "timestamp"
+        | "timestamp without time zone"
+        | "timestamp with time zone"
+        | "timestamptz"
+        | "datetime" => "datetime",
+        "bytea" | "blob" | "binary" | "varbinary" => "binary",
+        "bit varying" | "varbit" => "bit_varying",
+        "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
+        other => other,
+    };
+    word.to_owned()
 }

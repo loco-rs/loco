@@ -138,6 +138,32 @@ impl SchemaCache {
         self.cached(table)
     }
 
+    /// Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its
+    /// declared type (`string` for `varchar`). SQLite looks the string up with no statement; PostgreSQL resolves the
+    /// declared type against the catalog first (one `SCHEMA` statement, as Rails' `lookup_cast_type` does).
+    ///
+    /// # Errors
+    /// The columns of `table` could not be read, or the PostgreSQL catalog lookup failed.
+    pub async fn fetch_cast_type(
+        &mut self,
+        db: &Db,
+        table: &str,
+        column: &str,
+    ) -> Result<Option<String>> {
+        let columns = self.columns(db, table).await?;
+        let Some(found) = columns.iter().find(|c| c.name == column) else {
+            return Ok(None);
+        };
+        if db.dialect() == crate::error::Dialect::Postgres {
+            crate::raw::query::<(i64,)>("SELECT $1::text::regtype::oid::int8")
+                .bind(found.sql_type.clone())
+                .first(db)
+                .await?;
+            return Ok(Some(super::reflect::rails_type_of(&found.sql_type)));
+        }
+        Ok(super::reflect::sqlite_lookup_type(&found.sql_type).map(str::to_owned))
+    }
+
     /// Rails `size`: how many entries the cache holds.
     #[must_use]
     pub fn size(&self) -> usize {
