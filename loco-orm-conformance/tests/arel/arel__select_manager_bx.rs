@@ -46,6 +46,8 @@ pub struct Omg {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub age: Option<i64>,
+    pub nickname: Option<String>,
+    pub active: Option<bool>,
 }
 
 #[tokio::test]
@@ -62,6 +64,8 @@ async fn arel__select_manager__test_backwards_compatibility_from_should_support_
         User::first_name,
         User::last_name,
         User::age,
+        User::nickname,
+        User::active,
     )))
     .select(Omg::lol);
     // The `omg` table has no `lol` column in the database either (Arel's test only compiles): the

@@ -4,11 +4,14 @@ error[E0277]: the trait bound `i64: loco_orm::load::KeyField<CompositeKey<(i64, 
 10 | #[model]
    | ^^^^^^^^ the trait `loco_orm::load::KeyField<CompositeKey<(i64, i64)>>` is not implemented for `i64`
    |
-help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+help: the following other types implement trait `loco_orm::load::KeyField<K>`
   --> src/load.rs
    |
    | impl<K: Clone> KeyField<K> for Option<K> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<K>` implements `loco_orm::load::KeyField<K>`
+...
+   | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0080]: evaluation panicked: a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)

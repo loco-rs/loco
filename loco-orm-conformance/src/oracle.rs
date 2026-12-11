@@ -758,17 +758,10 @@ fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
     } else if st.arel && sql_side {
         on_line.get(occ).copied()
     } else {
-        // The `occurrence` a trace stores counts the test's assertions in order; the key counts
-        // the assertions on its own line, so the n-th record of the line is the one asked for.
-        match explicit {
-            // `L<n>#k` names the record whose stored `occurrence` is `k`.
-            Some(k) => on_line
-                .iter()
-                .find(|a| a["occurrence"].as_u64() == Some(k as u64))
-                .or_else(|| on_line.get(k))
-                .copied(),
-            None => on_line.get(occ).copied(),
-        }
+        on_line
+            .iter()
+            .find(|a| a["occurrence"].as_u64() == Some(occ as u64))
+            .copied()
     };
     let found = found.cloned();
     if let (Some((k, kind)), Some(outer)) = (&inner, found.as_ref()) {
@@ -1222,8 +1215,8 @@ fn sorted_array(v: &Value) -> Value {
             items.sort_by_key(ToString::to_string);
             Value::Array(items)
         }
-        // A relation (`{"__relation": class, "records": [..]}`) is unordered in its records.
-        Value::Object(map) if map.contains_key("__relation") => {
+        // A relation (`{"__relation": .., "records": [..]}`): its records are the collection.
+        Value::Object(map) if map.get("records").is_some_and(Value::is_array) => {
             let mut map = map.clone();
             if let Some(records) = map.get("records") {
                 map.insert("records".to_owned(), sorted_array(records));

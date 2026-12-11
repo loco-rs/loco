@@ -235,7 +235,7 @@ crate::ser_model!(XdCategory);
 
 /// `Categorization`: `belongs_to :category`.
 #[model(table = "categorizations")]
-#[belongs_to(category: XdCategory)]
+#[belongs_to(category: XdCategory, counter_cache = categorizations_count)]
 pub struct XdCategorization {
     pub id: Id<XdCategorization>,
     pub category_id: Option<Id<XdCategory>>,
@@ -301,6 +301,9 @@ crate::ser_model!(XdZine);
 pub struct XdInterest {
     pub id: Id<XdInterest>,
     pub topic: Option<String>,
+    pub human_id: Option<i32>,
+    pub polymorphic_human_id: Option<i32>,
+    pub polymorphic_human_type: Option<String>,
     pub zine_id: Option<Id<XdZine>>,
 }
 crate::ser_model!(XdInterest);
@@ -479,3 +482,16 @@ pub struct XdOmgSponsor {
     pub sponsorable: Option<XdOmgSponsorable>,
 }
 crate::ser_model!(XdOmgSponsor);
+
+// ---- `adding_array_and_collection` (has_many_associations_test.rb:2067) ---------------------------
+
+/// `Firm`: `has_many :clients, -> { order "id" }` (the key is `firm_id`).
+#[model(table = "companies")]
+#[has_many(clients: crate::ar::assoc::c1::CClient, foreign_key = firm_id, scope = |q| q.filter(crate::ar::assoc::c1::CClient::type_.in_list(["Client", "SpecialClient", "VerySpecialClient"])).order_by(crate::ar::assoc::c1::CClient::id))]
+pub struct XdFirmClients {
+    pub id: Id<XdFirmClients>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdFirmClients);

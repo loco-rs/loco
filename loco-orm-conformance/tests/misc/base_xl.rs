@@ -58,8 +58,13 @@ async fn base__test_sequence_name_with_abstract_class() {
     let reflect = cx.db().schema();
     let first = reflect.sequence_name::<Project>().await.unwrap();
     let again = reflect.sequence_name::<Project>().await.unwrap();
-    check_held("L1371", &["assert_equal"], first == again);
-    check("L1372", &first);
+    // `assert_equal k.reset_sequence_name, orig_name` (L1372): the value is the reset name, and it must be the first.
+    let same = if first == again {
+        again
+    } else {
+        Some(format!("{again:?} != {first:?}"))
+    };
+    check("L1372", &same);
 }
 
 #[tokio::test]

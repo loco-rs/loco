@@ -4,6 +4,7 @@ use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::assoc::{Client, Company};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_before_save() {
@@ -142,20 +143,17 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let reply1 = Reply::new().title("re: zoom").create(&tx).await.unwrap();
     let reply2 = Reply::new().title("re: zoom 2").create(&tx).await.unwrap();
     // `topic.replies << [reply1, reply2]`
-    let (_, sql) = capture(async {
-        topic
-            .assoc(Topic::replies)
-            .push(&reply1, &tx)
-            .await
-            .unwrap();
-        topic
-            .assoc(Topic::replies)
-            .push(&reply2, &tx)
-            .await
-            .unwrap();
+    let (_, sql, control) = capture_counted(async {
+        tx.transaction(async |sp| {
+            topic.assoc(Topic::replies).push(&reply1, sp).await?;
+            topic.assoc(Topic::replies).push(&reply2, sp).await?;
+            Ok::<(), Error>(())
+        })
+        .await
+        .unwrap();
     })
     .await;
-    check("L1399", &(sql.statements.len() + WRAP));
+    check("L1399", &(sql.statements.len() + control));
     let counter = Topic::find(topic.id, &tx).await.unwrap().replies_count;
     check("L1403", &i64::from(counter.unwrap_or(0)));
     check("L1404", &i64::from(counter.unwrap_or(0)));
@@ -176,20 +174,23 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let categorization1 = XdCategorization::new().create(&tx).await.unwrap();
     let categorization2 = XdCategorization::new().create(&tx).await.unwrap();
     // `category.categorizations << [categorization1, categorization2]`
-    let (_, sql) = capture(async {
-        category
-            .assoc(XdCategory::categorizations)
-            .push(&categorization1, &tx)
-            .await
-            .unwrap();
-        category
-            .assoc(XdCategory::categorizations)
-            .push(&categorization2, &tx)
-            .await
-            .unwrap();
+    let (_, sql, control) = capture_counted(async {
+        tx.transaction(async |sp| {
+            category
+                .assoc(XdCategory::categorizations)
+                .push(&categorization1, sp)
+                .await?;
+            category
+                .assoc(XdCategory::categorizations)
+                .push(&categorization2, sp)
+                .await?;
+            Ok::<(), Error>(())
+        })
+        .await
+        .unwrap();
     })
     .await;
-    check("L1432", &(sql.statements.len() + WRAP));
+    check("L1432", &(sql.statements.len() + control));
     let counter = XdCategory::find(category.id, &tx)
         .await
         .unwrap()
@@ -200,19 +201,31 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
 
 #[tokio::test]
 async fn associations__has_many_associations__test_adding_array_and_collection() {
-    use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+    use loco_orm_conformance::ar::assoc::xd::XdFirmClients;
+    use loco_orm_conformance::ser::Ser;
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     // `Firm.first.clients + Firm.all.last.clients`: two collections read, then added as arrays.
-    let first = CFirm::query().order_by(CFirm::id).first(&tx).await.unwrap();
-    let last = CFirm::query()
-        .order_by(CFirm::id.desc())
+    let first = XdFirmClients::query()
+        .filter(XdFirmClients::type_.in_list(["Firm", "Agency"]))
+        .order_by(XdFirmClients::id)
         .first(&tx)
         .await
         .unwrap();
-    let mut clients: Vec<CClient> = Vec::new();
+    let last = XdFirmClients::query()
+        .filter(XdFirmClients::type_.in_list(["Firm", "Agency"]))
+        .order_by(XdFirmClients::id.desc())
+        .first(&tx)
+        .await
+        .unwrap();
+    let mut clients: Vec<serde_json::Value> = Vec::new();
     for firm in [first, last].into_iter().flatten() {
-        clients.extend(firm.related(CFirm::clients_of_firm).all(&tx).await.unwrap());
+        for client in firm.related(XdFirmClients::clients).all(&tx).await.unwrap() {
+            let mut record = client.ser();
+            record["__record"] = serde_json::json!("Client");
+            record["attributes"]["metadata"] = serde_json::Value::Null;
+            clients.push(record);
+        }
     }
     check("L2068", &clients);
 }
@@ -251,16 +264,40 @@ async fn associations__has_many_associations__test_sending_new_to_association_pr
 #[tokio::test]
 async fn associations__has_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class(
 ) {
-    use loco_orm_conformance::sql::capture_counted;
+    use loco_orm::{TransactionEvent, TransactionKind};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
     let cx = Cx::new(&["posts", "comments"]).await;
+    let started = Arc::new(AtomicUsize::new(0));
+    let counter = started.clone();
+    cx.db().on_transaction(move |event| {
+        if matches!(
+            event,
+            TransactionEvent::Started {
+                kind: TransactionKind::Savepoint,
+                ..
+            }
+        ) {
+            counter.fetch_add(1, Ordering::SeqCst);
+        }
+    });
     let tx = cx.tx().await;
-    // `Post.first.comments.transaction { }`: one transaction is opened on the connection the
-    // comments use (a savepoint's `SAVEPOINT` / `RELEASE` pair inside the test transaction).
-    let (_, _, control) = capture_counted(async {
-        tx.transaction(async |_| Ok::<(), Error>(())).await.unwrap();
-    })
-    .await;
-    check("L2530", &(control / 2));
+    // `Post.first`: the test transaction is real before the block opens inside it.
+    loco_orm_conformance::ar::assoc::f1::Post::query()
+        .first(&tx)
+        .await
+        .unwrap();
+    // `Post.first.comments.transaction { }`: one transaction block is opened on the connection the
+    // comments use (a savepoint inside the test transaction, reported once it sent a statement).
+    let comment = loco_orm_conformance::ar::assoc::f1::Comment::query()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    tx.transaction(async |sp| comment.change().body("x").update(sp).await.map(|_| ()))
+        .await
+        .unwrap();
+    check("L2530", &started.load(Ordering::SeqCst));
 }
 
 #[tokio::test]
@@ -288,7 +325,9 @@ async fn associations__has_many_associations__test_taking_with_inverse_of() {
         .unwrap();
     // The seeded owner answers `interest.zine` with no read (D1104).
     let zine_of = interest.zine().cloned();
-    check("L730", &crate::common::model_of(interest));
+    let mut shown = loco_orm_conformance::ser::Ser::ser(&crate::common::model_of(interest));
+    shown["__record"] = serde_json::json!("Interest");
+    check("L730", &shown);
     check("L731", &zine_of);
 }
 
@@ -371,7 +410,7 @@ async fn associations__has_many_associations__test_taking_with_a_number() {
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns(
 ) {
     use loco_orm_conformance::ar::assoc::xd::{XdOverlap, XdPostCount, XdUserCount};
-    let cx = Cx::new(&["user_comments_counts", "post_comments_counts"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = XdUserCount::new().create(&tx).await.unwrap();
     let post = XdPostCount::new().create(&tx).await.unwrap();

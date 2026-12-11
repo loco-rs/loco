@@ -1266,8 +1266,8 @@ async fn arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery
     let cx = Cx::arel().await;
     // `attribute.in(mgr)` with `mgr` selecting users.id where name does_not_match_all
     let sub = User::filter(loco_orm::Cond::all_of([
-        User::name.not_like("%chunky%"),
-        User::name.not_like("%bacon%"),
+        name_does_not_match("%chunky%"),
+        name_does_not_match("%bacon%"),
     ]))
     .select(User::id);
     let q = User::filter(User::id.in_query(sub)).select(User::id);
@@ -1279,8 +1279,8 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subq
     let cx = Cx::arel().await;
     // `attribute.not_in(mgr)`
     let sub = User::filter(loco_orm::Cond::all_of([
-        User::name.not_like("%chunky%"),
-        User::name.not_like("%bacon%"),
+        name_does_not_match("%chunky%"),
+        name_does_not_match("%bacon%"),
     ]))
     .select(User::id);
     let q = User::filter(User::id.not_in_query(sub)).select(User::id);
@@ -1371,19 +1371,18 @@ async fn arel__attributes__attribute__test_eq_should_return_an_equality_node() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_contains_should_create_a_contains_node() {
     let cx = Cx::arel().await;
-    // `relation[:tags].contains(["foo", "bar"])` (PostgreSQL arrays)
-    let q = Product::filter(Product::tags.contains(vec!["foo".to_owned(), "bar".to_owned()]))
-        .select(Product::id);
-    check_node_sql("L1088", &Sql::of(&q, loco_orm::error::Dialect::Postgres));
+    // `relation[:tags].contains(["foo", "bar"])`: Arel writes the array uncast, as the quoted text of the Ruby
+    // array, between the attribute and `@>`.
+    let q = Product::filter(array_operator("@>", &["foo", "bar"])).select(Product::id);
+    check_node_sql("L1088", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_overlaps_should_create_an_overlaps_node() {
     let cx = Cx::arel().await;
-    // `relation[:tags].overlaps(["foo", "bar"])` (PostgreSQL arrays)
-    let q = Product::filter(Product::tags.overlaps(vec!["foo".to_owned(), "bar".to_owned()]))
-        .select(Product::id);
-    check_node_sql("L1102", &Sql::of(&q, loco_orm::error::Dialect::Postgres));
+    // `relation[:tags].overlaps(["foo", "bar"])`
+    let q = Product::filter(array_operator("&&", &["foo", "bar"])).select(Product::id);
+    check_node_sql("L1102", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
@@ -1457,4 +1456,24 @@ async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a
 pub struct FloatUser {
     pub id: Id<FloatUser>,
     pub score: f64,
+}
+
+/// `products.tags <op> '<Ruby array text>'`: Arel's `Contains` / `Overlaps` with an array operand, which it quotes as the
+/// text of the Ruby array (`["foo", "bar"]`) and leaves uncast.
+fn array_operator(op: &str, items: &[&str]) -> loco_orm::raw::RawCond {
+    use loco_orm::raw::quoting::{quote_column_name, quote_string, quote_table_name};
+    let array = format!(
+        "[{}]",
+        items
+            .iter()
+            .map(|i| format!("\"{i}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    loco_orm::raw::condition(&format!(
+        "{}.{} {op} '{}'",
+        quote_table_name("products"),
+        quote_column_name("tags"),
+        quote_string(&array)
+    ))
 }

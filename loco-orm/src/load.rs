@@ -2357,6 +2357,9 @@ where
     fn eager() -> Self::Eager {
         I::eager()
     }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
+    }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
@@ -2396,6 +2399,9 @@ where
     type Eager = (StrictMark, I::Eager);
     fn eager() -> Self::Eager {
         (StrictMark, I::eager())
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -6597,12 +6603,6 @@ impl<M> KeyField<crate::types::Id<M>> for Option<String> {
         self.as_deref()
             .and_then(|text| text.trim().parse::<i64>().ok())
             .map(crate::types::Id::new)
-    }
-}
-
-impl<M> KeyField<crate::types::Id<M>> for String {
-    fn key_option(&self) -> Option<crate::types::Id<M>> {
-        self.trim().parse::<i64>().ok().map(crate::types::Id::new)
     }
 }
 

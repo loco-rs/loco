@@ -38,7 +38,11 @@ fn up(s: &mut Schema) {
 async fn sql_snapshots() {
     let pg = plan(up, Dialect::Postgres).await;
     assert_eq!(pg[0], r#"CREATE SCHEMA "d962""#);
-    assert_eq!(pg[1], r#"CREATE TYPE "d962"."mood" AS ENUM ('sad', 'ok')"#);
+    // Rails' `create_enum` guards the type with an existence check (a `DO` block).
+    assert_eq!(
+        pg[1],
+        "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'mood'\n        AND n.nspname = 'd962'\n    ) THEN\n        CREATE TYPE \"d962\".\"mood\" AS ENUM ('sad', 'ok');\n    END IF;\nEND\n$$;"
+    );
     assert!(pg[2].contains(r#""feel" "d962"."mood""#), "{}", pg[2]);
     assert_eq!(pg[3], r#"ALTER TYPE "d962"."mood" ADD VALUE 'happy'"#);
     assert_eq!(
