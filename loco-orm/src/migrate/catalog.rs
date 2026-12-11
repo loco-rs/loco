@@ -1267,6 +1267,7 @@ impl Catalog {
                 ),
                 dialect: Dialect::Sqlite,
                 statement: None,
+                connection_pool: None,
             })),
         }
     }

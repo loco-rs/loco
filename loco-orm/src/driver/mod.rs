@@ -1039,6 +1039,7 @@ where
             message: format!("copy task failed: {e}"),
             dialect: Dialect::Postgres,
             statement: None,
+            connection_pool: None,
         })
     })
 }
@@ -1139,6 +1140,7 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
             message: other.to_string(),
             dialect,
             statement: None,
+            connection_pool: None,
         }),
     }
 }
@@ -1202,6 +1204,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         message,
         dialect,
         statement: None,
+        connection_pool: None,
     }))
 }
 

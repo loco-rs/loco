@@ -175,6 +175,7 @@ impl SchemaCache {
                 message: format!("Table '{table}' doesn't exist"),
                 dialect: db.dialect(),
                 statement: None,
+                connection_pool: None,
             }));
         }
         let read = super::reflect::Reflect::schema(db).columns(table).await?;
