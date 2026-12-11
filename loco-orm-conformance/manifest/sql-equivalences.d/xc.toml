@@ -1,14 +1,6 @@
 # XC unit (D2227): equivalences for the fix-phase ports (bind-vs-literal / star-vs-columns).
 
 [[equivalent]]
-test = "scoping__named_scoping__test_spaces_in_scope_names"
-key = "L412"
-dialect = "all"
-reason = "star-vs-columns"
-rails = '''SELECT "topics" . * FROM "topics" WHERE ( TITLE LIKE '% %' )'''
-loco = '''SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE ( TITLE LIKE '% %' )'''
-
-[[equivalent]]
 test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
 key = "L49"
 dialect = "all"
@@ -95,14 +87,6 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 10'''
 loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
-
-[[equivalent]]
-test = "scoping__named_scoping__test_spaces_in_scope_names"
-key = "L413"
-dialect = "all"
-reason = "star-vs-columns+bind-vs-literal"
-rails = '''SELECT "topics" . * FROM "topics" WHERE "topics" . "approved" = TRUE AND ( TITLE LIKE '% %' )'''
-loco = '''SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "approved" = ? AND ( TITLE LIKE '% %' )'''
 
 [[equivalent]]
 test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
