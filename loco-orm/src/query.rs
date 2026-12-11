@@ -416,7 +416,6 @@ impl<E: Extension> ExtensionSet for E {
     }
 }
 
-
 /// What [`Query::eager_load`] takes: a relation (with its soft-delete ask), or `()` (an empty
 /// list, Rails `eager_load([])`) that loads nothing.
 #[doc(hidden)]
