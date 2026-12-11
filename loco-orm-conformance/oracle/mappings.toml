@@ -63,6 +63,7 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
 "ActiveRecord::RangeError" = "Error::ValueOutOfRange"
 "ActiveModel::RangeError" = "Error::ValueOutOfRange"
+"NoMethodError" = "Error::NoMethod"
 "ActiveRecord::ConnectionAdapters::PostgreSQL::Quoting::IntegerOutOf64BitRange" = "Error::ValueOutOfRange"
 "ActiveRecord::ValueTooLong" = "Error::ValueTooLong"
 "ActiveRecord::Deadlocked" = "Error::Deadlock"
@@ -101,6 +102,9 @@ Hash = "serde_json::Value | Json<T>"
 "Arel::BindError" = "Error::Configuration"
 "Arel::EmptyJoinError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
+# D3624: Ruby NameError (an unknown constant/config name) is a configuration error; a bare Exception (rake create/collation/render-context rows) is any Loco error a caller can raise.
+"NameError" = "Error::Configuration"
+"Exception" = "Error::Configuration | Error::Database | Error::NotFound | Error::Unsupported"
 # D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
 "OopsError" = "Error::Configuration"
 # An anonymous `Class.new(StandardError)` raised by the test itself (recorded as a null class).
@@ -123,3 +127,5 @@ Hash = "serde_json::Value | Json<T>"
 
 # D3400: fixtures_test.rb test_generates_the_correct_value: a label reference to a custom primary key.
 "ActiveRecord::FixtureSet::TableRow::PrimaryKeyError" = "Error::Configuration"
+# D3110: a plain `Exception` (sqlite_rake db_create_with_error_prints_message): any loco_orm::Error.
+"Exception" = "Error::NotFound | Error::MissingAttribute | Error::DeprecatedAssociation | Error::IrreversibleOrder | Error::IrreversibleOrderText | Error::AsynchronousQueryInsideTransaction | Error::StrictLoading | Error::MultipleRows | Error::Stale | Error::Aborted | Error::ReplaceNotSaved | Error::NotDestroyed | Error::Validation | Error::StrictValidation | Error::Decode | Error::UniqueViolation | Error::ForeignKeyViolation | Error::NotNullViolation | Error::CheckViolation | Error::ExclusionViolation | Error::ValueOutOfRange | Error::ValueTooLong | Error::Deadlock | Error::SerializationFailure | Error::LockTimeout | Error::StatementTimeout | Error::TransactionAborted | Error::ReadOnly | Error::Suppressed | Error::TransactionIsolation | Error::RolledBack | Error::ConnectionLost | Error::NoDatabase | Error::PoolTimeout | Error::ExclusiveConnectionTimeout | Error::PoolClosed | Error::Warning | Error::Configuration | Error::ConnectionNotDefined | Error::Io | Error::UnfilteredWrite | Error::TooManyRecords | Error::InvalidSignature | Error::UnknownPrimaryKey | Error::DeleteRestricted | Error::UnknownAttribute | Error::MultiparameterAssignment | Error::NestedNotFound | Error::Unsupported | Error::Irreversible | Error::MigrationLocked | Error::ConcurrentMigration | Error::ProtectedEnvironment | Error::EnvironmentMismatch | Error::NoEnvironmentInSchema | Error::MigrationDirty | Error::UnknownMigrationVersion | Error::InvalidMigrationTimestamp | Error::PendingMigrations | Error::Database"

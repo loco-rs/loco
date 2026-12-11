@@ -11,6 +11,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 61,
+          "at": 61,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::DeleteManager"
+          },
+          "value": {
+            "__class": "Arel::DeleteManager"
+          },
+          "subject": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "mysql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "DELETE FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +51,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 41,
+          "at": 41,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::InsertManager"
+          },
+          "value": {
+            "__class": "Arel::InsertManager"
+          },
+          "subject": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+              },
+              "mysql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+              },
+              "sqlite": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +91,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 51,
+          "at": 51,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::UpdateManager"
+          },
+          "value": {
+            "__class": "Arel::UpdateManager"
+          },
+          "subject": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "sql": "UPDATE \"users\" SET \"id\" = 'foo'"
+              },
+              "mysql": {
+                "sql": "UPDATE \"users\" SET \"users\".\"id\" = 'foo'"
+              },
+              "sqlite": {
+                "sql": "UPDATE \"users\" SET \"id\" = 'foo'"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],

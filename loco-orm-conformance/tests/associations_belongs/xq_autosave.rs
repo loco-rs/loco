@@ -10,6 +10,8 @@ use loco_orm_conformance::oracle::{check_held, check_passes};
 use loco_orm_conformance::prelude::*;
 
 const OH_NOES: &str = "Oh noes!";
+/// `save` is `super; destroy; raise`: the row writes, deletes itself, then fails.
+const DESTROY_OH_NOES: &str = "Oh noes! (destroys itself)";
 
 /// `assert_raise(RuntimeError)`: the failure is the stubbed one, not another.
 fn is_oh_noes<T>(outcome: &Result<T>) -> bool {
@@ -31,6 +33,16 @@ pub struct XqPirate {
 }
 
 impl Callbacks for XqPirate {
+    async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
+        if self.catchphrase.as_deref() == Some(DESTROY_OH_NOES) {
+            loco_orm::raw::execute(&format!("DELETE FROM pirates WHERE id = {}", self.id))
+                .run(db)
+                .await?;
+            return Err(oh_noes());
+        }
+        Ok(())
+    }
+
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if matches!(self.catchphrase.as_deref(), Some(OH_NOES)) {
             return Err(oh_noes());
@@ -51,6 +63,16 @@ pub struct XqShip {
 }
 
 impl Callbacks for XqShip {
+    async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
+        if self.name.as_deref() == Some(DESTROY_OH_NOES) {
+            loco_orm::raw::execute(&format!("DELETE FROM ships WHERE id = {}", self.id))
+                .run(db)
+                .await?;
+            return Err(oh_noes());
+        }
+        Ok(())
+    }
+
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if matches!(self.name.as_deref(), Some(OH_NOES)) {
             return Err(oh_noes());
@@ -77,8 +99,11 @@ pub struct XqBird {
 }
 
 impl Callbacks for XqBird {
-    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
-        if matches!(self.name.as_deref(), Some(OH_NOES)) {
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        if op == Op::Delete && self.name.as_deref() == Some(DESTROY_OH_NOES) {
+            return Err(oh_noes());
+        }
+        if op != Op::Delete && self.name.as_deref() == Some(OH_NOES) {
             return Err(oh_noes());
         }
         Ok(())
@@ -302,4 +327,93 @@ async fn autosave_association__test_cyclic_autosaves_do_not_add_multiple_validat
         "L170",
         &errors.err().map_or(0, |e| e.on(XqCyclicShip::name).count()),
     );
+}
+
+/// `@pirate.ship`'s save is `super; destroy; raise`, and the pirate was changed: the destruction goes back with the rest.
+#[tokio::test]
+async fn autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child(
+) {
+    let cx = Cx::new(&["ships"]).await;
+    let tx = cx.tx().await;
+    let (pirate, ship) = pirate_with_ship(&tx).await;
+    let outcome = Graph::update(pirate.clone().change().catchphrase("Changed Catchphrase"))
+        .has_one(
+            XqPirate::ship,
+            Graph::update(ship.clone().change().name(DESTROY_OH_NOES)),
+        )
+        .save(&tx)
+        .await;
+    check_held("L1258", &["assert_raises"], is_oh_noes(&outcome));
+    let found = XqShip::query()
+        .filter(XqShip::id.eq(ship.id))
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L1259", &["refute_nil"], found.is_some());
+}
+
+/// `@ship.pirate`'s save is `super; destroy; raise`: the pirate is still there after the ship's save failed.
+#[tokio::test]
+async fn autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent(
+) {
+    let cx = Cx::new(&["ships"]).await;
+    let tx = cx.tx().await;
+    let (pirate, ship) = pirate_with_ship(&tx).await;
+    let outcome = Graph::update(ship.clone().change().name("Renamed"))
+        .belongs_to(
+            XqShip::pirate,
+            Graph::update(pirate.clone().change().catchphrase(DESTROY_OH_NOES)),
+        )
+        .save(&tx)
+        .await;
+    check_held("L1332", &["assert_raises"], is_oh_noes(&outcome));
+    let found = XqPirate::query()
+        .filter(XqPirate::id.eq(pirate.id))
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L1333", &["refute_nil"], found.is_some());
+}
+
+/// Both birds marked for destruction, the last one's `destroy` is `super; raise`: both birds are still there.
+#[tokio::test]
+async fn autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many(
+) {
+    let cx = Cx::new(&["ships"]).await;
+    let tx = cx.tx().await;
+    let pirate = XqPirate::new()
+        .catchphrase(CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
+    let mut birds = Vec::new();
+    for name in ["birds_0", DESTROY_OH_NOES] {
+        birds.push(
+            XqBird::new()
+                .name(name)
+                .pirate_id(pirate.id)
+                .create(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+    let outcome = Graph::of(&pirate)
+        .has_many(XqPirate::birds, Destroy(birds[0].clone()))
+        .has_many(XqPirate::birds, Destroy(birds[1].clone()))
+        .save(&tx)
+        .await;
+    check_held("L1419", &["assert_raises"], is_oh_noes(&outcome));
+    let left = loco_orm_conformance::ar::assoc::a2::Bird::query()
+        .filter(
+            loco_orm_conformance::ar::assoc::a2::Bird::pirate_id.eq(Id::<
+                loco_orm_conformance::ar::assoc::a2::Pirate,
+            >::new(
+                *pirate.id.get()
+            )),
+        )
+        .order_by(loco_orm_conformance::ar::assoc::a2::Bird::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1420", &left);
 }

@@ -51,6 +51,7 @@ mod locking;
 mod normalize_once;
 mod xb_becomes;
 mod xb_partial_insert;
+mod xb_readonly;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.

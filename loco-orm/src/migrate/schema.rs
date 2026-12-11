@@ -1764,6 +1764,7 @@ pub struct TableBuilder {
     comment: Option<String>,
     temporary: bool,
     unlogged: bool,
+    options: Option<String>,
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
@@ -1970,6 +1971,13 @@ impl TableBuilder {
         self
     }
 
+    /// `create_table(.., options: "PARTITION BY LIST (kind)")` / `"INHERITS (parent)"`: text written after the
+    /// closing parenthesis (PostgreSQL; the schema dump reads it back).
+    pub fn options(&mut self, options: &str) -> &mut Self {
+        self.options = Some(options.to_owned());
+        self
+    }
+
     fn new(name: &str, change: bool) -> Self {
         Self {
             key_prefix: PrimaryKeyPrefix::Id,
@@ -1991,6 +1999,7 @@ impl TableBuilder {
             comment: None,
             temporary: false,
             unlogged: false,
+            options: None,
             items: Vec::new(),
             errors: Vec::new(),
             probe: Probe::default(),
@@ -2465,6 +2474,7 @@ impl TableBuilder {
             unlogged: !self.change
                 && !self.temporary
                 && (self.unlogged || create_unlogged_tables()),
+            options: self.options.clone(),
         };
         let mut indexes = Vec::new();
         for item in &self.items {
@@ -5239,7 +5249,7 @@ fn check_table(def: &TableDef, limit: usize, table_limit: usize, errors: &mut Ve
     for column in &def.columns {
         check_ident(&column.name, limit, errors);
     }
-    if def.columns.is_empty() {
+    if def.columns.is_empty() && def.options.is_none() {
         errors.push(format!("create_table {}: no columns", def.name));
     }
 }

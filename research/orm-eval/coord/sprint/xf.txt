@@ -1,0 +1,17 @@
+# XF sprint: rows kept as `port` with no test written yet (D2536). One line each: id, what is missing.
+nested_attributes__test_reject_if_method_without_arguments  reject_if: :new_record? on a NEW owner; REJECT_OF only runs for a stored owner (write/nested.rs reject_of)
+nested_attributes__test_reject_if_method_with_arguments  same: reject_if_of with attributes on a new, then a saved owner; Pirate.reject_empty_ships_on_create model
+nested_attributes__test_numeric_column_changes_from_zero_to_no_empty_string  Interest numericality validation of zine_id with "foo" param; InterestParams types it (parse fails before validation)
+nested_attributes__test_assigning_nested_attributes_target  association(..).nested_attributes_target after save (records list incl. ids); needs birds/parrots readback ordered
+nested_attributes__test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item  same with a nil placeholder for the rejected entry (Graph::targets has no placeholder)
+nested_attributes__test_attr_accessor_of_child_should_be_value_provided_during_update  transient attr `current_user` of Pet read by after_destroy; Owner/Pet models with non-standard primary key
+nested_attributes__test_circular_references_do_not_perform_unnecessary_queries  assert_queries_count(5) of Ship.save! with parts/treasures looter cycle; needs cyclic graph models
+nested_attributes__test_should_build_a_new_record_based_on_the_delegated_type  Entry.accepts_nested_attributes_for :entryable (delegated_type) build; nested over delegated_type relation
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child  needs a child whose before_save raises after a sibling destroy; callback models
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent  same, parent
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many  same, has_many
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_habtm  same, habtm
+autosave_association__test_changed_for_autosave_should_handle_cycles  assert_queries_count(3) with changed_for_autosave? on a cycle
+autosave_association__test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association  polymorphic STI type unchanged: update count 1 then 2
+autosave_association__test_should_not_has_one_through_model  has_one :through autosave, assert_nothing_raised
+autosave_association__test_should_not_reversed_has_one_through_model  reversed has_one through

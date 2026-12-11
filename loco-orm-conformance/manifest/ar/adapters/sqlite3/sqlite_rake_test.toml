@@ -47,9 +47,7 @@ area = "adapters"
 ruby = "test_db_create_establishes_a_connection"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "na(R09)"
-decision = "compares the config hash handed to a stubbed `establish_connection`; no such call exists (D3612)"
-tags = ["d1409:was:deferred(database-tasks)"]
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_db_create_with_error_prints_message"
@@ -58,8 +56,7 @@ area = "adapters"
 ruby = "test_db_create_with_error_prints_message"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3612"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_checks_db_dir_is_absolute"
@@ -123,7 +120,7 @@ ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::SqliteDBCollationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D3612"
+decision = "D3111"
 
 [[test]]
 id = "adapters__sqlite3__sqlite_rake__test_structure_dump"

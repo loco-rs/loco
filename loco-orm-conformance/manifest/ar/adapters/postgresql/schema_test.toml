@@ -645,7 +645,9 @@ area = "adapters"
 ruby = "test_schema_dumps_index_included_columns"
 class = "SchemaIndexIncludeColumnsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_nulls_not_distinct_is_dumped"
@@ -654,7 +656,9 @@ area = "adapters"
 ruby = "test_nulls_not_distinct_is_dumped"
 class = "SchemaIndexNullsNotDistinctTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_nulls_distinct_is_dumped"
@@ -663,7 +667,9 @@ area = "adapters"
 ruby = "test_nulls_distinct_is_dumped"
 class = "SchemaIndexNullsNotDistinctTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_nulls_not_set_is_dumped"
@@ -672,7 +678,9 @@ area = "adapters"
 ruby = "test_nulls_not_set_is_dumped"
 class = "SchemaIndexNullsNotDistinctTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_list_partition_options_is_dumped"
@@ -681,7 +689,9 @@ area = "adapters"
 ruby = "test_list_partition_options_is_dumped"
 class = "SchemaCreateTableOptionsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_range_partition_options_is_dumped"
@@ -690,7 +700,9 @@ area = "adapters"
 ruby = "test_range_partition_options_is_dumped"
 class = "SchemaCreateTableOptionsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_inherited_table_options_is_dumped"
@@ -699,7 +711,9 @@ area = "adapters"
 ruby = "test_inherited_table_options_is_dumped"
 class = "SchemaCreateTableOptionsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_multiple_inherited_table_options_is_dumped"
@@ -708,7 +722,9 @@ area = "adapters"
 ruby = "test_multiple_inherited_table_options_is_dumped"
 class = "SchemaCreateTableOptionsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_no_partition_options_are_dumped"
@@ -717,7 +733,9 @@ area = "adapters"
 ruby = "test_no_partition_options_are_dumped"
 class = "SchemaCreateTableOptionsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2728"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_dump_with_dump_schemas_all"

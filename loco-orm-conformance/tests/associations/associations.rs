@@ -297,3 +297,27 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
         &((sql.statements.len() + control) as i64),
     );
 }
+
+#[tokio::test]
+async fn associations__test_reload_returns_association() {
+    let cx = Cx::new(PROXY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = CDeveloper::find(1, &tx).await.unwrap();
+    let mut projects = david.assoc(CDeveloper::projects).collection();
+    let twice = projects.reload(&tx).await.is_ok() && projects.reload(&tx).await.is_ok();
+    check("L611", &twice);
+}
+
+#[tokio::test]
+async fn associations__test_getting_a_scope_from_an_association() {
+    let cx = Cx::new(PROXY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = CDeveloper::find(1, &tx).await.unwrap();
+    // `david.projects.scope`: the relation the association reads through.
+    let scope = david.related(CDeveloper::projects);
+    check("L628", &(scope.to_sql_inline(cx.db().dialect()).is_ok()));
+    check(
+        "L629",
+        &crate::common::relation("Project", &scope.all(&tx).await),
+    );
+}

@@ -11,6 +11,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "passed": true
+        }
       ]
     }
   ],

@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_has_one_cache_nils"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2810"
 tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -661,8 +661,8 @@ area = "associations"
 ruby = "test_creation_failure_due_to_new_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2810"
 tags = ["was:na(R18)", "spec:12.7", "g2:was:port"]
 
 [[test]]
@@ -672,8 +672,8 @@ area = "associations"
 ruby = "test_replacement_failure_due_to_existing_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2810"
 tags = ["was:na(R18)", "t1e:was:deferred(sti)", "spec:12.8", "g2:was:port"]
 
 [[test]]
@@ -683,8 +683,8 @@ area = "associations"
 ruby = "test_replacement_failure_due_to_new_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2810"
 tags = ["was:na(R18)", "spec:12.7", "g2:was:port"]
 
 [[test]]

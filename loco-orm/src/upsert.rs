@@ -406,7 +406,19 @@ async fn check_target<M: Model, E: Executor>(
     if !found {
         return Err(crate::error::Error::Configuration(format!(
             "No unique index found for {}",
-            target.join(", ")
+            // Rails interpolates the `unique_by` it was given: a name, or an array's inspect.
+            if let [one] = target {
+                (*one).to_owned()
+            } else {
+                format!(
+                    "[{}]",
+                    target
+                        .iter()
+                        .map(|c| format!(":{c}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
         )));
     }
     db.__verified(key);

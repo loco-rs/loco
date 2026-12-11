@@ -526,3 +526,37 @@ pub struct XiNsTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XiNsTagging);
+
+// ---- has_one_associations_test (D2810) -----------------------------------------------------------
+
+/// `Pirate`: `has_one :ship`.
+#[model(table = "pirates")]
+#[has_one(ship: XiShip, foreign_key = pirate_id)]
+pub struct XiPirate {
+    pub id: Id<XiPirate>,
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(XiPirate);
+
+/// `Ship`: `validates_presence_of :name`, every column of `ships`.
+#[model(table = "ships")]
+#[belongs_to(pirate: XiPirate, foreign_key = pirate_id)]
+pub struct XiShip {
+    pub id: Id<XiShip>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<XiPirate>>,
+    pub developer_id: Option<i64>,
+    pub update_only_pirate_id: Option<i64>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(XiShip);

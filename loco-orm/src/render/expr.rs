@@ -215,7 +215,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
             Prec::Atom
         }
-        Node::Bind(_) | Node::NoRows | Node::Fragment { .. } => Prec::Atom,
+        Node::Bind(_) | Node::NoRows | Node::Fragment { .. } | Node::Call(..) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
@@ -1094,6 +1094,18 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 expr::<D, S>(value, out)?;
             }
             out.push(" END)");
+            Ok(())
+        }
+        Node::Call(name, args) => {
+            out.push(name);
+            out.push_char('(');
+            for (i, arg) in args.iter().enumerate() {
+                if i > 0 {
+                    out.push(", ");
+                }
+                expr::<D, S>(arg, out)?;
+            }
+            out.push_char(')');
             Ok(())
         }
         Node::Func(func, args) => function::<D, S>(*func, args, out),

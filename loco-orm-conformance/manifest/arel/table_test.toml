@@ -223,7 +223,9 @@ area = "arel"
 ruby = "test_should have a name"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3526"
+tags = ["d3526:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_when_given_a_symbol_manufactures_an_attribute_if_the_symbol_names_an_attribute_within_the_relation"
@@ -232,7 +234,9 @@ area = "arel"
 ruby = "test_[] when given a Symbol manufactures an attribute if the symbol names an attribute within the relation"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3526"
+tags = ["d3526:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_equality_is_equal_with_equal_ivars"

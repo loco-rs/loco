@@ -3021,9 +3021,9 @@ area = "associations"
 ruby = "test_associations_replace_in_memory_when_records_have_the_same_id"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_in_memory_replacement_executes_no_queries"
@@ -3032,9 +3032,9 @@ area = "associations"
 ruby = "test_in_memory_replacement_executes_no_queries"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_in_memory_replacements_do_not_execute_callbacks"
@@ -3076,9 +3076,9 @@ area = "associations"
 ruby = "test_in_memory_replacement_maintains_order"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched"

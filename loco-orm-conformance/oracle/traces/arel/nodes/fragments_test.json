@@ -11,6 +11,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +32,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 17,
+          "at": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +53,40 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "passed": true
+        },
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar",
+            "SELECT"
+          ],
+          "value": [
+            "foo",
+            "bar",
+            "SELECT"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -52,6 +108,16 @@
           ],
           "error": "ArgumentError",
           "message": "Expected Arel node"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
         }
       ]
     }

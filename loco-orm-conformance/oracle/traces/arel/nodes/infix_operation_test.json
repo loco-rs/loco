@@ -11,6 +11,39 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "+"
+          },
+          "value": {
+            "__sym": "+"
+          },
+          "passed": true
+        },
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        },
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +54,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 33,
+          "at": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +75,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +96,81 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::As"
+          },
+          "value": {
+            "__class": "Arel::Nodes::As"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::As",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2 AS zomg"
+              },
+              "mysql": {
+                "sql": "1 + 2 AS zomg"
+              },
+              "sqlite": {
+                "sql": "1 + 2 AS zomg"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::InfixOperation",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2"
+              },
+              "mysql": {
+                "sql": "1 + 2"
+              },
+              "sqlite": {
+                "sql": "1 + 2"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::InfixOperation",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2"
+              },
+              "mysql": {
+                "sql": "1 + 2"
+              },
+              "sqlite": {
+                "sql": "1 + 2"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +181,88 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Descending",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2 DESC"
+              },
+              "mysql": {
+                "sql": "1 + 2 DESC"
+              },
+              "sqlite": {
+                "sql": "1 + 2 DESC"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::InfixOperation",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2"
+              },
+              "mysql": {
+                "sql": "1 + 2"
+              },
+              "sqlite": {
+                "sql": "1 + 2"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::InfixOperation",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2"
+              },
+              "mysql": {
+                "sql": "1 + 2"
+              },
+              "sqlite": {
+                "sql": "1 + 2"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 2,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 3,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     }
   ],

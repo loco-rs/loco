@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT LIMIT -1 OFFSET 1",
+          "value": "SELECT LIMIT -1 OFFSET 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +73,17 @@
               "sql": ""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "passed": true
         }
       ]
     },
@@ -94,6 +116,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 54,
+          "at": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -124,6 +157,17 @@
               "sql": "\"users\".\"name\" IS NOT NULL"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 63,
+          "at": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NOT NULL",
+          "value": "\"users\".\"name\" IS NOT NULL",
+          "passed": true
         }
       ]
     },
@@ -156,6 +200,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS 'Aaron Patterson'",
+          "value": "\"users\".\"name\" IS 'Aaron Patterson'",
+          "passed": true
+        }
       ]
     },
     {
@@ -187,6 +242,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS \"users\".\"last_name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -217,6 +283,17 @@
               "sql": "\"users\".\"name\" IS NULL"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 47,
+          "at": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NULL",
+          "value": "\"users\".\"name\" IS NULL",
+          "passed": true
         }
       ]
     }
