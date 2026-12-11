@@ -613,3 +613,29 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     check("L858", &!conn.is_active().await);
     check("L859", &posts_count(&conn).await.unwrap());
 }
+
+/// The version Rails records: PostgreSQL's `server_version_num`; on SQLite an adapter `Version` object, opaque.
+struct DbVersion(loco_orm::Dialect, u32);
+
+impl loco_orm_conformance::ser::Ser for DbVersion {
+    fn ser(&self) -> serde_json::Value {
+        if self.0 == loco_orm::Dialect::Postgres {
+            serde_json::json!(self.1)
+        } else {
+            serde_json::json!({
+                "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version"
+            })
+        }
+    }
+}
+
+#[tokio::test]
+async fn connection_adapters__standalone_connection__test_database_version_with_null_pool() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
+    let v = db.database_version().await.unwrap();
+    check("L22", &DbVersion(db.dialect(), v));
+}

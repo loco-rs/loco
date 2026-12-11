@@ -21,7 +21,8 @@ area = "adapters"
 ruby = "test_database_version_with_null_pool"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "deferred(db-version)"
+status = "port"
+decision = "D2930"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
