@@ -4,6 +4,7 @@
 //! A `timestamp` default is a wall time; `:local` reads it in the process zone, `:utc` as UTC.
 use chrono::TimeZone as _;
 use loco_orm::zone::{with_zone, TimeZone};
+use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -187,4 +188,27 @@ async fn base__test_preserving_time_objects_with_time_with_zone_conversion_to_de
         "L321",
         &BrokenDown(TimeZone::named("America/New_York").unwrap().show(saved)),
     );
+}
+
+#[model(table = "topics")]
+pub struct DummyTimeTopic {
+    pub id: Id<DummyTimeTopic>,
+    pub bonus_time: Option<loco_orm::Time>,
+}
+
+/// `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a `time` column takes the string as 2000-01-01 05:42 (here the
+/// process zone is read as UTC by the recorder); saved, a lookup by the same value finds the topic.
+#[tokio::test]
+async fn base__test_attributes_on_dummy_time() {
+    let cx = Cx::in_zone(FIXTURES, "UTC").await;
+    let tx = cx.tx().await;
+    let parsed = TimeZone::utc().parse_time_of_day("5:42:00AM").unwrap();
+    check("L914", &parsed.utc());
+    let wall = parsed.time().time();
+    let topic = DummyTimeTopic::find(Id::new(1), &tx).await.unwrap();
+    let saved = topic.change().bonus_time(wall).update(&tx).await.unwrap();
+    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall), &tx)
+        .await
+        .unwrap();
+    check_passes("L917", found.is_some_and(|f| f.id == saved.id));
 }

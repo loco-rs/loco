@@ -101,6 +101,13 @@ pub mod messages;
 pub mod types;
 pub mod upsert;
 pub mod validate;
+
+/// `ensuring_owner_was: :destroyed?` for `dependent = destroy_async`: a record read from the
+/// database is never destroyed, so the job leaves the children alone while the owner exists.
+#[must_use]
+pub const fn destroyed<M>(_owner: &M) -> bool {
+    false
+}
 /// Server warnings (`Db::warnings`).
 pub mod warnings {
     pub use crate::driver::warnings::{forget_unknown_oids, WarningAction, WarningPolicy};
@@ -336,14 +343,14 @@ pub mod __private {
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
-        retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_habtm,
-        run_dependent_through, touch_children, touch_parent, touch_parent_on, unique_taken,
-        unique_value, valid_record_in, validate_new, validate_new_with, Assoc, Attached, Belongs,
-        BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection, Dependent, Destroy,
-        Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid,
-        Kids, ManyRows, Member, MorphVia, NewRow, NewValues, OneRow, Owner, Owns, Parent,
-        PartialRow, Pending, RelOf, Set, Through, ThroughJoin, ThroughManyOf, ThroughOneOf,
-        ThroughSource, Unset, SKIP_VALIDATION,
+        retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_async_ensuring,
+        run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
+        unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
+        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection,
+        Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany,
+        IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow, NewValues, OneRow, Owner,
+        Owns, Parent, PartialRow, Pending, RelOf, Set, Through, ThroughJoin, ThroughManyOf,
+        ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,

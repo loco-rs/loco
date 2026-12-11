@@ -135,6 +135,77 @@ impl PoolHandle {
         drop(conn);
     }
 
+    /// Rails `pool.lease_connection`: the slot this task holds, checked out (not connected) on the first ask and kept
+    /// until [`release_connection`](Self::release_connection) or [`LeasedConnection::close`]. The next ask from the same
+    /// task is the same slot; another task gets its own.
+    ///
+    /// # Errors
+    /// `Error::PoolTimeout` when no slot frees in time; `Error::ConnectionLost` on a pool whose `automatic_reconnect` is off and
+    /// that was disconnected.
+    pub async fn lease_connection(&self) -> Result<LeasedConnection> {
+        let id = self.ops().lease_connection().await?;
+        Ok(LeasedConnection {
+            pool: self.clone(),
+            id,
+        })
+    }
+
+    /// Rails `pool.release_connection`: this task's lease goes back to the pool.
+    pub fn release_connection(&self) {
+        self.ops().release_connection();
+    }
+
+    /// Rails `pool.active_connection?`: this task holds a lease.
+    #[must_use]
+    pub fn active_connection(&self) -> bool {
+        self.ops().active_connection()
+    }
+
+    /// Rails `pool.with_connection { |conn| .. }`: the task's lease, or one for the block when it holds none; a lease the
+    /// block made and did not keep (`lease_connection`) goes back when it ends.
+    ///
+    /// # Errors
+    /// As [`lease_connection`](Self::lease_connection).
+    pub async fn with_connection<R>(
+        &self,
+        f: impl AsyncFnOnce(&LeasedConnection) -> R,
+    ) -> Result<R> {
+        let (id, leased_here) = self.ops().begin_with_connection().await?;
+        let conn = LeasedConnection {
+            pool: self.clone(),
+            id,
+        };
+        let out = f(&conn).await;
+        self.ops().end_with_connection(leased_here);
+        Ok(out)
+    }
+
+    /// Rails `pool.remove(conn)` of a leased connection: the slot leaves the pool, and its holder loses the lease.
+    pub fn remove_connection(&self, conn: &LeasedConnection) {
+        self.ops().remove_leased(conn.id);
+    }
+
+    /// Rails `pool.checkout_timeout = ..`.
+    pub fn set_checkout_timeout(&self, timeout: Duration) {
+        self.ops().set_checkout_timeout(timeout);
+    }
+
+    /// Rails `@max_connections` (`None` is unlimited).
+    pub fn set_max_connections(&self, max: Option<usize>) {
+        self.ops().set_max(max);
+    }
+
+    /// Rails `pool.automatic_reconnect = ..`.
+    pub fn set_automatic_reconnect(&self, on: bool) {
+        self.ops().set_automatic_reconnect(on);
+    }
+
+    /// Rails `pool.size` (`max_connections`); `None` is unlimited.
+    #[must_use]
+    pub fn size(&self) -> Option<usize> {
+        self.ops().settings().max
+    }
+
     /// Rails `pool.flush(minimum_idle)`: close the slots idle at least `minimum_idle` seconds, keeping
     /// `min_connections` slots unless `minimum_idle` is zero or less. Returns how many closed. `None` does nothing.
     pub async fn flush(&self, minimum_idle: Option<f64>) -> usize {
@@ -142,6 +213,29 @@ impl PoolHandle {
     }
 
     /// Rails `pool.flush!`: close every idle slot, and stop keeping the minimum until the pool is used again.
+    /// Rails `disconnect`: wait (up to the checkout timeout) for every connection to come back, then close them all;
+    /// [`Error::ExclusiveConnectionTimeout`] if some did not.
+    pub async fn disconnect(&self) -> Result<()> {
+        self.ops().disconnect_all(false, false).await
+    }
+
+    /// Rails `disconnect!`: as [`disconnect`](Self::disconnect), but connections still leased after the timeout are
+    /// taken from their holders.
+    pub async fn disconnect_all(&self) {
+        let _ = self.ops().disconnect_all(true, false).await;
+    }
+
+    /// Rails `clear_reloadable_connections`: close the connections marked
+    /// [`PoolHandle::mark_requires_reloading`]; the rest stay.
+    pub async fn clear_reloadable_connections(&self) -> Result<()> {
+        self.ops().disconnect_all(false, true).await
+    }
+
+    /// Rails `clear_reloadable_connections!`.
+    pub async fn clear_reloadable_connections_all(&self) {
+        let _ = self.ops().disconnect_all(true, true).await;
+    }
+
     pub async fn flush_all(&self) -> usize {
         self.ops().flush_all().await
     }
@@ -217,6 +311,11 @@ impl PoolHandle {
     /// Set slot `id`'s jitter (Rails `@pool_jitter`).
     pub fn set_pool_jitter(&self, id: u64, jitter: f64) {
         self.ops().tweak(id, Tweak::Jitter(jitter));
+    }
+
+    /// Rails `requires_reloading!`: `clear_reloadable_connections` closes slot `id`.
+    pub fn mark_requires_reloading(&self, id: u64) {
+        self.ops().tweak(id, Tweak::Reloadable(true));
     }
 
     /// Set when slot `id` was last returned, in the pool's clock (Rails `instance_variable_set(:@idle_since, ..)`).
@@ -330,6 +429,64 @@ impl std::fmt::Debug for PoolConnection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PoolConnection")
             .field("id", &self.id())
+            .finish()
+    }
+}
+
+/// A slot a task leased from the pool ([`PoolHandle::lease_connection`], [`PoolHandle::with_connection`]): a view of the
+/// slot, not its owner; the pool keeps the lease.
+#[derive(Clone)]
+pub struct LeasedConnection {
+    pool: PoolHandle,
+    id: u64,
+}
+
+impl LeasedConnection {
+    /// The slot's number in [`PoolHandle::connections`].
+    #[must_use]
+    pub const fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// The slot as the pool lists it now; `None` once it left the pool.
+    #[must_use]
+    pub fn info(&self) -> Option<ConnectionInfo> {
+        self.pool
+            .connections()
+            .into_iter()
+            .find(|c| c.id == self.id)
+    }
+
+    /// Rails `in_use?`.
+    #[must_use]
+    pub fn in_use(&self) -> bool {
+        self.info().is_some_and(|i| i.in_use)
+    }
+
+    /// Rails `connected?`.
+    #[must_use]
+    pub fn connected(&self) -> bool {
+        self.info().is_some_and(|i| i.connected)
+    }
+
+    /// Rails `connect!`.
+    ///
+    /// # Errors
+    /// The connection error.
+    pub async fn connect(&self) -> Result<()> {
+        self.pool.ops().connect_leased(self.id).await
+    }
+
+    /// Rails `connection.close`: the lease goes back to the pool.
+    pub fn close(&self) {
+        self.pool.ops().close_leased(self.id);
+    }
+}
+
+impl std::fmt::Debug for LeasedConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeasedConnection")
+            .field("id", &self.id)
             .finish()
     }
 }
