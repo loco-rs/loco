@@ -1219,3 +1219,25 @@ async fn json_shared_test_cases__test_pretty_print() {
             && out.contains("\n payload: {\"11\" => \"foo\"},\n"),
     );
 }
+
+/// `JSON.new.load("")`: a blank text reads as nil.
+#[tokio::test]
+async fn coders__json__test_returns_nil_if_empty_string_given() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L10",
+        &loco_orm::JsonText::load(Some(""))
+            .ok()
+            .filter(|v| !v.is_null()),
+    );
+}
+
+/// `JSON.new(encode_options: { escape: true }).dump({ "k" => "<>&" })`: the HTML characters are `\u` escapes.
+#[tokio::test]
+async fn coders__json__test_dump_with_encode_options() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L30",
+        &loco_orm::JsonEscaped::dump(&serde_json::json!({ "k": "<>&" })),
+    );
+}

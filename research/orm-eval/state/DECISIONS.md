@@ -2878,3 +2878,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3036 | XK | query_logs: ConnectionId in QueryContext (tag sees the executing connection), 2 ports + invalid-encoding compile-fail; query_logs complete | decisions/D3036.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
+| D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |

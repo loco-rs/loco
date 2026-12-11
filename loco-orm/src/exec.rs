@@ -209,6 +209,7 @@ pub struct ConnectOptions {
     row_buffer_size: Option<usize>,
     lazy_pool: bool,
     slot_keepalive: Option<Duration>,
+    pool_identity: Option<(String, String, String)>,
     reaping: Option<Option<Duration>>,
     unlimited: bool,
     copy_threshold: Option<Option<usize>>,
@@ -286,6 +287,7 @@ impl ConnectOptions {
             row_buffer_size: None,
             lazy_pool: false,
             slot_keepalive: None,
+            pool_identity: None,
             reaping: None,
             unlimited: false,
             copy_threshold: None,
@@ -620,6 +622,13 @@ impl ConnectOptions {
     #[must_use]
     pub const fn unlimited_connections(mut self, on: bool) -> Self {
         self.unlimited = on;
+        self
+    }
+
+    /// Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them.
+    #[must_use]
+    pub fn pool_identity(mut self, env_name: &str, role: &str, shard: &str) -> Self {
+        self.pool_identity = Some((env_name.to_owned(), role.to_owned(), shard.to_owned()));
         self
     }
 
@@ -1769,6 +1778,9 @@ impl Db {
         let pool = driver::Pool::connect(&config)
             .await
             .map_err(|e| connect_error(e, &config.url))?;
+        if let Some((env, role, shard)) = &options.pool_identity {
+            crate::connection_pool::PoolHandle::new(pool.share()).set_identity(env, role, shard);
+        }
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
         }

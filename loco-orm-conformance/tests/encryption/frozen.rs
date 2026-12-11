@@ -90,8 +90,20 @@ async fn encryption__encryptable_record__test_type_method_returns_cast_type() {
     use loco_orm_conformance::mig::Sym;
     let cx = Cx::new(&[]).await;
     // `type_for_attribute(:name).type`: the cast type of an encrypted column is the column's own.
-    let name = cx.db().schema().column("encrypted_books", "name").await.unwrap().unwrap();
+    let name = cx
+        .db()
+        .schema()
+        .column("encrypted_books", "name")
+        .await
+        .unwrap()
+        .unwrap();
     check("L429", &Sym::new(rails_type(name.ty)));
-    let body = cx.db().schema().column("posts", "body").await.unwrap().unwrap();
+    let body = cx
+        .db()
+        .schema()
+        .column("posts", "body")
+        .await
+        .unwrap()
+        .unwrap();
     check("L430", &Sym::new(rails_type(body.ty)));
 }
