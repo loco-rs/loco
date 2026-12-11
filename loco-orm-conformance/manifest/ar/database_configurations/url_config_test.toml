@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_schema_dump_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__url_config__test_query_cache_parsing"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_query_cache_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__url_config__test_replica_parsing"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_replica_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__url_config__test_database_tasks_parsing"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_database_tasks_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__url_config__test_seeds_parsing"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_seeds_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "database_configurations__url_config__test_use_metadata_table_parsing"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_use_metadata_table_parsing"
 class = "ActiveRecord::DatabaseConfigurations::UrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"

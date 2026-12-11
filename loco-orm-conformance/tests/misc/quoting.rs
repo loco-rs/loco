@@ -183,6 +183,59 @@ async fn quoting__test_type_cast_time() {
     });
 }
 
+// The rows that were `na(R04)` (unit XN, D3302): `type_cast` of a value of each plain kind. A
+// symbol is text here; `nil` is a typed NULL.
+fn bind_i64(b: &loco_orm::types::Bind) -> i64 {
+    match b {
+        loco_orm::types::Bind::I64(v) => *v,
+        other => panic!("not an integer: {other:?}"),
+    }
+}
+
+fn bind_f64(b: &loco_orm::types::Bind) -> f64 {
+    match b {
+        loco_orm::types::Bind::F64(v) => *v,
+        other => panic!("not a float: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn quoting__test_type_cast_symbol() {
+    use loco_orm::types::Bind;
+    let cx = Cx::new(&[]).await;
+    match loco_orm::raw::quoting::type_cast(Bind::Text("foo".into()), cx.db().dialect()) {
+        Bind::Text(text) => check("L211", &text),
+        other => panic!("not text: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn quoting__test_type_cast_numeric() {
+    use loco_orm::types::Bind;
+    let cx = Cx::new(&[]).await;
+    let dialect = cx.db().dialect();
+    check(
+        "L235",
+        &bind_i64(&loco_orm::raw::quoting::type_cast(Bind::I64(10), dialect)),
+    );
+    check(
+        "L236",
+        &bind_f64(&loco_orm::raw::quoting::type_cast(Bind::F64(2.2), dialect)),
+    );
+}
+
+#[tokio::test]
+async fn quoting__test_type_cast_nil() {
+    use loco_orm::types::Bind;
+    let cx = Cx::new(&[]).await;
+    let cast = loco_orm::raw::quoting::type_cast(
+        Bind::Null(loco_orm::types::LogicalType::Text),
+        cx.db().dialect(),
+    );
+    // `assert_nil`: the answer is nothing when the bind is NULL.
+    check("L240", &(!matches!(cast, Bind::Null(_))).then_some(true));
+}
+
 // ---- mixin_test.rb ---------------------------------------------------------------------------
 
 const MIXIN_FIXTURES: &[&str] = &["mixins"];

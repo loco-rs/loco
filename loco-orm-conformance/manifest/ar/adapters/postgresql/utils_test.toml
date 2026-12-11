@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_extract_schema_qualified_name"
 class = "PostgreSQLUtilsTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_represents_itself_as_schema_name"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_represents_itself_as_schema.name"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_without_schema_represents_itself_as_name_only"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_without_schema,_represents_itself_as_name_only"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_quoted_returns_a_string_representation_usable_in_a_query"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_quoted_returns_a_string_representation_usable_in_a_query"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_prevents_double_quoting"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_prevents_double_quoting"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_equality_based_on_state"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_equality_based_on_state"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__utils__test_can_be_used_as_hash_key"
@@ -65,4 +65,4 @@ area = "adapters"
 ruby = "test_can_be_used_as_hash_key"
 class = "PostgreSQLNameTest"
 kind = "test"
-status = "na(R14)"
+status = "port"

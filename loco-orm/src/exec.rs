@@ -213,6 +213,38 @@ pub struct ConnectOptions {
     query_logs: Option<crate::query_logs::QueryLogs>,
     verifiers: MessageVerifiers,
     commit_in_order: bool,
+    commit_first: bool,
+}
+
+/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
+/// show secrets, D2134).
+#[must_use]
+pub fn redact_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest
+        .split_once('/')
+        .map_or((rest, None), |(a, t)| (a, Some(t)));
+    let Some((credentials, host)) = authority.rsplit_once('@') else {
+        return url.to_owned();
+    };
+    let redacted = credentials
+        .split_once(':')
+        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
+    match tail {
+        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
+        None => format!("{scheme}://{redacted}@{host}"),
+    }
+}
+
+impl std::fmt::Debug for ConnectOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectOptions")
+            .field("url", &redact_url(&self.url))
+            .field("replica_url", &self.replica_url.as_deref().map(redact_url))
+            .finish_non_exhaustive()
+    }
 }
 
 impl ConnectOptions {
@@ -253,6 +285,7 @@ impl ConnectOptions {
             query_logs: None,
             verifiers: MessageVerifiers::none(),
             commit_in_order: true,
+            commit_first: false,
         }
     }
 
@@ -607,6 +640,18 @@ impl ConnectOptions {
         self
     }
 
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction` (deprecated in Rails
+    /// 8.1, default `false`): when several instances of one row are saved in a transaction, the
+    /// commit callbacks run for the first instance (`true`) instead of the last (`false`).
+    #[must_use]
+    pub const fn run_commit_callbacks_on_first_saved_instances_in_transaction(
+        mut self,
+        on: bool,
+    ) -> Self {
+        self.commit_first = on;
+        self
+    }
+
     /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
     /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
     #[must_use]
@@ -860,6 +905,9 @@ pub struct Deferred {
     /// The row the write touched (model class and key), when it has a key: writes to one row
     /// from separate instances run their commit callbacks once, for the last instance.
     identity: Option<(std::any::TypeId, String)>,
+    /// `run_commit_callbacks_on_first_saved_instances_in_transaction`: the first write's callbacks
+    /// stand for the row, not the last write's.
+    first_wins: bool,
     op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
@@ -877,6 +925,7 @@ impl Deferred {
     ) -> Self {
         Self {
             identity: None,
+            first_wins: false,
             op,
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
@@ -914,6 +963,14 @@ impl Deferred {
     #[must_use]
     pub fn of(mut self, model: std::any::TypeId, key: String) -> Self {
         self.identity = Some((model, key));
+        self
+    }
+
+    /// The row's commit callbacks are the first instance's (`run_commit_callbacks_on_first_saved_instances_in_transaction`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn first(mut self, first_wins: bool) -> Self {
+        self.first_wins = first_wins;
         self
     }
 
@@ -965,6 +1022,10 @@ impl Deferred {
                     } else {
                         Op::Update
                     };
+                    if d.first_wins {
+                        // The first instance's callbacks stand, with the operation it had.
+                        continue;
+                    }
                     out[at] = d;
                 }
                 None => out.push(d),
@@ -1659,6 +1720,7 @@ impl Db {
         hooks.set_query_logs(options.query_logs);
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
+        hooks.set_commit_first(options.commit_first);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -1834,6 +1896,12 @@ impl Db {
     /// pool sees it.
     pub fn set_run_after_transaction_callbacks_in_order_defined(&self, on: bool) {
         self.inner.hooks.set_commit_in_order(on);
+    }
+
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction =` (see
+    /// [`ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction`]).
+    pub fn set_run_commit_callbacks_on_first_saved_instances_in_transaction(&self, on: bool) {
+        self.inner.hooks.set_commit_first(on);
     }
 
     /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
@@ -3550,6 +3618,7 @@ impl Transaction<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3566,6 +3635,7 @@ impl Transaction<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3999,6 +4069,7 @@ impl Savepoint<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -4015,6 +4086,7 @@ impl Savepoint<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,

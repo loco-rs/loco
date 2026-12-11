@@ -224,7 +224,7 @@ area = "migrations"
 ruby = "test_add_index_attribute_length_limit"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index"

@@ -236,6 +236,7 @@ pub(crate) async fn resolve<E: Executor>(
             },
             desc: false,
             nulls: None,
+            bare: false,
         });
         return Ok(None);
     }

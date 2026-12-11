@@ -74,6 +74,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
         let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
@@ -91,6 +92,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
     }
@@ -114,6 +116,7 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
                     expr: Node::Key(i),
                     desc: term.desc,
                     nulls: term.nulls,
+                    bare: false,
                 }
                 .reversed(),
             );
@@ -1134,6 +1137,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             },
             desc: false,
             nulls: None,
+            bare: false,
         });
         self
     }
@@ -1762,6 +1766,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 expr,
                 desc: false,
                 nulls: None,
+                bare: false,
             })
             .collect();
         outer_order.extend(window.order.iter().cloned());
@@ -3194,6 +3199,17 @@ impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
+    /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
+    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
+        exists_rows::<E>(self.ast, false, db).await
+    }
+
+    /// Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`).
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
