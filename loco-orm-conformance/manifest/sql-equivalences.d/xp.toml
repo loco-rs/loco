@@ -1,0 +1,17 @@
+# Unit XP (D3500): relations of fixtures_test.rb rows, `.*` against the model's full column list.
+
+[[equivalent]]
+test = "fixtures__test_namespaced_models"
+key = "L1494#0"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "admin_users".* FROM "admin_users" WHERE "admin_users"."account_id" = 330255392'
+loco = 'SELECT "admin_users"."id", "admin_users"."name", "admin_users"."settings", "admin_users"."parent", "admin_users"."spouse", "admin_users"."configs", "admin_users"."preferences", "admin_users"."json_data", "admin_users"."json_data_empty", "admin_users"."params", "admin_users"."account_id", "admin_users"."json_options" FROM "admin_users" WHERE "admin_users"."account_id" = ?'
+
+[[equivalent]]
+test = "fixtures__test_supports_inline_habtm_2"
+key = "L1783#0"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"cpk_tags\".* FROM \"cpk_tags\" INNER JOIN \"cpk_posts_tags\" ON \"cpk_tags\".\"id\" = \"cpk_posts_tags\".\"tag_id\" WHERE \"cpk_posts_tags\".\"post_title\" = 'Welcome to the weblog' AND \"cpk_posts_tags\".\"post_author\" = 'David'"
+loco = 'SELECT "cpk_tags"."id", "cpk_tags"."name" FROM "cpk_tags" INNER JOIN "cpk_posts_tags" ON "cpk_tags"."id" = "cpk_posts_tags"."tag_id" WHERE "cpk_posts_tags"."post_title" = ? AND "cpk_posts_tags"."post_author" = ?'

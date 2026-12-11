@@ -1042,8 +1042,8 @@ async fn json_shared_test_cases__test_schema_dumping() {
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
-    // `t.json "settings"` is `t.jsonb("settings")` in the migration DSL (`jsonb` is `json` there).
-    check_match("L45", &out, r#"t\.json\("settings"\)"#);
+    // Rails `t.json "settings"`: PostgreSQL reflects the column as `jsonb` (`t.jsonb`), SQLite keeps `t.json`.
+    check_match("L45", &out, r#"t\.jsonb?\("settings"\)"#);
 }
 
 // ---- adapters/{postgresql,sqlite3}/json_test.rb ------------------------------------------------

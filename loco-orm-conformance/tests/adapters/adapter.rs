@@ -679,3 +679,14 @@ async fn adapter__test_execute_is_retryable() {
     // `assert_not_equal initial_connection_id, connection_id_from_server`: Rails records the new id; a process id is volatile.
     check("L908", &(retried != initial));
 }
+
+#[tokio::test]
+async fn adapter__test_type_to_sql_returns_a_string_for_unmapped_types() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let sql = loco_orm::migrate::type_to_sql(
+        &loco_orm::migrate::ColType::Raw("special_db_type".to_owned()),
+        tx.dialect(),
+    );
+    check("L363", &sql.expect("type_to_sql"));
+}

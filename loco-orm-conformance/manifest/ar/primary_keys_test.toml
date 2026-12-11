@@ -11,8 +11,7 @@ area = "persistence"
 ruby = "test_to_key_with_default_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
@@ -22,8 +21,7 @@ area = "persistence"
 ruby = "test_to_key_with_customized_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
@@ -33,8 +31,7 @@ area = "persistence"
 ruby = "test_to_key_with_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
@@ -55,7 +52,7 @@ area = "persistence"
 ruby = "test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D212"
 tags = ["was:na(R11)", "t1e:was:port", "d212:was:compile-fail"]
 

@@ -12,6 +12,7 @@ const STAMPS: &[&str] = &["created_at", "updated_at", "content"];
 
 #[tokio::test]
 async fn core__test_inspect_instance() {
+    let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::find(1, &tx).await.unwrap();
@@ -20,6 +21,7 @@ async fn core__test_inspect_instance() {
 
 #[tokio::test]
 async fn core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes() {
+    let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.attributes_for_inspect = :all`
@@ -29,6 +31,7 @@ async fn core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes
 
 #[tokio::test]
 async fn core__test_full_inspect_lists_all_attributes() {
+    let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::find(1, &tx).await.unwrap();
@@ -37,6 +40,7 @@ async fn core__test_full_inspect_lists_all_attributes() {
 
 #[tokio::test]
 async fn core__test_inspect_new_instance() {
+    let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()

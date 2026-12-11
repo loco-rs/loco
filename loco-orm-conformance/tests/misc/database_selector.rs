@@ -3,12 +3,15 @@
 //! time); `scope(now, read_request)` is the role swap the middleware makes, and `Registry::route` is
 //! `ActiveRecord::Base.connected_to?(role:)` / `preventing_writes?` read back from the routed executor.
 //!
-//! Not ported: `test_empty_session` (`Time.at(0)` as the empty session's timestamp: the empty session has no write time),
-//! the Rack middleware rows and the threaded row (ambient state).
+//! `Session` / `Resolver` / `SelectorContext` are Rails' `Resolver::Session`, `Resolver` and a subclass of the session
+//! (`custom_context`); the session store is a value the test holds. Not ported: the Rack middleware rows and the
+//! threaded row (ambient state).
 use std::time::Duration;
 
-use loco_orm::{Base, DatabaseSelector, Registry, Role, Scope};
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm::{
+    Base, DatabaseSelector, Registry, Resolver, Role, Routed, Scope, SelectorContext, Session,
+};
+use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -18,7 +21,7 @@ fn registry(cx: &Cx) -> Registry {
 }
 
 /// `called = true` inside `resolver.read { .. }`: the block ran, because the scope routed.
-fn ran(_routed: &loco_orm::Routed) -> bool {
+fn ran(_routed: &Routed) -> bool {
     true
 }
 
@@ -27,7 +30,7 @@ fn now() -> Timestamp {
 }
 
 /// The role the resolver chose for a read request (`resolver.read { connected_to?(role: ..) }`).
-fn read_role(reg: &Registry, selector: &DatabaseSelector) -> loco_orm::Routed {
+fn read_role(reg: &Registry, selector: &DatabaseSelector) -> Routed {
     reg.route(BASE, &selector.scope(now(), true))
         .expect("the selector's scope routes")
 }
@@ -118,4 +121,160 @@ async fn database_selector__test_read_from_replica_with_no_delay() {
         .unwrap();
     check("L274", &(read.role() == Role::Reading));
     check("L277", &ran(&routed));
+}
+
+fn writing(reg: &Registry, scope: &Scope) -> Routed {
+    reg.route(BASE, scope).expect("the scope routes")
+}
+
+fn is_writing(r: &Routed) -> bool {
+    r.role() == Role::Writing
+}
+
+#[tokio::test]
+async fn database_selector__test_empty_session() {
+    let _cx = Cx::new(&["people"]).await;
+    let session = Session::new(None::<i64>);
+    check("L19", &session.last_write());
+}
+
+#[tokio::test]
+async fn database_selector__test_writing_the_session_timestamps() {
+    let _cx = Cx::new(&["people"]).await;
+    let mut session = Session::new(None::<i64>);
+    session.update_last_write(now());
+    check("L23", &*session.store());
+    let session2 = Session::new(*session.store());
+    check("L26", &session2.last_write());
+}
+
+#[tokio::test]
+async fn database_selector__test_writing_session_time_changes() {
+    let _cx = Cx::new(&["people"]).await;
+    let mut session = Session::new(None::<i64>);
+    session.update_last_write(now());
+    check("L30", &*session.store());
+    session.update_last_write(now() + chrono::Duration::milliseconds(100));
+    check("L35", &*session.store());
+    check("L36", &session.last_write());
+}
+
+/// `Class.new(Session) { def update_last_write_timestamp; super; @wrote_to_primary = true; end; def save(response) .. }`.
+struct Custom {
+    session: Session<Option<i64>>,
+    wrote_to_primary: bool,
+}
+
+impl SelectorContext for Custom {
+    fn last_write(&self) -> Timestamp {
+        self.session.last_write()
+    }
+    fn update_last_write(&mut self, now: Timestamp) {
+        self.session.update_last_write(now);
+        self.wrote_to_primary = true;
+    }
+    fn save(&mut self, response: &mut serde_json::Map<String, serde_json::Value>) {
+        response.insert("wrote_to_primary".into(), self.wrote_to_primary.into());
+    }
+}
+
+#[tokio::test]
+async fn database_selector__test_write_to_primary_and_update_custom_context() {
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    let reg = &reg;
+    let mut resolver = Resolver::new(Custom {
+        session: Session::new(None),
+        wrote_to_primary: false,
+    });
+    check("L124", &resolver.context().session.store().clone());
+    let role_ok = resolver
+        .write(
+            now(),
+            |scope| async move { is_writing(&writing(reg, &scope)) },
+        )
+        .await;
+    check("L128", &role_ok);
+    check("L131", &role_ok);
+    let mut response = serde_json::Map::new();
+    resolver.update_context(&mut response);
+    check("L136", &*resolver.context().session.store());
+    check(
+        "L138",
+        &(response.get("wrote_to_primary") == Some(&serde_json::Value::Bool(true))),
+    );
+}
+
+#[tokio::test]
+async fn database_selector__test_write_to_primary_with_exception() {
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    let reg = &reg;
+    let mut resolver = Resolver::new(Session::new(None::<i64>));
+    check("L145", &*resolver.context().store());
+    let found = resolver
+        .write(now(), |scope| async move {
+            let routed = writing(reg, &scope);
+            let called = is_writing(&routed);
+            (
+                loco_orm_conformance::models::People::find(Id::new(999_999), &routed).await,
+                called,
+            )
+        })
+        .await;
+    check_err("L148", &found.0.map(|_| ()));
+    check("L155", &found.1);
+    check("L158", &*resolver.context().store());
+}
+
+#[tokio::test]
+async fn database_selector__test_read_from_primary_with_options() {
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    let reg = &reg;
+    let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
+    check("L165", &*resolver.context().store());
+    let wrote = resolver
+        .write(
+            now(),
+            |scope| async move { is_writing(&writing(reg, &scope)) },
+        )
+        .await;
+    check("L169", &wrote);
+    check("L172", &wrote);
+    check("L175", &*resolver.context().store());
+    let read = writing(&reg, &resolver.read(now()));
+    check("L179", &is_writing(&read));
+    check("L182", &is_writing(&read));
+}
+
+#[tokio::test]
+async fn database_selector__test_preventing_writes_turns_off_for_primary_write() {
+    let cx = Cx::new(&["people"]).await;
+    let reg = registry(&cx);
+    let reg = &reg;
+    let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
+    check("L189", &*resolver.context().store());
+    let wrote = resolver
+        .write(
+            now(),
+            |scope| async move { is_writing(&writing(reg, &scope)) },
+        )
+        .await;
+    check("L193", &wrote);
+    check("L196", &wrote);
+    check("L199", &*resolver.context().store());
+    let read = writing(&reg, &resolver.read(now()));
+    check("L204", &is_writing(&read));
+    check("L205", &read.is_preventing_writes());
+    let nested = resolver
+        .write(now(), |scope| async move {
+            let routed = writing(reg, &scope);
+            (is_writing(&routed), !routed.is_preventing_writes())
+        })
+        .await;
+    check("L209", &nested.0);
+    check("L210", &nested.1);
+    check("L215", &nested.0);
+    check("L216", &nested.1);
 }

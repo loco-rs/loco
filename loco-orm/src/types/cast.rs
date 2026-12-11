@@ -496,6 +496,17 @@ impl<T> Casted<T> {
         }
     }
 
+    /// A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own,
+    /// and the user typed no single piece of it, so `came_from_user?` is false.
+    #[must_use]
+    pub fn assembled(raw: impl Into<String>, value: Option<T>) -> Self {
+        Self {
+            raw: raw.into(),
+            value,
+            from_user: false,
+        }
+    }
+
     /// A value read from the database: its text, and no user.
     #[must_use]
     pub fn from_database(raw: impl Into<String>, value: Option<T>) -> Self {

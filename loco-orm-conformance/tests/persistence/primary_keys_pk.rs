@@ -319,3 +319,32 @@ async fn primary_keys__test_primary_key_with_serial_integer_are_automatically_nu
     let widget = Widget::new().create(m.db()).await.unwrap();
     check("L567", &widget.id);
 }
+
+// ---- `to_key` (unit XE, D2400): the key of a stored record as a list. A new record's `to_key`
+// (`nil`, `[nil, nil]`) has no counterpart: a create shape carries no key.
+
+#[tokio::test]
+async fn primary_keys__test_to_key_with_default_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    check("L22", &vec![topic.key()]);
+}
+
+#[tokio::test]
+async fn primary_keys__test_to_key_with_customized_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
+    let keyboard = Keyboard::new().name("HHKB").create(&tx).await.unwrap();
+    check("L29", &vec![keyboard.key_number]);
+}
+
+#[tokio::test]
+async fn primary_keys__test_to_key_with_composite_primary_key() {
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let stored = book.reload(&tx).await.unwrap();
+    check("L36", &vec![stored.author_id, stored.id]);
+}

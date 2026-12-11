@@ -11,8 +11,9 @@ area = "misc"
 ruby = "test_inspect_class"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_instance"
@@ -31,8 +32,9 @@ area = "misc"
 ruby = "test_inspect_includes_attributes_from_attributes_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_instance_with_lambda_date_formatter"
@@ -41,8 +43,9 @@ area = "misc"
 ruby = "test_inspect_instance_with_lambda_date_formatter"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_new_instance"
@@ -62,7 +65,7 @@ ruby = "test_inspect_singleton_instance"
 class = "CoreTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3601"
 
 [[test]]
 id = "core__test_inspect_limited_select_instance"
@@ -71,8 +74,9 @@ area = "misc"
 ruby = "test_inspect_limited_select_instance"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_instance_with_non_primary_key_id_attribute"
@@ -81,8 +85,9 @@ area = "misc"
 ruby = "test_inspect_instance_with_non_primary_key_id_attribute"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_class_without_table"
@@ -91,8 +96,9 @@ area = "misc"
 ruby = "test_inspect_class_without_table"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes"
@@ -121,8 +127,9 @@ area = "misc"
 ruby = "test_inspect_with_overridden_attribute_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_full_inspect_lists_all_attributes"
@@ -141,8 +148,9 @@ area = "misc"
 ruby = "test_pretty_print_new"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_persisted"
@@ -151,8 +159,9 @@ area = "misc"
 ruby = "test_pretty_print_persisted"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_full"
@@ -161,8 +170,9 @@ area = "misc"
 ruby = "test_pretty_print_full"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_uninitialized"
@@ -171,8 +181,9 @@ area = "misc"
 ruby = "test_pretty_print_uninitialized"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "compile-fail"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_overridden_by_inspect"
@@ -181,8 +192,9 @@ area = "misc"
 ruby = "test_pretty_print_overridden_by_inspect"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_with_non_primary_key_id_attribute"
@@ -191,8 +203,9 @@ area = "misc"
 ruby = "test_pretty_print_with_non_primary_key_id_attribute"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_pretty_print_with_overridden_attribute_for_inspect"
@@ -201,8 +214,9 @@ area = "misc"
 ruby = "test_pretty_print_with_overridden_attribute_for_inspect"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3601"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_find_by_cache_does_not_duplicate_entries"

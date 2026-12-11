@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
@@ -48,7 +48,7 @@ area = "adapters"
 ruby = "test_establishes_connection_to_new_database"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
@@ -86,7 +86,7 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLDBDropTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
@@ -114,7 +114,7 @@ area = "adapters"
 ruby = "test_clears_active_connections"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
@@ -124,7 +124,7 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
@@ -152,7 +152,7 @@ area = "adapters"
 ruby = "test_establishes_connection"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
