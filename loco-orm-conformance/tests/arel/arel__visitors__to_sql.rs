@@ -1007,3 +1007,35 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_lists() {
     let q = loco_orm::sql::select(loco_orm::sql::function("omg", [star!(), star!()]));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_does_not_quote_bindparams_used_as_part_of_a_valueslist(
+) {
+    let cx = Cx::arel().await;
+    // `ValuesList.new([[BindParam.new(1)]])`: the placeholder is not quoted
+    let (n, sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
+    n.expect("insert");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_not() {
+    let cx = Cx::arel().await;
+    // `Nodes::Not.new(Arel.sql("foo"))`
+    let cond: loco_orm::Cond<User> = !loco_orm::raw::condition("foo").cond::<User>();
+    let q = User::filter(cond).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_quotes_nested_arrays(
+) {
+    let cx = Cx::arel().await;
+    use loco_orm::raw::{condition, ListItem};
+    // `BoundSqlLiteral.new("id IN (?)", [[1, [2, 3], inner_literal]], {})`, then `[[1, [2, 3]]]`
+    let inner = condition("? * 2").bind(4_i64);
+    let items: [ListItem; 3] = [1_i64.into(), ListItem::from(2_i64), inner.into()];
+    check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(items)));
+    let pair: [ListItem; 2] = [1_i64.into(), vec![2_i64, 3].into()];
+    check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(pair)));
+}
