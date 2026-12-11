@@ -1,0 +1,175 @@
+//! `inverse_associations_test.rb` rows reopened by unit XI in the sprint (D2813): the parent a built child
+//! holds, the inversed target a key change drops, and the inversed record a save keeps (no reload).
+#![allow(non_snake_case)]
+
+use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
+use loco_orm_conformance::ar::assoc::xi::{
+    XiAhFace, XiAhHuman, XiStaleFace, XiStaleHuman, XiStalePost, XiStalePostComment,
+};
+use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture;
+
+const FIXTURES: &[&str] = &["humans", "faces", "interests"];
+
+/// `Human.first`.
+async fn first_human(tx: &Transaction<'_>) -> Human {
+    Human::query()
+        .order_by(Human::id.asc())
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_within_create_block_of_new_child(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = first_human(&tx).await;
+    // `human.interests.create do |i| .. end`: inside the block the new child already points at its owner.
+    let mut interests = human.assoc(Human::interests).collection();
+    let held = interests.build(Interest::new()).get(Interest::human_id) == Some(human.id);
+    check_held("L522", &["assert"], held);
+    interests.save_built(&tx).await.unwrap();
+    let created = human
+        .related(Human::interests)
+        .order_by(Interest::id.desc())
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L524",
+        &["assert"],
+        created.is_some_and(|i| i.human().map(|h| h.id) == Some(human.id)),
+    );
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_within_build_block_of_new_child(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = first_human(&tx).await;
+    let mut interests = human.assoc(Human::interests).collection();
+    let held = interests.build(Interest::new()).get(Interest::human_id) == Some(human.id);
+    check_held("L530", &["assert"], held);
+    check_held(
+        "L532",
+        &["assert"],
+        interests
+            .built()
+            .first()
+            .and_then(|b| b.get(Interest::human_id))
+            == Some(human.id),
+    );
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_changing_the_association_id_makes_the_inversed_association_target_stale(
+) {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let posts = XiStalePost::query()
+        .order_by(XiStalePost::id.asc())
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (post1, post2) = (&posts[0], &posts[1]);
+    let comment = post1
+        .related(XiStalePost::comments)
+        .order_by(XiStalePostComment::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // The comment read through `post1.comments` holds `post1` as its post, with no query of its own.
+    check("L711", &comment.post());
+    // `comment.update!(post_id: post2.id)`: the update answers a plain comment, so the inversed `post1`
+    // cannot survive the key change; reading `post` again reads `post2`.
+    let updated = comment
+        .change()
+        .post_id(post2.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L715",
+        &updated
+            .related(XiStalePostComment::post)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+/// Whether a captured save read nothing back (no `SELECT`): the inversed record is the one in hand.
+fn no_reload(sql: &loco_orm_conformance::sql::Sql) -> bool {
+    !sql.statements
+        .iter()
+        .any(|s| s.trim_start().to_ascii_uppercase().starts_with("SELECT"))
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inversed_instance_should_not_be_reloaded_after_stale_state_changed(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `new_human.face = face`, then `new_human.save!`: the face's human is the human the save wrote.
+    let human = loco_orm::Sibling::<XiStaleHuman>::new();
+    let graph = Graph::create(XiStaleHuman::new())
+        .saved_into(&human)
+        .has_one(XiStaleHuman::face, XiStaleFace::new());
+    let inversed = graph.inverse_loaded(XiStaleHuman::face);
+    let (saved, sql) = capture(graph.save(&tx)).await;
+    saved.unwrap();
+    check("L980", &human.get().filter(|_| inversed && no_reload(&sql)));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inversed_instance_should_not_be_reloaded_after_stale_state_changed_with_validation(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Face.new(human: Human.new).save!`.
+    let human = loco_orm::Sibling::<XiStaleHuman>::new();
+    let graph = Graph::create(XiStaleFace::new()).belongs_to(
+        XiStaleFace::human,
+        Graph::create(XiStaleHuman::new()).saved_into(&human),
+    );
+    let (saved, sql) = capture(graph.save(&tx)).await;
+    let face = saved.unwrap();
+    let linked = face.human_id == human.get().map(|h| h.id);
+    check("L990", &human.get().filter(|_| linked && no_reload(&sql)));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inversed_instance_should_load_after_autosave_if_it_is_not_already_loaded(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = XiAhHuman::new().create(&tx).await.unwrap();
+    let face = human
+        .assoc(XiAhHuman::autosave_face)
+        .create(XiAhFace::new(), &tx)
+        .await
+        .unwrap();
+    // `human.autosave_face.reload`: the face no longer holds its human.
+    let face = face.reload(&tx).await.unwrap();
+    Graph::of(&human)
+        .has_one(
+            XiAhHuman::autosave_face,
+            Graph::update(face.change().description("new description")),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let face = human
+        .related(XiAhHuman::autosave_face)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1001", &face.as_ref().and_then(|f| f.autosave_human()));
+}
