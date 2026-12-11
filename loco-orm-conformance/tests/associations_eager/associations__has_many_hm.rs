@@ -738,6 +738,44 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_p
 }
 
 #[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
+    // `clients_of_firm = [good]`, then `= [bad]` where `bad` raises on save: the second
+    // replacement is undone as a whole, so the collection still reads `[good]`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let clients = firm.assoc(AuRaiseFirm::clients_of_firm);
+    let none: [AuRaiseClient; 0] = [];
+    clients
+        .replace_with(
+            &none,
+            [AuRaiseClient::new().type_("Client").name("Good")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    // Rails' test transaction is not joinable, so the `transaction do` inside `replace` opens a real
+    // savepoint; here that savepoint is the caller's.
+    let savepoint = tx.savepoint("replace_on_persisted").await.unwrap();
+    let failed = clients
+        .replace_with(
+            &none,
+            [AuRaiseClient::new().type_("Client").name("Bad")],
+            &savepoint,
+        )
+        .await;
+    failed.unwrap_err();
+    savepoint.rollback().await.unwrap();
+    let rows = firm
+        .related(AuRaiseFirm::clients_of_firm)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L2133", &relation("Client", &Ok(rows)));
+}
+
+#[tokio::test]
 async fn associations__has_many_associations__test_deleting_models_with_composite_keys() {
     // `Cpk::Author#books` is `has_many :books, dependent: :delete_all` over a model keyed by
     // `(author_id, id)`.
