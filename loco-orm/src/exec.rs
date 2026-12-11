@@ -4102,7 +4102,6 @@ impl TxCore {
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
-        if std::env::var_os("XF_TRACE").is_some() { eprintln!("XFTRACE2 {}", statement.sql); }
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
@@ -4128,7 +4127,6 @@ impl TxCore {
     async fn execute(&self, mut statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
-        if std::env::var_os("XF_TRACE").is_some() { eprintln!("XFTRACE2 {}", statement.sql); }
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
@@ -4245,7 +4243,9 @@ impl TxCore {
             rollback_only: AtomicBool::new(false),
             uuid: std::sync::OnceLock::new(),
         };
-        let sends = explicit || !self.plan.lazy;
+        // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
+        // `begin_transaction(_lazy: false)` is the outer one only).
+        let sends = explicit || (!self.plan.lazy && !self.fixture.load(Ordering::Relaxed));
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.

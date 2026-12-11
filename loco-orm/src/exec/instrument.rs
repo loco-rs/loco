@@ -879,9 +879,6 @@ impl Hooks {
     /// Start timing `statement`; `None` when nothing listens (the fast path) or a
     /// bind cannot be encoded (the driver refuses the statement before sending it).
     pub fn start(self: &Arc<Self>, statement: &Statement, dialect: Dialect) -> Option<Pending> {
-        if statement.internal && std::env::var_os("XF_TRACE").is_some() {
-            eprintln!("XFTRACE internal: {}", statement.sql);
-        }
         if !self.active() || statement.internal {
             return None;
         }

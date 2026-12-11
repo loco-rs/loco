@@ -313,7 +313,6 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
         );
     let (saved, sql, control) = capture_counted(graph.save(&tx)).await;
     saved.unwrap();
-    eprintln!("XFDEBUG circular {:?} control={control}", sql.statements);
     check("L1160", &(sql.statements.len() + control));
 }
 
