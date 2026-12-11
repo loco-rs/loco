@@ -135,6 +135,30 @@ impl Codec for JsonEscaped {
 /// A `text` column read and written through the [`Codec`] `C`.
 pub struct Coded<C: Codec>(pub C::Value);
 
+/// A coded value serializes as the value it holds (a record dumped to JSON or YAML shows the decoded document).
+impl<C: Codec> serde::Serialize for Coded<C>
+where
+    C::Value: serde::Serialize,
+{
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de, C: Codec> serde::Deserialize<'de> for Coded<C>
+where
+    C::Value: serde::Deserialize<'de>,
+{
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        C::Value::deserialize(deserializer).map(Self)
+    }
+}
+
 impl<C: Codec> Clone for Coded<C> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
