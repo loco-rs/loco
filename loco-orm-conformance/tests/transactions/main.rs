@@ -30,5 +30,6 @@ mod transaction_isolation;
 mod transactions;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_commit;
 mod xq_isolation;
 mod xq_uuid;
