@@ -72,7 +72,7 @@ ruby = "test_cache_version_calls_updated_at_when_the_value_is_generated_at_creat
 class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "cache_key__test_cache_version_does_not_call_updated_at_when_value_is_from_the_database"
@@ -82,7 +82,7 @@ ruby = "test_cache_version_does_NOT_call_updated_at_when_value_is_from_the_datab
 class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "cache_key__test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_time_object"
@@ -92,7 +92,7 @@ ruby = "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_Time_o
 class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "cache_key__test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_string"
@@ -102,7 +102,7 @@ ruby = "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_string
 class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "cache_key__test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_hash"
@@ -112,7 +112,7 @@ ruby = "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_hash"
 class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "cache_key__test_updated_at_on_class_but_not_on_instance_raises_an_error"

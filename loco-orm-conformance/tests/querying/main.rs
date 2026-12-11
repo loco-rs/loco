@@ -93,6 +93,7 @@ mod relation__or;
 mod relation__order;
 /// `relation/predicate_builder_test.rb`: 6 manifest rows, 0 `port`.
 mod relation__predicate_builder {}
+mod misc_xp;
 /// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
 mod relation__select;
 /// `relation/structural_compatibility_test.rb`: 4 manifest rows, 4 `port`.
@@ -106,6 +107,7 @@ mod relation__where_chain;
 mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
+mod joins_xc;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
@@ -138,6 +140,7 @@ mod scoping__default_scoping;
 mod scoping__named_scoping;
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
 mod scoping__relation_scoping;
+mod scoping_xp;
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
 mod statement_cache {}
 mod ql;

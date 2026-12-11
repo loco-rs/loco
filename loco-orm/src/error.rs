@@ -753,6 +753,8 @@ pub enum MethodKind {
     Ids,
     /// The ids writer (`tire_ids=`).
     SetIds,
+    /// The nested-attributes writer (`tires_attributes=`, D2807).
+    NestedAttributes,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -790,6 +792,7 @@ impl AssociationUse {
                     MethodKind::Build => format!("build_{name}"),
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
+                    MethodKind::NestedAttributes => format!("{name}_attributes="),
                 };
                 format!("the method {method} was invoked")
             }
@@ -893,6 +896,12 @@ pub enum Error {
     IrreversibleOrder {
         /// The model.
         model: &'static str,
+    },
+    /// `reverse_order` of a raw order text Rails cannot reverse (a function of several arguments, `NULLS FIRST`;
+    /// `Order "concat(a, b)" cannot be reversed automatically`).
+    IrreversibleOrderText {
+        /// The order text.
+        order: String,
     },
     /// An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an open,
     /// joinable transaction on a pool that runs statements concurrently (Rails
@@ -1251,7 +1260,9 @@ impl Error {
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::StrictLoading { .. } => "strict_loading",
             Self::AsynchronousQueryInsideTransaction => "asynchronous_query_inside_transaction",
-            Self::IrreversibleOrder { .. } => "irreversible_order",
+            Self::IrreversibleOrder { .. } | Self::IrreversibleOrderText { .. } => {
+                "irreversible_order"
+            }
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::NoDatabase { .. } => "no_database",
@@ -1386,6 +1397,9 @@ impl fmt::Display for Error {
                 f,
                 "Relation has no order values, and {model} has no order columns to use as a default. Set at least one of `implicit_order_column`, or `primary_key` on the model when no `order `is specified on the relation."
             ),
+            Self::IrreversibleOrderText { order } => {
+                write!(f, "Order {order:?} cannot be reversed automatically")
+            }
             Self::AsynchronousQueryInsideTransaction => {
                 f.write_str("Asynchronous queries are not allowed inside transactions")
             }
@@ -1393,10 +1407,7 @@ impl fmt::Display for Error {
                 model,
                 association,
                 target,
-            } => write!(
-                f,
-                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
-            ),
+            } => f.write_str(&strict_loading_message(model, association, target)),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::NoDatabase { name } => write!(
@@ -1834,3 +1845,10 @@ impl fmt::Display for MultiparameterErrors {
 }
 
 impl std::error::Error for MultiparameterErrors {}
+
+/// The text of Rails' `StrictLoadingViolationError`, for the error and for the log a `:log` action writes (D2807).
+pub(crate) fn strict_loading_message(model: &str, association: &str, target: &str) -> String {
+    format!(
+        "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
+    )
+}

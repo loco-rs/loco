@@ -424,3 +424,5 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 571 | [Asserting on the statements a block sends: `assert_queries_count` (D2702)](fixtures.md#571-asserting-on-the-statements-a-block-sends-assert_queries_count-d2702) | fixtures |
 | 582 | [Copying a SQLite table: `copy_table` (XB, D2138)](connections-and-schema.md#582-copying-a-sqlite-table-copy_table-xb-d2138) | connections-and-schema |
 | 583 | [The model a fixture file is loaded as: `table_as` (XB, D2137)](fixtures.md#583-the-model-a-fixture-file-is-loaded-as-table_as-xb-d2137) | fixtures |
+| 584 | [`frozen_encryption` as a context property (XB, D2139)](encryption.md#584-frozen_encryption-as-a-context-property-xb-d2139) | encryption |
+| 585 | [`strict_loading = false`, the mode predicates and the violation message (XI, D2807)](associations-loading.md#585-strict_loading--false-the-mode-predicates-and-the-violation-message-xi-d2807) | associations-loading |

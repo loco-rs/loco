@@ -71,6 +71,7 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [427. A counter cache over a composite foreign key (EA, D711)](#427-a-counter-cache-over-a-composite-foreign-key-ea-d711)
 - [524. Association corpus findings: guild, estate, archive (XI, D1841)](#524-association-corpus-findings-guild-estate-archive-xi-d1841)
 - [527. Association extensions through the proxy, `size` of any collection (XG, D1927)](#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927)
+- [585. `strict_loading = false`, the mode predicates and the violation message (XI, D2807)](#585-strict_loading--false-the-mode-predicates-and-the-violation-message-xi-d2807)
 
 ## 14. Eager loading
 
@@ -2975,7 +2976,8 @@ strict as a plain record too (`Tag::find(id, db)?.is_strict_loading()`). Corpus 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `with(Author::books)` preload
 reads as usual, and the books it loads are not marked (Rails `strict_loading: true` on an association is not a
-mark on its records). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
+mark on a preload's records). An `eager_load(Author::books)` does mark the rows its join reads, as Rails'
+`JoinDependency` does (`model.strict_loading! if node.strict_loading?`, D2807). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
 strict whichever way it was loaded (D1345, D1907).
 
 ```rust
@@ -3376,3 +3378,26 @@ the counter's `UPDATE` and the counter still moves.
 `#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
 when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A
 `has_many` with `delete_all` or `nullify` sends its single statement whatever is there. The restrict kinds only read.
+
+## 585. `strict_loading = false`, the mode predicates and the violation message (XI, D2807)
+
+`#[belongs_to(author: Author, strict_loading = false)]` is Rails' `strict_loading: false` on an association: the lazy
+read is allowed even on a row that is strict (a model declared `strict_loading_by_default`, or a row marked with
+`strict_loading()`), because the association's own option decides (`Association#violates_strict_loading?`).
+`#[has_many(books: Book, strict_loading)]` also marks the rows an `eager_load` of it joins, as Rails' `JoinDependency`
+does; a `with(..)` preload leaves them plain.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, author: Author) -> Result<(), Error> {
+assert!(author.is_strict_loading_all());                    // Rails `strict_loading_all?`, the default mode
+let np = author.strict_loading_n_plus_one();
+assert!(np.is_strict_loading_n_plus_one_only());            // Rails `strict_loading_n_plus_one_only?`
+# Ok(()) }
+```
+
+With `db.set_action_on_strict_loading_violation(StrictLoadingAction::Log)` a violation runs the read and reaches
+`db.on_strict_loading_violation(|e| ..)`; `e.message()` is the text Rails logs
+(`Author` is marked for strict_loading, naming the `Book` association `:books`) and
+`db.action_on_strict_loading_violation()` reads the setting back. A nested-attributes write on a `deprecated`
+association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` (`books_attributes=`).

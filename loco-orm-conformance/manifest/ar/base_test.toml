@@ -981,8 +981,8 @@ area = "misc"
 ruby = "test_default_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1002,8 +1002,8 @@ area = "misc"
 ruby = "test_default_in_utc_with_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1013,8 +1013,8 @@ area = "misc"
 ruby = "test_switching_default_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1024,8 +1024,8 @@ area = "misc"
 ruby = "test_mutating_time_objects"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1035,8 +1035,8 @@ area = "misc"
 ruby = "test_connection_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1086,8 +1086,9 @@ area = "misc"
 ruby = "test_quoting_arrays"
 class = "BasicsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D255"
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)"]
 
 [[test]]
 id = "base__test_quote"
@@ -1222,8 +1223,9 @@ area = "misc"
 ruby = "test_count_with_join"
 class = "BasicsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D255"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "base__test_no_limit_offset"
@@ -1363,7 +1365,7 @@ area = "misc"
 ruby = "test_benchmark_with_log_level"
 class = "BasicsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1373,7 +1375,7 @@ area = "misc"
 ruby = "test_benchmark_with_use_silence"
 class = "BasicsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D255"
 
 [[test]]
