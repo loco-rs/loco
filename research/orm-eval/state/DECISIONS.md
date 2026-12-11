@@ -2899,6 +2899,8 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3037 | XK | ConnectionId from the pooled slot (distinct while held, stable on reuse); reconnect takes a new slot | decisions/D3037.md |
 | D3038 | XK | Arel recorder records assert_raises (`raises`) in arel traces (BoundSqlLiteral BindError) | decisions/D3038.md |
 | D3039 | XK | Nested test runs record into the outer test; fixtures_test database_env_variable re-recorded (2 assertions) | decisions/D3039.md |
+| D3040 | XK | pg array test_mutate_array ported (trace existed; was na(R17)) | decisions/D3040.md |
+| D3041 | XK | Arel recorder records value assertions (`assertions`); table_test literal SQL + sql_literal_test kind_of | decisions/D3041.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |

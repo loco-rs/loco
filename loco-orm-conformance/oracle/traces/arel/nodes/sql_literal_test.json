@@ -228,6 +228,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "passed": true
+        }
       ]
     }
   ],
