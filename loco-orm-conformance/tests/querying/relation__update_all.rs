@@ -117,3 +117,37 @@ async fn relation__update_all__test_update_counters_with_joins() {
     let after = Pet::find(Id::new(1), &tx).await.unwrap();
     check("L271", &after.integer_);
 }
+
+/// `Pet.joins("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id").where(toys: { name: ["Bone", nil] })`: the join is text, so the
+/// condition and the `SET` read the joined table by name (`COALESCE(toys.name, 'Toyless')`).
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
+    let cx = Cx::new(PETS).await;
+    let tx = cx.tx().await;
+    let pets = || {
+        Pet::query()
+            .join_sql("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id")
+            .filter(loco_orm::raw::condition(
+                "(toys.name = 'Bone' OR toys.name IS NULL)",
+            ))
+    };
+    check("L203", &pets().exists(&tx).await.unwrap());
+    let updated = pets()
+        .change()
+        .name(loco_orm::sql::raw_expr::<String>(
+            "COALESCE(toys.name, 'Toyless')",
+        ))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L204", &i64::try_from(updated).unwrap());
+    let toyless = Pet::query()
+        .filter(Pet::toys.missing())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L205", &toyless.name);
+    let first = Pet::query().join(Pet::toys).first(&tx).await.unwrap().unwrap();
+    check("L206", &first.name);
+}

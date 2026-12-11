@@ -128,6 +128,7 @@ mod relations_r2_find;
 mod relations_r5;
 mod relations_rt;
 mod relations_sx;
+mod readonly_xc;
 mod relations_xc;
 mod relations_xp;
 mod relations_y1;

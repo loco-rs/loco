@@ -1028,6 +1028,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Rails `order_values`: each order term as text. A raw text term is its text with its values written in
+    /// (`Arel.sql("title LIKE ?", "%suffix")` is `title LIKE '%suffix'`); a column is `"table"."column"` (`DESC` when
+    /// descending).
+    ///
+    /// # Errors
+    /// `Error::Unsupported` for a term that is neither raw text nor a column.
+    pub fn order_values(&self, dialect: Dialect) -> Result<Vec<String>> {
+        self.ast
+            .order
+            .iter()
+            .map(|term| match &term.expr {
+                Node::Fragment { text, binds, .. } => crate::render::sanitize_fragment(text, binds, dialect),
+                Node::Column { table, column } => Ok(format!(
+                    "\"{table}\".\"{column}\"{}",
+                    if term.desc { " DESC" } else { "" }
+                )),
+                _ => Err(Error::Unsupported {
+                    feature: "order_values of an expression term",
+                    dialect,
+                }),
+            })
+            .collect()
+    }
+
     /// Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of
     /// another table names, and the table a raw order text starts with.
     #[must_use]
@@ -1430,7 +1454,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// It names tables the typed scope does not know, so a condition on them is raw text too.
     #[must_use]
     pub fn join_sql(mut self, text: &str) -> Self {
-        if !text.trim().is_empty() {
+        if !text.trim().is_empty() && !self.ast.raw_joins.iter().any(|j| j == text) {
+            // Rails `joins_values |= args`: the same text twice is one join.
             self.ast.raw_joins.push(text.to_owned());
         }
         self
