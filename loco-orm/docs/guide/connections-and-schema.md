@@ -1685,3 +1685,7 @@ db.schema()
 ## 589. `unprepared_statement`: one scope without prepared statements (XB, D2146)
 
 `db.unprepared_statement(async { .. }).await` (Rails `connection.unprepared_statement { }`) sends the statements of the future unprepared: the values are written into the SQL, as with `ConnectOptions::prepared_statements(false)` for the whole pool, and `db.prepared_statements_enabled()` answers `false` inside the scope. Scopes nest; the pool setting is back outside.
+
+## 590. A held connection verifies itself before a statement it cannot retry (XB, D2151)
+
+A `Connection` from `db.acquire()` remembers whether it was verified and when it last talked to the server. A statement on one that is neither verified nor used within two seconds (`clean()` forgets the first; Rails `clean!`) is preceded by a check, and a dead connection is replaced; a connection used a moment ago is trusted and the statement runs, and fails if the server has gone. A statement that fails with `ConnectionLost`, or whose future is dropped half way, makes the connection untrusted until it is checked. `is_verified()` and `seconds_since_last_activity()` read the state.

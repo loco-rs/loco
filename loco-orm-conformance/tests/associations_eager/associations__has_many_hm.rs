@@ -754,18 +754,16 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
         )
         .await
         .unwrap();
-    // Rails' test transaction is not joinable, so the `transaction do` inside `replace` opens a real
-    // savepoint; here that savepoint is the caller's.
-    let savepoint = tx.savepoint("replace_on_persisted").await.unwrap();
+    // The harness's transaction is not joinable (Rails' fixture transaction), so `replace` runs in
+    // a savepoint of its own and the failed second replacement takes its leavers back.
     let failed = clients
         .replace_with(
             &none,
             [AuRaiseClient::new().type_("Client").name("Bad")],
-            &savepoint,
+            &tx,
         )
         .await;
     failed.unwrap_err();
-    savepoint.rollback().await.unwrap();
     let rows = firm
         .related(AuRaiseFirm::clients_of_firm)
         .all(&tx)
