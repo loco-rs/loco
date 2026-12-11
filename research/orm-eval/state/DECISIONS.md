@@ -2764,3 +2764,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3302 | XN | audit of na(R04): 47 rows ported (SQLite+PG), type.integer casting AR models compile-fail, cast::time and cast::datetime clock forms | decisions/D3302.md |
 | D2133 | XB | R14 audit batch 1: PostgreSQL utils_test (7 rows) -> port via QualifiedName | decisions/D2133.md |
 | D2134 | XB | R14 audit batch 2: invalid adapter, hash_config validate/inspect, encryption config required keys (4 rows -> port); Debug of ConnectOptions/DatabaseUrl redacts the password | decisions/D2134.md |
+| D2135 | XB | R14 audit batch 3: DATABASE_URL merge/resolve rows (25 -> port); 3 stay R14 | decisions/D2135.md |

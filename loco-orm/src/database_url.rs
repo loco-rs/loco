@@ -259,7 +259,8 @@ impl Adapters {
     /// Let `scheme` stand for `dialect`.
     #[must_use]
     pub fn alias(mut self, scheme: &str, dialect: Dialect) -> Self {
-        let scheme = scheme.to_ascii_lowercase();
+        // `protocol_adapters.custom_protocol` answers the scheme `custom-protocol` (D2135).
+        let scheme = scheme.to_ascii_lowercase().replace('_', "-");
         self.aliases.retain(|(s, _)| *s != scheme);
         self.aliases.push((scheme, dialect));
         self
@@ -268,7 +269,7 @@ impl Adapters {
     fn get(&self, scheme: &str) -> Option<Dialect> {
         self.aliases
             .iter()
-            .find(|(s, _)| s.eq_ignore_ascii_case(scheme))
+            .find(|(s, _)| s.eq_ignore_ascii_case(&scheme.replace('_', "-")))
             .map(|(_, d)| *d)
     }
 }
