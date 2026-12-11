@@ -12,9 +12,45 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use crate::driver::reaper::{BoxFuture, Maintainable, Reaper, ReaperThread};
 pub use crate::driver::slots::TransactionKind;
 use crate::driver::slots::{Clock, Identity, LeaseOps, PoolOps, Tweak};
 use crate::error::Result;
+
+/// Rails `ActiveRecord.permanent_connection_checkout`: what `Base.connection` does when it would make the lease permanent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PermanentCheckout {
+    /// `true`: it is an alias of `lease_connection`.
+    Allowed,
+    /// `:deprecated`: allowed, and reported ([`PoolHandle::connection`] says so).
+    Deprecated,
+    /// `:disallowed`: an error.
+    Disallowed,
+}
+
+static PERMANENT_CHECKOUT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Rails `ActiveRecord.permanent_connection_checkout = ..`.
+pub fn set_permanent_connection_checkout(mode: PermanentCheckout) {
+    PERMANENT_CHECKOUT.store(
+        match mode {
+            PermanentCheckout::Allowed => 0,
+            PermanentCheckout::Deprecated => 1,
+            PermanentCheckout::Disallowed => 2,
+        },
+        std::sync::atomic::Ordering::Release,
+    );
+}
+
+/// `ActiveRecord.permanent_connection_checkout`.
+#[must_use]
+pub fn permanent_connection_checkout() -> PermanentCheckout {
+    match PERMANENT_CHECKOUT.load(std::sync::atomic::Ordering::Acquire) {
+        1 => PermanentCheckout::Deprecated,
+        2 => PermanentCheckout::Disallowed,
+        _ => PermanentCheckout::Allowed,
+    }
+}
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
 #[derive(Clone, Debug, PartialEq)]
@@ -204,6 +240,64 @@ impl PoolHandle {
         Ok(out)
     }
 
+    /// Rails `pool.with_connection(prevent_permanent_checkout: true) { .. }`: like [`with_connection`](Self::with_connection), but a
+    /// [`lease_connection`](Self::lease_connection) inside does not make the lease permanent: the task's lease is as sticky after
+    /// the block as it was before it (a lease kept earlier stays; one the block made goes back).
+    ///
+    /// # Errors
+    /// As [`lease_connection`](Self::lease_connection).
+    pub async fn with_connection_preventing_permanent<R>(
+        &self,
+        f: impl AsyncFnOnce(&LeasedConnection) -> R,
+    ) -> Result<R> {
+        let sticky_was = self.ops().lease_sticky();
+        let (id, leased_here) = self.ops().begin_with_connection().await?;
+        let conn = LeasedConnection {
+            pool: self.clone(),
+            id,
+        };
+        let out = f(&conn).await;
+        self.ops().set_lease_sticky(sticky_was.unwrap_or(false));
+        self.ops().end_with_connection(leased_here);
+        Ok(out)
+    }
+
+    /// Rails `ActiveRecord::Base.connection`, an alias of [`lease_connection`](Self::lease_connection) that the application can
+    /// deprecate or forbid ([`set_permanent_connection_checkout`]): in `Deprecated` the answer says whether this call is the one
+    /// that would make the lease permanent; in `Disallowed` that is an error. Inside
+    /// [`with_connection_preventing_permanent`](Self::with_connection_preventing_permanent) it never is, and the lease stays temporary.
+    ///
+    /// # Errors
+    /// `Error::Database` (Rails `ActiveRecordError`, "Called `ActiveRecord::Base.connection` ...") in `Disallowed` mode when the call would make the lease
+    /// permanent; otherwise as [`lease_connection`](Self::lease_connection).
+    pub async fn connection(&self, preventing_permanent: bool) -> Result<(LeasedConnection, bool)> {
+        let mode = permanent_connection_checkout();
+        let makes_permanent = !preventing_permanent && self.ops().lease_sticky() != Some(true);
+        if makes_permanent && mode == PermanentCheckout::Disallowed {
+            // Rails `ActiveRecordError`: nothing in the database caused it, and no statement was running.
+            return Err(crate::error::Error::Database(crate::error::DatabaseError {
+                code: None,
+                message: "Called `ActiveRecord::Base.connection` which is disallowed; use `with_connection` or `lease_connection`"
+                    .to_owned(),
+                dialect: crate::error::Dialect::Sqlite,
+                statement: None,
+            }));
+        }
+        let conn = if preventing_permanent {
+            let (id, _) = (self.ops().begin_with_connection().await?.0, ());
+            LeasedConnection {
+                pool: self.clone(),
+                id,
+            }
+        } else {
+            self.lease_connection().await?
+        };
+        Ok((
+            conn,
+            makes_permanent && mode == PermanentCheckout::Deprecated,
+        ))
+    }
+
     /// Rails `pool.remove(conn)` of a leased connection: the slot leaves the pool, and its holder loses the lease.
     pub fn remove_connection(&self, conn: &LeasedConnection) {
         self.ops().remove_leased(conn.id);
@@ -294,6 +388,30 @@ impl PoolHandle {
         >,
     ) {
         self.ops().set_before_connect(gate);
+    }
+
+    /// Rails `pool.reaper.frequency`, in seconds: how often the pool is maintained in the background; `None` when it is not.
+    #[must_use]
+    pub fn reaper_frequency(&self) -> Option<f64> {
+        self.ops().reaper_frequency()
+    }
+
+    /// The pool as the reaper maintains it (for [`Reaper::registered`] and [`Reaper::discard_pool`]).
+    #[must_use]
+    pub fn maintainable(&self) -> std::sync::Arc<dyn Maintainable> {
+        self.ops().maintainable()
+    }
+
+    /// Rails `pool.discard!`: the pool is done; its connections close and the reaper forgets it. Reaping and flushing
+    /// it afterwards do nothing.
+    pub async fn discard(&self) {
+        self.ops().discard().await;
+    }
+
+    /// Rails `pool.discarded?`.
+    #[must_use]
+    pub fn discarded(&self) -> bool {
+        self.ops().is_closed()
     }
 
     /// Rails `pool.role`.

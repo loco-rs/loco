@@ -15,7 +15,7 @@ mod loaded;
 pub use loaded::Loaded;
 mod merge;
 mod partial;
-pub use partial::Partial;
+pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
@@ -40,7 +40,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Error, Result};
+use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
@@ -1028,6 +1028,32 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Rails `order_values`: each order term as text. A raw text term is its text with its values written in
+    /// (`Arel.sql("title LIKE ?", "%suffix")` is `title LIKE '%suffix'`); a column is `"table"."column"` (`DESC` when
+    /// descending).
+    ///
+    /// # Errors
+    /// `Error::Unsupported` for a term that is neither raw text nor a column.
+    pub fn order_values(&self, dialect: Dialect) -> Result<Vec<String>> {
+        self.ast
+            .order
+            .iter()
+            .map(|term| match &term.expr {
+                Node::Fragment { text, binds, .. } => {
+                    crate::render::sanitize_fragment(text, binds, dialect)
+                }
+                Node::Column { table, column } => Ok(format!(
+                    "\"{table}\".\"{column}\"{}",
+                    if term.desc { " DESC" } else { "" }
+                )),
+                _ => Err(Error::Unsupported {
+                    feature: "order_values of an expression term",
+                    dialect,
+                }),
+            })
+            .collect()
+    }
+
     /// Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of
     /// another table names, and the table a raw order text starts with.
     #[must_use]
@@ -1134,7 +1160,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         V: IntoIterator,
         V::Item: crate::expr::NullSafe<X, W>,
     {
-        self.order_values(column, values, true)
+        self.in_order_values(column, values, true)
     }
 
     /// [`in_order_of`](Self::in_order_of) with no `WHERE`: a row whose value is not listed
@@ -1146,10 +1172,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         V: IntoIterator,
         V::Item: crate::expr::NullSafe<X, W>,
     {
-        self.order_values(column, values, false)
+        self.in_order_values(column, values, false)
     }
 
-    fn order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
+    fn in_order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
     where
         X: IntoExpr,
         V: IntoIterator,
@@ -1430,7 +1456,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// It names tables the typed scope does not know, so a condition on them is raw text too.
     #[must_use]
     pub fn join_sql(mut self, text: &str) -> Self {
-        if !text.trim().is_empty() {
+        if !text.trim().is_empty() && !self.ast.raw_joins.iter().any(|j| j == text) {
+            // Rails `joins_values |= args`: the same text twice is one join.
             self.ast.raw_joins.push(text.to_owned());
         }
         self
@@ -3587,6 +3614,40 @@ impl<S, T> Select<S, T> {
     pub const fn distinct(mut self) -> Self {
         self.ast.distinct = true;
         self
+    }
+
+    /// Each row with the record its `belongs_to` key names (Rails `select(..).group(..).includes(:author)`: the relation is
+    /// preloaded under a projection, one extra statement, and reading it later sends none). `key` reads the foreign key out of
+    /// a row (`None` is no record); a key that names no record is no record, not an error.
+    pub async fn with_related<R, K, E>(
+        self,
+        _relation: R,
+        key: impl Fn(&T) -> Option<K>,
+        db: &E,
+    ) -> Result<Vec<(T, Option<R::Target>)>>
+    where
+        R: crate::load::Relation,
+        R::Target: crate::model::Keyed + Clone,
+        K: Into<<R::Target as crate::model::Keyed>::Key>,
+        E: Executor,
+    {
+        let rows = self.all(db).await?;
+        let keys: Vec<<R::Target as crate::model::Keyed>::Key> =
+            rows.iter().filter_map(&key).map(Into::into).collect();
+        let found = <R::Target as crate::model::Keyed>::find_present(keys, db).await?;
+        let by_key: std::collections::HashMap<_, _> = found
+            .into_iter()
+            .map(|record| (crate::model::Keyed::key(&record), record))
+            .collect();
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let related = key(&row)
+                    .map(Into::into)
+                    .and_then(|k: <R::Target as crate::model::Keyed>::Key| by_key.get(&k).cloned());
+                (row, related)
+            })
+            .collect())
     }
 
     /// The rows.

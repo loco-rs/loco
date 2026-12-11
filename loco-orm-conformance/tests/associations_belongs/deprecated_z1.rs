@@ -1224,3 +1224,66 @@ async fn associations__belongs_to_associations__test_association_previously_chan
     );
     check("L2082", &previously);
 }
+
+/// `@category.posts` reports nothing; `@category.deprecated_posts` reports "the method
+/// deprecated_posts was invoked" (D3614; the habtm read, as `has_many`'s `<association>` above).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_association() {
+    let cx = Cx::new(CATEGORIES).await;
+    let tx = cx.tx().await;
+    let category = Category::query()
+        .order_by(Category::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let uses = watch(&cx);
+    let posts = category.related(Category::posts).all(&tx).await.unwrap();
+    check("L1012", &reported(&drain(&uses), "Category", "posts"));
+    let deprecated_posts = category
+        .related(Category::deprecated_posts)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1016",
+        &deprecated(
+            &drain(&uses),
+            "Category",
+            "deprecated_posts",
+            method("deprecated_posts"),
+        ),
+    );
+    loco_orm_conformance::oracle::check_passes("L1017", posts.len() == deprecated_posts.len());
+}
+
+/// `@category.post_ids` reports nothing; `deprecated_post_ids` reports its method (D3614).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_singular_association_ids() {
+    let cx = Cx::new(CATEGORIES).await;
+    let tx = cx.tx().await;
+    let category = Category::query()
+        .order_by(Category::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let uses = watch(&cx);
+    let ids = category.assoc(Category::posts).ids(&tx).await.unwrap();
+    check("L1035", &reported(&drain(&uses), "Category", "posts"));
+    let deprecated_ids = category
+        .assoc(Category::deprecated_posts)
+        .ids(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1039",
+        &deprecated(
+            &drain(&uses),
+            "Category",
+            "deprecated_posts",
+            method("deprecated_post_ids"),
+        ),
+    );
+    loco_orm_conformance::oracle::check_passes("L1040", ids == deprecated_ids);
+}
