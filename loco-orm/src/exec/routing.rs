@@ -165,6 +165,28 @@ impl Registry {
         self.databases.values().collect()
     }
 
+    /// Rails `handler.retrieve_connection_pool(name, shard:)`: the database registered for `base` on `shard`, if any.
+    #[must_use]
+    pub fn retrieve_connection_pool(&self, base: Base, shard: ShardKey) -> Option<&Db> {
+        self.databases.get(&(base, shard))
+    }
+
+    /// Rails `handler.remove_connection_pool(name, shard:)`: `base` on `shard` is no longer registered (the other shards stay).
+    #[must_use]
+    pub fn remove_connection_pool(mut self, base: Base, shard: ShardKey) -> Self {
+        Arc::make_mut(&mut self.databases).remove(&(base, shard));
+        Arc::make_mut(&mut self.writing_only).remove(&(base, shard));
+        self
+    }
+
+    /// Rails `handler.connected?(name, shard:)`: a pool is registered there and it holds a connection.
+    #[must_use]
+    pub fn connected(&self, base: Base, shard: ShardKey) -> bool {
+        self.databases
+            .get(&(base, shard))
+            .is_some_and(|db| db.connection_pool().connected())
+    }
+
     /// [`Registry::connect`] with a writing role only: routing to the reading role of that shard is
     /// `Error::ConnectionNotDefined` (Rails `connects_to shards: { two: { writing: :default } }`).
     #[must_use]
@@ -516,6 +538,80 @@ impl On<'_> {
     #[must_use]
     pub fn connected_to(&self, role: Role, shard: ShardKey) -> Scope {
         self.layer(Some(role), Some(shard), None)
+    }
+}
+
+/// Rails `ActiveRecord::Middleware::ShardSelector`: the [`Scope`] a request runs under. The resolver names the
+/// request's shard; with `lock` (the default) a shard swap inside the request is refused (Rails
+/// `prohibit_shard_swapping`), and `on(&[..])` limits both to some bases (Rails `class_name:`).
+pub struct ShardSelector<F> {
+    resolver: F,
+    lock: bool,
+    bases: Option<Vec<Base>>,
+}
+
+impl<F: Fn() -> ShardKey> ShardSelector<F> {
+    /// A selector whose `resolver` picks the shard of a request.
+    #[must_use]
+    pub const fn new(resolver: F) -> Self {
+        Self {
+            resolver,
+            lock: true,
+            bases: None,
+        }
+    }
+
+    /// Rails `lock: false`: the request may swap shards itself.
+    #[must_use]
+    pub const fn lock(mut self, lock: bool) -> Self {
+        self.lock = lock;
+        self
+    }
+
+    /// Rails `class_name:`: only these bases switch shard.
+    #[must_use]
+    pub fn on(mut self, bases: &[Base]) -> Self {
+        self.bases = Some(bases.to_vec());
+        self
+    }
+
+    /// Rails `middleware.call(env)`: run `app` under the request's scope and hand back what it returns.
+    pub fn call<R>(&self, app: impl FnOnce(&Scope) -> R) -> R {
+        app(&self.scope())
+    }
+
+    /// The scope the request runs under.
+    #[must_use]
+    pub fn scope(&self) -> Scope {
+        let base = Scope::new();
+        let on = On {
+            scope: &base,
+            bases: self.bases.clone(),
+        };
+        let selected = on.shard((self.resolver)());
+        if self.lock {
+            On {
+                scope: &selected,
+                bases: self.bases.clone(),
+            }
+            .prohibit_shard_swapping()
+        } else {
+            selected
+        }
+    }
+}
+
+impl Scope {
+    /// Rails `Base.shard_swapping_prohibited?` for `base` under this scope.
+    #[must_use]
+    pub fn shard_swapping_prohibited(&self, base: Base) -> bool {
+        self.layers.iter().any(|layer| {
+            layer.prohibit_shard
+                && layer
+                    .bases
+                    .as_ref()
+                    .is_none_or(|bases| bases.contains(&base))
+        })
     }
 }
 
