@@ -29,6 +29,7 @@ mod pg_uuid;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
 mod postgresql_array;
+mod postgresql_array_zone;
 mod postgresql_change_schema;
 mod postgresql_cidr;
 mod postgresql_citext;
