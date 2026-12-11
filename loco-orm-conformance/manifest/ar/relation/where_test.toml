@@ -361,7 +361,7 @@ area = "querying"
 ruby = "test_where_with_table_name_and_empty_hash"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "relation__where__test_where_with_table_name_and_empty_array"
@@ -379,7 +379,7 @@ area = "querying"
 ruby = "test_where_with_empty_hash_and_no_foreign_key"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "relation__where__test_where_with_blank_conditions"

@@ -42,6 +42,8 @@ mod arel__nodes {}
 mod arel__nodes__and {}
 /// `arel/nodes/as_test.rb`: 6 manifest rows, 0 `port`.
 mod arel__nodes__as {}
+mod xc_nodes;
+mod xc_nodes2;
 /// `arel/nodes/ascending_test.rb`: 7 manifest rows, 0 `port`.
 mod arel__nodes__ascending {}
 /// `arel/nodes/bin_test.rb`: 5 manifest rows, 0 `port`.
