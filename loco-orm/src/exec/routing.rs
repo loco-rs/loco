@@ -537,14 +537,13 @@ impl DatabaseSelector {
         }
     }
 
-    /// The [`Scope`] for that role (`prevent_writes: false` for a write request, as Rails' resolver
-    /// sets), to pass to [`Registry::route`].
+    /// The [`Scope`] for that role to pass to [`Registry::route`]: `prevent_writes` for every read request, also one that
+    /// runs on the writing role because the session wrote a moment ago, and not for a write request (Rails'
+    /// `Resolver#read` is `connected_to(role: .., prevent_writes: true)`, `#write` is `prevent_writes: false`).
     #[must_use]
     pub fn scope(&self, now: Timestamp, read_request: bool) -> Scope {
         let role = self.role(now, read_request);
-        Scope::new()
-            .role(role)
-            .preventing_writes(role == Role::Reading)
+        Scope::new().role(role).preventing_writes(read_request)
     }
 }
 
