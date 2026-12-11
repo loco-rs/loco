@@ -22,7 +22,9 @@ use chrono::{
 };
 
 use crate::error::Result;
+use crate::pg_value::PgRange;
 use crate::types::{Attr, AttributeInput, AttributeType, Timestamp};
+use std::ops::Bound;
 
 /// A zone Rails would not know (`ArgumentError: Invalid Timezone`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -590,3 +592,122 @@ impl AttributeType for ZonedTimeAttr {
 
 /// A zone-aware `datetime` field.
 pub type Zoned = Attr<ZonedAttr>;
+
+/// A range of zone-aware times (`self.time_zone_aware_types += [:tsrange, :tstzrange]`): each
+/// bound is a [`TimeWithZone`] in [`current`], and an open end stays open.
+pub type ZonedRange = PgRange<TimeWithZone>;
+
+impl TimeZone {
+    /// `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound
+    /// is read with [`TimeZone::parse`]; a bound that is not a time is an open end, as in Rails.
+    #[must_use]
+    pub fn parse_range(
+        &self,
+        lower: Option<&str>,
+        upper: Option<&str>,
+        exclude_end: bool,
+    ) -> ZonedRange {
+        let lower = lower
+            .and_then(|t| self.parse(t))
+            .map_or(Bound::Unbounded, Bound::Included);
+        let upper = upper
+            .and_then(|t| self.parse(t))
+            .map_or(Bound::Unbounded, |t| {
+                if exclude_end {
+                    Bound::Excluded(t)
+                } else {
+                    Bound::Included(t)
+                }
+            });
+        PgRange::new(lower, upper)
+    }
+}
+
+fn map_bound<A, B>(b: &Bound<A>, f: &impl Fn(&A) -> B) -> Bound<B> {
+    match b {
+        Bound::Included(v) => Bound::Included(f(v)),
+        Bound::Excluded(v) => Bound::Excluded(f(v)),
+        Bound::Unbounded => Bound::Unbounded,
+    }
+}
+
+fn map_range<A, B>(r: &PgRange<A>, f: impl Fn(&A) -> B) -> PgRange<B> {
+    match r {
+        PgRange::Empty => PgRange::Empty,
+        PgRange::Bounded { lower, upper } => {
+            PgRange::new(map_bound(lower, &f), map_bound(upper, &f))
+        }
+    }
+}
+
+/// A zone-aware `tstzrange` column.
+pub struct ZonedTstzRangeAttr;
+
+impl AttributeType for ZonedTstzRangeAttr {
+    type Value = ZonedRange;
+    type Db = PgRange<Timestamp>;
+    fn cast(_: AttributeInput) -> Result<Option<ZonedRange>> {
+        Ok(None)
+    }
+    fn deserialize(db: PgRange<Timestamp>) -> ZonedRange {
+        let zone = current();
+        map_range(&db, |t| zone.show(*t))
+    }
+    fn serialize(value: &ZonedRange) -> PgRange<Timestamp> {
+        map_range(value, |t| t.instant)
+    }
+}
+
+/// A zone-aware `tsrange` column: the column holds UTC wall times.
+pub struct ZonedTsRangeAttr;
+
+impl AttributeType for ZonedTsRangeAttr {
+    type Value = ZonedRange;
+    type Db = PgRange<NaiveDateTime>;
+    fn cast(_: AttributeInput) -> Result<Option<ZonedRange>> {
+        Ok(None)
+    }
+    fn deserialize(db: PgRange<NaiveDateTime>) -> ZonedRange {
+        let zone = current();
+        map_range(&db, |t| zone.show(t.and_utc()))
+    }
+    fn serialize(value: &ZonedRange) -> PgRange<NaiveDateTime> {
+        map_range(value, |t| t.instant.naive_utc())
+    }
+}
+
+/// A zone-aware `tstzrange[]` column.
+pub struct ZonedTstzRangesAttr;
+
+impl AttributeType for ZonedTstzRangesAttr {
+    type Value = Vec<ZonedRange>;
+    type Db = Vec<PgRange<Timestamp>>;
+    fn cast(_: AttributeInput) -> Result<Option<Vec<ZonedRange>>> {
+        Ok(None)
+    }
+    fn deserialize(db: Vec<PgRange<Timestamp>>) -> Vec<ZonedRange> {
+        db.into_iter()
+            .map(ZonedTstzRangeAttr::deserialize)
+            .collect()
+    }
+    fn serialize(value: &Vec<ZonedRange>) -> Vec<PgRange<Timestamp>> {
+        value.iter().map(ZonedTstzRangeAttr::serialize).collect()
+    }
+}
+
+/// A zone-aware `tsrange[]` column.
+pub struct ZonedTsRangesAttr;
+
+impl AttributeType for ZonedTsRangesAttr {
+    type Value = Vec<ZonedRange>;
+    type Db = Vec<PgRange<NaiveDateTime>>;
+    fn cast(_: AttributeInput) -> Result<Option<Vec<ZonedRange>>> {
+        Ok(None)
+    }
+    fn deserialize(db: Vec<PgRange<NaiveDateTime>>) -> Vec<ZonedRange> {
+        db.into_iter().map(ZonedTsRangeAttr::deserialize).collect()
+    }
+    fn serialize(value: &Vec<ZonedRange>) -> Vec<PgRange<NaiveDateTime>> {
+        value.iter().map(ZonedTsRangeAttr::serialize).collect()
+    }
+}

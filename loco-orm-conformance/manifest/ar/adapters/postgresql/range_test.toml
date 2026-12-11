@@ -91,7 +91,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_tzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -102,7 +102,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_endless_tzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -113,7 +113,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_beginless_tzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -124,7 +124,7 @@ area = "adapters"
 ruby = "test_timezone_array_awareness_tzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -215,7 +215,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -226,7 +226,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_endless_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -237,7 +237,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_beginless_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -248,7 +248,7 @@ area = "adapters"
 ruby = "test_timezone_array_awareness_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
@@ -299,7 +299,7 @@ area = "adapters"
 ruby = "test_timezone_awareness_tsrange_preserve_usec"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D1809"
 tags = ["d1809:was:deferred(pg-range)"]
 
