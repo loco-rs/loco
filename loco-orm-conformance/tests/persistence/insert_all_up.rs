@@ -14,6 +14,9 @@ const FIXTURES: &[&str] = &["books"];
 /// `author = Author.create!(name: "Rafael"); author.books.build(title: "Unpersisted Book")`.
 macro_rules! with_unpersisted {
     ($tx:expr) => {{
+        // Rails' `authors` sequence is far past the fixtures' `author_id: 1` by the time this test runs; a fresh
+        // database starts it at 1, which would make Rafael the owner of the fixture books.
+        AuthorI3::new().name("Earlier author").create($tx).await.unwrap();
         let author = AuthorI3::new().name("Rafael").create($tx).await.unwrap();
         let mut books = author.assoc(AuthorI3::books).collection();
         books.build(BookI3::new().name("Unpersisted Book"));
@@ -133,7 +136,7 @@ async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() 
 
 #[tokio::test]
 async fn insert_all__test_insert_all_resets_relation() {
-    let cx = Cx::new(&["developers", "audit_logs"]).await;
+    let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
@@ -149,7 +152,7 @@ async fn insert_all__test_insert_all_resets_relation() {
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_resets_relation() {
-    let cx = Cx::new(&["developers", "audit_logs"]).await;
+    let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
