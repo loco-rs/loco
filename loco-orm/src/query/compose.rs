@@ -218,7 +218,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast.clone();
-        let extra = self.loads.eager_columns();
+        let mut loads = self.loads.clone();
+        if loads.size() > 0 && super::references::names_unjoined_table(&ast) {
+            loads.promote(&mut ast);
+        }
+        let extra = loads.eager_columns();
         if !extra.is_empty() {
             let mut columns = model_columns::<M>();
             columns.extend(extra);
