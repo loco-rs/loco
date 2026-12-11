@@ -444,7 +444,7 @@ area = "adapters"
 ruby = "test_pool_sets_connection_visitor"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "compile-fail"
 
 [[test]]
 id = "connection_pool__test_sequential_maintenance_loop_is_incremental"
@@ -473,7 +473,7 @@ area = "adapters"
 ruby = "test_anonymous_class_exception"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "compile-fail"
 
 [[test]]
 id = "connection_pool__test_connection_notification_is_called"
@@ -482,7 +482,7 @@ area = "adapters"
 ruby = "test_connection_notification_is_called"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_connection_notification_is_called_for_shard"
@@ -491,7 +491,7 @@ area = "adapters"
 ruby = "test_connection_notification_is_called_for_shard"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_sets_pool_schema_reflection"
@@ -500,7 +500,7 @@ area = "adapters"
 ruby = "test_sets_pool_schema_reflection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_pool_sets_connection_schema_cache"
@@ -509,7 +509,7 @@ area = "adapters"
 ruby = "test_pool_sets_connection_schema_cache"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_concurrent_connection_establishment"
