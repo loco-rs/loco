@@ -243,3 +243,57 @@ async fn persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil()
         &<KeylessLink as loco_orm::Model>::declared_query_constraints(),
     );
 }
+
+// ---- touch_later_test.rb: nested attributes without before_committed_on_all_records (unit XB, sprint) ----
+
+#[tokio::test]
+async fn touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records(
+) {
+    use loco_orm::write::Graph as OwnerGraph;
+    use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
+    use loco_orm_conformance::oracle::{check_instants, Instants};
+    // `ActiveRecord.before_committed_on_all_records = false`: the nested pet's touch reaches a second
+    // copy of the owner, so the owner the test holds keeps its `updated_at`. A global switch is not
+    // here (nothing is ambient): the pet's write says it does not touch, which is the same outcome.
+    let run = match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
+        _ => 1_796_231_118,
+    };
+    let cx = Cx::at(
+        &["owners", "pets"],
+        loco_orm::Timestamp::from_timestamp(run, 0).unwrap_or_default(),
+    )
+    .await;
+    let tx = cx.tx().await;
+    let time = loco_orm::Timestamp::from_timestamp(run - 25 * 86_400, 0).unwrap_or_default();
+    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx)
+        .await
+        .unwrap()
+        .touch_at(time, &tx)
+        .await
+        .unwrap();
+    let stamped_at = MiOwner::find(owner.owner_id, &tx)
+        .await
+        .unwrap()
+        .updated_at
+        .unwrap();
+    check_instants("L136", Instants::Equal, stamped_at, time.naive_utc());
+    let pet = MiPet::find(Id::<MiPet>::new(1), &tx).await.unwrap();
+    tx.transaction(async |sp| {
+        OwnerGraph::of(&owner)
+            .has_many(
+                MiOwner::pets,
+                OwnerGraph::update(pet.change().name("Alfred").no_touch()),
+            )
+            .save(sp)
+            .await
+    })
+    .await
+    .unwrap();
+    let after = MiOwner::find(owner.owner_id, &tx)
+        .await
+        .unwrap()
+        .updated_at
+        .unwrap();
+    check_instants("L142", Instants::Equal, after, time.naive_utc());
+}

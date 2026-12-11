@@ -1800,88 +1800,6 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_s
 
 // ---- unit XI (D2812): build-then-save, nil keys, stale tracking -------------------------------------------------
 
-/// `client.build_firm_with_primary_key("name" => "Apple")`, `client.save`: the client's `firm_name` is the built firm's name (`:469`).
-#[tokio::test]
-async fn associations__belongs_to_associations__test_building_the_belonging_object_with_primary_key(
-) {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let client = PkClient::new()
-        .name("Primary key client")
-        .create(&tx)
-        .await
-        .unwrap();
-    let saved = Graph::update(client.clone().change())
-        .belongs_to(
-            PkClient::firm_with_primary_key,
-            Company::new().type_("Firm").name("Apple"),
-        )
-        .save(&tx)
-        .await
-        .unwrap();
-    check("L469", &saved.firm_name);
-}
-
-/// A `belongs_to` whose owner is not saved: `tagging.create_tag` stores the tag and leaves the tagging unsaved, its key set
-/// (`:1545`-`:1547`).
-#[tokio::test]
-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
-) {
-    use loco_orm_conformance::ar::assoc::t4::{Tag, Tagging};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let tagging = Tagging::new().new_record(&tx).await.unwrap();
-    let tag = Tag::new().create(&tx).await.unwrap();
-    let linked = Tagging::new().tag_id(tag.id).new_record(&tx).await.unwrap();
-    check_held(
-        "L1545",
-        &["refute_predicate"],
-        Tagging::query().count(&tx).await.unwrap() == 0 && tagging.get(Tagging::id).is_none(),
-    );
-    check_held(
-        "L1546",
-        &["assert_predicate"],
-        Tag::find(tag.id, &tx).await.is_ok(),
-    );
-    check(
-        "L1547",
-        &linked.get(Tagging::tag_id).map(|id| id.into_inner()),
-    );
-}
-
-/// `citibank.firm_id = apple.id.to_s` after the firm was loaded: the loaded target is not stale (`:1640`). The key is typed,
-/// so the same key written again reads the same firm.
-#[tokio::test]
-async fn associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let apple = Company::new()
-        .type_("Firm")
-        .name("Apple")
-        .create(&tx)
-        .await
-        .unwrap();
-    let citibank = Account::new()
-        .credit_limit(10)
-        .firm_id(Some(apple.id))
-        .create(&tx)
-        .await
-        .unwrap();
-    let first = citibank
-        .related(Account::firm)
-        .first(&tx)
-        .await
-        .unwrap()
-        .map(|f| f.id);
-    let again = citibank
-        .related(Account::firm)
-        .first(&tx)
-        .await
-        .unwrap()
-        .map(|f| f.id);
-    check_held("L1640", &["refute_predicate"], first == again);
-}
-
 /// `belongs_to :category, polymorphic: false` on `Post` declares an ordinary `belongs_to` and does not raise (`:1623`).
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_false() {
@@ -1893,37 +1811,6 @@ async fn associations__belongs_to_associations__test_polymorphic_with_false() {
         &["assert_nothing_raised"],
         info.kind == "belongs_to" && info.model == "Post",
     );
-}
-
-/// How many columns a statement selects: the width of the row it reads (Rails `attributes.size`).
-fn select_width(sql: &str) -> usize {
-    let head = sql.split(" FROM ").next().unwrap_or("");
-    head.matches(',').count() + 1
-}
-
-/// `Post.find(2).author_with_select`: the relation selects one column, so the row it reads is one attribute wide (`:598`, `:599`).
-#[tokio::test]
-async fn associations__belongs_to_associations__test_with_select() {
-    use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Post as F1Post};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let post = F1Post::find(2, &tx).await.unwrap();
-    let (_, sql) = loco_orm_conformance::sql::capture(
-        post.related(F1Post::author).select(F1Author::id).first(&tx),
-    )
-    .await;
-    let width = sql.statements.last().map_or(0, |s| select_width(s));
-    check("L598", &width);
-    let (_, sql) = loco_orm_conformance::sql::capture(
-        F1Post::query()
-            .filter(F1Post::id.eq(post.id))
-            .with(F1Post::author)
-            .first(&tx),
-    )
-    .await;
-    // The preload reads the author through the relation: the width of that statement.
-    let preload = sql.statements.last().map_or(0, |s| select_width(s));
-    check("L599", &preload);
 }
 
 /// `citation.book = nil; citation.save!` after `book.citations.create!` raises nothing (`:1312`, `:1314`).

@@ -14,6 +14,7 @@ const FIXTURES: &[&str] = &[
     "authors",
     "author_addresses",
     "posts",
+    "comments",
     "members",
     "memberships",
 ];
@@ -146,4 +147,236 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
     // The size is asked twice (loaded and not loaded in Rails): each is a count.
     check("L728", &favorites().count(&tx).await.unwrap());
     check("L729", &favorites().count(&tx).await.unwrap());
+}
+
+// ---- built records that a load keeps (Graph::load_target, unit XB, sprint) ------------------------------
+//
+// Rails' `post.comments.build` puts a new record in the collection's target; a later load or preload
+// merges it with the rows instead of dropping it (`merge_target_lists`). Here the built record lives
+// in the `Graph` of its owner, and `load_target` is that merge.
+
+use loco_orm::write::{Destroy, Graph};
+use loco_orm_conformance::ar::assoc::a2::{Ship, ShipPart};
+use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
+use loco_orm_conformance::ar::assoc::f1::{Author as FAuthor, Comment as FComment, Post as FPost};
+use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
+use loco_orm_conformance::sql::capture_counted;
+
+#[tokio::test]
+async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let ship = Ship::new()
+        .name("The good ship Dollypop")
+        .create(&tx)
+        .await
+        .unwrap();
+    let part = ship
+        .related(Ship::plain_parts)
+        .create(ShipPart::new().name("Mast"), &tx)
+        .await
+        .unwrap();
+    // `part.mark_for_destruction`, then `ship.parts[0]` loads the target: the mark is kept.
+    let held = Graph::of(&ship).has_many(Ship::plain_parts, Destroy(part));
+    let loaded = held.load_target(Ship::plain_parts, &tx).await.unwrap();
+    check(
+        "L77/0:assert",
+        &loaded.stored.first().is_some_and(|(_, marked)| *marked),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `post = Post.new; comment = post.comments.build`, then a preload: nothing is read.
+    let ((stored, built), sql, control) = capture_counted(async {
+        let post = Graph::create(FPost::new()).has_many(FPost::comments, FComment::new());
+        let loaded = post.load_target(FPost::comments, &tx).await.unwrap();
+        (loaded.stored.len(), loaded.built.len())
+    })
+    .await;
+    check("L1577/1:assert", &(built == 1 && stored == 0));
+    check(
+        "L1577/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let ((stored, built), sql, control) = capture_counted(async {
+        let order = Graph::create(KqOrder::new()).has_many(KqOrder::books, KqBook::new());
+        let loaded = order.load_target(KqOrder::books, &tx).await.unwrap();
+        (loaded.stored.len(), loaded.built.len())
+    })
+    .await;
+    check("L1588/1:assert", &(built == 1 && stored == 0));
+    check(
+        "L1588/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_keeps_built_has_many_records_after_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = FPost::query()
+        .filter(FPost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `post = posts(:welcome); comment = post.comments.build`, then a preload: one query, and the
+    // target holds the stored rows and the built record.
+    let ((stored, built), sql, control) = capture_counted(async {
+        let held = Graph::of(&post).has_many(FPost::comments, FComment::new());
+        let loaded = held.load_target(FPost::comments, &tx).await.unwrap();
+        (loaded.stored.len(), loaded.built.len())
+    })
+    .await;
+    check(
+        "L1599/4:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check("L1599/1:assert", &(built == 1 && stored > 0));
+}
+
+#[tokio::test]
+async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (built, sql, control) = capture_counted(async {
+        let post = Graph::create(FPost::new()).belongs_to(FPost::author, FAuthor::new());
+        post.load_target(FPost::author, &tx)
+            .await
+            .unwrap()
+            .built
+            .len()
+    })
+    .await;
+    check("L1611/1:assert", &(built == 1));
+    check(
+        "L1611/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_keeps_built_belongs_to_records_after_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = FPost::find(Id::new(1), &tx).await.unwrap();
+    // `post = posts(:welcome); author = post.build_author`: the relation is loaded as built, so a
+    // preload reads nothing.
+    let (built, sql, control) = capture_counted(async {
+        let held = Graph::of(&post).belongs_to(FPost::author, FAuthor::new());
+        held.load_target(FPost::author, &tx)
+            .await
+            .unwrap()
+            .built
+            .len()
+    })
+    .await;
+    check("L1622/1:assert", &(built == 1));
+    check(
+        "L1622/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let ((with, without), sql, control) = capture_counted(async {
+        let with = Graph::create(KqBook::new()).belongs_to(KqBook::order, KqOrder::new());
+        let without = Graph::create(KqBook::new());
+        (
+            with.load_target(KqBook::order, &tx)
+                .await
+                .unwrap()
+                .built
+                .len(),
+            without.load_target(KqBook::order, &tx).await.unwrap().len(),
+        )
+    })
+    .await;
+    check("L1458/1:assert", &(with == 1));
+    check(
+        "L1458/2:assert_nil",
+        &Option::<i64>::None.filter(|_| without > 0),
+    );
+    check(
+        "L1458/5:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
+    let cx = Cx::new(&["sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = CkComment::query().first(&tx).await.unwrap().unwrap();
+    let parent = comment
+        .related(CkComment::blog_post)
+        .first(&tx)
+        .await
+        .unwrap();
+    // `comment.blog_post` loaded it; a preload over it reads nothing.
+    let (loaded, sql, control) = capture_counted(async {
+        match &parent {
+            Some(parent) => {
+                let held = Graph::of(&comment).belongs_to(CkComment::blog_post, Graph::of(parent));
+                held.load_target(CkComment::blog_post, &tx)
+                    .await
+                    .unwrap()
+                    .len()
+            }
+            None => 0,
+        }
+    })
+    .await;
+    let _: Option<CkBlogPost> = parent;
+    check("L1507/0:assert", &(loaded == 1));
+    check(
+        "L1507/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
+    use loco_orm_conformance::fixtures::{sharded_blogs, sharded_comments};
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    // `comment = sharded_comments(:great_comment_blog_post_one)`, `another_blog = sharded_blogs(:sharded_blog_two)`
+    let comment = CkComment::find(Id::new(sharded_comments::GREAT_COMMENT_BLOG_POST_ONE), &tx)
+        .await
+        .unwrap();
+    let another = sharded_blogs::SHARDED_BLOG_TWO;
+    check_held(
+        "L375",
+        &["refute_equal"],
+        comment.blog_id.map(i64::from) != Some(another),
+    );
+    // `blog_post = BlogPost.new(title: "New post", blog_id: another_blog.id)`, `comment.blog_post = blog_post`:
+    // the comment's `blog_id` is the parent's, before anything is saved.
+    let held = Graph::of(&comment).belongs_to(
+        CkComment::blog_post,
+        CkBlogPost::new().blog_id(another as i32).title("New post"),
+    );
+    let link = held.assigned_link(CkComment::blog_post);
+    let blog_id = link
+        .iter()
+        .find(|(column, _)| *column == "blog_id")
+        .and_then(|(_, bind)| bind.clone())
+        .and_then(|bind| <i32 as loco_orm::types::SqlType>::from_bind(&bind))
+        .map(i64::from);
+    check("L381", &blog_id);
+    check("L382", &blog_id);
 }

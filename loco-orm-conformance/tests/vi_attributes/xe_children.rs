@@ -78,3 +78,53 @@ async fn attributes__test_attributes_not_backed_by_database_columns_properly_int
     model.foo = Some("lol".to_owned());
     check("L358", &!model.changed());
 }
+
+fn now_zoned() -> loco_orm::types::Attr<loco_orm::zone::ZonedAttr> {
+    loco_orm::types::Attr(loco_orm::zone::current().show(chrono::Utc::now()))
+}
+
+/// `attribute :starts_at, :datetime, precision: 3, default: -> { Time.now.utc }` and
+/// `attribute :ends_at, default: ..` under `time_zone_aware_attributes`: both read as a
+/// `TimeWithZone` in the current zone.
+#[model(table = "overloaded_types")]
+pub struct ViZonedTimes {
+    pub id: Id<ViZonedTimes>,
+    #[column(initial = now_zoned)]
+    pub starts_at: Option<loco_orm::types::Attr<loco_orm::zone::ZonedAttr>>,
+    #[column(initial = now_zoned)]
+    pub ends_at: Option<loco_orm::types::Attr<loco_orm::zone::ZonedAttr>>,
+}
+
+#[tokio::test]
+async fn attributes__test_time_zone_aware_attribute() {
+    use loco_orm::zone::{with_zone, TimeWithZone, TimeZone};
+    let _cx = Cx::new(&[]).await;
+    // `Time.zone = "Pacific Time (US & Canada)"`, `time_zone_aware_attributes = true`. The type
+    // objects (L129-L132) are held by the field types; L133 and L134 are the values.
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific.clone(), async {
+        let record = ViZonedTimes::new();
+        let class = |t: Option<TimeWithZone>| {
+            t.filter(|t| t.time_zone() == pacific)
+                .map(|_| Class("ActiveSupport::TimeWithZone"))
+        };
+        check(
+            "L133",
+            &class(record.attribute(ViZonedTimes::starts_at).map(|a| a.0)),
+        );
+        check(
+            "L134",
+            &class(record.attribute(ViZonedTimes::ends_at).map(|a| a.0)),
+        );
+    })
+    .await;
+}
+
+/// A Ruby class in the trace: `{"__class": name}`.
+struct Class(&'static str);
+
+impl loco_orm_conformance::ser::Ser for Class {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": self.0 })
+    }
+}

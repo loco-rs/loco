@@ -1598,3 +1598,59 @@ async fn associations__join_model__test_has_many_array_methods_called_by_method_
     categories.sort_by_key(|c| c.id);
     check("L308", &categories);
 }
+
+#[tokio::test]
+async fn associations__join_model__test_associating_unsaved_records_with_has_many_through() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `saved_post.tags << new_tag`: the tag and its tagging are written by the one call.
+    let saved_post = Post::find(THINKING, &tx).await.unwrap();
+    let new_tag = saved_post
+        .assoc(Post::tags)
+        .create(Tag::new().name("new"), &tx)
+        .await
+        .unwrap();
+    check("L477", &(*new_tag.id.get() > 0));
+    check("L478", &(*saved_post.id.get() > 0));
+    let (found, sql) = capture(saved_post.related(Post::tags).contains(new_tag.id, &tx)).await;
+    same(found.unwrap(), true);
+    check_sql("L479", &sql);
+    check("L481", &(*new_tag.id.get() > 0));
+    let tags = saved_post
+        .related(Post::tags)
+        .order_by(Tag::id)
+        .all(&tx)
+        .await;
+    check("L482", &relation("Tag", &tags));
+    // `new_post.tags << saved_tag` on an unsaved post: nothing is written until the save.
+    let general = Tag::find(1, &tx).await.unwrap();
+    let before = Post::query()
+        .filter(Post::title.eq("Association replacement works!"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L488", &(before == 0));
+    check("L489", &(*general.id.get() > 0));
+    let new_post = Graph::create(
+        Post::new()
+            .title("Association replacement works!")
+            .body("You best believe it."),
+    )
+    .through(Post::tags, Graph::of(&general))
+    .save(&tx)
+    .await
+    .unwrap();
+    check("L493", &(*new_post.id.get() > 0));
+    let tags = new_post
+        .related(Post::tags)
+        .order_by(Tag::id)
+        .all(&tx)
+        .await;
+    check("L494", &relation("Tag", &tags));
+    // `tags.build` / `tags.new`: a new record that no write stored.
+    let stored = Tag::query().count(&tx).await.unwrap();
+    let _shape = Tag::new();
+    check("L496", &(Tag::query().count(&tx).await.unwrap() == stored));
+    let _shape = Tag::new();
+    check("L497", &(Tag::query().count(&tx).await.unwrap() == stored));
+}

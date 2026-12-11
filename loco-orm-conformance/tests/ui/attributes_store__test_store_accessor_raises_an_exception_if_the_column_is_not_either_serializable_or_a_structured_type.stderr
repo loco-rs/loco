@@ -1,0 +1,26 @@
+error[E0277]: the trait bound `std::string::String: loco_orm::Stored` is not satisfied
+  --> tests/ui/attributes_store__test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type.rs:11:22
+   |
+11 |     pub name: Option<String>,
+   |                      ^^^^^^ the trait `loco_orm::Stored` is not implemented for `std::string::String`
+   |
+help: the following other types implement trait `loco_orm::Stored`
+  --> $WORKSPACE/loco-orm/src/serialized.rs
+   |
+   | impl<T: serde::Serialize> Stored for Serialized<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Serialized<T>`
+...
+   | impl<T: serde::Serialize> Stored for Json<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Json<T>`
+...
+   | impl<S: Stored> Stored for AsText<S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `AsText<S>`
+...
+   | impl<S: Stored> Stored for Option<S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<S>`
+note: required by a bound in `needs_store`
+  --> tests/ui/attributes_store__test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type.rs:7:1
+   |
+ 7 | #[model(table = "admin_users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `needs_store`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

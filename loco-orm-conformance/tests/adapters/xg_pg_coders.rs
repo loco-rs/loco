@@ -114,3 +114,27 @@ async fn adapters__postgresql__bytea__test_serialize() {
     let back = ByteaSerialized::find(saved.id, cx.db()).await.unwrap();
     check("L127", &back.serialized.map(|a| a.0));
 }
+
+/// `serialize :tags, type: Array` over an array column: refused.
+#[tokio::test]
+async fn adapters__postgresql__array__test_not_compatible_with_serialize_array() {
+    use loco_orm::migrate::reflect::Reflect;
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    raw::execute(
+        "CREATE TABLE pg_array_tags (id bigserial PRIMARY KEY, tags character varying(255)[])",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
+    check(
+        "L54",
+        &cx.db()
+            .schema()
+            .check_coded_columns::<loco_orm_conformance::ar::assoc::xg::CodedArrayTags>()
+            .await
+            .map(|()| true),
+    );
+}

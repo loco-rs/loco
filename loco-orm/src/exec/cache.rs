@@ -511,6 +511,9 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {
         self.inner.__deleting()
     }
+    fn __destroyed(&self) -> Option<&crate::exec::DeletingRows> {
+        self.inner.__destroyed()
+    }
 
     fn now(&self) -> Timestamp {
         self.inner.now()
@@ -673,6 +676,9 @@ impl<E: Executor> Executor for Skipping<'_, E> {
 
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {
         self.0.__deleting()
+    }
+    fn __destroyed(&self) -> Option<&crate::exec::DeletingRows> {
+        self.0.__destroyed()
     }
 
     fn now(&self) -> Timestamp {

@@ -83,6 +83,11 @@ impl Ser for loco_orm::raw::CastType {
     fn ser(&self) -> Value {
         let class = match self {
             Self::Integer => "ActiveModel::Type::Integer",
+            Self::Sqlite3Integer => {
+                "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+            }
+            Self::Date => "ActiveRecord::Type::Date",
+            Self::DateTime => "ActiveRecord::Type::DateTime",
             Self::Float => "ActiveModel::Type::Float",
             Self::Identity => "ActiveModel::Type::Value",
         };

@@ -50,6 +50,7 @@ crate::ser_model!(OrgRow);
 /// `Car` for `has_one :bulb` (`car.rb`).
 #[model(table = "cars")]
 #[has_one(bulb: Bulb, foreign_key = car_id)]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]
 pub struct WCar {
     pub id: Id<WCar>,
     pub name: Option<String>,

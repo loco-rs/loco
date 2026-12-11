@@ -91,3 +91,28 @@ async fn relations__test_includes_with_select() {
     check("L707", &query.select_values());
     check("L708", &query.all(&tx).await.unwrap().len());
 }
+
+#[tokio::test]
+async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
+    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `relation = Comment.includes(:post).where("posts.type": "Post").order(:id)`; the same rows read back through `from(relation)`.
+    let relation = || {
+        RComment::query()
+            .eager_load(RComment::post)
+            .filter(RPost::type_.eq("Post"))
+            .order_by(RComment::id)
+    };
+    let expected = relation().all(&tx).await.unwrap();
+    for key in ["L257", "L258", "L259"] {
+        let rows = RComment::query()
+            .from_query(relation())
+            .order_by(RComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        check(key, &rows);
+        let _ = &expected;
+    }
+}

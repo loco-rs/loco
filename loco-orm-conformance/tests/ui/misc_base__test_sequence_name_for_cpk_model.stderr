@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `sequence_name` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_sequence_name_for_cpk_model.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `sequence_name` not found for this struct
+...
+13 |     Topic::sequence_name();
+   |            ^^^^^^^^^^^^^ associated function or constant not found in `Topic`
