@@ -2551,3 +2551,29 @@ mod column_of_tests {
 pub fn sqlite_lookup_type(sql_type: &str) -> Option<&'static str> {
     super::dump::sqlite_type_name(sql_type)
 }
+
+/// Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other
+/// integer type reports no limit of its own. `None` for a type with no limit.
+#[must_use]
+pub fn sqlite_lookup_limit(sql_type: &str) -> Option<u32> {
+    let lower = sql_type.trim().to_ascii_lowercase();
+    (sqlite_lookup_type(sql_type) == Some("integer") && lower.starts_with("bigint")).then_some(8)
+}
+
+/// Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)`
+/// column: the float read as a decimal at the declared scale (`decimal(2)` has scale 0, so `2.1` casts to `2`).
+/// `None` when the declared type is not a decimal.
+#[must_use]
+pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::Decimal> {
+    if sqlite_lookup_type(sql_type) != Some("decimal") {
+        return None;
+    }
+    let scale = sql_type
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split(')').next())
+        .and_then(|args| args.split(',').nth(1))
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(0);
+    let exact = crate::types::Decimal::try_from(value).ok()?;
+    Some(exact.round_dp(scale))
+}

@@ -29,6 +29,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2728 | XH | table options (PARTITION BY/INHERITS) create+reflect+dump; 9 PG schema_test dump rows | decisions/D2728.md |
 | D2729 | XH | 13 PG type schema-dump rows (array/bit/bytea/citext/collation/tsvector/ltree/network/xml/money/interval/virtual/unlogged) | decisions/D2729.md |
 | D2730 | XH | DbColumn::rails_type; 4 PG datatype_test column-type rows | decisions/D2730.md |
+| D2731 | XH | sqlite_lookup_limit, sqlite_cast_decimal; type_lookup bigint_limit + decimal_without_scale | decisions/D2731.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
