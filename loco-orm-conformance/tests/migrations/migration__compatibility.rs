@@ -848,7 +848,7 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_
 
 // ---- `Migration[5.0]` and older: integer keys (D3104) -----------------------------------------
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, check_holds, check_match, rails_skipped};
 
 /// The table's text in the dump (the Rust schema DSL).
 async fn dump_of(m: &Mig, table: &str) -> String {
@@ -1097,4 +1097,265 @@ async fn migration__compatibility__test_add_column_with_legacy_primary_key_shoul
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     assert_legacy_primary_key(&mut m).await;
+}
+
+// ---- `Migration[6.0]` and `Migration[7.0]` (D3104) ---------------------------------------------
+use loco_orm::migrate::identifier_limit;
+
+/// The identifier limit of the database under test (`connection.table_name_length`).
+fn name_limit(m: &Mig) -> usize {
+    identifier_limit(
+        if m.dialect() == loco_orm_conformance::oracle::Dialect::Sqlite {
+            loco_orm::Dialect::Sqlite
+        } else {
+            loco_orm::Dialect::Postgres
+        },
+    )
+}
+
+/// The text of an error, `""` for success.
+fn message<T>(r: &loco_orm::Result<T>) -> String {
+    r.as_ref()
+        .err()
+        .map_or_else(String::new, ToString::to_string)
+}
+
+/// `column.sql_type` matches /integer/i on SQLite and `column.bigint?` elsewhere.
+async fn integer_or_bigint(m: &mut Mig, table: &str, column: &str, sqlite_key: &str, pg_key: &str) {
+    let ty = m
+        .catalog()
+        .column(table, column)
+        .await
+        .map_or_else(String::new, |c| c.sql_type);
+    if m.dialect() == loco_orm_conformance::oracle::Dialect::Sqlite {
+        check_match(sqlite_key, &ty, "(?i)integer");
+    } else {
+        let lower = ty.to_lowercase();
+        check_held(
+            pg_key,
+            &["assert_predicate"],
+            lower.contains("bigint") || lower.contains("int8"),
+        );
+    }
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_references_on_create_table_on_6_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_0);
+        s.create_table("more_testings", |t| {
+            t.id();
+            t.references("testings_id", "testings");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    integer_or_bigint(&mut m, "more_testings", "testings_id", "L377", "L379").await;
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_add_reference_on_6_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_0);
+        s.create_table("more_testings", |t| {
+            t.id();
+            t.string("test").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.compat(Compat::V6_0);
+        s.add_reference("more_testings", "testings_id", "testings");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference: {e}"));
+    integer_or_bigint(&mut m, "more_testings", "testings_id", "L481", "L483").await;
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_add_index_errors_on_too_long_name_7_0() {
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V7_0);
+            s.add_column("testings", "very_long_column_name_to_test_with", |c| {
+                c.string().null();
+            });
+            s.add_index(
+                "testings",
+                ["foo", "bar", "very_long_column_name_to_test_with"],
+            );
+        })
+        .await;
+    check_err("L393", &r);
+    let text = message(&r);
+    check_match(
+        "L397",
+        &text,
+        "(?i)index_testings_on_foo_and_bar_and_very_long_column_name_to_test_with",
+    );
+    check_match("L398", &text, "(?i)is too long");
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_create_table_add_index_errors_on_too_long_name_7_0() {
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V7_0);
+            s.create_table("more_testings", |t| {
+                t.id();
+                t.integer("foo").null();
+                t.integer("bar").null();
+                t.integer("very_long_column_name_to_test_with").null();
+                t.index(["foo", "bar", "very_long_column_name_to_test_with"]);
+            });
+        })
+        .await;
+    check_err("L413", &r);
+    let text = message(&r);
+    check_match(
+        "L417",
+        &text,
+        "(?i)index_more_testings_on_foo_and_bar_and_very_long_column_name_to_test_with",
+    );
+    check_match("L418", &text, "(?i)is too long");
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_rename_table_errors_on_too_long_index_name_7_0() {
+    let mut m = setup().await;
+    let long = "a".repeat(name_limit(&m));
+    let name = long.clone();
+    let r = m
+        .apply(move |s| {
+            s.compat(Compat::V7_0);
+            s.add_index("testings", "foo");
+            s.rename_table("testings", &name);
+        })
+        .await;
+    check_err("L434", &r);
+    let text = message(&r);
+    check_match("L438", &text, &format!("(?i)index_{long}_on_foo"));
+    check_match("L439", &text, "(?i)is too long");
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_create_table_on_7_0() {
+    let mut m = setup().await;
+    let long = "a".repeat(name_limit(&m) + 1);
+    // A run that failed leaves the table behind (Rails drops it in `ensure`).
+    drop(m.execute(&format!("DROP TABLE IF EXISTS \"{long}\"")).await);
+    let name = long.clone();
+    m.apply(move |s| {
+        s.compat(Compat::V7_0);
+        s.create_table(&name, |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L511", &m.catalog().table_exists(&long).await);
+    // Rails' `ensure connection.drop_table(long_table_name)`.
+    drop(m.execute(&format!("DROP TABLE IF EXISTS \"{long}\"")).await);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_rename_table_on_7_0() {
+    let mut m = setup().await;
+    let long = "b".repeat(name_limit(&m) + 1);
+    // A run that failed leaves the table behind (Rails drops it in `ensure`).
+    drop(m.execute(&format!("DROP TABLE IF EXISTS \"{long}\"")).await);
+    m.apply(|s| {
+        s.create_table("more_testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let name = long.clone();
+    m.apply(move |s| {
+        s.compat(Compat::V7_0);
+        s.rename_table("more_testings", &name);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("rename_table: {e}"));
+    check("L541", &m.catalog().table_exists(&long).await);
+    check("L542", &m.catalog().table_exists("more_testings").await);
+    check("L543", &m.catalog().table_exists(&long).await);
+    drop(m.execute(&format!("DROP TABLE IF EXISTS \"{long}\"")).await);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old_rails_versions(
+) {
+    let mut m = setup().await;
+    // `change_column_null :testings, :name, from: true, to: false`: `Migration[7.0]` reads the
+    // hash as `!!null`, true; a typed `change_null` takes the boolean that coerces to.
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V7_0);
+            s.add_column("testings", "name", |c| {
+                c.string().null();
+            });
+            s.change_null("testings", "name", true);
+        })
+        .await;
+    check_holds("L591", r.is_ok());
+    let inserted = m.execute("INSERT INTO testings (name) VALUES (NULL)").await;
+    check_held("L594", &["assert_difference"], inserted.is_ok());
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_remove_foreign_key_on_7_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("sub_testings", |t| {
+            t.id();
+            t.references("testing_id", "testings").foreign_key(true);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.compat(Compat::V7_0);
+        s.remove_foreign_key("sub_testings", "testing_id", "testings", "id");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
+    let keys = crate::catx::foreign_keys(&mut m, "sub_testings").await;
+    check("L735", &keys.len());
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_add_foreign_key_with_deferrable_true() {
+    // Rails runs the test under `if current_adapter?(:PostgreSQLAdapter)`.
+    if !pg_only() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V7_0);
+        s.create_table("sub_testings", |t| {
+            t.big_integer("testing_id").null();
+        });
+        s.add_foreign_key("sub_testings", "testing_id", "testings", "id")
+            .name("deferrable_foreign_key")
+            .deferrable();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
+    let keys = crate::catx::foreign_keys(&mut m, "sub_testings").await;
+    check("L645", &keys.len());
+    check(
+        "L646",
+        &Sym::new(
+            keys.first()
+                .and_then(|k| k.deferrable.as_deref())
+                .unwrap_or("none"),
+        ),
+    );
 }

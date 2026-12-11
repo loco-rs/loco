@@ -1055,8 +1055,12 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
         .rev()
         .find(|&i| new_pkey.is_char_boundary(i))
         .unwrap_or(0);
+    let to_cut = (0..=63.min(to.len()))
+        .rev()
+        .find(|&i| to.is_char_boundary(i))
+        .unwrap_or(0);
     let mut out = Vec::new();
-    if &new_pkey[..cut] != to {
+    if new_pkey[..cut] != to[..to_cut] {
         out.push(format!(
             "ALTER INDEX IF EXISTS {} RENAME TO {}",
             in_schema(&format!("{from}_pkey")),
@@ -1071,12 +1075,13 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
              AND s.relname = {from_l} || '_' || a.attname || '_seq' \
-             AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_l} LOOP \
+             AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_cut_l} LOOP \
              EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
             to_q = lit(&in_schema(to)),
             from_l = lit(from),
             to_l = lit(to),
+            to_cut_l = lit(&to[..to_cut]),
         ));
     out
 }
