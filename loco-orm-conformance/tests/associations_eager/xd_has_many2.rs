@@ -291,3 +291,25 @@ async fn associations__has_many_associations__test_taking_with_inverse_of() {
     check("L730", &crate::common::model_of(interest));
     check("L731", &zine_of);
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_merging_with_custom_attribute_writer() {
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    // `car.bulbs << Bulb.new(color: "red")`: the column writer (`color.upcase + "!"`) runs on the write.
+    let car = WCar::new().create(&tx).await.unwrap();
+    let bulb = car
+        .assoc(WCar::bulbs)
+        .create(Bulb::new().color("red"), &tx)
+        .await
+        .unwrap();
+    check("L2622", &bulb.color);
+    let first = car
+        .related(WCar::bulbs)
+        .first(&tx)
+        .await
+        .unwrap()
+        .map(|bulb| bulb.color);
+    check("L2627", &first.flatten());
+}

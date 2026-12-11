@@ -2635,9 +2635,9 @@ area = "associations"
 ruby = "test_merging_with_custom_attribute_writer"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R11)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R11)"]
 
 [[test]]
 id = "associations__has_many_associations__test_abstract_class_with_polymorphic_has_many"
