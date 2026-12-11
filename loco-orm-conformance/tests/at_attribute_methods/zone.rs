@@ -5,7 +5,9 @@
 use chrono::NaiveDate;
 use loco_orm::prelude::*;
 use loco_orm::types::{Attr, AttributeInput};
-use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr};
+use loco_orm::zone::{
+    with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr, ZonedTimeOfDayAttr,
+};
 use loco_orm_conformance::oracle::{check_passes, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -223,6 +225,63 @@ async fn attribute_methods__test_removing_time_zone_aware_types() {
         let t = TimeZone::utc().parse_time_of_day("10:00:00").unwrap();
         check("L954", &t.utc());
         check("L955", &(t.time_zone() == TimeZone::utc()));
+    })
+    .await;
+}
+
+#[model(table = "topics")]
+pub struct ZoneBonusTopic {
+    pub id: Id<ZoneBonusTopic>,
+    pub bonus_time: Option<Attr<ZonedTimeOfDayAttr>>,
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_time_with_dst() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    with_zone(pacific(), async {
+        // `Time.zone.local(2014, 06, 15, 10)`, written to a `time` column.
+        let current = pacific().local(2014, 6, 15, 10, 0, 0).unwrap();
+        let record = ZoneBonusTopic::new()
+            .bonus_time(Attr::<ZonedTimeOfDayAttr>::cast(current).unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        let reloaded = ZoneBonusTopic::find(record.id, &tx).await.unwrap();
+        let after = reloaded.bonus_time.unwrap().0;
+        check("L933", &after.utc());
+        check_passes("L934", after.time_zone() == pacific());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_read_attributes_after_type_cast_on_a_date() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    with_zone(pacific(), async {
+        // `record.written_on = "2011-03-24"`: the text is kept, the value is that day's midnight in the zone.
+        let date_string = "2011-03-24";
+        let casted = loco_orm::types::cast::Casted::from_user(date_string, |t| {
+            Written::cast(t).ok().flatten()
+        });
+        check("L340", &casted.before_type_cast());
+        let value = casted.value().clone().unwrap().0;
+        check("L341", &value.utc());
+        check_passes("L342", value.time_zone() == pacific());
+        let record = ZoneTopic::new()
+            .written_on(Written::cast(date_string).unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        let reloaded = ZoneTopic::find(record.id, &tx).await.unwrap();
+        check("L347", &reloaded.written_on.map(|w| w.0.utc()));
     })
     .await;
 }

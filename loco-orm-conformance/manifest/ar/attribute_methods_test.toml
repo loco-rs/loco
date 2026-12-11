@@ -358,9 +358,8 @@ area = "attributes"
 ruby = "test_read_attributes_after_type_cast_on_a_date"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.20"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attribute_methods__test_hash_content"
@@ -911,9 +910,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_time_with_DST"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.20"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attribute_methods__test_setting_invalid_string_to_a_zone_aware_time_attribute"
@@ -1355,9 +1353,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_method_on_an_abstract_class_is_available_on_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.32"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_in_database_method_issues_raises_an_error"
@@ -1396,9 +1393,8 @@ area = "attributes"
 ruby = "test_#alias_attribute_method_on_a_STI_class_is_available_on_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.32"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_a_manually_defined_method_raises_an_error"

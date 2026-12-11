@@ -633,3 +633,46 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
     check("L249", &doc.homepage);
     check("L250", &doc.homepage);
 }
+
+/// `Model.stored_attributes[column]`: the keys listed for one store column, as symbols.
+fn stored_keys(
+    all: Vec<(&'static str, &'static [&'static str])>,
+    column: &str,
+) -> Vec<loco_orm_conformance::mig::Sym> {
+    all.into_iter()
+        .filter(|(c, _)| *c == column)
+        .flat_map(|(_, keys)| keys.iter().copied())
+        .map(loco_orm_conformance::mig::Sym::new)
+        .collect()
+}
+
+#[tokio::test]
+async fn store__test_all_stored_attributes_are_returned() {
+    let _cx = Cx::new(FIXTURES).await;
+    check(
+        "L313",
+        &stored_keys(StoreUser::stored_attributes(), "settings"),
+    );
+}
+
+#[tokio::test]
+async fn store__test_stored_attributes_are_tracked_per_class() {
+    let _cx = Cx::new(FIXTURES).await;
+    check(
+        "L324",
+        &stored_keys(StoreFirst::stored_attributes(), "data"),
+    );
+    check(
+        "L325",
+        &stored_keys(StoreSecond::stored_attributes(), "data"),
+    );
+}
+
+#[tokio::test]
+async fn store__test_prefix_suffix_do_not_affect_stored_attributes() {
+    let _cx = Cx::new(FIXTURES).await;
+    check(
+        "L390",
+        &stored_keys(StoreUser::stored_attributes(), "configs"),
+    );
+}
