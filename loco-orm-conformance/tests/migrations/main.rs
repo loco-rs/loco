@@ -17,8 +17,8 @@ mod s2_gaps;
 
 /// `active_record_schema_test.rb`: 15 manifest rows, 6 `port`.
 mod active_record_schema;
-/// `column_definition_test.rb`: 3 manifest rows, 0 `port`.
-mod column_definition {}
+/// `column_definition_test.rb`: 3 manifest rows, 3 `port`.
+mod column_definition;
 /// `comment_test.rb`: 17 manifest rows, 0 `port`.
 mod comment;
 /// `invertible_migration_test.rb`: 28 manifest rows, 23 `port`.
