@@ -1,3 +1,0 @@
-where_clause__test_merge_with_or_and_correctly_handles_sql_literals_and_attributes: Loco prints `(a AND b AND c) OR d` (parentheses around the AND inside an OR); Rails prints `a AND b AND c OR d`. Renderer parenthesisation of And-in-Or, not changed (would touch many snapshots).
-where_clause__test_invert_cannot_handle_nil: Rails raises ArgumentError 'Invalid argument for .where.not(), got nil.'; Loco's filter(None).invert_where() reads Ok (count succeeds).
-relations__test_finding_with_subquery_with_eager_loading_in_from: not attempted; `Comment.select("*").from(relation)` with `includes(:post)` and a `posts.type` condition needs `from_query` over an eager-loading relation (and a select-star projection that still builds Comment records).
