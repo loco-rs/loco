@@ -20,6 +20,7 @@ mod arel__attributes {}
 mod arel__attributes__attribute;
 /// `arel/attributes/math_test.rb`: 10 manifest rows, 10 `port`.
 mod arel__attributes__math;
+mod arel__collectors;
 /// `arel/collectors/bind_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__collectors__bind {}
 /// `arel/collectors/composite_test.rb`: 2 manifest rows, 0 `port`.
