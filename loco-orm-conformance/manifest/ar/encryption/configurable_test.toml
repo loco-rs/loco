@@ -41,6 +41,7 @@ ruby = "test_installing_autofiltered_parameters_will_add_the_encrypted_attribute
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "encryption__configurable__test_installing_autofiltered_parameters_will_work_with_unnamed_classes"
@@ -50,6 +51,7 @@ ruby = "test_installing_autofiltered_parameters_will_work_with_unnamed_classes"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "encryption__configurable__test_exclude_the_installation_of_autofiltered_params"
@@ -59,3 +61,4 @@ ruby = "test_exclude_the_installation_of_autofiltered_params"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"

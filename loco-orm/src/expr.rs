@@ -1028,10 +1028,13 @@ where
     X::Scope: Within<S, I>,
 {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
+        let expr = self.into_node();
+        let bare = matches!(&expr, Node::Fragment { binds, .. } if binds.is_empty());
         out.push(OrderAst {
-            expr: self.into_node(),
+            expr,
             desc: false,
             nulls: None,
+            bare,
         });
     }
 }
@@ -1347,6 +1350,7 @@ pub trait Compare: IntoExpr {
                 expr: self.into_node(),
                 desc: false,
                 nulls: None,
+                bare: false,
             },
             _marker: PhantomData,
         }
@@ -1359,6 +1363,7 @@ pub trait Compare: IntoExpr {
                 expr: self.into_node(),
                 desc: true,
                 nulls: None,
+                bare: false,
             },
             _marker: PhantomData,
         }

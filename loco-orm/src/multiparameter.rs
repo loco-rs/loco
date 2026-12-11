@@ -269,9 +269,14 @@ pub fn positional(
         .collect())
 }
 
-impl From<Errors> for crate::error::Error {
-    fn from(errors: Errors) -> Self {
-        Self::MultiparameterAssignment(errors)
+impl Errors {
+    /// Wrap these errors as [`crate::Error::MultiparameterAssignment`].
+    ///
+    /// An explicit conversion, not a `From` impl: a second `From<_> for Error`
+    /// impl breaks inference of `Er` in every `db.transaction(..).await?`.
+    #[must_use]
+    pub fn into_error(self) -> crate::error::Error {
+        crate::error::Error::MultiparameterAssignment(self)
     }
 }
 

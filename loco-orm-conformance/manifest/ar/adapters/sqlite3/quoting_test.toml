@@ -41,7 +41,7 @@ area = "adapters"
 ruby = "test_type_cast_binary_encoding_without_logger"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_type_cast_true"
@@ -116,7 +116,7 @@ area = "adapters"
 ruby = "test_quoted_time_dst_utc"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quoted_time_dst_local"
@@ -125,7 +125,7 @@ area = "adapters"
 ruby = "test_quoted_time_dst_local"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quote_numeric_infinity"
@@ -134,7 +134,7 @@ area = "adapters"
 ruby = "test_quote_numeric_infinity"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quote_float_nan"
@@ -143,4 +143,4 @@ area = "adapters"
 ruby = "test_quote_float_nan"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"

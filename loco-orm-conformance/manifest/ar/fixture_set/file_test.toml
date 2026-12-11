@@ -93,6 +93,7 @@ ruby = "test_render_context_helper"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "fixture_set__file__test_render_context_lookup_scope"
@@ -102,6 +103,7 @@ ruby = "test_render_context_lookup_scope"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "fixture_set__file__test_independent_render_contexts"
@@ -111,6 +113,7 @@ ruby = "test_independent_render_contexts"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "fixture_set__file__test_removes_fixture_config_row"

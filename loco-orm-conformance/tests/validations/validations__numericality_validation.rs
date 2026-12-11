@@ -13,3 +13,48 @@ async fn validations__numericality_validation__test_on_abstract_class() {
     let subject = BalancedNumeric::new().bank_balance(Decimal::new(1_000_000_012, 2));
     check("L81", &subject.validate().is_ok());
 }
+
+// The rows that were `na(R04)` (unit XN, D3302): a float is cast by the column's precision and
+// scale on assignment, so the bound is compared with the cast value, not the raw float.
+mod casted {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::assoc::xn::*;
+    use loco_orm_conformance::prelude::*;
+
+    #[tokio::test]
+    async fn validations__numericality_validation__test_column_with_precision() {
+        let _cx = Cx::new(&[]).await;
+        let subject = XnPrecision10::new().unscaled_bank_balance(10_000_000.121_f64);
+        check("L20", &subject.validate().is_ok());
+    }
+
+    #[tokio::test]
+    async fn validations__numericality_validation__test_column_with_precision_higher_than_double_fig(
+    ) {
+        let _cx = Cx::new(&[]).await;
+        let subject = XnPrecision20::new().decimal_number_big_precision(10_000_000.3_f64);
+        check("L30", &subject.validate().is_ok());
+    }
+
+    #[tokio::test]
+    async fn validations__numericality_validation__test_column_with_scale() {
+        let _cx = Cx::new(&[]).await;
+        let subject = XnScale2::new().bank_balance(10.001_f64);
+        check("L40", &subject.validate().is_err());
+    }
+
+    #[tokio::test]
+    async fn validations__numericality_validation__test_no_column_precision() {
+        let _cx = Cx::new(&[]).await;
+        let subject = XnNoPrecision::new().decimal_number(1_000_000_000.123_454_5_f64);
+        check("L50", &subject.validate().is_ok());
+    }
+
+    #[tokio::test]
+    async fn validations__numericality_validation__test_allow_nil_works_for_casted_value() {
+        let _cx = Cx::new(&[]).await;
+        // `bank_balance: ""` casts to nil, which `allow_nil` lets through.
+        let subject = XnAllowNil::new().bank_balance(cast::decimal(""));
+        check("L173", &subject.validate().is_ok());
+    }
+}

@@ -74,6 +74,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
         let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
@@ -91,6 +92,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
     }
@@ -114,6 +116,7 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
                     expr: Node::Key(i),
                     desc: term.desc,
                     nulls: term.nulls,
+                    bare: false,
                 }
                 .reversed(),
             );
@@ -1134,6 +1137,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             },
             desc: false,
             nulls: None,
+            bare: false,
         });
         self
     }
@@ -1762,6 +1766,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 expr,
                 desc: false,
                 nulls: None,
+                bare: false,
             })
             .collect();
         outer_order.extend(window.order.iter().cloned());
