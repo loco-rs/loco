@@ -200,6 +200,12 @@ impl PoolHandle {
         self.ops().set_automatic_reconnect(on);
     }
 
+    /// Rails `pool.automatic_reconnect`.
+    #[must_use]
+    pub fn automatic_reconnect(&self) -> bool {
+        self.ops().settings().automatic_reconnect
+    }
+
     /// Rails `pool.size` (`max_connections`); `None` is unlimited.
     #[must_use]
     pub fn size(&self) -> Option<usize> {
