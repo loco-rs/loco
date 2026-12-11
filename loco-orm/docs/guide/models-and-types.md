@@ -1865,3 +1865,7 @@ an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on b
 Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`, so Rails' `is not a number` has no typed counterpart.
 `loco-orm/tests/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
 with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
+
+## 586. Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)
+
+`Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::is_base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.

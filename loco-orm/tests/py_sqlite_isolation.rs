@@ -44,7 +44,7 @@ async fn needs_a_shared_cache() {
         .await;
     let e = r.unwrap_err();
     assert!(
-        matches!(e, Error::TransactionIsolation(m) if m.contains("shared_cache")),
+        matches!(e, Error::TransactionIsolation(m) if m.contains("shared-cache mode")),
         "{e:?}"
     );
 }

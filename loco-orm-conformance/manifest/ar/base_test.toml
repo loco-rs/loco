@@ -231,8 +231,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -242,8 +242,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -253,8 +253,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]

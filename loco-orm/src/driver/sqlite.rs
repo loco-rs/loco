@@ -1,9 +1,10 @@
 //! SQLite through sqlx.
 
 use std::str::FromStr;
+use std::time::Duration;
 
 use chrono::Timelike as _;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::Row as _;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
@@ -141,7 +142,7 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
     bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
 }
 
-pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
+pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
@@ -204,52 +205,99 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
         options = options.pragma(name.clone(), value.clone());
     }
     let strict = config.strict_strings;
-    let mut pool = SqlitePoolOptions::new()
-        .after_connect(move |conn, _meta| {
-            Box::pin(async move {
-                if strict {
-                    let mut handle = conn.lock_handle().await?;
-                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
-                        sqlx::Error::Protocol(format!("sqlite3_db_config failed: {code}"))
-                    })?;
-                }
-                Ok(())
-            })
-        })
-        .acquire_timeout(config.acquire_timeout)
-        .test_before_acquire(config.test_before_acquire)
-        .before_acquire(|conn, meta| {
+    let connect: super::slots::Connector<sqlx::SqliteConnection> = {
+        let options = options.clone();
+        std::sync::Arc::new(move || {
+            let options = options.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
-                if meta.idle_for < super::VERIFY_AFTER_IDLE {
-                    return Ok(true);
+                let mut conn = sqlx::SqliteConnection::connect_with(&options)
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                if strict {
+                    let mut handle = conn
+                        .lock_handle()
+                        .await
+                        .map_err(|e| translate(e, Dialect::Sqlite))?;
+                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
+                        Error::Configuration(format!("sqlite3_db_config failed: {code}"))
+                    })?;
                 }
-                Ok(conn.ping().await.is_ok())
+                Ok(conn)
             })
-        });
-    if in_memory {
-        // Every connection to `:memory:` is its own database: keep exactly one and
-        // never retire it.
-        pool = pool
-            .max_connections(1)
-            .min_connections(1)
-            .idle_timeout(None)
-            .max_lifetime(None);
+        })
+    };
+    // Every connection to `:memory:` is its own database: keep exactly one and never retire it.
+    let settings = if in_memory {
+        super::slots::Settings {
+            max: Some(1),
+            min: 1,
+            checkout_timeout: config.acquire_timeout,
+            idle_timeout: None,
+            max_age: None,
+            keepalive: None,
+            max_jitter: 0.0,
+            always_verify: config.test_before_acquire,
+        }
     } else {
-        pool = pool
-            .max_connections(config.max_connections)
-            .min_connections(config.min_connections)
-            .idle_timeout(config.idle_timeout)
-            .max_lifetime(config.max_lifetime);
-    }
+        super::slots::Settings {
+            max: (!config.unlimited).then_some(config.max_connections as usize),
+            min: config.min_connections as usize,
+            checkout_timeout: config.acquire_timeout,
+            idle_timeout: config.idle_timeout,
+            max_age: config.max_lifetime,
+            keepalive: config.keepalive,
+            max_jitter: config.max_age_jitter,
+            always_verify: config.test_before_acquire,
+        }
+    };
+    let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
     let started = std::time::Instant::now();
-    pool.connect_with(options).await.map_err(|e| {
-        super::with_wait(
-            translate(e, Dialect::Sqlite),
-            config.acquire_timeout,
-            started.elapsed(),
-        )
-    })
+    // The first connection opens now, so a bad URL or an unreadable file fails here.
+    match pool
+        .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
+        .await
+    {
+        Ok(mut first) => {
+            if config.lazy && !in_memory {
+                first.discard();
+            }
+        }
+        Err(e) => {
+            return Err(super::with_wait(
+                e,
+                config.acquire_timeout,
+                started.elapsed(),
+            ));
+        }
+    }
+    if config.lazy {
+        pool.set_activated(false);
+    } else {
+        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+        pool.prepopulate().await.ok();
+    }
+    // Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`, `keepalive`;
+    // `nil`: none).
+    let every = match config.reaping {
+        Some(every) => every,
+        None => Some(
+            [
+                Some(Duration::from_secs(20)),
+                config.idle_timeout,
+                config.max_lifetime,
+                config.keepalive,
+            ]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(Duration::from_secs(20)),
+        ),
+    };
+    if let Some(every) = every {
+        pool.start_reaper(every.max(Duration::from_millis(10)));
+    }
+    Ok(pool)
 }
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
