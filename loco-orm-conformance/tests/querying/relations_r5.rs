@@ -884,3 +884,60 @@ async fn relations__test_blank_like_arguments_to_query_methods_dont_raise_errors
     );
     check_relation_sql("L602", &Sql::of(&Topic::query().annotate(()), dialect));
 }
+
+// The rows that were `na(R04)` (unit XN, D3302): a direction or a key given as text is cast
+// before the typed call.
+
+#[tokio::test]
+async fn relations__test_finding_with_desc_order_with_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order(id: "desc")` is the descending sort.
+    let topics = RTopic::query()
+        .order_by(RTopic::id.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L396", &topics.len());
+    // `[topics(:fifth), .., topics(:first)]`
+    check("L397", &topics);
+}
+
+#[tokio::test]
+async fn relations__test_support_upper_and_lower_case_directions() {
+    let cx = Cx::new(FIXTURES).await;
+    let d = cx.db().dialect();
+    // `"ASC"`, `"asc"`, `:ASC` and `:asc` all name the one direction.
+    let asc = Sql::of(&Topic::query().order_by(Topic::id.asc()), d);
+    for key in ["L407", "L408", "L409", "L410"] {
+        check_relation_sql(key, &asc);
+    }
+    let desc = Sql::of(&Topic::query().order_by(Topic::id.desc()), d);
+    for key in ["L412", "L413", "L414", "L415"] {
+        check_relation_sql(key, &desc);
+    }
+}
+
+#[tokio::test]
+async fn relations__test_typecasting_where_with_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids: Vec<Id<Author>> = Author::query()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|a| a.id)
+        .collect();
+    // `"#{id}-as-a-slug"`: each slug is cast to its key (Ruby's `String#to_i`).
+    let slugs: Vec<Id<Author>> = ids
+        .iter()
+        .map(|id| format!("{}-as-a-slug", id.get()))
+        .map(|slug| Id::new(loco_orm::types::cast::integer(&slug).unwrap()))
+        .collect();
+    let by_slug = Author::filter(Author::id.in_list(slugs))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L917", &by_slug);
+}

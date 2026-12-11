@@ -2769,6 +2769,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
 | D2130 | XB | encryption ports: fixtures (2 rows -> port); json-column fixture row open | decisions/D2130.md |
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
+| D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |
 | D2913 | XJ | cidr + leftover adapter rows (datatype, active_schema, bind_parameter, connection, case_insensitive) ported; index order text | decisions/D2913.md |
 | D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
 | D2920 | XJ | R07 audit: connection behaviour reachable through an explicit Connection ported (is_active, disconnect, reconnect, reset) | decisions/D2920.md |
