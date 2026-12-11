@@ -51,6 +51,10 @@ pub struct Set;
 pub struct Unset;
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
+    if M::SELECT_STAR {
+        // Every column the table has now (a removed column reads as NULL).
+        return vec!["*"];
+    }
     M::COLUMNS
         .iter()
         .map(|c| crate::pg_value::returning_name(c.name, c.logical))
@@ -2619,7 +2623,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             table: M::TABLE,
             sets,
             filter: Some(record_filter(&record)),
-            returning: column_names::<M>(),
+            returning: if M::SELECT_STAR {
+                vec!["*"]
+            } else {
+                column_names::<M>()
+            },
         };
         let statement = crate::render::update(&ast, db.dialect())?
             .labelled(M::NAME, crate::ast::StatementKind::Update);

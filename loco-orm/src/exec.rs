@@ -3556,6 +3556,10 @@ impl Connection {
                 }
                 Err(e) => {
                     self.rollback_transaction().await.ok();
+                    if is_cached_plan_failure(&e) {
+                        // The server's plan went stale under the statements: forget them all.
+                        self.home.clear_statement_cache().await;
+                    }
                     return Err(e);
                 }
                 Ok(v) => {
@@ -3666,7 +3670,12 @@ impl Connection {
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.pool_of(self.replica).acquire().await?
+            let pool = self.home.pool_of(self.replica);
+            if was_disconnected {
+                pool.acquire_once().await?
+            } else {
+                pool.acquire().await?
+            }
         };
         *conn = fresh;
         self.disconnected
@@ -4233,13 +4242,15 @@ impl TxCore {
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
-                restart: !explicit && !parent_dirty,
+                restart: !explicit && !parent_dirty && !self.fixture.load(Ordering::Relaxed),
                 sent: false,
                 dirty: false,
             });
         }
         let savepoint = Savepoint {
-            frame: self.events.open_savepoint(),
+            frame: self
+                .events
+                .open_savepoint(!self.fixture.load(Ordering::Relaxed)),
             core: self,
             name,
             open: true,

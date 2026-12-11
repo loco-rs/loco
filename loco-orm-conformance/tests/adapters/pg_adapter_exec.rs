@@ -193,19 +193,25 @@ async fn adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_in
 async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_get_stuck_on_query_interruption(
 ) {
     use loco_orm_conformance::schema::d::Developer;
+    use std::future::Future as _;
     if rails_skipped() {
         return;
     }
     let cx = Cx::isolated(&["developers"]).await;
+    // The query is polled once (its statement is sent) and dropped while still waiting for the result.
     let interrupted = || async {
-        tokio::time::timeout(
-            std::time::Duration::ZERO,
+        let mut query = Box::pin(
             Developer::filter(Developer::name.eq("David"))
                 .order_by(Developer::id.desc())
                 .first(cx.db()),
-        )
-        .await
-        .is_err()
+        );
+        let mut pending = false;
+        std::future::poll_fn(|task| {
+            pending = query.as_mut().poll(task).is_pending();
+            std::task::Poll::Ready(())
+        })
+        .await;
+        pending
     };
     loco_orm_conformance::oracle::check_held("L52", &["assert_raises"], interrupted().await);
     let second = interrupted().await;
