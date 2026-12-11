@@ -1259,3 +1259,25 @@ async fn associations__has_many_associations__test_destroying_by_string_id() {
     check("L1839", &(again.size(&tx).await.unwrap() as i64));
     check("L1840", &(again.reload(&tx).await.unwrap().len() as i64));
 }
+
+// ---- unit XI (D2811) ----------------------------------------------------------------------------------------
+
+/// `FirstPost.where(id: 2).scoping { author.comments_on_first_posts }` reads the same comments (`:1547`): a scope is the value
+/// `Query::scoping` hands out, and the through read is not part of it.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_scope_isnt_affected_by_scoping()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HFirstAuthor::find(1, &tx).await.unwrap();
+    let read = || {
+        david
+            .related(HFirstAuthor::comments_on_first_posts)
+            .order_by(HFirstPostComment::id)
+            .all(&tx)
+    };
+    let scoped = HFirstPost::filter(HFirstPost::id.eq(Id::new(2))).scoping();
+    let inside = read().await;
+    drop(scoped);
+    check("L1547", &inside);
+}

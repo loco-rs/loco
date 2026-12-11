@@ -360,6 +360,9 @@ struct ModelArgs {
     callbacks: bool,
     /// `#[model(inspect)]`: the application provides `impl Inspect for Model` (D3601).
     inspect: bool,
+    /// `#[model(wire)]`: the record can be rebuilt from named column values (`Model::__from_named`), as the wire
+    /// formats (MessagePack, Rails' YAML) need.
+    wire: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
@@ -633,6 +636,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         constraints: Vec::new(),
         callbacks: false,
         inspect: false,
+        wire: false,
         enumerate_columns: false,
         aliases: Vec::new(),
         table_prefix: None,
@@ -681,6 +685,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
             ("inspect", Meta::Path(_)) => out.inspect = true,
+            ("wire", Meta::Path(_)) => out.wire = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
             ("alias_attribute", Meta::List(list)) => {
                 let pairs =
@@ -3961,6 +3966,7 @@ struct Generator<'a> {
     callbacks: bool,
     /// `#[model(inspect)]`: `inspect` asks the application's `Inspect`.
     inspect: bool,
+    wire: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
     enumerate_columns: bool,
     /// `#[model(alias_attribute(..))]` pairs.
@@ -4048,6 +4054,7 @@ impl<'a> Generator<'a> {
             writable: !args.view,
             callbacks: args.callbacks,
             inspect: args.inspect,
+            wire: args.wire,
             enumerate_columns: args.enumerate_columns,
             aliases: args.aliases.clone(),
             krate: crate_tokens(args.krate.as_ref()),
@@ -4737,7 +4744,7 @@ impl<'a> Generator<'a> {
                 }
             })
             .collect();
-        let from_named = (!has_morph && self.sti.is_some()).then(|| {
+        let from_named = (!has_morph && (self.sti.is_some() || self.wire)).then(|| {
             quote! {
                 fn __from_named(
                     __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
@@ -8265,7 +8272,14 @@ impl<'a> Generator<'a> {
                         ).await?;
                     };
                 }
-                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+                quote! {
+                    let #map = match #p::database_of::<#ty, E>(__db) {
+                        ::core::option::Option::Some(__routed) => {
+                            #p::load_by_keys::<#ty, #p::Db>(#list, &__routed).await?
+                        }
+                        ::core::option::Option::None => #p::load_by_keys::<#ty, E>(#list, __db).await?,
+                    };
+                }
             })
             .collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {

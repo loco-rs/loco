@@ -11,7 +11,7 @@ area = "serialization"
 ruby = "test_enshrines_type_IDs"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "serialization"
 ruby = "test_roundtrips_record_and_cached_associations"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "serialization"
 ruby = "test_roundtrips_new_record?_status"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "serialization"
 ruby = "test_roundtrips_binary_attribute"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -51,7 +51,7 @@ area = "serialization"
 ruby = "test_roundtrips_time_attribute"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -61,5 +61,5 @@ area = "serialization"
 ruby = "test_raises_ActiveSupport::MessagePack::MissingClassError_if_record_class_no_longer_exists"
 class = "ActiveRecordMessagePackTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D255"

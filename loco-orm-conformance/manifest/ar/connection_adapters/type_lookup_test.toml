@@ -121,7 +121,9 @@ area = "adapters"
 ruby = "test_bigint_limit"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2731"
+dialects = ["sqlite"]
 
 [[test]]
 id = "connection_adapters__type_lookup__test_decimal_without_scale"
@@ -130,4 +132,6 @@ area = "adapters"
 ruby = "test_decimal_without_scale"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2731"
+dialects = ["sqlite"]
