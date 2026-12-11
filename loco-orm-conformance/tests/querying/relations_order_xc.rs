@@ -143,3 +143,125 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     check("L1092", &(sql.statements.len() + control));
     check("L1092/0:assert_equal", &rows.expect("load").len());
 }
+
+// `references_values` (Rails infers a table from a condition on it, from an order text that starts with `table.`).
+mod references {
+    use loco_orm::sql::raw_expr;
+    use loco_orm_conformance::ar::assoc::{Comment, Post};
+    use loco_orm_conformance::prelude::*;
+
+    fn posts() -> loco_orm::Query<Post> {
+        Post::query()
+    }
+
+    fn text(t: &str) -> loco_orm::Expr<(), String, loco_orm::types::Nullable> {
+        raw_expr::<String>(t)
+    }
+
+    #[tokio::test]
+    async fn relations__test_automatically_added_where_references() {
+        let _cx = Cx::new(&[]).await;
+        // `Post.where(comments: { body: "Bla" })` and `Post.where("comments.body" => "Bla")`: the condition is on a column of `comments`.
+        let scope = posts().join(Post::comments).filter(Comment::body.eq("Bla"));
+        check("L1937", &scope.references_values());
+        let scope = posts().join(Post::comments).filter(Comment::body.eq("Bla"));
+        check("L1940", &scope.references_values());
+    }
+
+    #[tokio::test]
+    async fn relations__test_automatically_added_where_not_references() {
+        let _cx = Cx::new(&[]).await;
+        let scope = posts().join(Post::comments).filter(Comment::body.ne("Bla"));
+        check("L1945", &scope.references_values());
+        let scope = posts().join(Post::comments).filter(Comment::body.ne("Bla"));
+        check("L1948", &scope.references_values());
+    }
+
+    #[tokio::test]
+    async fn relations__test_automatically_added_having_references() {
+        let _cx = Cx::new(&[]).await;
+        let scope = posts().join(Post::comments).having(Comment::body.eq("Bla"));
+        check("L1953", &scope.references_values());
+        let scope = posts().join(Post::comments).having(Comment::body.eq("Bla"));
+        check("L1956", &scope.references_values());
+    }
+
+    #[tokio::test]
+    async fn relations__test_automatically_added_order_references() {
+        let _cx = Cx::new(&[]).await;
+        check(
+            "L1961",
+            &posts().order_by(text("comments.body")).references_values(),
+        );
+        check(
+            "L1965",
+            &posts()
+                .order_by(text("\"comments\".\"id\""))
+                .references_values(),
+        );
+        check(
+            "L1968",
+            &posts()
+                .order_by((text("comments.body"), text("yaks.body")))
+                .references_values(),
+        );
+        // Not inferring `yaks`: one text, one table.
+        check(
+            "L1972",
+            &posts()
+                .order_by(text("comments.body, yaks.body"))
+                .references_values(),
+        );
+        check(
+            "L1975",
+            &posts()
+                .order_by(text("comments.body asc"))
+                .references_values(),
+        );
+        check(
+            "L1978",
+            &posts()
+                .order_by(text("foo(comments.body)"))
+                .references_values(),
+        );
+    }
+
+    #[tokio::test]
+    async fn relations__test_automatically_added_reorder_references() {
+        let _cx = Cx::new(&[]).await;
+        check(
+            "L1983",
+            &posts().reorder(text("comments.body")).references_values(),
+        );
+        check(
+            "L1987",
+            &posts()
+                .reorder(text("\"comments\".\"id\""))
+                .references_values(),
+        );
+        check(
+            "L1990",
+            &posts()
+                .reorder((text("comments.body"), text("yaks.body")))
+                .references_values(),
+        );
+        check(
+            "L1994",
+            &posts()
+                .reorder(text("comments.body, yaks.body"))
+                .references_values(),
+        );
+        check(
+            "L1997",
+            &posts()
+                .reorder(text("comments.body asc"))
+                .references_values(),
+        );
+        check(
+            "L2000",
+            &posts()
+                .reorder(text("foo(comments.body)"))
+                .references_values(),
+        );
+    }
+}

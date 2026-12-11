@@ -52,8 +52,8 @@ pub use instrument::{
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{
-    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
-    SessionStore, ShardKey,
+    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
+    Session, SessionStore, ShardKey,
 };
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -2133,11 +2133,19 @@ impl Db {
 
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
+        self.acquire_role(Role::Writing).await
+    }
+
+    /// [`Db::acquire`] from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary
+    /// otherwise). Rails `retrieve_connection(name, role: :reading)`.
+    pub async fn acquire_role(&self, role: Role) -> Result<Connection> {
+        let replica = role == Role::Reading && self.inner.replica.is_some();
         let conn = {
             let _wait = Waiting::enter(&self.inner.waiting);
-            self.inner.pool.acquire().await?
+            self.pool_of(replica).acquire().await?
         };
         Ok(Connection {
+            replica,
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
@@ -2147,6 +2155,14 @@ impl Db {
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
         })
+    }
+
+    fn pool_of(&self, replica: bool) -> &driver::Pool {
+        if replica {
+            self.inner.replica.as_ref().unwrap_or(&self.inner.pool)
+        } else {
+            &self.inner.pool
+        }
     }
 
     /// Begin a transaction and return its guard. Dropping the guard rolls back. The `BEGIN`
@@ -2538,6 +2554,19 @@ impl Db {
         }
     }
 
+    /// A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a
+    /// `replica_url` reads from its primary), two numbers when the reading role has a pool of its own. The conformance
+    /// stand-in for comparing Rails connection objects.
+    #[must_use]
+    pub fn pool_id(&self, role: Role) -> u64 {
+        let base = Arc::as_ptr(&self.inner) as usize as u64;
+        if role == Role::Reading && self.inner.replica.is_some() {
+            base + 1
+        } else {
+            base
+        }
+    }
+
     /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
     #[must_use]
     pub fn replica_pool_status(&self) -> Option<PoolStatus> {
@@ -2835,6 +2864,8 @@ pub struct Connection {
     context: Option<Arc<crate::query_logs::ContextSlot>>,
     /// The pool it came from, so `verify` can replace a dead connection.
     home: Db,
+    /// It came from the replica pool.
+    replica: bool,
     /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
@@ -2865,7 +2896,7 @@ impl Connection {
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         if was.open {
@@ -3083,7 +3114,7 @@ impl Connection {
         }
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         Ok(())
@@ -3143,7 +3174,7 @@ impl Connection {
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         self.disconnected

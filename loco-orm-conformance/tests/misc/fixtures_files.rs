@@ -162,3 +162,12 @@ async fn fixtures__test_erb_in_fixtures() {
             .and_then(|v| v.as_str().map(str::to_owned)),
     );
 }
+
+// A row that was `na(R14)` (unit XN, D3304): `fixture_class_names["unregistered_identifier"]` is nil.
+// The registry of a fixture set is its tables; a model with none registered has no table name.
+#[tokio::test]
+async fn fixtures__test_fixture_class_names_returns_nil_for_unregistered_identifier() {
+    let _cx = Cx::new(&[]).await;
+    let fixtures = Fixtures::new();
+    check("L1610", &fixtures.table_name::<Developer>());
+}
