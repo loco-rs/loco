@@ -25,6 +25,16 @@ fn ui() {
         .collect();
     prefixes.sort();
     prefixes.dedup();
+    // `ORM_UI_ONLY=<prefix>` compiles one group (to record a new probe's `.stderr`).
+    if let Ok(only) = std::env::var("ORM_UI_ONLY") {
+        // A full probe name (or any longer file prefix) narrows to those files.
+        if only.contains('_') {
+            cases.compile_fail(format!("tests/ui/{only}*.rs"));
+            prefixes.clear();
+        } else {
+            prefixes.retain(|p| *p == only);
+        }
+    }
     for prefix in &prefixes {
         cases.compile_fail(format!("tests/ui/{prefix}_*.rs"));
     }

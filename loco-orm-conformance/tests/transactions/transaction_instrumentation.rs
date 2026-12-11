@@ -299,7 +299,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
     let log = subscribe(&cx);
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.transaction(async |nested| {
+            tx.transaction::<_, _, loco_orm::Error>(async |nested| {
                 retitle(&topic, "Ruby on Rails", nested).await;
                 nested.set_rollback_only();
                 Ok(())

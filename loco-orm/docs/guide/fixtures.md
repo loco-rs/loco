@@ -124,8 +124,10 @@ connection's clock; `Fixtures::at(ts)` fixes the time.
 
 ## 3. Loading and reading back
 
-`load` writes plain `INSERT`s through the connection it is given and returns the row
-count. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
+`load` writes the rows through the connection it is given, one multi-row `INSERT` per table
+as Rails' bulk insert does, and returns how many rows it wrote (join rows included). A label
+that names no row fails the load with Rails' message, `Error::Configuration` ("Foreign key
+violations found in your fixture data. ..."), naming the table. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
 and `labels::<Model>()` lists a table's labels.
 
 ```rust
@@ -175,12 +177,20 @@ assert_ne!(identify_uuid("david"), identify_uuid("mary"));
 `load_atomic(&db)` loads every table inside one transaction and fires the `after_commit` hooks once;
 a failed load rolls back everything. `load_in(&tx)` does the same inside your transaction, and the
 hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
-several handles, atomic per database, and returns `(name, statements)` per handle. `FixtureSets`
+several handles, atomic per database, and returns `(name, rows)` per handle. `FixtureSets`
 holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtures)`.
 
-By default each row is its own `INSERT`. `chunk_rows(n)` and `chunk_bytes(n)` set a `Chunking`
-(`max_rows`, `max_bytes`): consecutive rows of one table that fill the same columns share a
-multi-row `INSERT` that stops growing at the first limit reached.
+Consecutive rows of one table that fill the same columns share a multi-row `INSERT` (Rails'
+`insert_fixtures_set`), at most 32766 binds each. `chunk_rows(n)` and `chunk_bytes(n)` set a
+`Chunking` (`max_rows`, `max_bytes`) that stops a statement growing at the first limit reached.
+
+Rails' other fixture entry points: `table_named::<M>(root, "categories")` reads a set the way
+`fixtures :categories` does (`categories/**/*.yml`, then `categories.yml`); `table_rows::<M>(now)`
+shows the rows a set writes, as `FixtureSet#table_rows`; `insert_fixtures_set(db, &[("aircraft",
+rows)], &["aircraft"])` writes rows as given, with no labels or generated keys;
+`fixtures::binary(path)` is the ERB helper for a binary column. `habtm(rel)` takes a
+`has_many :through` one join model as well as a `has_and_belongs_to_many`, with a composite owner
+key too. A list or map in a plain text column is written as its YAML (Rails' `with_yaml_fallback`).
 
 ```rust,ignore
 # fn main() {}

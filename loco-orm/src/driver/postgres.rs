@@ -293,6 +293,7 @@ where
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
+    let local = statement.local;
     let query = prepare(statement)?;
     let rows = super::warnings::watch(warnings, &sql, async {
         query
@@ -306,7 +307,7 @@ where
     }
     Ok(rows
         .into_iter()
-        .map(|row| Row::new(RowInner::Postgres(row)))
+        .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
         .collect())
 }
 
@@ -471,6 +472,7 @@ pub(super) async fn stream_into<'c, X>(
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
+    let local = statement.local;
     let query = match prepare(statement) {
         Ok(query) => query,
         Err(error) => {
@@ -486,7 +488,7 @@ pub(super) async fn stream_into<'c, X>(
             let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
             let item = match next {
                 None => return Ok(()),
-                Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row))),
+                Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
                 Some(Err(e)) => Err(super::attach(
                     super::translate_for(e, Dialect::Postgres, read),
                     &sql,
@@ -517,6 +519,7 @@ where
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
+    let local = statement.local;
     let query = prepare(statement)?;
     let row = super::warnings::watch(warnings, &sql, async {
         query
@@ -525,7 +528,7 @@ where
             .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
     })
     .await?;
-    Ok(row.map(|row| Row::new(RowInner::Postgres(row))))
+    Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
 }
 
 pub(super) async fn execute<'c, X>(
@@ -598,9 +601,10 @@ pub(super) fn get_array_nullable(
     })
 }
 
-/// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; `t.timestamps`
+/// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; as process-zone wall time under
+/// `:local`; `t.timestamps`
 /// is a `timestamp` unless `datetime_type` says otherwise, D1861).
-pub(super) fn get_timestamp(row: &PgRow, index: usize) -> Result<Option<Timestamp>> {
+pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     use sqlx::{TypeInfo, ValueRef};
     let plain = row
         .try_get_raw(index)
@@ -609,7 +613,15 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize) -> Result<Option<Timestam
     if plain {
         return row
             .try_get::<Option<NaiveDateTime>, _>(index)
-            .map(|v| v.map(|n| n.and_utc()))
+            .map(|v| {
+                v.map(|n| {
+                    if local {
+                        super::local_instant(n)
+                    } else {
+                        n.and_utc()
+                    }
+                })
+            })
             .map_err(|e| fail(index, e));
     }
     row.try_get::<Option<Timestamp>, _>(index)
