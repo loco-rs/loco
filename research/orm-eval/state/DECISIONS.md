@@ -4,7 +4,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
+| D3610 | XQ | `Unsaved::primary_key_values_present`, `Executor::transaction_isolation`; primary_keys 3, default_scoping 1, isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows stay na(R09) | decisions/D3610.md |
+| D2716 | XH | PG primary_key / pk_and_sequence_for / serial_sequence / default_sequence_name: 12 rows ported, Reflect::serial_sequence + default_sequence_name built | decisions/D2716.md |
+| D2715 | XH | `DbIndex::order`: index nulls ordering read from pg_index and dumped; two schema_test rows ported | decisions/D2715.md |
 | D1997 | coordinator | oracle mapping: ExclusiveConnectionTimeoutError = Error::ExclusiveConnectionTimeout (pool exclusive actions) | decisions/D1997.md |
 | D3609 | XQ | json pretty_print ported; base 3 compile-fail (mixed-type sort, runtime table_name); base 21, attribute_methods 25, json_shared 3 stay na(R09) (marshal, respond_to?, singleton overrides, dup, YAML) | decisions/D3609.md |
 | D1996 | coordinator | layers: connection_pool (XD pool handle) ranks with driver (4) so exec may return it | decisions/D1996.md |
@@ -2845,5 +2849,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2937 | XJ | connection_handlers_multi_db: 10 writing/reading rows ported (Registry configs, pool_ids, acquire_role); 3 custom-role rows stay | decisions/D2937.md |
 | D3031 | XK | relations find_all_with_join: assert_includes checks compared as sets (reverse-order fix) | decisions/D3031.md |
 | D2143 | XB | na(R17) audit batch 3: 4 attribute/validation rows that need no connection -> port | decisions/D2143.md |
+| D3032 | XK | R17 audit: transaction_instrumentation broken_subscription + numericality aliased_attribute compile-fail; 3 failed_rollback/reconnect keeps reasoned | decisions/D3032.md |
+| D2808 | XI | association R17 rows (inverse_associations first batch): 21 compile-fail probes (shared instance: assigning through the accessor's &), 4 ports, kept rows with reasons | decisions/D2808.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D2145 | XB | na(R17) batch 4: 2 partial-insert rows + 2 rekey rows -> port (D278 stale); update_columns_changing_id probe removed | decisions/D2145.md |

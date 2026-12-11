@@ -12,6 +12,7 @@
     clippy::type_complexity
 )]
 
+mod adapter_specific_registry;
 mod binary;
 mod boolean;
 mod date_time;
