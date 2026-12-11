@@ -205,7 +205,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let mut ast = self.ast.clone();
         let extra = self.loads.eager_columns();
-        if !extra.is_empty() && ast.columns.is_empty() {
+        if !extra.is_empty() {
             let mut columns = model_columns::<M>();
             columns.extend(extra);
             ast.columns = columns;
