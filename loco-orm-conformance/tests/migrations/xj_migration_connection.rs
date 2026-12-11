@@ -47,17 +47,13 @@ async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_
         temp.db().pool_id(loco_orm::Role::Writing) != m.db().pool_id(loco_orm::Role::Writing),
     );
     // `temp_conn.create_table :testings2, force: true`: the table is not there to drop, and no error.
-    let created = temp
-        .apply(|s| {
-            s.create_table_force("testings2", |t| {
-                t.string("foo").null();
-            });
-        })
-        .await;
-    assert!(
-        created.is_ok(),
-        "create_table force on a missing table: {created:?}"
-    );
+    temp.apply(|s| {
+        s.create_table_force("testings2", |t| {
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force on a missing table: {e}"));
     let _ = raw::execute("DROP TABLE IF EXISTS testings2")
         .run(temp.db())
         .await;
