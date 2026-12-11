@@ -1,0 +1,20 @@
+error: a `#[db_enum(int)]` discriminant is an integer literal that fits `i32`: `Reading = 2`
+  --> tests/ui/attributes_enum__test_find_via_where_with_large_number.rs:11:17
+   |
+11 |     Published = 9223372036854775808,
+   |                 ^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `BStatus` in this scope
+  --> tests/ui/attributes_enum__test_find_via_where_with_large_number.rs:17:24
+   |
+14 | #[model(table = "books")]
+   | ------------------------- similarly named struct `status` defined here
+...
+17 |     pub status: Option<BStatus>,
+   |                        ^^^^^^^
+   |
+help: a struct with a similar name exists
+   |
+17 -     pub status: Option<BStatus>,
+17 +     pub status: Option<status>,
+   |
