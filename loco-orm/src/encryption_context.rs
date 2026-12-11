@@ -40,6 +40,7 @@ pub enum Mode {
 #[derive(Clone, Default)]
 pub struct EncryptionContext {
     mode: Option<Mode>,
+    frozen: Option<bool>,
     key_provider: Option<Arc<dyn KeyProvider>>,
 }
 
@@ -47,6 +48,7 @@ impl std::fmt::Debug for EncryptionContext {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EncryptionContext")
             .field("mode", &self.mode)
+            .field("frozen", &self.frozen)
             .field("key_provider", &self.key_provider.is_some())
             .finish()
     }
@@ -65,6 +67,15 @@ impl EncryptionContext {
         self
     }
 
+    /// `frozen_encryption: true`: a record that changes an encrypted attribute is invalid
+    /// ("can't be modified because it is encrypted"), and `encrypt`/`decrypt` refuse. The
+    /// protected [`Mode`] is frozen unless this says otherwise.
+    #[must_use]
+    pub fn frozen_encryption(mut self, frozen: bool) -> Self {
+        self.frozen = Some(frozen);
+        self
+    }
+
     /// Override the key provider of attributes that set none themselves and are not
     /// deterministic (Rails `key_provider:`).
     #[must_use]
@@ -76,6 +87,7 @@ impl EncryptionContext {
     fn over(&self, outer: &Self) -> Self {
         Self {
             mode: self.mode.or(outer.mode),
+            frozen: self.frozen.or(outer.frozen),
             key_provider: self
                 .key_provider
                 .clone()
@@ -86,6 +98,12 @@ impl EncryptionContext {
     /// The mode in effect.
     pub fn current_mode(&self) -> Mode {
         self.mode.unwrap_or_default()
+    }
+
+    /// Whether encrypted attributes may not be modified (Rails `frozen_encryption?`).
+    pub fn is_frozen(&self) -> bool {
+        self.frozen
+            .unwrap_or(self.current_mode() == Mode::Protected)
     }
 
     pub(crate) fn provider(&self) -> Option<&Arc<dyn KeyProvider>> {
@@ -140,7 +158,7 @@ pub fn protecting_encrypted_data_sync<R>(f: impl FnOnce() -> R) -> R {
 /// before an explicit `encrypt`/`decrypt` of a record (Rails: the `validate_encryption_allowed`
 /// validation, and the `frozen_encryption` check of `encrypt`/`decrypt`).
 pub fn ensure_writable() -> Res<()> {
-    if current().current_mode() == Mode::Protected {
+    if current().is_frozen() {
         return Err(EncryptionError::of(
             ErrorKind::Configuration,
             "can't modify encrypted data in protected mode",

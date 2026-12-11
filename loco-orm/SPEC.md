@@ -3769,3 +3769,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2136 (XB): `migrate::DbConfig::from_url(name, url)` reads `schema_dump`, `query_cache`, `replica`, `database_tasks`, `seeds`, `use_metadata_table` from the URL query; `QueryCacheSetting {Off, Size, Named}`.
 - D2137 (XB): `Fixtures::table_as::<M>(yaml)`: the model the caller names wins over `_fixture: model_class:`; an all-zero unquoted scalar is the integer 0 in an integer fixture column.
 - D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.
+- D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
