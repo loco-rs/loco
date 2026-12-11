@@ -2735,6 +2735,16 @@ pub fn max<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     Expr::from_node(Node::Func(Func::Max, vec![expr.into_node()]))
 }
 
+/// `MIN(DISTINCT expr)`; NULL over no rows.
+pub fn min_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
+    Expr::from_node(Node::Func(Func::MinDistinct, vec![expr.into_node()]))
+}
+
+/// `MAX(DISTINCT expr)`; NULL over no rows.
+pub fn max_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
+    Expr::from_node(Node::Func(Func::MaxDistinct, vec![expr.into_node()]))
+}
+
 /// `COALESCE(expr, fallback)`: never NULL.
 pub fn coalesce<X, V>(expr: X, fallback: V) -> Expr<X::Scope, X::Type, NotNull>
 where

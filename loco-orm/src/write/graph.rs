@@ -826,6 +826,28 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.kids.__count(R::NAME)
     }
 
+    /// How many records the inverse collection of the parent attached under a `belongs_to` holds
+    /// (Rails `interest.human.interests.size` after `interest.build_human`, with
+    /// `has_many_inversing`): the graph's record, when the relation declares a collection as its
+    /// inverse and a parent is attached; 0 when no inverse is declared or no parent is attached.
+    /// Nothing is read.
+    #[must_use]
+    pub fn inverse_size<R: Relation<Source = M>>(&self, relation: R) -> usize {
+        usize::from(
+            self.attached(relation) > 0
+                && crate::load::inverse_of(relation).is_some_and(|info| info.collection),
+        )
+    }
+
+    /// Whether the records attached under a `has_one` / `has_many` have their parent set in
+    /// memory (Rails `book.association(:order).loaded?` after `order.book = book`, the inverse
+    /// the declaration names): a record is attached, and the relation declares an inverse.
+    /// Nothing is read.
+    #[must_use]
+    pub fn inverse_loaded<R: Relation<Source = M>>(&self, relation: R) -> bool {
+        self.attached(relation) > 0 && crate::load::inverse_of(relation).is_some()
+    }
+
     /// Whether `record` is attached under `relation` (Rails `firm.clients.include?(client)` on a
     /// firm that is not saved yet): a stored record is in the collection only when the graph
     /// holds it, so a record that was never attached is not, and nothing is read.

@@ -11,8 +11,9 @@ area = "querying"
 ruby = "test_+_combines_two_where_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_is_associative_but_not_commutative"
@@ -31,8 +32,9 @@ area = "querying"
 ruby = "test_an_empty_where_clause_is_the_identity_value_for_+"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_merge_combines_two_where_clauses"
@@ -41,8 +43,9 @@ area = "querying"
 ruby = "test_merge_combines_two_where_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_merge_keeps_the_right_side_when_two_equality_clauses_reference_the_same_column"
@@ -51,8 +54,9 @@ area = "querying"
 ruby = "test_merge_keeps_the_right_side,_when_two_equality_clauses_reference_the_same_column"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_merge_removes_bind_parameters_matching_overlapping_equality_clauses"
@@ -61,8 +65,9 @@ area = "querying"
 ruby = "test_merge_removes_bind_parameters_matching_overlapping_equality_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables"
@@ -91,8 +96,9 @@ area = "querying"
 ruby = "test_a_clause_knows_if_it_is_empty"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_clause__test_invert_cannot_handle_nil"

@@ -90,6 +90,16 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_resolve
 }
 
 #[tokio::test]
+async fn connection_adapters__merge_and_resolve_default_url_config__test_jdbc_url() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let got = DatabaseUrl::parse("jdbc:postgres://localhost/foo").unwrap();
+    check("L141", &rails_hash("abstract", &got));
+}
+
+#[tokio::test]
 async fn connection_adapters__merge_and_resolve_default_url_config__test_http_url() {
     if rails_skipped() {
         return;

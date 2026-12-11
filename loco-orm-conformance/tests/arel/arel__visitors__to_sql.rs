@@ -909,3 +909,49 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_r
         .literal();
     check_raises("L821", &r);
 }
+
+// ---- Aggregates over `*` (unit XP, D3520): `raw_expr("*")` is an expression the aggregates take. ----
+
+macro_rules! star {
+    () => {
+        loco_orm::sql::raw_expr::<i64>("*")
+    };
+}
+
+macro_rules! function_sql {
+    ($cx:expr, $e:expr) => {
+        loco_orm_conformance::sql::Sql::of(&loco_orm::sql::select($e), $cx.db().dialect())
+    };
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions() {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg, count, max, min, sum};
+    check_sql("L18", &function_sql!(cx, count()));
+    check_sql(
+        "L18",
+        &function_sql!(cx, sum(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))),
+    );
+    check_sql("L18", &function_sql!(cx, max(star!())));
+    check_sql("L18", &function_sql!(cx, min(star!())));
+    check_sql("L18", &function_sql!(cx, avg(star!())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values(
+) {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg_distinct, count_distinct, max_distinct, min_distinct, sum_distinct};
+    check_sql("L18", &function_sql!(cx, count_distinct(star!())));
+    check_sql(
+        "L18",
+        &function_sql!(
+            cx,
+            sum_distinct(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))
+        ),
+    );
+    check_sql("L18", &function_sql!(cx, max_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, min_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, avg_distinct(star!())));
+}

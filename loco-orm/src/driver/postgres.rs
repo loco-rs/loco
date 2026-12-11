@@ -587,6 +587,18 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let sql = statement.sql.shared();
+    // A fixture set's batch (`Fixtures Load`, several `;\n`-joined statements with the values
+    // written in) goes out as a simple query: a prepared statement holds one command.
+    if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
+        let done = super::warnings::watch(warnings, &sql, async {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
+                .execute(executor)
+                .await
+                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+        })
+        .await?;
+        return Ok(done.rows_affected());
+    }
     let query = prepare(statement)?;
     let done = super::warnings::watch(warnings, &sql, async {
         query

@@ -302,8 +302,8 @@ area = "associations"
 ruby = "test_successful_build_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
@@ -313,8 +313,8 @@ area = "associations"
 ruby = "test_build_association_dont_create_transaction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
@@ -448,8 +448,8 @@ area = "associations"
 ruby = "test_reload_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -470,8 +470,8 @@ area = "associations"
 ruby = "test_reset_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
