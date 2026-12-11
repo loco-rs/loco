@@ -286,6 +286,22 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
         self
     }
 
+    /// A computed key on the top level of a value loaded with relations (Rails
+    /// `to_json(include: :posts, methods: [:name])`): the model is read back from its serialized object, so it needs
+    /// `serde::Deserialize` as well as `Serialize`. `only` and `except` do not filter it.
+    #[must_use]
+    pub fn computed<V: Serialize>(
+        mut self,
+        name: &str,
+        compute: impl Fn(&M) -> V + Send + Sync + 'static,
+    ) -> Self
+    where
+        M: serde::de::DeserializeOwned,
+    {
+        self.spec = self.spec.method(name, compute);
+        self
+    }
+
     /// Wrap the object under a root key, `{"author": {..}}` (Rails `include_root_in_json`, whose
     /// key is the underscored class name; the app names it, as a model's Rust name may differ).
     #[must_use]

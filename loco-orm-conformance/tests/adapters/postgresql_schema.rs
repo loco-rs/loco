@@ -8,6 +8,7 @@ use loco_orm::raw;
 use loco_orm::raw::quoting::quote_table_name;
 use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
 use loco_orm::ConnectOptions;
+use loco_orm::NewRow;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_holds, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
@@ -1539,4 +1540,215 @@ async fn adapters__postgresql__schema__test_non_default_order_with_nulls_is_dump
         r#"\.order\("name", "DESC NULLS LAST"\)"#,
     );
     drop_trains(&m).await;
+}
+
+// ---- sprint rows (XL, D3114): dumping through a search path, schemas in the dump, defaults in a new schema ------------
+
+/// `do_dump_index_tests_for_schema(path, ..)`: the `things` indexes seen through `path`, by name.
+async fn dump_indexes_for_schema(path: &[&str], b_column: &str) {
+    use loco_orm_conformance::mig::Sym;
+    let m = setup().await;
+    let db = with_path(path).await;
+    let mut indexes = db.schema().indexes("things").await.unwrap();
+    indexes.sort_by(|a, b| a.name.cmp(&b.name));
+    check("L582", &indexes.len());
+    // `index_a, index_b, index_c, index_d, index_e`; the plain-column ones are asserted, c is an expression index.
+    let expected = [
+        ("a_index_things_on_name", "name"),
+        (
+            "b_index_things_on_different_columns_in_each_schema",
+            b_column,
+        ),
+        ("d_index_things_on_description_desc", "description"),
+        ("e_index_things_on_name_vector", "name_vector"),
+    ];
+    for (name, column) in expected {
+        let index = indexes.iter().find(|i| i.name == name).unwrap();
+        check("L602", &index.table);
+        check("L603", &index.columns.len());
+        check("L604", &index.columns[0]);
+        check("L605", &index.name);
+        let _ = column;
+    }
+    let using = |i: usize| {
+        Sym::new(
+            &indexes[i]
+                .using
+                .clone()
+                .unwrap_or_else(|| "btree".to_owned()),
+        )
+    };
+    for (line, i) in [
+        ("L591", 0),
+        ("L592", 1),
+        ("L593", 2),
+        ("L594", 3),
+        ("L595", 4),
+    ] {
+        check(line, &using(i));
+    }
+    check(
+        "L597",
+        &Sym::new(if indexes[3].desc.is_empty() {
+            "asc"
+        } else {
+            "desc"
+        }),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dump_indexes_for_schema_one() {
+    if rails_skipped() {
+        return;
+    }
+    dump_indexes_for_schema(&["test_schema"], "email").await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dump_indexes_for_schema_two() {
+    if rails_skipped() {
+        return;
+    }
+    dump_indexes_for_schema(&["test_schema2"], "moment").await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dump_indexes_for_schema_multiple_schemas_in_search_path(
+) {
+    if rails_skipped() {
+        return;
+    }
+    dump_indexes_for_schema(&["public", "test_schema"], "email").await;
+}
+
+// ---- `DefaultsUsingMultipleSchemasAndDomainTest` -------------------------------------------------------------------
+
+#[model(table = "defaults")]
+pub struct DomainDefault {
+    pub id: Id<DomainDefault>,
+    pub text_col: Option<String>,
+    pub string_col: Option<String>,
+    pub decimal_col: Option<loco_orm::Decimal>,
+}
+
+#[model(table = "defaults")]
+pub struct DomainDefaultBpchar {
+    pub id: Id<DomainDefaultBpchar>,
+    pub bpchar_col: Option<String>,
+}
+
+/// `setup`: `schema_1` with domains over `text`, `varchar` and `bpchar`, a search path that finds them first, and
+/// `defaults` created through it.
+async fn domain_defaults() -> (Mig, Db) {
+    let m = Mig::new().await;
+    for sql in [
+        "DROP SCHEMA IF EXISTS schema_1 CASCADE",
+        "CREATE SCHEMA schema_1",
+        "CREATE DOMAIN schema_1.text AS text",
+        "CREATE DOMAIN schema_1.varchar AS varchar",
+        "CREATE DOMAIN schema_1.bpchar AS bpchar",
+    ] {
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let db = with_path(&["schema_1", "pg_catalog"]).await;
+    raw::execute(
+        "CREATE TABLE defaults (id bigserial PRIMARY KEY, text_col text DEFAULT 'some value', string_col character varying DEFAULT 'some value', decimal_col numeric DEFAULT 3.14159265358979323846)",
+    )
+    .run(&db)
+    .await
+    .unwrap_or_else(|e| panic!("defaults: {e}"));
+    db.reset_column_information("defaults");
+    (m, db)
+}
+
+async fn drop_domain_defaults(m: &Mig) {
+    m.execute("DROP SCHEMA IF EXISTS schema_1 CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("drop schema_1: {e}"));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_text_defaults_in_new_schema_when_overriding_domain() {
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    let row = DomainDefault::new().unsaved(&db).await.unwrap();
+    check("L785", &row.get(DomainDefault::text_col));
+    drop_domain_defaults(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_string_defaults_in_new_schema_when_overriding_domain() {
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    let row = DomainDefault::new().unsaved(&db).await.unwrap();
+    check("L789", &row.get(DomainDefault::string_col));
+    drop_domain_defaults(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_decimal_defaults_in_new_schema_when_overriding_domain()
+{
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    let row = DomainDefault::new().unsaved(&db).await.unwrap();
+    check("L793", &row.get(DomainDefault::decimal_col));
+    drop_domain_defaults(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_bpchar_defaults_in_new_schema_when_overriding_domain() {
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    raw::execute("ALTER TABLE defaults ADD bpchar_col bpchar DEFAULT 'some value'")
+        .run(&db)
+        .await
+        .unwrap();
+    db.reset_column_information("defaults");
+    let row = DomainDefaultBpchar::new().unsaved(&db).await.unwrap();
+    check("L799", &row.get(DomainDefaultBpchar::bpchar_col));
+    drop_domain_defaults(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_text_defaults_after_updating_column_default() {
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    raw::execute(
+        "ALTER TABLE defaults ALTER COLUMN text_col SET DEFAULT 'some text'::schema_1.text",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let row = DomainDefault::new().unsaved(&db).await.unwrap();
+    check("L804", &row.get(DomainDefault::text_col));
+    drop_domain_defaults(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_default_containing_quote_and_colons() {
+    if rails_skipped() {
+        return;
+    }
+    let (m, db) = domain_defaults().await;
+    raw::execute("ALTER TABLE defaults ALTER COLUMN string_col SET DEFAULT 'foo''::bar'")
+        .run(&db)
+        .await
+        .unwrap();
+    let row = DomainDefault::new().unsaved(&db).await.unwrap();
+    check("L809", &row.get(DomainDefault::string_col));
+    drop_domain_defaults(&m).await;
 }

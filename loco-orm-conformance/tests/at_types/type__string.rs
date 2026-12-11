@@ -1,5 +1,5 @@
 //! `type/string_test.rb`: in-place mutation of a loaded string is seen by `Tracked` (SPEC §12.8).
-use loco_orm::tracked::Tracked;
+use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::models::Author;
 use loco_orm_conformance::prelude::*;
 

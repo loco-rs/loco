@@ -1,0 +1,15 @@
+error[E0277]: the trait bound `Option<i64>: loco_orm::load::KeyField<CompositeKey<(i32, i32)>>` is not satisfied
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_class.rs:13:1
+   |
+13 | #[model(table = "cpk_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::load::KeyField<CompositeKey<(i32, i32)>>` is not implemented for `Option<i64>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyField<K>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | impl<K: Clone> KeyField<K> for Option<K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<K>` implements `loco_orm::load::KeyField<K>`
+...
+   | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

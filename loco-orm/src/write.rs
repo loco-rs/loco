@@ -25,6 +25,7 @@ pub use nested::{
 pub use unsaved::Unsaved;
 pub mod callbacks;
 pub mod dirty;
+pub mod tracked;
 
 use std::marker::PhantomData;
 
@@ -378,6 +379,47 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
         };
         out.retain(|(name, _)| *name != info.name);
         out.push((info.name, bind));
+    }
+    out
+}
+
+/// The `IN` lists a filter pins (Rails `where_values_hash` records `title => [..]` for `where(title: [..])`): every
+/// top-level `AND`ed `column IN (v, ..)` of `M`'s own table whose list holds only bound values.
+pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)> {
+    let mut terms = vec![filter];
+    let mut out: Vec<(&'static str, Vec<Bind>)> = Vec::new();
+    while let Some(term) = terms.pop() {
+        match term {
+            Node::Binary(left, BinOp::And, right) => {
+                terms.push(*right);
+                terms.push(*left);
+            }
+            Node::In {
+                expr,
+                list,
+                negated: false,
+            } => {
+                let Node::Column { table, column } = *expr else {
+                    continue;
+                };
+                if table != M::TABLE {
+                    continue;
+                }
+                let Some(info) = M::COLUMNS.iter().find(|c| c.name == column) else {
+                    continue;
+                };
+                let binds: Vec<Bind> = list
+                    .into_iter()
+                    .filter_map(|n| match n {
+                        Node::Bind(b) => Some(b),
+                        _ => None,
+                    })
+                    .collect();
+                out.retain(|(name, _)| *name != info.name);
+                out.push((info.name, binds));
+            }
+            _ => {}
+        }
     }
     out
 }

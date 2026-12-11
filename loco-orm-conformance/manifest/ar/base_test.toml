@@ -790,7 +790,7 @@ area = "misc"
 ruby = "test_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -1540,7 +1540,7 @@ area = "misc"
 ruby = "test_column_types_typecast"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]

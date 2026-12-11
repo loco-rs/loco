@@ -1052,7 +1052,7 @@ area = "attributes"
 ruby = "test_instance_methods_should_be_defined_on_the_base_class"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -1062,7 +1062,7 @@ area = "attributes"
 ruby = "test_#undefine_attribute_methods_undefines_alias_attribute_methods"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -1072,7 +1072,7 @@ area = "attributes"
 ruby = "test_#define_attribute_methods_brings_back_undefined_aliases"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -1092,7 +1092,7 @@ area = "attributes"
 ruby = "test_define_attribute_method_works_with_both_symbol_and_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -1198,9 +1198,8 @@ area = "attributes"
 ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2143"
-tags = ["spec:12.1"]
+status = "compile-fail"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_attribute_names_on_a_new_record"
@@ -1249,7 +1248,7 @@ area = "attributes"
 ruby = "test_accessed_fields"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]

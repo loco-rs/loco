@@ -131,7 +131,7 @@ area = "attributes"
 ruby = "test_json_symbolize_names_returns_symbolized_names"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -613,7 +613,7 @@ area = "attributes"
 ruby = "test_supports_permitted_classes_for_default_column_serializer"
 class = "SerializedAttributeTestWithYamlSafeLoad"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]

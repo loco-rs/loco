@@ -1308,6 +1308,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         O: IntoOrder<S, I>,
     {
         order.into_orders(&mut self.ast.order);
+        dedup_order(&mut self.ast.order);
         self
     }
 
@@ -1319,6 +1320,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.order.clear();
         self.ast.reordering = true;
         order.into_orders(&mut self.ast.order);
+        dedup_order(&mut self.ast.order);
         self
     }
 
@@ -4002,6 +4004,17 @@ impl<M: Writable, S> Query<M, S, ()> {
         }
     }
 
+    /// The lists the query's `IN` conditions pin (Rails `where_values_hash` for `where(title: [..])`): the column's
+    /// name and each bound value, for every top-level `AND`ed `column IN (..)` on the model's own table.
+    #[must_use]
+    pub fn where_values_in(&self) -> Vec<(&'static str, Vec<crate::types::Bind>)> {
+        self.ast
+            .filter
+            .clone()
+            .map(crate::write::in_lists::<M>)
+            .unwrap_or_default()
+    }
+
     /// The values a new row of this query starts with (Rails `scope_for_create`).
     #[must_use]
     pub fn scope_for_create(&self) -> ScopeForCreate<M> {
@@ -4606,3 +4619,14 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
 
 /// The scope `S` widened by one optional table `X`.
 type Added<S, X> = <S as crate::scope::Scope>::Plus<Opt<X>>;
+
+/// Rails `order_values |= args`: an order term already there is not added again.
+fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
+    let mut kept: Vec<crate::ast::OrderAst> = Vec::with_capacity(order.len());
+    for term in order.drain(..) {
+        if !kept.contains(&term) {
+            kept.push(term);
+        }
+    }
+    *order = kept;
+}

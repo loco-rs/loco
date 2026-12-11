@@ -1,0 +1,1 @@
+associations__eager__test_loading_association_with_string_joins: related passes; with(..).first key query (load.rs ~1349-1394 join ON path) puts scope filter in ON without the scope's raw_joins text -> no such column tags.id

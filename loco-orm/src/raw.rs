@@ -1194,8 +1194,10 @@ impl RawInsertValues {
                 format!("({})", items.join(", "))
             })
             .collect();
-        sql.push_str(" VALUES ");
-        sql.push_str(&rows.join(", "));
+        if !rows.is_empty() {
+            sql.push_str(" VALUES ");
+            sql.push_str(&rows.join(", "));
+        }
         (sql, binds)
     }
 
@@ -1248,6 +1250,7 @@ impl RawInsertValues {
 pub struct RawUpdate {
     table: String,
     assignments: Vec<String>,
+    wheres: Vec<String>,
 }
 
 /// Start a raw `UPDATE` of `table`: `raw::update("users").set_sql("name = 'x'")`.
@@ -1256,6 +1259,7 @@ pub fn update(table: &str) -> RawUpdate {
     RawUpdate {
         table: table.into(),
         assignments: Vec::new(),
+        wheres: Vec::new(),
     }
 }
 
@@ -1267,14 +1271,26 @@ impl RawUpdate {
         self
     }
 
+    /// A condition written as SQL text, `AND`ed with the others.
+    #[must_use]
+    pub fn where_sql(mut self, text: &str) -> Self {
+        self.wheres.push(text.to_owned());
+        self
+    }
+
     /// The statement, without running it.
     #[must_use]
     pub fn to_sql(&self) -> String {
-        format!(
-            "UPDATE {} SET {}",
-            quoting::quote_table_name(&self.table),
-            self.assignments.join(", ")
-        )
+        let mut sql = format!("UPDATE {}", quoting::quote_table_name(&self.table));
+        if !self.assignments.is_empty() {
+            sql.push_str(" SET ");
+            sql.push_str(&self.assignments.join(", "));
+        }
+        if !self.wheres.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&self.wheres.join(" AND "));
+        }
+        sql
     }
 
     /// Run it and answer the number of rows changed.
@@ -1297,6 +1313,42 @@ impl RawUpdate {
     }
 }
 
+/// `DELETE FROM t [WHERE ..]` written from SQL text (Rails `DeleteManager`); built by [`delete_from`].
+#[derive(Clone, Debug)]
+pub struct RawDelete {
+    table: String,
+    wheres: Vec<String>,
+}
+
+/// Start a raw `DELETE` from `table`.
+#[must_use]
+pub fn delete_from(table: &str) -> RawDelete {
+    RawDelete {
+        table: table.into(),
+        wheres: Vec::new(),
+    }
+}
+
+impl RawDelete {
+    /// A condition written as SQL text, `AND`ed with the others.
+    #[must_use]
+    pub fn where_sql(mut self, text: &str) -> Self {
+        self.wheres.push(text.to_owned());
+        self
+    }
+
+    /// The statement, without running it.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        let mut sql = format!("DELETE FROM {}", quoting::quote_table_name(&self.table));
+        if !self.wheres.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&self.wheres.join(" AND "));
+        }
+        sql
+    }
+}
+
 /// A `SELECT` written from parts of SQL text with no model behind it (Rails `SelectManager` with a
 /// `StringJoin` and no table: `SELECT FROM 'foo'`); built by [`select_text`].
 #[derive(Clone, Debug, Default)]
@@ -1304,6 +1356,12 @@ pub struct RawSelect {
     projections: Vec<String>,
     from: Option<String>,
     joins: Vec<String>,
+    wheres: Vec<String>,
+    groups: Vec<String>,
+    orders: Vec<String>,
+    limit: Option<u64>,
+    distinct: bool,
+    comment: Option<String>,
 }
 
 /// Start a raw `SELECT`: `raw::select_text().join_sql("'foo'")` is `SELECT FROM 'foo'`.
@@ -1334,10 +1392,58 @@ impl RawSelect {
         self
     }
 
+    /// A condition written as SQL text, `AND`ed with the others (Arel `where`).
+    #[must_use]
+    pub fn where_sql(mut self, text: &str) -> Self {
+        self.wheres.push(text.to_owned());
+        self
+    }
+
+    /// A grouping key written as SQL text.
+    #[must_use]
+    pub fn group_sql(mut self, text: &str) -> Self {
+        self.groups.push(text.to_owned());
+        self
+    }
+
+    /// An ordering term written as SQL text.
+    #[must_use]
+    pub fn order_sql(mut self, text: &str) -> Self {
+        self.orders.push(text.to_owned());
+        self
+    }
+
+    /// `LIMIT n`.
+    #[must_use]
+    pub const fn limit(mut self, n: u64) -> Self {
+        self.limit = Some(n);
+        self
+    }
+
+    /// `SELECT DISTINCT`.
+    #[must_use]
+    pub const fn distinct(mut self) -> Self {
+        self.distinct = true;
+        self
+    }
+
+    /// A trailing `/* comment */` after the select keyword (Arel `comment`).
+    #[must_use]
+    pub fn comment(mut self, text: &str) -> Self {
+        self.comment = Some(text.to_owned());
+        self
+    }
+
     /// The statement, without running it.
     #[must_use]
     pub fn to_sql(&self) -> String {
         let mut sql = "SELECT".to_owned();
+        if let Some(comment) = &self.comment {
+            sql.push_str(&format!(" /* {comment} */"));
+        }
+        if self.distinct {
+            sql.push_str(" DISTINCT");
+        }
         if !self.projections.is_empty() {
             sql.push(' ');
             sql.push_str(&self.projections.join(", "));
@@ -1350,6 +1456,21 @@ impl RawSelect {
         if !sources.is_empty() {
             sql.push_str(" FROM ");
             sql.push_str(&sources.join(" "));
+        }
+        if !self.wheres.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&self.wheres.join(" AND "));
+        }
+        if !self.groups.is_empty() {
+            sql.push_str(" GROUP BY ");
+            sql.push_str(&self.groups.join(", "));
+        }
+        if !self.orders.is_empty() {
+            sql.push_str(" ORDER BY ");
+            sql.push_str(&self.orders.join(", "));
+        }
+        if let Some(n) = self.limit {
+            sql.push_str(&format!(" LIMIT {n}"));
         }
         sql
     }
