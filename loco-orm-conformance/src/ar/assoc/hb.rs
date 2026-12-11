@@ -417,7 +417,7 @@ pub struct DeveloperWithExtendOption {
 crate::ser_model!(DeveloperWithExtendOption);
 
 /// `Post`: `has_many :comments do def find_most_recent .. end`.
-#[model(table = "posts")]
+#[model(table = "posts", select_star)]
 #[has_many(comments: F1Comment, foreign_key = post_id)]
 #[has_many(comments_with_extend: F1Comment, foreign_key = post_id)]
 #[has_many(comments_with_extend_2: F1Comment, foreign_key = post_id)]

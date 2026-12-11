@@ -3637,7 +3637,8 @@ impl Connection {
         if restoring {
             *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
         }
-        if self.dialect == Dialect::Sqlite {
+        let was_disconnected = self.disconnected.load(std::sync::atomic::Ordering::Acquire);
+        if self.dialect == Dialect::Sqlite && !was_disconnected {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
             // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
             if was.materialized && !restore {
