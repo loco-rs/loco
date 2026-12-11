@@ -102,7 +102,8 @@ impl EncryptionContext {
 
     /// Whether encrypted attributes may not be modified (Rails `frozen_encryption?`).
     pub fn is_frozen(&self) -> bool {
-        self.frozen.unwrap_or(self.current_mode() == Mode::Protected)
+        self.frozen
+            .unwrap_or(self.current_mode() == Mode::Protected)
     }
 
     pub(crate) fn provider(&self) -> Option<&Arc<dyn KeyProvider>> {
