@@ -30,6 +30,7 @@ const fn role_name(role: Role) -> &'static str {
     match role {
         Role::Writing => "writing",
         Role::Reading => "reading",
+        Role::Named(name) => name,
     }
 }
 
@@ -64,7 +65,11 @@ pub struct Registry {
     /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
     writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
     /// The configuration each role of a `(base, shard)` was opened from (Rails `pool.db_config`).
-    configs: Arc<BTreeMap<(Base, ShardKey, bool), RoleConfig>>,
+    configs: Arc<BTreeMap<(Base, ShardKey, &'static str), RoleConfig>>,
+    /// The databases of named roles (`connect_named`).
+    named: Arc<BTreeMap<(Base, ShardKey, &'static str), Db>>,
+    /// What Rails calls `ActiveRecord.writing_role` / `reading_role`: `Writing` / `Reading` unless the application renamed them.
+    roles: Option<(Role, Role)>,
 }
 
 impl Registry {
@@ -105,6 +110,62 @@ impl Registry {
         self
     }
 
+    /// Register a database for the named role `role` of `(base, shard)` (Rails `connects_to database: { secondary: { .. } }`):
+    /// `connected_to(role: Role::Named(role))` routes to it.
+    #[must_use]
+    pub fn connect_named(
+        mut self,
+        base: Base,
+        shard: ShardKey,
+        role: &'static str,
+        db: Db,
+    ) -> Self {
+        Arc::make_mut(&mut self.named).insert((base, shard, role), db);
+        self
+    }
+
+    /// Rails `ActiveRecord.writing_role = ..; reading_role = ..`: the roles a request without an explicit role runs under, and the one
+    /// that prevents writes. A role that is neither is a named role.
+    #[must_use]
+    pub fn with_default_roles(mut self, writing: Role, reading: Role) -> Self {
+        self.roles = Some((writing, reading));
+        self
+    }
+
+    /// Rails `setup_shared_connection_pool` (the fixtures' shared connection): every `(base, shard)` that has a role registered must
+    /// have a writing pool under the writing role's name, so the other roles can share it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the first role and shard whose writing pool is missing.
+    pub fn setup_shared_connection_pool(&self) -> Result<()> {
+        let writing = self.writing_role();
+        for (base, shard, role) in self.named.keys().map(|(b, s, r)| (*b, *s, *r)) {
+            let has_writing = match writing {
+                Role::Named(n) => self.named.contains_key(&(base, shard, n)),
+                _ => self.databases.contains_key(&(base, shard)),
+            };
+            if !has_writing {
+                return Err(Error::Configuration(format!(
+                    "The `pool_config` for the :{role} role and :{} shard was `nil`. Please check your configuration. If you want your writing role to be something other than `:writing` set `config.active_record.writing_role` in your application configuration. The same setting should be applied for the `reading_role` if applicable.",
+                    shard.0
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// The role of a write request (Rails `ActiveRecord.writing_role`).
+    #[must_use]
+    pub fn writing_role(&self) -> Role {
+        self.roles.map_or(Role::Writing, |(w, _)| w)
+    }
+
+    /// The role of a read request (Rails `ActiveRecord.reading_role`).
+    #[must_use]
+    pub fn reading_role(&self) -> Role {
+        self.roles.map_or(Role::Reading, |(_, r)| r)
+    }
+
     /// Record the configuration `role` of `(base, shard)` was opened from (Rails `retrieve_connection_pool(..).db_config`).
     #[must_use]
     pub fn with_config(
@@ -114,7 +175,7 @@ impl Registry {
         role: Role,
         config: RoleConfig,
     ) -> Self {
-        Arc::make_mut(&mut self.configs).insert((base, shard, role == Role::Reading), config);
+        Arc::make_mut(&mut self.configs).insert((base, shard, role_name(role)), config);
         self
     }
 
@@ -139,6 +200,16 @@ impl Registry {
             }
         }
         out
+    }
+
+    /// Rails `ActiveRecord.disconnect_all!`: close every connection of every pool the registry holds (idle ones now, the ones in use
+    /// when they come back); the next statement opens new ones. Returns how many it closed.
+    pub async fn disconnect_all(&self) -> usize {
+        let mut closed = 0;
+        for db in self.databases.values() {
+            closed += db.flush_idle(0).await;
+        }
+        closed
     }
 
     /// The shards registered for `base`, in name order.
@@ -182,7 +253,7 @@ impl Registry {
     /// The executor `base` uses under `scope`. `Error::Configuration` when the shard it
     /// resolves to is not registered for the base (Rails `ConnectionNotEstablished`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
-        let mut role = Role::Writing;
+        let mut role = self.writing_role();
         let mut shard = ShardKey::DEFAULT;
         let mut prevent: Option<bool> = None;
         let mut prohibited = false;
@@ -211,25 +282,37 @@ impl Registry {
                 prevent = Some(p);
             }
         }
-        let db = self
-            .databases
-            .get(&(base, shard))
-            .filter(|_| role == Role::Writing || !self.writing_only.contains(&(base, shard)))
-            .cloned()
-            .ok_or_else(|| {
-                // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
-                Error::ConnectionNotDefined {
-                    connection_name: base.0.to_owned(),
-                    shard: shard.0.to_owned(),
-                    role: role_name(role).to_owned(),
-                }
-            })?;
+        // The role as the behaviour sees it: the renamed writing / reading roles are `Writing` / `Reading`.
+        let kind = if role == self.writing_role() {
+            Role::Writing
+        } else if role == self.reading_role() {
+            Role::Reading
+        } else {
+            role
+        };
+        let db = match kind {
+            Role::Named(name) => self.named.get(&(base, shard, name)).cloned(),
+            _ => self
+                .databases
+                .get(&(base, shard))
+                .filter(|_| kind == Role::Writing || !self.writing_only.contains(&(base, shard)))
+                .cloned(),
+        }
+        .ok_or_else(|| {
+            // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
+            Error::ConnectionNotDefined {
+                connection_name: base.0.to_owned(),
+                shard: shard.0.to_owned(),
+                role: role_name(role).to_owned(),
+            }
+        })?;
         Ok(Routed {
             db,
             base,
             shard,
             role,
-            prevent: prevent.unwrap_or(role == Role::Reading),
+            kind,
+            prevent: prevent.unwrap_or(kind == Role::Reading),
         })
     }
 }
@@ -372,7 +455,10 @@ pub struct Routed {
     db: Db,
     base: Base,
     shard: ShardKey,
+    /// The role as the caller named it.
     role: Role,
+    /// What it behaves as: `Writing`, `Reading` or a named role.
+    kind: Role,
     prevent: bool,
 }
 
@@ -400,14 +486,14 @@ impl Routed {
     pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
         registry
             .configs
-            .get(&(self.base, self.shard, self.role == Role::Reading))
+            .get(&(self.base, self.shard, role_name(self.role)))
             .cloned()
     }
 
     /// The identity of the pool this executor sends to ([`Db::pool_id`] for its role).
     #[must_use]
     pub fn pool_id(&self) -> u64 {
-        self.db.pool_id(self.role)
+        self.db.pool_id(self.kind)
     }
 
     /// `base:shard:role`, what Rails shows as `connection_pool.db_config.name`.
@@ -426,7 +512,7 @@ impl Routed {
     /// `preventing_writes` scope (Rails `connected_to(role: :reading)` implies `prevent_writes`).
     #[must_use]
     pub fn is_preventing_writes(&self) -> bool {
-        refuses_writes(self.prevent, self.role)
+        refuses_writes(self.prevent, self.kind)
     }
 
     /// Rails `connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's
@@ -443,7 +529,7 @@ impl Routed {
     {
         let tx = self
             .db
-            .begin_planned_on(&super::TxOptions::new(), true, self.role == Role::Reading)
+            .begin_planned_on(&super::TxOptions::new(), true, self.kind == Role::Reading)
             .await?;
         let outcome = {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
@@ -537,14 +623,13 @@ impl DatabaseSelector {
         }
     }
 
-    /// The [`Scope`] for that role (`prevent_writes: false` for a write request, as Rails' resolver
-    /// sets), to pass to [`Registry::route`].
+    /// The [`Scope`] for that role to pass to [`Registry::route`]: `prevent_writes` for every read request, also one that
+    /// runs on the writing role because the session wrote a moment ago, and not for a write request (Rails'
+    /// `Resolver#read` is `connected_to(role: .., prevent_writes: true)`, `#write` is `prevent_writes: false`).
     #[must_use]
     pub fn scope(&self, now: Timestamp, read_request: bool) -> Scope {
         let role = self.role(now, read_request);
-        Scope::new()
-            .role(role)
-            .preventing_writes(role == Role::Reading)
+        Scope::new().role(role).preventing_writes(read_request)
     }
 }
 
@@ -705,20 +790,20 @@ impl Executor for Routed {
             if refused {
                 return Err(Error::read_only(statement.sql.as_str()));
             }
-            match self.role {
-                Role::Writing => self.db.__fetch(statement).await,
+            match self.kind {
+                Role::Writing | Role::Named(_) => self.db.__fetch(statement).await,
                 Role::Reading => self.db.replica().__fetch(statement).await,
             }
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        let refused = refuses_writes(self.prevent, self.role);
+        let refused = refuses_writes(self.prevent, self.kind);
         async move {
             if refused && !is_read_statement(statement.sql.as_str()) {
                 return Err(Error::read_only(statement.sql.as_str()));
             }
-            match self.role {
-                Role::Writing => self.db.__execute(statement).await,
+            match self.kind {
+                Role::Writing | Role::Named(_) => self.db.__execute(statement).await,
                 // A read statement (`SELECT`, `EXPLAIN`, `SHOW`) runs on the replica pool, as
                 // `connected_to(role: :reading) { connection.execute("SELECT 1") }` does in Rails;
                 // the replica executor itself refuses every `execute`.

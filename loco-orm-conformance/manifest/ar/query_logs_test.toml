@@ -154,8 +154,7 @@ area = "querying"
 ruby = "test_connection_is_passed_to_tagging_proc"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:12.11"]
 
 [[test]]
@@ -165,8 +164,7 @@ area = "querying"
 ruby = "test_connection_does_not_override_already_existing_connection_in_context"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:12.11"]
 
 [[test]]
@@ -264,8 +262,8 @@ area = "querying"
 ruby = "test_invalid_encoding_query"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3036"
 tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:type-guaranteed:utf8-sql-text"]
 
 [[test]]
