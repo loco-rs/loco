@@ -201,3 +201,26 @@ async fn core__test_pretty_print_full() {
     let topic = Topic::find(1, &tx).await.unwrap();
     check_match("L195", &topic.pretty_print(), PRETTY_FIRST);
 }
+
+#[tokio::test]
+async fn core__test_inspect_relation_with_virtual_field() {
+    use loco_orm::expr::val;
+    use loco_orm::ReadAsAttribute as _;
+    use loco_orm_conformance::ar::assoc::xq::virtual_field::Topic as VTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.limit(1).select("1 as virtual_field").first.full_inspect`: the row carries the
+    // virtual attribute, then the key Rails always has (nil, not selected).
+    let row = VTopic::query()
+        .limit(1)
+        .select_partial(val(1_i64).read_as(VTopic::virtual_field))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_match(
+        "L82",
+        &row.full_inspect(),
+        r"\A#<Topic virtual_field: 1, id: nil>\z",
+    );
+}

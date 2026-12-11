@@ -2959,3 +2959,127 @@ async fn associations__has_many_associations__test_include_method_in_has_many_as
     let shape = comments.built().last().unwrap();
     check("L2589", &comments.contains_built(shape));
 }
+
+// ---- XA / R17 batch 6: new records in the target, counted without a query ------------------------
+
+use loco_orm_conformance::ar::assoc::c2::{CCompany, CPost, CReader};
+
+fn relation_sql_of(cx: &Cx, text: String) -> Sql {
+    let _ = cx;
+    Sql {
+        statements: vec![text],
+        binds: vec![Vec::new()],
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_not_empty_after_building() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = CCompany::find(1, &tx).await.unwrap();
+    let text = company
+        .related(CCompany::contracts)
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    let mut contracts = company.assoc(CCompany::contracts).collection();
+    check_relation_sql("L1155", &relation_sql_of(&cx, text.clone()));
+    check("L1155/1:assert", &contracts.empty(&tx).await.unwrap());
+    contracts.build(loco_orm_conformance::ar::assoc::c2::CContract::new());
+    check_relation_sql("L1157", &relation_sql_of(&cx, text));
+    check("L1157/1:refute", &contracts.empty(&tx).await.unwrap());
+}
+
+fn reader_ids(v: Vec<Option<Id<CReader>>>) -> Vec<Option<i64>> {
+    v.into_iter().map(|i| i.map(|i| *i.get())).collect()
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_size_with_dirty_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(2, &tx).await.unwrap();
+    let mut readers = post.assoc(CPost::readers).collection();
+    check(
+        "L1162",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
+    check("L1163", &(readers.size(&tx).await.unwrap() as i64));
+    readers.reset();
+    readers.build(CReader::new());
+    check(
+        "L1166",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
+    check("L1167", &(readers.size(&tx).await.unwrap() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_empty_with_dirty_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(2, &tx).await.unwrap();
+    let text = post
+        .related(CPost::readers)
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    let mut readers = post.assoc(CPost::readers).collection();
+    check(
+        "L1172",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
+    check_relation_sql("L1173", &relation_sql_of(&cx, text));
+    check("L1173/1:assert", &readers.empty(&tx).await.unwrap());
+    readers.reset();
+    readers.build(CReader::new());
+    check(
+        "L1176",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
+    check("L1177/1:refute", &readers.empty(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_size_twice_for_regressions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(2, &tx).await.unwrap();
+    let mut readers = post.assoc(CPost::readers).collection();
+    check("L1182", &(readers.size(&tx).await.unwrap() as i64));
+    readers.build(CReader::new());
+    let size1 = readers.size(&tx).await.unwrap() as i64;
+    let size2 = readers.size(&tx).await.unwrap() as i64;
+    // Rails `assert_equal size1, size2`: the recorded value is the size both calls return.
+    check("L1189", &if size1 == size2 { size1 } else { -1 });
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_without_loading_association() {
+    let cx = Cx::new(&[FIXTURES, &["topics"]].concat()).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::find(1, &tx).await.unwrap();
+    let mut replies = topic.assoc(CTopic::replies).collection();
+    check("L1208", &(replies.load(&tx).await.unwrap().len() as i64));
+    let (size, sql) = capture(async {
+        replies.build(CReply::new().title("Not saved"));
+        replies.size(&tx).await.unwrap() as i64
+    })
+    .await;
+    check("L1210", &(sql.statements.len() as i64));
+    check("L1210/0:assert_equal", &size);
+    check(
+        "L1215",
+        &(replies.ids_with_built(&tx).await.unwrap().len() as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_followed_by_save_does_not_load_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    let saved = clients.save_built(&tx).await.is_ok();
+    check("L1201", &saved);
+    check("L1202", &!clients.is_loaded());
+}

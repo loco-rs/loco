@@ -1528,6 +1528,12 @@ impl Db {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
     }
 
+    /// Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only).
+    #[must_use]
+    pub fn supports_extensions(&self) -> bool {
+        self.inner.dialect == Dialect::Postgres
+    }
+
     /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
     #[must_use]
     pub fn foreign_keys_enabled(&self) -> bool {
@@ -2155,7 +2161,11 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
-        let id = crate::query_logs::ConnectionId::next();
+        let id = crate::query_logs::ConnectionId::of(
+            Arc::as_ptr(&self.inner) as usize,
+            replica,
+            conn.slot_id(),
+        );
         Ok(Connection {
             replica,
             id,

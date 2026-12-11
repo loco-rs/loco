@@ -83,8 +83,7 @@ area = "querying"
 ruby = "test_delete_all_with_unpermitted_relation_raises_error"
 class = "DeleteAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2150"
+status = "port"
 tags = ["spec-ambiguous:4.2", "spec:12:error-class"]
 
 [[test]]

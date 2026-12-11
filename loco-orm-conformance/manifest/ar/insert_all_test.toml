@@ -135,6 +135,7 @@ ruby = "test_insert_all_generates_correct_sql"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_all_succeeds_when_passed_no_attributes"
@@ -272,6 +273,7 @@ ruby = "test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_un
 class = "InsertAllTest"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name"
@@ -415,6 +417,7 @@ ruby = "test_upsert_all_does_notupdates_existing_record_by_when_there_is_no_key"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target"
@@ -816,6 +819,7 @@ ruby = "test_upsert_all_with_unique_by_fails_cleanly_for_adapters_not_supporting
 class = "InsertAllTest"
 kind = "def"
 status = "na(R15)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_all_when_table_name_contains_database"
@@ -835,7 +839,8 @@ area = "persistence"
 ruby = "test_insert_all_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R16)"
+status = "na(R18)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_all_without_unpersisted_records_has_no_deprecation"
@@ -853,7 +858,8 @@ area = "persistence"
 ruby = "test_insert_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R16)"
+status = "na(R18)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_without_unpersisted_records_has_no_deprecation"
@@ -871,7 +877,8 @@ area = "persistence"
 ruby = "test_insert_all_bang_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R16)"
+status = "na(R18)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_insert_all_bang_without_unpersisted_records_has_no_deprecation"
@@ -889,7 +896,8 @@ area = "persistence"
 ruby = "test_upsert_all_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R16)"
+status = "na(R18)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecation"
@@ -907,7 +915,8 @@ area = "persistence"
 ruby = "test_upsert_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R16)"
+status = "na(R18)"
+decision = "D2153"
 
 [[test]]
 id = "insert_all__test_upsert_without_unpersisted_records_has_no_deprecation"

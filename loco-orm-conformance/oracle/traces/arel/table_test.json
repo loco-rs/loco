@@ -143,6 +143,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 64,
+          "at": 64,
+          "expected": [
+            "Arel::EmptyJoinError"
+          ],
+          "error": "Arel::EmptyJoinError",
+          "message": "Arel::EmptyJoinError"
+        }
       ]
     },
     {
