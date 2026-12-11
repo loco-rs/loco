@@ -347,8 +347,9 @@ area = "querying"
 ruby = "test_where_with_table_name"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3506"
+tags = ["d3506:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relation__where__test_where_with_table_name_and_empty_hash"
@@ -384,7 +385,9 @@ area = "querying"
 ruby = "test_where_with_blank_conditions"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3506"
+tags = ["d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__where__test_where_with_integer_for_string_column"

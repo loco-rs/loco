@@ -768,6 +768,7 @@ ruby = "test_should_not_overshadow_enumerable_sum"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field"
@@ -1091,6 +1092,7 @@ ruby = "test_count_with_block"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_count_with_empty_in"
@@ -2092,7 +2094,7 @@ ruby = "test_sum_uses_enumerable_version_when_block_is_given"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3606"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2114,6 +2116,7 @@ ruby = "test_count_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:na(R04)"]
 
 [[test]]
@@ -2124,6 +2127,7 @@ ruby = "test_sum_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:na(R04)"]
 
 [[test]]
@@ -2220,6 +2224,7 @@ ruby = "test_count_with_block_and_column_name_raises_an_error"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]

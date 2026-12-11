@@ -505,3 +505,22 @@ async fn persistence__test_create_with_custom_timestamps() {
     let made = Parrot::find(made.id, &tx).await.unwrap();
     check_instants("L1573#3", Instants::Equal, at, made.updated_on.unwrap());
 }
+
+#[tokio::test]
+async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `update_columns(title:, "updated_at" => t, touch: true)` (unit XP, D3506): a String key is
+    // the same typed setter as the Symbol key above; the changeset's instant stays.
+    let topic = stamped_topic(&tx).await;
+    let before = topic.updated_at;
+    topic
+        .change()
+        .title("super_title")
+        .updated_at(march_31())
+        .update(&tx)
+        .await
+        .unwrap();
+    changed_to("L1313#0", before, stamped_topic(&tx).await.updated_at);
+}

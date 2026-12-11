@@ -63,3 +63,16 @@ async fn encryption__config__test_required_keys_will_raise_a_config_error_when_a
         Encryptor::new(&cfg("some key")).is_ok(),
     );
 }
+
+#[tokio::test]
+async fn database_configurations__hash_config__test_default_schema_dump_value() {
+    let _cx = Cx::new(&[]).await;
+    // `HashConfig.new(.., adapter: "abstract").schema_dump` is `schema.rb`; loco-orm's default is
+    // the dump file `schema.rs` (`SchemaFile::Default`), not a name written in the config.
+    let config = loco_orm::migrate::DbConfig::from_url("primary", "postgres://localhost/foo");
+    check_held(
+        "L217",
+        &["assert_equal"],
+        config.schema_dump == loco_orm::migrate::SchemaFile::Default,
+    );
+}
