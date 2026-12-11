@@ -2860,3 +2860,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2147 | XB | transaction events on a held Connection; reconnect-restart and failed-rollback rows port; 2 stay | decisions/D2147.md |
 | D2938 | XJ | base_test connected_to/connecting_to/connected_to_many: 7 rows ported; the rest keep na(R07) with reasons | decisions/D2938.md |
 | D3033 | XK | dbconsole traces (sqlite3 + postgresql, 6 tests each) recorded for XN | decisions/D3033.md |
+| D2148 | XB | encryptable_record R17 rows reviewed: 2 port (lossy bytes, cast type), 5 keep with reasons | decisions/D2148.md |
