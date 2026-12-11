@@ -41,7 +41,8 @@ async fn adapter__test_querying_a_clean_long_failed_connection_restores_and_succ
 }
 
 #[tokio::test]
-async fn adapter__test_querying_a_clean_recently_used_but_now_failed_connection_skips_verification() {
+async fn adapter__test_querying_a_clean_recently_used_but_now_failed_connection_skips_verification()
+{
     if rails_skipped() {
         return;
     }
@@ -79,7 +80,8 @@ async fn adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re
 }
 
 #[tokio::test]
-async fn adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_prevent_reconnecting() {
+async fn adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_prevent_reconnecting()
+{
     if rails_skipped() {
         return;
     }

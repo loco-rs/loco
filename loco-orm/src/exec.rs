@@ -3076,7 +3076,7 @@ impl Connection {
         self.verify_locked(conn).await
     }
 
-/// Rails `connection.active?`: whether the server still answers on this connection. A
+    /// Rails `connection.active?`: whether the server still answers on this connection. A
     /// connection the server closed (`pg_terminate_backend`) or that was [`disconnect`](Self::disconnect)ed
     /// is not active; asking does not reconnect it.
     pub async fn is_active(&self) -> bool {
