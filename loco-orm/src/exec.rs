@@ -4233,13 +4233,13 @@ impl TxCore {
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
-                restart: !explicit && !parent_dirty,
+                restart: !explicit && !parent_dirty && !self.fixture.load(Ordering::Relaxed),
                 sent: false,
                 dirty: false,
             });
         }
         let savepoint = Savepoint {
-            frame: self.events.open_savepoint(),
+            frame: self.events.open_savepoint(!self.fixture.load(Ordering::Relaxed)),
             core: self,
             name,
             open: true,
