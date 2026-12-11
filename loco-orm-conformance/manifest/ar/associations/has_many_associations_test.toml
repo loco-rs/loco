@@ -2051,7 +2051,7 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:na(R18)", "h3:was:deferred(callback-chain)", "was:port"]
 

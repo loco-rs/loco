@@ -429,6 +429,23 @@ impl<M: Model> Saved<M> {
         super::assoc::link_changed::<R>(&names)
     }
 
+    /// [`association_previously_changed`](Self::association_previously_changed) as Rails' method
+    /// call: a deprecated association reports `tire_previously_changed?` to `db`.
+    pub fn association_previously_changed_on<R, E>(
+        &self,
+        relation: R,
+        db: &E,
+    ) -> crate::Result<bool>
+    where
+        R: crate::load::Relation<Source = M>,
+        E: crate::exec::Executor,
+    {
+        db.__report(&crate::load::uses_of_type::<R>(
+            crate::ast::UseContext::Method(crate::ast::MethodKind::PreviouslyChanged),
+        ))?;
+        Ok(self.association_previously_changed(relation))
+    }
+
     /// Whether the write changed the polymorphic reference `field` (Rails
     /// `author_previously_changed?`): its key columns or its kind column.
     #[must_use]

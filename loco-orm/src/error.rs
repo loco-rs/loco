@@ -759,6 +759,10 @@ pub enum MethodKind {
     Reload,
     /// `reset_tire`: the cached target forgotten (nothing is cached here, so the next read is a query).
     Reset,
+    /// `tire_changed?`: the association's link has pending changes.
+    Changed,
+    /// `tire_previously_changed?`: the last save changed the association's link.
+    PreviouslyChanged,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -799,6 +803,8 @@ impl AssociationUse {
                     MethodKind::NestedAttributes => format!("{name}_attributes="),
                     MethodKind::Reload => format!("reload_{name}"),
                     MethodKind::Reset => format!("reset_{name}"),
+                    MethodKind::Changed => format!("{name}_changed?"),
+                    MethodKind::PreviouslyChanged => format!("{name}_previously_changed?"),
                 };
                 format!("the method {method} was invoked")
             }
