@@ -404,7 +404,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_set_up_with_database_env_variable"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
