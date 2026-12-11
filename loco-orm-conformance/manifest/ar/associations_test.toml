@@ -601,7 +601,9 @@ area = "associations"
 ruby = "test_scoped_allows_conditions"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)"]
 
 [[test]]
 id = "associations__test_getting_a_scope_from_an_association"

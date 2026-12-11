@@ -104,8 +104,7 @@ area = "querying"
 ruby = "test_in_order_of_with_out_of_bound_integer"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key", "t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -115,8 +114,7 @@ area = "querying"
 ruby = "test_in_order_of_with_out_of_bound_integer_does_not_match_nulls"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key", "t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]

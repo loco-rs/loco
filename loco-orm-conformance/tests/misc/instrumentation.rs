@@ -972,3 +972,41 @@ async fn log_subscriber__test_sql_statements_are_not_squeezed() {
     let first = debugs(&lines).first().cloned().unwrap_or_default();
     check_match("L79", &first, "SELECT   1   AS  ruby   ");
 }
+
+// Rows that were `na(R13)` (unit XN, D3303): `ActiveRecord::Base.benchmark`.
+
+/// Every line the logger collected, one per line of text.
+fn log_text(lines: &Lines) -> String {
+    lines
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .map(|(_, line)| format!("{line}\n"))
+        .collect()
+}
+
+#[tokio::test]
+async fn base__test_benchmark_with_log_level() {
+    use loco_orm::exec::benchmark;
+    let cx = Cx::new(&[]).await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::WARN);
+    benchmark("Debug Topic Count", tracing::Level::DEBUG, async {}).await;
+    benchmark("Warn Topic Count", tracing::Level::WARN, async {}).await;
+    benchmark("Error Topic Count", tracing::Level::ERROR, async {}).await;
+    let text = log_text(&lines);
+    check_match("L1474", &text, "Debug Topic Count");
+    check_match("L1475", &text, "Warn Topic Count");
+    check_match("L1476", &text, "Error Topic Count");
+}
+
+#[tokio::test]
+async fn base__test_benchmark_with_use_silence() {
+    use loco_orm::exec::{benchmark, SQL_LOG_TARGET};
+    let cx = Cx::new(&[]).await;
+    let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
+    benchmark("Logging", tracing::Level::DEBUG, async {
+        tracing::debug!(target: SQL_LOG_TARGET, "Quiet");
+    })
+    .await;
+    check_match("L1487", &log_text(&lines), "Quiet");
+}
