@@ -61,23 +61,47 @@ loco = "SELECT GENERATE_SERIES ( ? , ? )"
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses"
 key = "L18"
-dialect = "all"
+dialect = "sqlite"
 reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
 rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
-loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set0" UNION SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set1"'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
 key = "L18"
-dialect = "all"
+dialect = "sqlite"
 reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
 rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ALL ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
-loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set0" UNION ALL SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set1"'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION ALL SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
 key = "L18"
-dialect = "all"
+dialect = "sqlite"
 reason = "xor-spelling+bind-vs-literal+redundant-parentheses"
 rails = '''( "products"."bitmap" ^ 16 )'''
 loco = '''SELECT ( "products"."bitmap" | ? ) - ( "products"."bitmap" & ? ) FROM "products"'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses"
+key = "L18"
+dialect = "postgres"
+reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
+rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION ( SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1" )'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
+key = "L18"
+dialect = "postgres"
+reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
+rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ALL ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION ALL ( SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1" )'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
+key = "L18"
+dialect = "postgres"
+reason = "xor-spelling+bind-vs-literal+redundant-parentheses"
+rails = '''( "products"."bitmap" ^ 16 )'''
+loco = '''SELECT "products"."bitmap" # ? FROM "products"'''
