@@ -133,7 +133,28 @@ module Oracle
       parts
     end
 
+    # An Arel node as its compiled SQL (inline values) and, for a node with children (And, Or...),
+    # each child the same way; a child that is not a node (an arbitrary object) is its class.
+    def arel_node?(v)
+      defined?(Arel::Nodes::Node) && (v.is_a?(Arel::Nodes::Node) || v.is_a?(Arel::Attributes::Attribute) || v.is_a?(Arel::Table))
+    end
+
+    def node_parts(v, depth)
+      out = { "__node" => v.class.name }
+      out["sql"] = begin
+        ActiveRecord::Base.lease_connection.unprepared_statement { v.to_sql }
+      rescue StandardError => e
+        { "error" => e.class.name }
+      end
+      if v.respond_to?(:children) && v.children.is_a?(Array) && depth < 4
+        out["children"] = v.children.map { |c| arel_node?(c) ? node_parts(c, depth + 1) : ser(c, depth + 1) }
+      end
+      out
+    end
+
     def ser_other(v, depth)
+      return node_parts(v, depth) if arel_node?(v)
+
       if defined?(ActiveRecord::ConnectionAdapters::Column) && v.is_a?(ActiveRecord::ConnectionAdapters::Column)
         return { "__column" => v.class.name, "parts" => column_parts(v) }
       end

@@ -78,6 +78,21 @@
           "value": {
             "__class": "Arel::Table"
           },
+          "subject": {
+            "__node": "Arel::Table",
+            "sql": {
+              "postgresql": {
+                "sql": "\"foo\""
+              },
+              "mysql": {
+                "sql": "\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"foo\""
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

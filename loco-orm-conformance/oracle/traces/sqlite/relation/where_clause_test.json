@@ -98,9 +98,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -164,9 +162,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -223,10 +219,32 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Arel::Nodes::And"
+            "__node": "Arel::Nodes::And",
+            "sql": "\"table\".\"id\" IN (1, 2, 3) AND \"table\".\"name\" IS NULL",
+            "children": [
+              {
+                "__node": "Arel::Nodes::In",
+                "sql": "\"table\".\"id\" IN (1, 2, 3)"
+              },
+              {
+                "__node": "Arel::Nodes::Equality",
+                "sql": "\"table\".\"name\" IS NULL"
+              }
+            ]
           },
           "value": {
-            "__opaque": "Arel::Nodes::And"
+            "__node": "Arel::Nodes::And",
+            "sql": "\"table\".\"id\" IN (1, 2, 3) AND \"table\".\"name\" IS NULL",
+            "children": [
+              {
+                "__node": "Arel::Nodes::In",
+                "sql": "\"table\".\"id\" IN (1, 2, 3)"
+              },
+              {
+                "__node": "Arel::Nodes::Equality",
+                "sql": "\"table\".\"name\" IS NULL"
+              }
+            ]
           },
           "inner": [
             {
@@ -235,7 +253,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -263,10 +280,12 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Arel::Nodes::In"
+            "__node": "Arel::Nodes::In",
+            "sql": "\"table\".\"id\" IN (1, 2, 3)"
           },
           "value": {
-            "__opaque": "Arel::Nodes::In"
+            "__node": "Arel::Nodes::In",
+            "sql": "\"table\".\"id\" IN (1, 2, 3)"
           },
           "inner": [
             {
@@ -275,7 +294,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -303,10 +321,42 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "Arel::Nodes::And"
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "error": "TypeError"
+            },
+            "children": [
+              {
+                "__node": "Arel::Nodes::In",
+                "sql": "\"table\".\"id\" IN (1, 2, 3)"
+              },
+              {
+                "__node": "Arel::Nodes::Grouping",
+                "sql": "(foo = bar)"
+              },
+              {
+                "__opaque": "Object"
+              }
+            ]
           },
           "value": {
-            "__opaque": "Arel::Nodes::And"
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "error": "TypeError"
+            },
+            "children": [
+              {
+                "__node": "Arel::Nodes::In",
+                "sql": "\"table\".\"id\" IN (1, 2, 3)"
+              },
+              {
+                "__node": "Arel::Nodes::Grouping",
+                "sql": "(foo = bar)"
+              },
+              {
+                "__opaque": "Object"
+              }
+            ]
           },
           "inner": [
             {
@@ -852,9 +902,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -912,9 +960,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -932,12 +978,36 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "#<ActiveRecord::Relation::WhereClause:0x00007fe45cfa1340 @predicates=[\"a\"]>": 2,
-            "#<ActiveRecord::Relation::WhereClause:0x00007fe45cfa1250 @predicates=[\"b\"]>": 1
+            "__pairs": [
+              [
+                {
+                  "__where_clause": "(a)"
+                },
+                2
+              ],
+              [
+                {
+                  "__where_clause": "(b)"
+                },
+                1
+              ]
+            ]
           },
           "value": {
-            "#<ActiveRecord::Relation::WhereClause:0x00007fe45cfa1688 @predicates=[\"a\"]>": 2,
-            "#<ActiveRecord::Relation::WhereClause:0x00007fe45cfa1430 @predicates=[\"b\"]>": 1
+            "__pairs": [
+              [
+                {
+                  "__where_clause": "(a)"
+                },
+                2
+              ],
+              [
+                {
+                  "__where_clause": "(b)"
+                },
+                1
+              ]
+            ]
           },
           "inner": [
             {
@@ -955,11 +1025,6 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected",
-            "value"
           ]
         }
       ],
