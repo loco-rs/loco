@@ -133,6 +133,7 @@ impl<'a, T> NewValues<'a, T> {
 pub struct Attached<'a, T> {
     shape: Option<&'a [(&'static str, Bind)]>,
     key: Option<&'a Bind>,
+    stored: Option<Bind>,
     marked: bool,
     _row: PhantomData<fn() -> T>,
 }
@@ -141,7 +142,7 @@ impl<'a, T> Attached<'a, T> {
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
     pub const fn is_new(&self) -> bool {
-        self.shape.is_some() && self.key.is_none()
+        self.shape.is_some() && self.key.is_none() && self.stored.is_none()
     }
 
     /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
@@ -168,12 +169,41 @@ impl<'a, T> Attached<'a, T> {
     }
 }
 
+/// What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for
+/// destruction), then the records built and not saved.
+#[derive(Debug)]
+pub struct LoadedTarget<'a, T> {
+    /// The stored rows, and whether each is marked for destruction.
+    pub stored: Vec<(T, bool)>,
+    /// The records built and not saved, oldest first.
+    pub built: Vec<Attached<'a, T>>,
+    /// Stored records the graph holds that the read did not return (a relation that was already
+    /// loaded as it stands).
+    pub held: usize,
+}
+
+impl<T> LoadedTarget<'_, T> {
+    /// How many records the target holds (`to_a.size`).
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.stored.len() + self.built.len() + self.held
+    }
+
+    /// Whether the target holds none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 /// A target with its model erased: what a cons list can hand back for any relation.
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct RawTarget<'a> {
     pub(super) shape: Option<&'a [(&'static str, Bind)]>,
     pub(super) key: Option<&'a Bind>,
+    /// The key of a stored record the graph holds (a `Destroy`, a graph over a stored record).
+    pub(super) stored: Option<Bind>,
     pub(super) marked: bool,
 }
 
@@ -182,6 +212,7 @@ impl<'a> RawTarget<'a> {
         Self {
             shape: pending.__shape(),
             key: None,
+            stored: pending.__stored().map(|row| row.key().to_bind()),
             marked: pending.__marked(),
         }
     }
@@ -919,8 +950,101 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             .map(|t| Attached {
                 shape: t.shape,
                 key: t.key,
+                stored: t.stored,
                 marked: t.marked,
                 _row: PhantomData,
+            })
+            .collect()
+    }
+
+    /// The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the
+    /// owner), merging what is stored with what is held in memory (`merge_target_lists`): the
+    /// stored rows come first (a stored row the graph holds keeps its `marked_for_destruction`),
+    /// then the records built and not saved, which a load never drops. An owner that is not saved
+    /// reads nothing, and a `belongs_to` with a parent attached is already loaded: neither sends a
+    /// statement.
+    ///
+    /// # Errors
+    /// The failure of the read.
+    pub async fn load_target<R, E>(
+        &self,
+        relation: R,
+        db: &E,
+    ) -> Result<LoadedTarget<'_, R::Target>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let attached = self.targets(relation);
+        // A single-record relation with a record attached is loaded as it stands.
+        let already =
+            !crate::load::RelationInfo::describe(relation).collection && !attached.is_empty();
+        let owner_key = match &self.root {
+            Root::Existing(changes) => changes.__record().and_then(R::source_key),
+            Root::New(_) => None,
+        };
+        let stored = match (&owner_key, already) {
+            (Some(key), false) => crate::query::related_query::<R>(key).all(db).await?,
+            _ => Vec::new(),
+        };
+        let mut rows = Vec::with_capacity(stored.len());
+        for row in stored {
+            let marked = attached
+                .iter()
+                .any(|a| a.marked && a.stored.as_ref().is_some_and(|k| *k == row.key().to_bind()));
+            rows.push((row, marked));
+        }
+        // Stored records the graph holds that the read did not return (a loaded `belongs_to`, a parent
+        // attached as it stands) are still in the target.
+        let held = attached
+            .iter()
+            .filter(|a| {
+                a.stored
+                    .as_ref()
+                    .is_some_and(|k| !rows.iter().any(|(row, _)| row.key().to_bind() == *k))
+            })
+            .count();
+        let built = attached.into_iter().filter(Attached::is_new).collect();
+        Ok(LoadedTarget {
+            stored: rows,
+            built,
+            held,
+        })
+    }
+
+    /// The foreign-key columns a `belongs_to` attachment sets on the owner, as Rails reads them
+    /// right after `owner.parent = new_parent` and before any save (`comment.blog_id` once
+    /// `comment.blog_post = blog_post`): each key column of the link with the value the attached
+    /// parent's create shape holds for the column it points at; `None` for a part the parent does
+    /// not set. Empty when no parent is attached. Nothing is read.
+    #[must_use]
+    pub fn assigned_link<R: Relation<Source = M>>(
+        &self,
+        relation: R,
+    ) -> Vec<(&'static str, Option<Bind>)> {
+        let Some(hop) = R::hops().into_iter().next() else {
+            return Vec::new();
+        };
+        let mut raw = Vec::new();
+        self.kids.__targets(R::NAME, &mut raw);
+        let Some(shape) = raw.iter().find_map(|t| t.shape) else {
+            return Vec::new();
+        };
+        let _ = relation;
+        let mut pairs = vec![(hop.from_col, hop.to_col)];
+        pairs.extend(hop.rest.iter().copied());
+        pairs
+            .into_iter()
+            .map(|(from, to)| {
+                (
+                    from,
+                    shape
+                        .iter()
+                        .rev()
+                        .find(|(name, _)| *name == to)
+                        .map(|(_, b)| b.clone()),
+                )
             })
             .collect()
     }
@@ -2462,6 +2586,7 @@ where
         } else if self.child.is_some() && name == <R as ThroughJoin>::JOIN_NAME {
             // The join record the assignment builds, as `attached` counts it.
             out.push(RawTarget {
+                stored: None,
                 shape: Some(&self.join),
                 key: None,
                 marked: false,
@@ -2608,6 +2733,7 @@ where
         if name == R::NAME {
             for _ in self.ids.iter().flatten() {
                 out.push(RawTarget {
+                    stored: None,
                     shape: None,
                     key: None,
                     marked: false,
