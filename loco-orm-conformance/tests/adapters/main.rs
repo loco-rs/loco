@@ -15,6 +15,7 @@ mod adapter_connection;
 mod connection_pool;
 mod database_statements;
 mod pg_adapter_exec;
+mod schema_cache_lookups;
 mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
