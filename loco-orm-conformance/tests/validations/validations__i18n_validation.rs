@@ -41,3 +41,51 @@ async fn validations__i18n_validation__test_validates_associated_finds_global_de
         &errors.on_relation(VaTopic::replies).collect::<Vec<_>>(),
     );
 }
+
+/// `Topic.validates_uniqueness_of :title, message: "custom"` over a taken title: the rule hands the message
+/// generator the attribute, the `:taken` kind, the message the rule was given and the refused value
+/// (`generate_message(:title, :taken, topic, message: "custom", value: "unique!")`). The first expansion of
+/// the `COMMON_CASES` template (`given custom message`) serves the row.
+#[tokio::test]
+async fn validations__i18n_validation__test_validates_uniqueness_of_on_generated_message_name() {
+    use loco_orm_conformance::ar::va::VaMsgTopic;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    VaMsgTopic::new()
+        .title("unique!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let errors = match VaMsgTopic::new().title("unique!").create(&tx).await {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        _ => ValidationErrors::new(),
+    };
+    let generated = errors.details_valued().any(|(name, kind, message, value)| {
+        name == "title"
+            && *kind == ErrorKind::Taken
+            && message == "custom"
+            && value == Some(&serde_json::json!("unique!"))
+    }) && errors
+        .details_flagged()
+        .any(|(name, kind, _, explicit)| name == "title" && *kind == ErrorKind::Taken && explicit);
+    loco_orm_conformance::oracle::check_held("L54", &["assert"], generated);
+}
+
+/// `Topic.validates_associated :replies, message: "custom"` over an invalid reply: the error is filed under
+/// `replies` with `:invalid` and the message the rule was given.
+#[tokio::test]
+async fn validations__i18n_validation__test_validates_associated_on_generated_message_name() {
+    let _cx = Cx::new(&[]).await;
+    let mut errors = ValidationErrors::new();
+    errors.associated_with(
+        VaTopic::replies,
+        [VaReply::new().title("reply").validate()],
+        "custom",
+    );
+    let generated = errors
+        .details_flagged()
+        .any(|(name, kind, message, explicit)| {
+            name == "replies" && *kind == ErrorKind::Invalid && message == "custom" && explicit
+        });
+    loco_orm_conformance::oracle::check_held("L64", &["assert"], generated);
+}

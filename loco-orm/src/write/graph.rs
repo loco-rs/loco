@@ -1657,6 +1657,8 @@ impl ValidationErrors {
     {
         if results.into_iter().any(|r| r.is_err()) {
             self.push_entry(R::NAME.to_owned(), ErrorKind::Invalid, message.to_owned());
+            // The rule's own message: a catalog leaves it alone.
+            self.mark_last_explicit();
         }
     }
 

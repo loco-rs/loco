@@ -546,6 +546,15 @@ impl ValidationErrors {
         self.errors.push((name, kind, message));
     }
 
+    /// The entry just filed carries a message the rule or caller wrote.
+    pub fn mark_last_explicit(&mut self) {
+        if let Some(last) = self.errors.len().checked_sub(1) {
+            if !self.explicit.contains(&last) {
+                self.explicit.push(last);
+            }
+        }
+    }
+
     /// Rails `errors.delete(:title)`: remove every failure on `column`; the messages that went.
     pub fn delete<C: ErrorKey>(&mut self, column: C) -> Vec<String> {
         let key = column.error_key().to_owned();

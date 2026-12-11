@@ -11,8 +11,8 @@ area = "validations"
 ruby = "test_validates_uniqueness_of_on_generated_message_#{name}"
 class = "I18nValidationTest"
 kind = "test"
-status = "na(R14)"
-decision = "D274"
+status = "port"
+decision = "D3632"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "validations"
 ruby = "test_validates_associated_on_generated_message_#{name}"
 class = "I18nValidationTest"
 kind = "test"
-status = "na(R14)"
-decision = "D274"
+status = "port"
+decision = "D3632"
 tags = ["was:na(R14)"]
 
 [[test]]

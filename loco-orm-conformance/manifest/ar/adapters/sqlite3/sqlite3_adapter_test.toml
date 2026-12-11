@@ -728,8 +728,8 @@ area = "adapters"
 ruby = "test_statement_closed"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "asserts that the driver closed a stubbed `SQLite3::Statement` once; statements are owned by the driver and not observable (D3612)"
+status = "na(R09)"
+decision = "D3632"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_false"

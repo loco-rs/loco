@@ -109,6 +109,14 @@ pub struct VaInterestRequired {
     pub topic: Option<String>,
 }
 
+/// `Topic.validates_uniqueness_of :title, message: "custom"`.
+#[model(table = "topics")]
+pub struct VaMsgTopic {
+    pub id: Id<VaMsgTopic>,
+    #[validate(unique(message = "custom"))]
+    pub title: Option<String>,
+}
+
 /// `Topic.validates_uniqueness_of :title, conditions: -> { where(approved: true) }`.
 #[model(table = "topics")]
 pub struct VaCondTopic {
