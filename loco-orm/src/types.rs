@@ -1833,6 +1833,16 @@ fn ruby_float_text(f: f64) -> String {
 /// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
 fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
     let t = text.trim();
+    // An offset is applied (`"1999-12-31 12:34:56.789 -1000"` is 22:34:56.789 UTC).
+    for f in [
+        "%Y-%m-%d %H:%M:%S%.f %z",
+        "%Y-%m-%dT%H:%M:%S%.f%:z",
+        "%Y-%m-%dT%H:%M:%S%.f%z",
+    ] {
+        if let Ok(d) = chrono::DateTime::parse_from_str(t, f) {
+            return Some(d.naive_utc());
+        }
+    }
     [
         "%Y-%m-%d %H:%M:%S%.f",
         "%Y-%m-%dT%H:%M:%S%.f",
