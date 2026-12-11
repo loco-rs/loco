@@ -4316,6 +4316,17 @@ pub enum TxRef<'a> {
     Savepoint(&'a Savepoint<'a>),
 }
 
+impl TxRef<'_> {
+    /// Rails `current_transaction.joinable?` of the transaction or savepoint this is.
+    #[must_use]
+    pub fn is_joinable(&self) -> bool {
+        match self {
+            Self::Tx(t) => t.is_joinable(),
+            Self::Savepoint(s) => s.is_joinable(),
+        }
+    }
+}
+
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
     fn __no_touch(&self, table: &str) -> bool {
