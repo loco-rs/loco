@@ -1,5 +1,6 @@
 //! `persistence_test.rb`: `becomes` of an unsaved record carries its values and its changes (D2530).
 
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::t2::{Client, Company};
 use loco_orm_conformance::prelude::*;
 
