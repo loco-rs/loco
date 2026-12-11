@@ -331,3 +331,40 @@ async fn connection_adapters__schema_cache__test_marshal_dump_and_load_with_igno
         .collect();
     check("L326", &none);
 }
+
+// ---- `cached?` and identical gzip dumps (D2734) ------------------------------------------------------------
+
+/// `Digest::MD5.file(path).hexdigest` stand-in: the bytes of the file (equality is all the test asks).
+fn file_bytes(path: &std::path::Path) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_cached() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    // `refute`: Rails records no value for a falsy `cached?`.
+    check("L65", &cache.cached("courses").then_some(true));
+    cache.columns(cx.db(), "courses").await.unwrap();
+    check("L68", &cache.cached("courses"));
+    let (_guard, path) = Temp::new("cached", "schema_cache.yml");
+    cache.dump_to(cx.db(), &path).await.unwrap();
+    // Rails refuses a dump whose version it cannot check without a connection (L79) and loads it once the check is off
+    // (L83); `SchemaCache::load` reads the file as it is.
+    let loaded = SchemaCache::load(&path).unwrap();
+    check("L83", &loaded.cached("courses"));
+    check("L86", &SchemaCache::load(&path).unwrap().cached("courses"));
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_gzip_dumps_identical() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    let (_guard_a, a) = Temp::new("gzip_a", "schema_cache.yml.gz");
+    cache.dump_to(cx.db(), &a).await.unwrap();
+    // `sleep(1)`: the gzip header carries a timestamp in Rails; the second dump comes a second later.
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let (_guard_b, b) = Temp::new("gzip_b", "schema_cache.yml.gz");
+    cache.dump_to(cx.db(), &b).await.unwrap();
+    loco_orm_conformance::oracle::check_pair_equal("L380", &file_bytes(&a), &file_bytes(&b));
+}

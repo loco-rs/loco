@@ -464,7 +464,7 @@ area = "adapters"
 ruby = "test_dumping_schemas"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_dump_foreign_key_targeting_different_schema"
@@ -473,7 +473,7 @@ area = "adapters"
 ruby = "test_dump_foreign_key_targeting_different_schema"
 class = "SchemaForeignKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_foreign_key_same_schema"
@@ -533,7 +533,7 @@ area = "adapters"
 ruby = "test_opclass_class_parsing_from_another_schema"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_nulls_order_is_dumped"
@@ -744,7 +744,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_dump_schemas_all"
 class = "DumpSchemasTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_dump_with_dump_schemas_string"
@@ -753,7 +753,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_dump_schemas_string"
 class = "DumpSchemasTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_dump_with_dump_schemas_schema_search_path"
@@ -762,7 +762,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_dump_schemas_schema_search_path"
 class = "DumpSchemasTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_dump_with_cross_schema_foreign_key"
@@ -771,4 +771,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_cross_schema_foreign_key"
 class = "DumpSchemasTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
