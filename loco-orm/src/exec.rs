@@ -2154,6 +2154,7 @@ impl Db {
             home: self.clone(),
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
+            events: StdMutex::new(None),
         })
     }
 
@@ -2525,6 +2526,13 @@ impl Db {
         self.inner.hooks.prepares_statements()
     }
 
+    /// Rails `connection.unprepared_statement { .. }`: the statements `future` sends are not
+    /// prepared (their values are written into the SQL, as with `prepared_statements(false)`),
+    /// and `prepared_statements_enabled()` answers `false` inside it. Scopes nest.
+    pub async fn unprepared_statement<F: std::future::Future>(&self, future: F) -> F::Output {
+        crate::unprepared::scope(future).await
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.
@@ -2870,6 +2878,9 @@ pub struct Connection {
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
     tx: StdMutex<ConnTx>,
+    /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
+    /// `Started`, and how it ends.
+    events: StdMutex<Option<Arc<TxEvents>>>,
 }
 
 /// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
@@ -2971,6 +2982,7 @@ impl Connection {
             materialized: false,
             dirty: false,
         };
+        *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
     }
 
     /// Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not.
@@ -2996,6 +3008,9 @@ impl Connection {
         if pending {
             conn.execute(plain("BEGIN".to_owned())).await?;
             lock(&self.tx).materialized = true;
+            if let Some(events) = lock(&self.events).clone() {
+                events.statement("MATERIALIZE");
+            }
         }
         Ok(())
     }
@@ -3052,8 +3067,20 @@ impl Connection {
     async fn end_transaction(&self, verb: &str) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let t = std::mem::take(&mut *lock(&self.tx));
+        let events = lock(&self.events).take();
         if t.materialized {
-            conn.execute(plain(verb.to_owned())).await?;
+            let sent = conn.execute(plain(verb.to_owned())).await;
+            if let Some(events) = events {
+                events.close(
+                    0,
+                    match (&sent, verb) {
+                        (Err(_), _) => TransactionOutcome::Incomplete,
+                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(_), _) => TransactionOutcome::Rollback,
+                    },
+                );
+            }
+            sent?;
         }
         Ok(())
     }
@@ -3159,6 +3186,18 @@ impl Connection {
     async fn reconnect_with(&self, restore: bool) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let was = std::mem::take(&mut *lock(&self.tx));
+        // The old transaction's event ends as a restart and the restored one begins a new event.
+        let old_events = lock(&self.events).take();
+        let restoring = restore && was.open;
+        if restoring
+            && was.materialized
+            && let Some(old) = &old_events
+        {
+            old.close(0, TransactionOutcome::Restart);
+        }
+        if restoring {
+            *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
+        }
         if self.dialect == Dialect::Sqlite {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
             // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
@@ -3166,6 +3205,11 @@ impl Connection {
                 conn.execute(plain("ROLLBACK".to_owned())).await.ok();
             } else if restore {
                 *lock(&self.tx) = was;
+                if was.materialized
+                    && let Some(events) = lock(&self.events).clone()
+                {
+                    events.statement("MATERIALIZE");
+                }
             }
             self.disconnected
                 .store(false, std::sync::atomic::Ordering::Release);

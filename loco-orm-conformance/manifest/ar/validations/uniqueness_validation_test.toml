@@ -21,6 +21,7 @@ ruby = "test_validate_uniqueness_with_singleton_class"
 class = "UniquenessValidationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_alias_attribute"

@@ -12,7 +12,7 @@ ruby = "test_marshal_dump"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["t1e:was:deferred(habtm)"]
 
 [[test]]
@@ -516,7 +516,7 @@ area = "associations"
 ruby = "test_updating_attributes_on_non_rich_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:port"]
 
@@ -567,8 +567,9 @@ area = "associations"
 ruby = "test_join_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D550"
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_with_group"
@@ -577,8 +578,9 @@ area = "associations"
 ruby = "test_join_with_group"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D550"
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_grouped"
@@ -728,7 +730,7 @@ ruby = "test_association_proxy_transaction_method_starts_transaction_in_associat
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D128"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause"

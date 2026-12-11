@@ -228,6 +228,8 @@ struct Exclusive<C> {
 struct State<C> {
     metas: Vec<Meta>,
     exclusive: Option<Exclusive<C>>,
+    /// Group actions blocked waiting for connections to come back: Rails queues them like a checkout.
+    group_waiting: usize,
     /// Idle slot ids, the most recently returned last.
     available: Vec<u64>,
     waiters: VecDeque<(u64, oneshot::Sender<Grant<C>>)>,
@@ -341,6 +343,7 @@ impl<C: SlotConn> SlotPool<C> {
                 state: Mutex::new(State {
                     metas: Vec::new(),
                     exclusive: None,
+                    group_waiting: 0,
                     available: Vec::new(),
                     waiters: VecDeque::new(),
                     maintaining: 0,
@@ -462,7 +465,7 @@ impl<C: SlotConn> SlotPool<C> {
                 .filter(|m| m.in_use && m.abandoned)
                 .count(),
             idle: state.metas.iter().filter(|m| !m.in_use).count(),
-            waiting: state.waiters.len(),
+            waiting: state.waiters.len() + state.group_waiting,
             checkout_timeout: settings.checkout_timeout,
         }
     }
@@ -1079,6 +1082,7 @@ impl<C: SlotConn> SlotPool<C> {
         }
         let matches = |m: &Meta| !reloadable_only || m.reloadable;
         let mut timed_out = false;
+        let mut counted = false;
         loop {
             let notified = notify.notified();
             tokio::pin!(notified);
@@ -1132,12 +1136,19 @@ impl<C: SlotConn> SlotPool<C> {
                 timed_out = true;
                 break;
             }
+            if !counted {
+                counted = true;
+                lock(&self.inner.state).group_waiting += 1;
+            }
             let _ = tokio::time::timeout(left.min(Duration::from_millis(20)), notified).await;
             self.reap();
         }
         // Take the group action's hold off, and decide what happens to what it collected.
         let (collected, stranded) = {
             let mut state = lock(&self.inner.state);
+            if counted {
+                state.group_waiting -= 1;
+            }
             let ex = state.exclusive.take();
             let collected = ex.map(|e| e.collected).unwrap_or_default();
             let ids: Vec<u64> = collected.iter().map(|(id, _)| *id).collect();
@@ -1692,6 +1703,8 @@ pub(crate) trait LeaseOps: Send {
     fn connect(&mut self) -> Fut<'_, Result<()>>;
     fn connected(&self) -> bool;
     fn discard(&mut self);
+    /// Take the slot out of the pool; the lease keeps the connection until it is dropped.
+    fn detach(&mut self);
     fn info(&self) -> Option<SlotInfo>;
     fn ping(&mut self) -> Fut<'_, bool>;
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>>;
@@ -1710,6 +1723,9 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
     }
     fn discard(&mut self) {
         Self::discard(self);
+    }
+    fn detach(&mut self) {
+        self.pool.remove(self.id);
     }
     fn info(&self) -> Option<SlotInfo> {
         self.pool.slots().into_iter().find(|s| s.id == self.id)
