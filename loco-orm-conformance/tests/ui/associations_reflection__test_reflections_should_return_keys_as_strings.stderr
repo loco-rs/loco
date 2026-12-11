@@ -1,0 +1,17 @@
+warning: unreachable statement
+ --> tests/ui/associations_reflection__test_reflections_should_return_keys_as_strings.rs:8:5
+  |
+7 |     let info: RelationInfo = todo!();
+  |                              ------- any code following this expression is unreachable
+8 |     let _: u8 = info.name;
+  |     ^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+  |
+  = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+ --> tests/ui/associations_reflection__test_reflections_should_return_keys_as_strings.rs:8:17
+  |
+8 |     let _: u8 = info.name;
+  |            --   ^^^^^^^^^ expected `u8`, found `&str`
+  |            |
+  |            expected due to this
