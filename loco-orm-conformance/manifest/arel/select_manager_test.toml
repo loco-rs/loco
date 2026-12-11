@@ -20,7 +20,9 @@ area = "arel"
 ruby = "test_backwards compatibility project accepts symbols as sql literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_order_accepts_symbols"
@@ -29,7 +31,9 @@ area = "arel"
 ruby = "test_backwards compatibility order accepts symbols"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_group_takes_a_symbol"
@@ -38,7 +42,9 @@ area = "arel"
 ruby = "test_backwards compatibility group takes a symbol"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_makes_an_as_node_by_grouping_the_ast"
@@ -74,7 +80,9 @@ area = "arel"
 ruby = "test_backwards compatibility from ignores strings when table of same name exists"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
@@ -92,7 +100,9 @@ area = "arel"
 ruby = "test_backwards compatibility having converts strings to SQLLiterals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_can_have_multiple_items_specified_separately"
@@ -123,7 +133,9 @@ area = "arel"
 ruby = "test_backwards compatibility on converts to sqlliterals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
@@ -132,7 +144,9 @@ area = "arel"
 ruby = "test_backwards compatibility on converts to sqlliterals with multiple items"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_clone_creates_new_cores"
@@ -620,7 +634,9 @@ area = "arel"
 ruby = "test_group makes strings literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_can_be_empty"
@@ -858,7 +874,9 @@ area = "arel"
 ruby = "test_update takes a string"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "compile-fail"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_limits"
@@ -911,8 +929,9 @@ area = "arel"
 ruby = "test_project takes sql literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3513"
+tags = ["t1e:was:port", "d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_multiple_args"
@@ -921,8 +940,9 @@ area = "arel"
 ruby = "test_project takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3513"
+tags = ["t1e:was:port", "d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_strings"
@@ -931,7 +951,9 @@ area = "arel"
 ruby = "test_project takes strings"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3513"
+tags = ["d3513:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_projections_reads_projections"
