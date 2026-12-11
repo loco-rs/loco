@@ -469,3 +469,34 @@ async fn associations__has_many_associations__test_in_memory_replacements_sets_i
     // `assert_same car, new_bulb.car` is object identity (a Ruby-only comparison): not ported.
     let _ = bulb;
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_load_target_respects_protected_attributes() {
+    use loco_orm_conformance::ar::assoc::c2::{CReply, CTopic};
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::new().create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(CTopic::replies)
+        .create(CReply::new().title("reply 1"), &tx)
+        .await
+        .unwrap();
+    let reply = reply
+        .change()
+        .approved(Some(false))
+        .update(&tx)
+        .await
+        .unwrap();
+    // Another instance saves a different `approved`; a later load of the collection reads the database.
+    let reply2 = CReply::find(reply.id, &tx).await.unwrap();
+    reply2
+        .change()
+        .approved(Some(true))
+        .update(&tx)
+        .await
+        .unwrap();
+    let mut replies = topic.assoc(CTopic::replies).collection();
+    let first = replies.load(&tx).await.unwrap().first().cloned().unwrap();
+    check("L2609", &(*first.id.get()));
+    check("L2610", &first.approved);
+}

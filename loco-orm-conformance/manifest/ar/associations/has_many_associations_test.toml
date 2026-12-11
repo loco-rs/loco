@@ -2614,9 +2614,9 @@ area = "associations"
 ruby = "test_load_target_respects_protected_attributes"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R11)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R11)"]
 
 [[test]]
 id = "associations__has_many_associations__test_to_a_should_dup_target"
