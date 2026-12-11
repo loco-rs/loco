@@ -56,7 +56,8 @@ area = "adapters"
 ruby = "test_reset"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapters__postgresql__connection__test_reset_with_transaction"
@@ -65,7 +66,8 @@ area = "adapters"
 ruby = "test_reset_with_transaction"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapters__postgresql__connection__test_tables_logs_name"

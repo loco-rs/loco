@@ -2752,3 +2752,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
 | D2913 | XJ | cidr + leftover adapter rows (datatype, active_schema, bind_parameter, connection, case_insensitive) ported; index order text | decisions/D2913.md |
 | D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
+| D2920 | XJ | R07 audit: connection behaviour reachable through an explicit Connection ported (is_active, disconnect, reconnect, reset) | decisions/D2920.md |
+| D2921 | XJ | postgresql_adapter rows that stub the PG client library: na(R14) | decisions/D2921.md |

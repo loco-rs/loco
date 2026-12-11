@@ -57,14 +57,19 @@ async fn adapters__postgresql__datatype__test_update_large_time_in_seconds() {
     let m = with_row().await;
     let first = PostgresqlTimeRow::find(Id::new(1), m.db()).await.unwrap();
     // `70.years.to_f` seconds is the interval Rails reads back as `70.years`
-    let saved = first.change().scaled_time_interval(Some(PgInterval::years(70))).update(m.db()).await;
+    let saved = first
+        .change()
+        .scaled_time_interval(Some(PgInterval::years(70)))
+        .update(m.db())
+        .await;
     check("L49", &saved.is_ok());
     let back = PostgresqlTimeRow::find(Id::new(1), m.db()).await.unwrap();
     check("L51", &duration(&back.scaled_time_interval));
 }
 
 #[tokio::test]
-async fn adapters__postgresql__datatype__test_text_columns_are_limitless_the_upper_limit_is_one_gb() {
+async fn adapters__postgresql__datatype__test_text_columns_are_limitless_the_upper_limit_is_one_gb()
+{
     if rails_skipped() {
         return;
     }
@@ -78,7 +83,13 @@ async fn adapters__postgresql__datatype__test_text_columns_are_limitless_the_upp
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let c = m.db().schema().column("text_limits", "body").await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("text_limits", "body")
+        .await
+        .unwrap()
+        .unwrap();
     check("L67", &c.sql_type);
     let too_big = m
         .apply(|s| {

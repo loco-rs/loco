@@ -460,7 +460,8 @@ area = "adapters"
 ruby = "test_reconnect_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_materialized_transaction_state_is_reset_after_a_reconnect"
@@ -523,7 +524,8 @@ area = "adapters"
 ruby = "test_active?_detects_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_verify_restores_after_remote_disconnection"
@@ -532,7 +534,8 @@ area = "adapters"
 ruby = "test_verify!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_reconnect_restores_after_remote_disconnection"
@@ -541,7 +544,8 @@ area = "adapters"
 ruby = "test_reconnect!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_querying_a_clean_long_failed_connection_restores_and_succeeds"

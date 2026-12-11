@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod adapter_connection;
 mod database_statements;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
@@ -30,8 +31,8 @@ mod postgresql_change_schema;
 mod postgresql_cidr;
 mod postgresql_citext;
 mod postgresql_collation;
-mod postgresql_date;
 mod postgresql_datatype;
+mod postgresql_date;
 mod postgresql_enum;
 mod postgresql_extension_migration;
 mod postgresql_foreign_table;
