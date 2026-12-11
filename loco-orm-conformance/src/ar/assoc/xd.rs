@@ -217,3 +217,68 @@ pub struct XdPostTaggingI {
     pub type_: Option<String>,
 }
 crate::ser_model!(XdPostTaggingI);
+
+// ---- `counter_cache_updates_in_memory_after_update_with_inverse_of_enabled` (has_many_associations_test.rb:1424)
+
+/// `Category`: `has_many :categorizations, counter_cache: true` over `categories.categorizations_count`.
+#[model(table = "categories")]
+#[has_many(categorizations: XdCategorization, foreign_key = category_id, counter_cache = categorizations_count)]
+pub struct XdCategory {
+    pub id: Id<XdCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(XdCategory);
+
+/// `Categorization`: `belongs_to :category`.
+#[model(table = "categorizations")]
+#[belongs_to(category: XdCategory)]
+pub struct XdCategorization {
+    pub id: Id<XdCategorization>,
+    pub category_id: Option<Id<XdCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<i64>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(XdCategorization);
+
+// ---- belongs_to with `select(:id)` (belongs_to_associations_test.rb:597, 602) -------------------
+
+/// `Author` read through `select(:id)`: a model of the one column.
+#[model(table = "authors")]
+pub struct XdAuthorOnlyId {
+    pub id: Id<XdAuthorOnlyId>,
+}
+crate::ser_model!(XdAuthorOnlyId);
+
+/// `Post`: `belongs_to :author_with_select, -> { select(:id) }, class_name: "Author"`.
+#[model(table = "posts")]
+#[belongs_to(author_with_select: XdAuthorOnlyId, foreign_key = author_id)]
+pub struct XdPostWithSelect {
+    pub id: Id<XdPostWithSelect>,
+    pub author_id: Option<Id<XdAuthorOnlyId>>,
+}
+crate::ser_model!(XdPostWithSelect);
+
+/// `Firm` read through `select("id")`: the key and the single-table-inheritance `type`.
+#[model(table = "companies")]
+pub struct XdFirmOnlyId {
+    pub id: Id<XdFirmOnlyId>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XdFirmOnlyId);
+
+/// `Client`: `belongs_to :firm_with_select, -> { select("id") }, class_name: "Firm", foreign_key: "firm_id"`.
+#[model(table = "companies")]
+#[belongs_to(firm_with_select: XdFirmOnlyId, foreign_key = firm_id)]
+pub struct XdClientWithSelect {
+    pub id: Id<XdClientWithSelect>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<XdFirmOnlyId>>,
+}
+crate::ser_model!(XdClientWithSelect);

@@ -2,6 +2,7 @@
 //! a collection's target (`Graph` for an unsaved owner, `Collection` for a stored one).
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::assoc::{Client, Company};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -81,4 +82,183 @@ async fn associations__has_many_associations__test_build_the_association_with_an
 #[tokio::test]
 async fn associations__has_many_associations__test_new_the_association_with_an_array() {
     minivans_of_new_speedometer("L403", "L404", "L408", "L409").await;
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_build_should_load_association(
+) {
+    use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Foo"));
+    check_held("L2312", &["refute_predicate"], !clients.is_loaded());
+    // `firm.clients.first; .second; .last`: with a new record in the target the association loads
+    // once and the three reads index it.
+    let (members, sql) = capture(async {
+        let first = clients.nth(0, &tx).await.unwrap();
+        let second = clients.nth(1, &tx).await.unwrap();
+        let last = clients.last_entry(&tx).await.unwrap();
+        (first, second, last)
+    })
+    .await;
+    check("L2314", &sql.statements.len());
+    check_held("L2320", &["assert_predicate"], clients.is_loaded());
+    let _ = members;
+}
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+const WRAP: usize = 2;
+
+#[tokio::test]
+async fn associations__has_many_associations__test_inverse_on_before_validate() {
+    use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    // `firm.clients_of_firm << Client.new("name" => "Natural Company")`
+    let (_, sql) = capture(
+        firm.assoc(CFirm::clients_of_firm)
+            .create(CClient::new().type_("Client").name("Natural Company"), &tx),
+    )
+    .await;
+    check("L1118", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled(
+) {
+    use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .title("Zoom-zoom-zoom")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L1394", &i64::from(topic.replies_count.unwrap_or(0)));
+    let reply1 = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    let reply2 = Reply::new().title("re: zoom 2").create(&tx).await.unwrap();
+    // `topic.replies << [reply1, reply2]`
+    let (_, sql) = capture(async {
+        topic
+            .assoc(Topic::replies)
+            .push(&reply1, &tx)
+            .await
+            .unwrap();
+        topic
+            .assoc(Topic::replies)
+            .push(&reply2, &tx)
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L1399", &(sql.statements.len() + WRAP));
+    let counter = Topic::find(topic.id, &tx).await.unwrap().replies_count;
+    check("L1403", &i64::from(counter.unwrap_or(0)));
+    check("L1404", &i64::from(counter.unwrap_or(0)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled(
+) {
+    use loco_orm_conformance::ar::assoc::xd::{XdCategorization, XdCategory};
+    let cx = Cx::new(&["categories", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let category = XdCategory::new()
+        .name("Counter Cache")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L1427", &category.categorizations_count);
+    let categorization1 = XdCategorization::new().create(&tx).await.unwrap();
+    let categorization2 = XdCategorization::new().create(&tx).await.unwrap();
+    // `category.categorizations << [categorization1, categorization2]`
+    let (_, sql) = capture(async {
+        category
+            .assoc(XdCategory::categorizations)
+            .push(&categorization1, &tx)
+            .await
+            .unwrap();
+        category
+            .assoc(XdCategory::categorizations)
+            .push(&categorization2, &tx)
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L1432", &(sql.statements.len() + WRAP));
+    let counter = XdCategory::find(category.id, &tx)
+        .await
+        .unwrap()
+        .categorizations_count;
+    check("L1436", &counter);
+    check("L1437", &counter);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_adding_array_and_collection() {
+    use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    // `Firm.first.clients + Firm.all.last.clients`: two collections read, then added as arrays.
+    let first = CFirm::query().order_by(CFirm::id).first(&tx).await.unwrap();
+    let last = CFirm::query()
+        .order_by(CFirm::id.desc())
+        .first(&tx)
+        .await
+        .unwrap();
+    let mut clients: Vec<CClient> = Vec::new();
+    for firm in [first, last].into_iter().flatten() {
+        clients.extend(firm.related(CFirm::clients_of_firm).all(&tx).await.unwrap());
+    }
+    check("L2068", &clients);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_attributes_are_available_to_after_initialize(
+) {
+    use loco_orm_conformance::ar::assoc::cb::{CbBulb, CbCar, BULB_CAR_ID};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = CbCar::new().name("honda").create(&tx).await.unwrap();
+    let _bulb = car.assoc(CbCar::bulbs).build(CbBulb::new());
+    let seen = BULB_CAR_ID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    check("L2681", &seen);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_sending_new_to_association_proxy_should_have_same_effect_as_calling_new(
+) {
+    use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    // `clients.new` and `clients.send(:new)` are one call: the shapes they build are equal.
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new());
+    clients.build(CClient::new());
+    let first = crate::common::new_record(&clients.built()[0], &tx).await;
+    let second = crate::common::new_record(&clients.built()[1], &tx).await;
+    check_held("L2539", &["assert_equal"], first == second);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class(
+) {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `Post.first.comments.transaction { }`: one transaction is opened on the connection the
+    // comments use (a savepoint's `SAVEPOINT` / `RELEASE` pair inside the test transaction).
+    let (_, _, control) = capture_counted(async {
+        tx.transaction(async |_| Ok::<(), Error>(())).await.unwrap();
+    })
+    .await;
+    check("L2530", &(control / 2));
 }

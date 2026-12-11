@@ -246,3 +246,105 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     );
     check("L1547", &tagging.get(Tagging::tag_id).map(|id| *id.get()));
 }
+
+/// How many attributes a read row has (Rails `attributes.size`).
+fn attribute_count<T: loco_orm_conformance::ser::Ser>(row: &T) -> i64 {
+    row.ser()["attributes"]
+        .as_object()
+        .map_or(0, |attributes| attributes.len() as i64)
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_select() {
+    use loco_orm_conformance::ar::assoc::xd::XdPostWithSelect;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = XdPostWithSelect::find(Id::new(2), &tx).await.unwrap();
+    let author = post
+        .related(XdPostWithSelect::author_with_select)
+        .take(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L598", &attribute_count(&author));
+    let loaded = XdPostWithSelect::query()
+        .with(XdPostWithSelect::author_with_select)
+        .filter(XdPostWithSelect::id.eq(Id::new(2)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L599",
+        &loaded.author_with_select().map(|a| attribute_count(a)),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_custom_attribute_with_select() {
+    use loco_orm_conformance::ar::assoc::xd::XdClientWithSelect;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = XdClientWithSelect::find(Id::new(2), &tx).await.unwrap();
+    let firm = client
+        .related(XdClientWithSelect::firm_with_select)
+        .take(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L603", &attribute_count(&firm));
+    let loaded = XdClientWithSelect::query()
+        .with(XdClientWithSelect::firm_with_select)
+        .filter(XdClientWithSelect::id.eq(Id::new(2)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L604",
+        &loaded.firm_with_select().map(|f| attribute_count(f)),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_association_class() {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorable, AgSponsorableRecord};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(&["sponsors", "members"]).await;
+    let tx = cx.tx().await;
+    // `Sponsor.new`: no `sponsorable_type`; `association(:sponsorable).reload` reads nothing.
+    let sponsor = AgSponsor::new().create(&tx).await.unwrap();
+    let load = |id| {
+        AgSponsor::query()
+            .with(AgSponsor::sponsorable)
+            .filter(AgSponsor::id.eq(id))
+            .first(&tx)
+    };
+    let loaded = load(sponsor.id).await.unwrap().unwrap();
+    check("L568", &loaded.sponsorable().map(|_| 1));
+    check("L570", &loaded.sponsorable().map(|_| 1));
+    // `sponsor.sponsorable_type = ""`: an empty type names no class.
+    loco_orm::raw::execute("UPDATE sponsors SET sponsorable_type = ''")
+        .run(&tx)
+        .await
+        .unwrap();
+    let loaded = load(sponsor.id).await.unwrap().unwrap();
+    check("L573", &loaded.sponsorable().map(|_| 1));
+    check("L575", &loaded.sponsorable().map(|_| 1));
+    // `sponsor.sponsorable = Member.new(..)`: the association's class is `Member`.
+    let member = AhMember::new().name("Bert").create(&tx).await.unwrap();
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+        .change()
+        .sponsorable(AgSponsorable::AhMember(member.id))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let loaded = load(sponsor.id).await.unwrap().unwrap();
+    let class = loaded.sponsorable().map(|target| match target {
+        AgSponsorableRecord::AhMember(_) => <AhMember as Model>::NAME,
+    });
+    check(
+        "L578",
+        &class.map(|name| serde_json::json!({ "__class": name })),
+    );
+}
