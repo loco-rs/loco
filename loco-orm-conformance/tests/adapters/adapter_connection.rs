@@ -174,3 +174,189 @@ async fn adapters__postgresql__postgresql_adapter__test_translate_no_connection_
     let r = raw::execute("SELECT 1").run(&conn).await;
     loco_orm_conformance::oracle::check_err("L599", &r);
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_connection_error() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    // `PostgreSQLAdapter.new(host: File::NULL).connect!`: a host that is not a server.
+    let r = loco_orm::Db::connect("postgres://orm:orm@%2Fdev%2Fnull/x").await;
+    loco_orm_conformance::oracle::check_err("L22", &r.map(|_| ()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_bad_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    // The configured database with its name replaced by one that does not exist.
+    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+    let (base, _) = url.rsplit_once('/').unwrap();
+    let r = loco_orm::Db::connect(&format!("{base}/should_not_exist-cinco-dog-db")).await;
+    loco_orm_conformance::oracle::check_err("L75", &r.map(|_| ()));
+}
+
+// ---- disconnected_test.rb, standalone_connection_test.rb, pooled_connections_test.rb (D2923)
+
+/// The server backend serving `conn`; SQLite has none.
+async fn backend_pid(conn: &loco_orm::Connection) -> Option<i32> {
+    if conn.dialect() != loco_orm::Dialect::Postgres {
+        return None;
+    }
+    Some(
+        raw::query::<(i32,)>("SELECT pg_backend_pid()")
+            .one(conn)
+            .await
+            .unwrap()
+            .0,
+    )
+}
+
+/// `refute @connection.active?`: Rails records `false` on PostgreSQL and `nil` on SQLite.
+async fn active_refuted(conn: &loco_orm::Connection) -> Option<bool> {
+    let active = conn.is_active().await;
+    if conn.dialect() == loco_orm::Dialect::Postgres {
+        Some(active)
+    } else {
+        active.then_some(true)
+    }
+}
+
+/// A pool of its own (Rails `establish_connection(max_connections:, checkout_timeout:)`).
+async fn pool_of(like: &loco_orm::Db, max: u32, timeout: Duration) -> loco_orm::Db {
+    let url = if like.dialect() == loco_orm::Dialect::Postgres {
+        std::env::var("ORM_PG_URL").expect("ORM_PG_URL")
+    } else {
+        let dir = std::env::temp_dir().join(format!("loco_orm_pool_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        format!("sqlite://{}/{max}.db?mode=rwc", dir.display())
+    };
+    loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(&url)
+            .max_connections(max)
+            .acquire_timeout(timeout),
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn disconnected__test_reconnects_to_execute_statements_when_disconnected() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["products"]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    raw::query::<(i64,)>("SELECT count(*) FROM products")
+        .one(&conn)
+        .await
+        .unwrap();
+    let first = backend_pid(&conn).await;
+    conn.disconnect().await;
+    // `assert_nil @connection.instance_variable_get(:@raw_connection)`: nothing is connected.
+    check("L23", &conn.is_active().await.then_some(true));
+    raw::query::<(i64,)>("SELECT count(*) FROM products")
+        .one(&conn)
+        .await
+        .unwrap();
+    let second = backend_pid(&conn).await;
+    // `refute_equal second_connection, first_connection`: Rails records an object id, which is volatile; the
+    // statement must have run on a new server backend.
+    if second.is_some() && second == first {
+        panic!("the statement after disconnect ran on the old backend {first:?}");
+    }
+}
+
+#[tokio::test]
+async fn connection_adapters__standalone_connection__test_can_query() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let rows = raw::query::<(i32,)>("SELECT 1").all(&db).await.unwrap();
+    check(
+        "L18",
+        &rows.into_iter().map(|r| vec![r.0]).collect::<Vec<_>>(),
+    );
+}
+
+#[tokio::test]
+async fn connection_adapters__standalone_connection__test_can_throw_away() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let conn = db.acquire().await.unwrap();
+    conn.disconnect().await;
+    check("L35", &active_refuted(&conn).await);
+}
+
+#[tokio::test]
+async fn connection_adapters__standalone_connection__test_can_close() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let conn = db.acquire().await.unwrap();
+    conn.disconnect().await;
+    check("L40", &active_refuted(&conn).await);
+}
+
+/// `checkout`, wait, `checkin`: `threads` times in turn on a pool of `max` connections.
+#[tokio::test]
+async fn pooled_connections__test_pooled_connection_checkin_one() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    let db = pool_of(_cx.db(), 1, Duration::from_millis(500)).await;
+    let (mut count, mut timed_out) = (0, 0);
+    for _ in 0..2 {
+        match db.acquire().await {
+            Ok(conn) => {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                drop(conn);
+                count += 1;
+            }
+            Err(loco_orm::Error::PoolTimeout { .. }) => timed_out += 1,
+            Err(e) => panic!("{e:?}"),
+        }
+    }
+    check("L22", &count);
+    check("L23", &timed_out);
+    check("L24", &db.pool_status().size);
+}
+
+#[tokio::test]
+async fn pooled_connections__test_pooled_connection_checkin_two() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    let db = pool_of(_cx.db(), 2, Duration::from_millis(500)).await;
+    let (mut count, mut timed_out) = (0, 0);
+    // `lease_connection` keeps the connection for the thread: the first one a loop checks in is the one it takes.
+    let mut lease = None;
+    for _ in 0..3 {
+        match db.acquire().await {
+            Ok(conn) => {
+                drop(conn);
+                count += 1;
+                if lease.is_none() {
+                    lease = Some(db.acquire().await.unwrap());
+                }
+            }
+            Err(loco_orm::Error::PoolTimeout { .. }) => timed_out += 1,
+            Err(e) => panic!("{e:?}"),
+        }
+    }
+    check("L29", &count);
+    check("L30", &timed_out);
+    check("L31", &db.pool_status().size);
+}

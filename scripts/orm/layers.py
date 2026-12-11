@@ -23,7 +23,7 @@ import sys
 # call each other; `query` builds them and ranks above all. `render` and `driver` sit below `exec`.
 RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
         "expr": 6, "scope": 6, "write": 6, "upsert": 6, "raw": 6, "model": 6, "load": 6, "query": 6,
-        "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6, "locale": 6,
+        "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6, "locale": 6, "zone": 6,
         "query_logs": 5, "statement_cache": 6, "integration": 6, "password": 6,
         "present": 6, "filter": 6, "inspect": 6, "multiparameter": 6, "serialized": 6, "coded": 6, "serializable": 6,
         "pg_value": 1, "array_text": 1, "pg_func": 6, "fixtures": 6, "structure": 6,
@@ -42,7 +42,7 @@ EXTERNAL = [  # (regex, modules where allowed)
     (re.compile(r"\bsea_query\b(?!_)"), set()),
     (re.compile(r"\bsqlx\b"), {"driver"}),
     (re.compile(r"\b(loco_rs|axum)\b"), set()),
-    (re.compile(r"\btask_local!"), {"encryption_context", "locale"}),  # D1039: I18n.with_locale scope
+    (re.compile(r"\btask_local!"), {"encryption_context", "locale", "zone"}),  # D1039: I18n.with_locale scope; D1993: Time.use_zone scope
 ]
 
 
