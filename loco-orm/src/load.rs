@@ -7250,3 +7250,10 @@ type Grouped<R, N> = Vec<(
 
 /// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
 type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
+
+/// The database a polymorphic target model is read from when the executor routes by a registry
+/// ([`Db::routed_by`](crate::Db::routed_by)); `None` reads it from the executor itself.
+#[doc(hidden)]
+pub fn database_of<M: Model, E: Executor>(db: &E) -> Option<crate::exec::Db> {
+    db.__pool()?.routed_database(M::DATABASE)
+}

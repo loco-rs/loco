@@ -181,3 +181,71 @@ async fn multiple_db__test_exception_contains_correct_pool() {
         .await
         .unwrap();
 }
+
+// ---- `associations_test.rb`: a polymorphic preload across two databases ----------------------------
+
+/// `Dog`: the primary database's `dogs`.
+#[model(table = "dogs")]
+pub struct MdDog {
+    pub id: Id<MdDog>,
+}
+
+/// `OtherDog < ARUnit2Model`: a table named `dogs` in the second database.
+#[model(table = "dogs", database = "arunit2")]
+pub struct MdOtherDog {
+    pub id: Id<MdOtherDog>,
+}
+
+/// `Comment`: `belongs_to :origin, polymorphic: true`.
+#[model(table = "comments")]
+pub struct MdComment {
+    pub id: Id<MdComment>,
+    pub post_id: i64,
+    pub body: String,
+    #[morph_to(MdDog = "Dog", MdOtherDog = "OtherDog")]
+    pub origin: Option<MdCommentOrigin>,
+}
+
+#[tokio::test]
+async fn associations__test_multi_database_polymorphic_preload_with_same_table_name() {
+    let cx = Cx::with_second(&[]).await;
+    raw::execute("INSERT INTO dogs (id) VALUES (1)")
+        .run(cx.db())
+        .await
+        .unwrap();
+    raw::execute("INSERT INTO dogs (id) VALUES (1)")
+        .run(cx.db2())
+        .await
+        .unwrap();
+    for (id, body, kind) in [(1, "greetings", "Dog"), (2, "more greetings", "OtherDog")] {
+        raw::execute(&format!(
+            "INSERT INTO comments (id, post_id, body, origin_type, origin_id) VALUES ({id}, 1, '{body}', '{kind}', 1)"
+        ))
+        .run(cx.db())
+        .await
+        .unwrap();
+    }
+    let routed = cx.db().routed_by(registry(&cx));
+    // Both `Dog` and `OtherDog` are backed by a table named `dogs`, stored in different databases, so
+    // they are two statements, not one batch: count what each database was sent.
+    let sent = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    for db in [cx.db(), cx.db2()] {
+        let sent = std::sync::Arc::clone(&sent);
+        db.on_statement(move |event| {
+            // Rails' comments are in memory: only the reads of the targets are counted.
+            if event.sql().contains("dogs") {
+                sent.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+    }
+    let comments = MdComment::query()
+        .with(MdComment::origin)
+        .all(&routed)
+        .await
+        .unwrap();
+    check_held(
+        "L1282",
+        &["assert_queries_count"],
+        comments.len() == 2 && sent.load(std::sync::atomic::Ordering::Relaxed) == 2,
+    );
+}

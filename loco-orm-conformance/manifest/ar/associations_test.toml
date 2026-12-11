@@ -1057,8 +1057,8 @@ area = "associations"
 ruby = "test_multi_database_polymorphic_preload_with_same_table_name"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R07)"
-decision = "D625"
+status = "port"
+decision = "D2946"
 
 [[test]]
 id = "associations__test_preload_with_available_records"

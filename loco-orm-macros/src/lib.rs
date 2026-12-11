@@ -8272,7 +8272,14 @@ impl<'a> Generator<'a> {
                         ).await?;
                     };
                 }
-                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+                quote! {
+                    let #map = match #p::database_of::<#ty, E>(__db) {
+                        ::core::option::Option::Some(__routed) => {
+                            #p::load_by_keys::<#ty, #p::Db>(#list, &__routed).await?
+                        }
+                        ::core::option::Option::None => #p::load_by_keys::<#ty, E>(#list, __db).await?,
+                    };
+                }
             })
             .collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
