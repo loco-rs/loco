@@ -3743,6 +3743,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
 - D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
+- D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3754,3 +3755,9 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
 - D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
+
+- D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
+
+- D2134 (XB): na(R14) audit, batch 2: `ConnectOptions` and `DatabaseUrl` no longer show a password in `Debug` (`exec::redact_url`); connection_handler invalid adapter, hash_config validate/inspect and encryption config_test rows -> port.
+
+- D2135 (XB): na(R14) audit, batch 3: `merge_and_resolve_default_url_config_test` (25 rows -> port against `DatabaseConfigs`: the environment is a value, not `ENV`); `Adapters` treats `custom_protocol` and `custom-protocol` as one scheme.

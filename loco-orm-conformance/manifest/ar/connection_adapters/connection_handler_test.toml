@@ -31,7 +31,7 @@ area = "adapters"
 ruby = "test_validates_db_configuration_and_raises_on_invalid_adapter"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_not_setting_writing_role_while_using_another_named_role_raises"

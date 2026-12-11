@@ -84,6 +84,7 @@ ruby = "test_registering_a_custom_config_object"
 class = "DatabaseConfigurationsTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "database_configurations__test_configs_for_with_custom_key"
@@ -93,6 +94,7 @@ ruby = "test_configs_for_with_custom_key"
 class = "DatabaseConfigurationsTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "database_configurations__test_configs_for_with_include_hidden"
