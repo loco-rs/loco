@@ -500,7 +500,9 @@ area = "adapters"
 ruby = "test_string_opclass_is_dumped"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_non_default_opclass_is_dumped"
@@ -509,7 +511,9 @@ area = "adapters"
 ruby = "test_non_default_opclass_is_dumped"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_opclass_class_parsing_on_non_reserved_and_cannot_be_function_or_type_keyword"
@@ -518,7 +522,9 @@ area = "adapters"
 ruby = "test_opclass_class_parsing_on_non_reserved_and_cannot_be_function_or_type_keyword"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_opclass_class_parsing_from_another_schema"

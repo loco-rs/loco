@@ -1410,3 +1410,99 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
     );
     teardown(&m).await;
 }
+
+// ---- index opclasses in the schema dump (D2714) ---------------------------------------------------------------------
+
+/// `SchemaIndexOpclassTest#setup`: `trains(name, position, description)`.
+async fn trains() -> Mig {
+    let mut m = Mig::new().await;
+    m.execute("DROP TABLE IF EXISTS trains")
+        .await
+        .unwrap_or_else(|e| panic!("drop trains: {e}"));
+    m.apply(|s| {
+        s.create_table("trains", |t| {
+            t.string("name");
+            t.string("position");
+            t.text("description");
+        })
+    })
+    .await
+    .unwrap_or_else(|e| panic!("trains: {e}"));
+    m
+}
+
+/// `dump_table_schema "trains"`.
+async fn dump_trains(m: &Mig) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["trains"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+async fn drop_trains(m: &Mig) {
+    m.execute("DROP TABLE IF EXISTS trains")
+        .await
+        .unwrap_or_else(|e| panic!("drop trains: {e}"));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_string_opclass_is_dumped() {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    m.execute("CREATE INDEX trains_name_and_description ON trains USING btree(name text_pattern_ops, description text_pattern_ops)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    // Rails prints `opclass: :text_pattern_ops` (one class for every column); loco-orm lists the class per column.
+    check_match(
+        "L692",
+        &dump_trains(&m).await,
+        r#"\.opclass\("name", "text_pattern_ops"\)"#,
+    );
+    drop_trains(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_non_default_opclass_is_dumped() {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    m.execute("CREATE INDEX trains_name_and_description ON trains USING btree(name, description text_pattern_ops)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    check_match(
+        "L700",
+        &dump_trains(&m).await,
+        r#"\.opclass\("description", "text_pattern_ops"\)"#,
+    );
+    drop_trains(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_opclass_class_parsing_on_non_reserved_and_cannot_be_function_or_type_keyword(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    m.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+        .await
+        .unwrap_or_else(|e| panic!("extension: {e}"));
+    m.execute("CREATE INDEX trains_position ON trains USING gin(position gin_trgm_ops)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    m.execute("CREATE INDEX trains_name_and_position ON trains USING btree(name, position text_pattern_ops)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    let out = dump_trains(&m).await;
+    check_match("L710", &out, r#"\.opclass\("position", "gin_trgm_ops"\)"#);
+    check_match(
+        "L711",
+        &out,
+        r#"\.opclass\("position", "text_pattern_ops"\)"#,
+    );
+    drop_trains(&m).await;
+}
