@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod adapter_reflection;
 mod adapter_connection;
 mod connection_pool;
 mod database_statements;

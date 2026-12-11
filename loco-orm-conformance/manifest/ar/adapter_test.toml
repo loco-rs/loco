@@ -58,7 +58,9 @@ area = "adapters"
 ruby = "test_tables"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_table_exists"
@@ -67,7 +69,9 @@ area = "adapters"
 ruby = "test_table_exists?"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_data_sources"
@@ -76,7 +80,9 @@ area = "adapters"
 ruby = "test_data_sources"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_data_source_exists"
@@ -85,7 +91,9 @@ area = "adapters"
 ruby = "test_data_source_exists?"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_indexes"
@@ -94,7 +102,9 @@ area = "adapters"
 ruby = "test_indexes"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_returns_empty_indexes_for_non_existing_table"
@@ -103,7 +113,9 @@ area = "adapters"
 ruby = "test_returns_empty_indexes_for_non_existing_table"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2718"
+dialects = ["postgres", "sqlite"]
 
 [[test]]
 id = "adapter__test_remove_index_when_name_and_wrong_column_name_specified"
