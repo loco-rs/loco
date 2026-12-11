@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3526 | XP | sprint: 2 arel table readers; verdict on the remaining node-object rows | decisions/D3526.md |
 | D3525 | XP | sprint: Query limit_value/offset_value; 4 select_manager reader rows | decisions/D3525.md |
 | D3524 | XP | sprint: 3 more to_sql visitor rows; Ruby-inspect rows stay na | decisions/D3524.md |
 | D3523 | XP | sprint: 32 arel attribute_test node-class rows ported (operator carried by the statement) | decisions/D3523.md |
