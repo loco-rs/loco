@@ -474,9 +474,9 @@ area = "associations"
 ruby = "test_reloading_the_belonging_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reload_the_belonging_object_with_query_cache"
@@ -496,9 +496,9 @@ area = "associations"
 ruby = "test_resetting_the_association"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_natural_assignment_to_nil"
@@ -1248,9 +1248,9 @@ area = "associations"
 ruby = "test_build_with_conditions"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_create_with_conditions"
@@ -1281,9 +1281,9 @@ area = "associations"
 ruby = "test_build_with_block"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_create_with_block"

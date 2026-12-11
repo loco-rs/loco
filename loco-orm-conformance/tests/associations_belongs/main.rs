@@ -38,5 +38,6 @@ mod deprecated_z1;
 mod dy;
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
 mod nested_attributes;
+mod xd_belongs;
 mod xf_habtm;
 mod xq_autosave;
