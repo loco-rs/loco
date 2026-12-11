@@ -11,6 +11,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1056,
+          "at": 1056,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -42,6 +57,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1063,
+          "at": 1063,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC",
+          "passed": true
+        }
       ]
     },
     {
@@ -52,6 +78,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 315,
+          "at": 315,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Avg"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Avg"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -83,6 +124,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 321,
+          "at": 321,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT AVG(\"users\".\"id\") FROM \"users\"",
+          "value": "SELECT AVG(\"users\".\"id\") FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -93,6 +145,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 567,
+          "at": 567,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Between",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Between",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -103,6 +199,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 580,
+          "at": 580,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -113,6 +253,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 590,
+          "at": 590,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -123,6 +307,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 600,
+          "at": 600,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -133,6 +361,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 610,
+          "at": 610,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -143,6 +415,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 620,
+          "at": 620,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -153,6 +463,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 627,
+          "at": 627,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -163,6 +511,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 634,
+          "at": 634,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -173,6 +565,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 644,
+          "at": 644,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -183,6 +619,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 654,
+          "at": 654,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -193,6 +673,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 664,
+          "at": 664,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -203,6 +727,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 674,
+          "at": 674,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -213,6 +781,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 684,
+          "at": 684,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -223,6 +829,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 691,
+          "at": 691,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -233,6 +877,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 698,
+          "at": 698,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -243,6 +931,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 714,
+          "at": 714,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -253,6 +985,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1088,
+          "at": 1088,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Contains"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Contains"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -284,6 +1031,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1095,
+          "at": 1095,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'",
+          "value": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'",
+          "passed": true
+        }
       ]
     },
     {
@@ -294,6 +1052,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 379,
+          "at": 379,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Count"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Count"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -304,6 +1077,29 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 385,
+          "at": 385,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Count"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Count"
+          },
+          "passed": true
+        },
+        {
+          "line": 386,
+          "at": 386,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "value": null,
+          "passed": true
+        }
       ]
     },
     {
@@ -314,6 +1110,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1072,
+          "at": 1072,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -345,6 +1156,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1079,
+          "at": 1079,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC",
+          "passed": true
+        }
       ]
     },
     {
@@ -355,6 +1177,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 517,
+          "at": 517,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::DoesNotMatch"
+          },
+          "value": {
+            "__class": "Arel::Nodes::DoesNotMatch"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -386,6 +1223,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 524,
+          "at": 524,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT LIKE '%bacon%'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT LIKE '%bacon%'",
+          "passed": true
+        }
       ]
     },
     {
@@ -396,6 +1244,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 549,
+          "at": 549,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -427,6 +1290,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 556,
+          "at": 556,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')",
+          "passed": true
+        }
       ]
     },
     {
@@ -437,6 +1311,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 533,
+          "at": 533,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -468,6 +1357,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 540,
+          "at": 540,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')",
+          "passed": true
+        }
       ]
     },
     {
@@ -478,6 +1378,72 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 394,
+          "at": 394,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 395,
+          "at": 395,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        },
+        {
+          "line": 396,
+          "at": 396,
+          "occurrence": 2,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Equality"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Equality"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -508,6 +1474,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 403,
+          "at": 403,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "passed": true
         }
       ]
     },
@@ -540,6 +1517,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 412,
+          "at": 412,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL",
+          "passed": true
+        }
       ]
     },
     {
@@ -550,6 +1538,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1040,
+          "at": 1040,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -560,6 +1563,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 445,
+          "at": 445,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -590,6 +1608,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1047,
+          "at": 1047,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)",
+          "passed": true
         }
       ]
     },
@@ -622,6 +1651,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 452,
+          "at": 452,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -632,6 +1672,23 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 462,
+          "at": 462,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -642,6 +1699,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 421,
+          "at": 421,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -673,6 +1745,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 428,
+          "at": 428,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -683,6 +1766,23 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 438,
+          "at": 438,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -693,6 +1793,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 68,
+          "at": 68,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::GreaterThan"
+          },
+          "value": {
+            "__class": "Arel::Nodes::GreaterThan"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -724,6 +1839,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 75,
+          "at": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -754,6 +1880,17 @@
               "sql": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 86,
+          "at": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")",
+          "value": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")",
+          "passed": true
         }
       ]
     },
@@ -815,6 +1952,31 @@
             "dialects.sqlite.sql"
           ]
         }
+      ],
+      "assertions": [
+        {
+          "line": 95,
+          "at": 95,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "\"users\".\"name\" > 'fake_name'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'",
+          "passed": true
+        },
+        {
+          "line": 99,
+          "at": 99,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": "\"users\".\"created_at\" > '2026-12-11 08:52:12 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-11 08:52:12 +0000'",
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -825,6 +1987,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 122,
+          "at": 122,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -856,6 +2033,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 129,
+          "at": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -866,6 +2054,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 106,
+          "at": 106,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -897,6 +2100,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 113,
+          "at": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -907,6 +2121,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 138,
+          "at": 138,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::GreaterThanOrEqual"
+          },
+          "value": {
+            "__class": "Arel::Nodes::GreaterThanOrEqual"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -937,6 +2166,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 145,
+          "at": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10",
+          "passed": true
         }
       ]
     },
@@ -998,6 +2238,31 @@
             "dialects.sqlite.sql"
           ]
         }
+      ],
+      "assertions": [
+        {
+          "line": 154,
+          "at": 154,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "\"users\".\"name\" >= 'fake_name'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name'",
+          "passed": true
+        },
+        {
+          "line": 158,
+          "at": 158,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": "\"users\".\"created_at\" >= '2026-12-11 08:52:12 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-11 08:52:12 +0000'",
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -1008,6 +2273,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 181,
+          "at": 181,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1039,6 +2319,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 188,
+          "at": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1049,6 +2340,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 165,
+          "at": 165,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1080,6 +2386,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 172,
+          "at": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1090,6 +2407,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 730,
+          "at": 730,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1100,6 +2461,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 737,
+          "at": 737,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1110,6 +2515,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 752,
+          "at": 752,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1141,6 +2590,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 762,
+          "at": 762,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1151,6 +2611,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 787,
+          "at": 787,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1182,6 +2657,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 794,
+          "at": 794,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))",
+          "passed": true
+        }
       ]
     },
     {
@@ -1192,6 +2678,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 771,
+          "at": 771,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1223,6 +2724,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 778,
+          "at": 778,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))",
+          "passed": true
+        }
       ]
     },
     {
@@ -1233,6 +2745,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 197,
+          "at": 197,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::LessThan"
+          },
+          "value": {
+            "__class": "Arel::Nodes::LessThan"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1263,6 +2790,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 204,
+          "at": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10",
+          "passed": true
         }
       ]
     },
@@ -1324,6 +2862,31 @@
             "dialects.sqlite.sql"
           ]
         }
+      ],
+      "assertions": [
+        {
+          "line": 213,
+          "at": 213,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "\"users\".\"name\" < 'fake_name'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name'",
+          "passed": true
+        },
+        {
+          "line": 217,
+          "at": 217,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": "\"users\".\"created_at\" < '2026-12-11 08:52:12 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-11 08:52:12 +0000'",
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -1334,6 +2897,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 240,
+          "at": 240,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1365,6 +2943,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 247,
+          "at": 247,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1375,6 +2964,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 224,
+          "at": 224,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1406,6 +3010,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 231,
+          "at": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1416,6 +3031,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 256,
+          "at": 256,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::LessThanOrEqual"
+          },
+          "value": {
+            "__class": "Arel::Nodes::LessThanOrEqual"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1446,6 +3076,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 263,
+          "at": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10",
+          "passed": true
         }
       ]
     },
@@ -1507,6 +3148,31 @@
             "dialects.sqlite.sql"
           ]
         }
+      ],
+      "assertions": [
+        {
+          "line": 272,
+          "at": 272,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "\"users\".\"name\" <= 'fake_name'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name'",
+          "passed": true
+        },
+        {
+          "line": 276,
+          "at": 276,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": "\"users\".\"created_at\" <= '2026-12-11 08:52:12 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-11 08:52:12 +0000'",
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -1517,6 +3183,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 299,
+          "at": 299,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1548,6 +3229,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 306,
+          "at": 306,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1558,6 +3250,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 283,
+          "at": 283,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1589,6 +3296,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 290,
+          "at": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1599,6 +3317,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 469,
+          "at": 469,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Matches"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Matches"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1630,6 +3363,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 476,
+          "at": 476,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" LIKE '%bacon%'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" LIKE '%bacon%'",
+          "passed": true
+        }
       ]
     },
     {
@@ -1640,6 +3384,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 501,
+          "at": 501,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1671,6 +3430,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 508,
+          "at": 508,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')",
+          "passed": true
+        }
       ]
     },
     {
@@ -1681,6 +3451,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 485,
+          "at": 485,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1712,6 +3497,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 492,
+          "at": 492,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')",
+          "passed": true
+        }
       ]
     },
     {
@@ -1722,6 +3518,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 331,
+          "at": 331,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Max"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Max"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1753,6 +3564,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 337,
+          "at": 337,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT MAX(\"users\".\"id\") FROM \"users\"",
+          "value": "SELECT MAX(\"users\".\"id\") FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1763,6 +3585,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 347,
+          "at": 347,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Min"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Min"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1794,6 +3631,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 353,
+          "at": 353,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT MIN(\"users\".\"id\") FROM \"users\"",
+          "value": "SELECT MIN(\"users\".\"id\") FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1804,6 +3652,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 805,
+          "at": 805,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1814,6 +3706,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 823,
+          "at": 823,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1824,6 +3760,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 833,
+          "at": 833,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1834,6 +3814,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 843,
+          "at": 843,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1844,6 +3868,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 853,
+          "at": 853,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1854,6 +3922,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 863,
+          "at": 863,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1864,6 +3970,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 870,
+          "at": 870,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::In",
+            "sql": {
+              "postgresql": {
+                "sql": "1=0"
+              },
+              "mysql": {
+                "sql": "1=0"
+              },
+              "sqlite": {
+                "sql": "1=0"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1874,6 +4018,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 877,
+          "at": 877,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1884,6 +4072,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 887,
+          "at": 887,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1894,6 +4126,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 897,
+          "at": 897,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1904,6 +4180,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 907,
+          "at": 907,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1914,6 +4234,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 917,
+          "at": 917,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1924,6 +4282,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 924,
+          "at": 924,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "sql": "1=1"
+              },
+              "mysql": {
+                "sql": "1=1"
+              },
+              "sqlite": {
+                "sql": "1=1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1934,6 +4330,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 931,
+          "at": 931,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1944,6 +4384,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::NotEqual"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NotEqual"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -1974,6 +4429,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10",
+          "passed": true
         }
       ]
     },
@@ -2006,6 +4472,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL",
+          "passed": true
+        }
       ]
     },
     {
@@ -2016,6 +4493,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 52,
+          "at": 52,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2047,6 +4539,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 59,
+          "at": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2057,6 +4560,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2088,6 +4606,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2098,6 +4627,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 955,
+          "at": 955,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2129,6 +4702,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 965,
+          "at": 965,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))",
+          "value": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))",
+          "passed": true
+        }
       ]
     },
     {
@@ -2139,6 +4723,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 974,
+          "at": 974,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2149,6 +4777,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 989,
+          "at": 989,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NotIn",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2180,6 +4852,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 999,
+          "at": 999,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2190,6 +4873,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1024,
+          "at": 1024,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2221,6 +4919,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1031,
+          "at": 1031,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))",
+          "passed": true
+        }
       ]
     },
     {
@@ -2231,6 +4940,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1008,
+          "at": 1008,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2262,6 +4986,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1015,
+          "at": 1015,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))",
+          "passed": true
+        }
       ]
     },
     {
@@ -2272,6 +5007,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1102,
+          "at": 1102,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Overlaps"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Overlaps"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2303,6 +5053,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1109,
+          "at": 1109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'",
+          "value": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'",
+          "passed": true
+        }
       ]
     },
     {
@@ -2313,6 +5074,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 363,
+          "at": 363,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Sum"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Sum"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -2343,6 +5119,17 @@
               "sql": "SELECT SUM(\"users\".\"id\") FROM \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 369,
+          "at": 369,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT SUM(\"users\".\"id\") FROM \"users\"",
+          "value": "SELECT SUM(\"users\".\"id\") FROM \"users\"",
+          "passed": true
         }
       ]
     },
@@ -2375,6 +5162,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1118,
+          "at": 1118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" = 1",
+          "value": "\"users\".\"id\" = 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -2405,6 +5203,25 @@
               "sql": "\"foo\".\"id\" = '1'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1128,
+          "at": 1128,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 1129,
+          "at": 1129,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"foo\".\"id\" = '1'",
+          "value": "\"foo\".\"id\" = '1'",
+          "passed": true
         }
       ]
     },
@@ -2437,6 +5254,33 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1144,
+          "at": 1144,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 1144,
+          "at": 1144,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 1145,
+          "at": 1145,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'",
+          "value": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'",
+          "passed": true
+        }
       ]
     },
     {
@@ -2467,6 +5311,33 @@
               "sql": "\"foo\".\"id\" = (select 1)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1156,
+          "at": 1156,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 1156,
+          "at": 1156,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 1157,
+          "at": 1157,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"foo\".\"id\" = (select 1)",
+          "value": "\"foo\".\"id\" = (select 1)",
+          "passed": true
         }
       ]
     }

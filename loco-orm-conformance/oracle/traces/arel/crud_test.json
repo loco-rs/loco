@@ -11,6 +11,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 61,
+          "at": 61,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::DeleteManager"
+          },
+          "value": {
+            "__class": "Arel::DeleteManager"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +36,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 41,
+          "at": 41,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::InsertManager"
+          },
+          "value": {
+            "__class": "Arel::InsertManager"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +61,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 51,
+          "at": 51,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::UpdateManager"
+          },
+          "value": {
+            "__class": "Arel::UpdateManager"
+          },
+          "passed": true
+        }
       ]
     }
   ],

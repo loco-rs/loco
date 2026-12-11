@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 170,
+          "at": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\")",
+          "value": "INSERT INTO \"users\" (\"id\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -63,6 +74,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 209,
+          "at": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')",
+          "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')",
+          "passed": true
+        }
       ]
     },
     {
@@ -73,6 +95,48 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::ValuesList"
+          },
+          "value": {
+            "__class": "Arel::Nodes::ValuesList"
+          },
+          "passed": true
+        },
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c",
+              "d"
+            ]
+          ],
+          "value": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c",
+              "d"
+            ]
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -103,6 +167,17 @@
               "sql": "INSERT INTO \"users\" VALUES (*)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" VALUES (*)",
+          "value": "INSERT INTO \"users\" VALUES (*)",
+          "passed": true
         }
       ]
     },
@@ -135,6 +210,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)",
+          "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)",
+          "passed": true
+        }
       ]
     },
     {
@@ -165,6 +251,17 @@
               "sql": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 56,
+          "at": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)",
+          "value": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)",
+          "passed": true
         }
       ]
     },
@@ -197,6 +294,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)",
+          "value": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)",
+          "passed": true
+        }
       ]
     },
     {
@@ -228,6 +336,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 84,
+          "at": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"bool\") VALUES ('f')",
+          "value": "INSERT INTO \"users\" (\"bool\") VALUES ('f')",
+          "passed": true
+        }
       ]
     },
     {
@@ -258,6 +377,17 @@
               "sql": "INSERT INTO \"users\" (\"id\") VALUES (NULL)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 93,
+          "at": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\") VALUES (NULL)",
+          "value": "INSERT INTO \"users\" (\"id\") VALUES (NULL)",
+          "passed": true
         }
       ]
     },
@@ -297,6 +427,22 @@
             "dialects.sqlite.sql"
           ]
         }
+      ],
+      "assertions": [
+        {
+          "line": 106,
+          "at": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 08:52:12 +0000')",
+          "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 08:52:12 +0000')",
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -327,6 +473,17 @@
               "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 116,
+          "at": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')",
+          "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')",
+          "passed": true
         }
       ]
     },
@@ -359,6 +516,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 125,
+          "at": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')",
+          "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')",
+          "passed": true
+        }
       ]
     },
     {
@@ -390,6 +558,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 135,
+          "at": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\") VALUES (1)",
+          "value": "INSERT INTO \"users\" (\"id\") VALUES (1)",
+          "passed": true
+        }
       ]
     },
     {
@@ -400,6 +579,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 144,
+          "at": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              },
+              "mysql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              },
+              "sqlite": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              },
+              "mysql": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              },
+              "sqlite": {
+                "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -410,6 +627,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 151,
+          "at": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "sql": "INSERT INTO \"users\""
+              },
+              "mysql": {
+                "sql": "INSERT INTO \"users\""
+              },
+              "sqlite": {
+                "sql": "INSERT INTO \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "sql": "INSERT INTO \"users\""
+              },
+              "mysql": {
+                "sql": "INSERT INTO \"users\""
+              },
+              "sqlite": {
+                "sql": "INSERT INTO \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -440,6 +695,17 @@
               "sql": "INSERT INTO \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 158,
+          "at": 158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\"",
+          "value": "INSERT INTO \"users\"",
+          "passed": true
         }
       ]
     },
@@ -472,6 +738,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 229,
+          "at": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\")",
+          "value": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -503,6 +780,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 183,
+          "at": 183,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" VALUES (1), (2)",
+          "value": "INSERT INTO \"users\" VALUES (1), (2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -533,6 +821,17 @@
               "sql": "INSERT INTO \"users\" DEFAULT VALUES"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 194,
+          "at": 194,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "INSERT INTO \"users\" DEFAULT VALUES",
+          "value": "INSERT INTO \"users\" DEFAULT VALUES",
+          "passed": true
         }
       ]
     }

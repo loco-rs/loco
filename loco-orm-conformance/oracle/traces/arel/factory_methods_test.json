@@ -11,6 +11,88 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 82,
+          "at": 82,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "passed": true
+        },
+        {
+          "line": 83,
+          "at": 83,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "CAST",
+          "value": "CAST",
+          "passed": true
+        },
+        {
+          "line": 85,
+          "at": 85,
+          "occurrence": 2,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::As"
+          },
+          "value": {
+            "__class": "Arel::Nodes::As"
+          },
+          "passed": true
+        },
+        {
+          "line": 86,
+          "at": 86,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"active\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"active\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"active\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"active\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"active\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"active\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 87,
+          "at": 87,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "expected": "boolean",
+          "value": "boolean",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +103,72 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 73,
+          "at": 73,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "passed": true
+        },
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "COALESCE",
+          "value": "COALESCE",
+          "passed": true
+        },
+        {
+          "line": 75,
+          "at": 75,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__node": "Arel::Attributes::Attribute",
+              "sql": {
+                "postgresql": {
+                  "sql": "\"users\".\"active\""
+                },
+                "mysql": {
+                  "sql": "\"users\".\"active\""
+                },
+                "sqlite": {
+                  "sql": "\"users\".\"active\""
+                }
+              }
+            },
+            0
+          ],
+          "value": [
+            {
+              "__node": "Arel::Attributes::Attribute",
+              "sql": {
+                "postgresql": {
+                  "sql": "\"users\".\"active\""
+                },
+                "mysql": {
+                  "sql": "\"users\".\"active\""
+                },
+                "sqlite": {
+                  "sql": "\"users\".\"active\""
+                }
+              }
+            },
+            0
+          ],
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +179,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 30,
+          "at": 30,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::And"
+          },
+          "value": {
+            "__class": "Arel::Nodes::And"
+          },
+          "passed": true
+        },
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +219,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 59,
+          "at": 59,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::False"
+          },
+          "value": {
+            "__class": "Arel::Nodes::False"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +244,34 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Join"
+          },
+          "value": {
+            "__class": "Arel::Nodes::InnerJoin"
+          },
+          "passed": true
+        },
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "two"
+          },
+          "value": {
+            "__sym": "two"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +282,34 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::On"
+          },
+          "value": {
+            "__class": "Arel::Nodes::On"
+          },
+          "passed": true
+        },
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "one"
+          },
+          "value": {
+            "__sym": "one"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -71,6 +320,30 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::StringJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::StringJoin"
+          },
+          "passed": true
+        },
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -81,6 +354,34 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::TableAlias"
+          },
+          "value": {
+            "__class": "Arel::Nodes::TableAlias"
+          },
+          "passed": true
+        },
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "two"
+          },
+          "value": {
+            "__sym": "two"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -91,6 +392,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 54,
+          "at": 54,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::True"
+          },
+          "value": {
+            "__class": "Arel::Nodes::True"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -101,6 +417,34 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 42,
+          "at": 42,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "passed": true
+        },
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "one"
+          },
+          "value": {
+            "__sym": "one"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -111,6 +455,47 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 64,
+          "at": 64,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NamedFunction"
+          },
+          "passed": true
+        },
+        {
+          "line": 65,
+          "at": 65,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "LOWER",
+          "value": "LOWER",
+          "passed": true
+        },
+        {
+          "line": 66,
+          "at": 66,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "one"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "one"
+            }
+          ],
+          "passed": true
+        }
       ]
     }
   ],

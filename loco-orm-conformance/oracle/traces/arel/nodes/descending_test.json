@@ -11,6 +11,16 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +31,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +52,24 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +80,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 22,
+          "at": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "desc"
+          },
+          "value": {
+            "__sym": "desc"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +105,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +126,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 42,
+          "at": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -71,6 +147,30 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 16,
+          "at": 16,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "passed": true
+        },
+        {
+          "line": 17,
+          "at": 17,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
       ]
     }
   ],

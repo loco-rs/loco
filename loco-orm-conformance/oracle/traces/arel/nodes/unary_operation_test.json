@@ -11,6 +11,30 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "-"
+          },
+          "value": {
+            "__sym": "-"
+          },
+          "passed": true
+        },
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +45,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +66,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +87,66 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 17,
+          "at": 17,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::As"
+          },
+          "value": {
+            "__class": "Arel::Nodes::As"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::UnaryOperation",
+            "sql": {
+              "postgresql": {
+                "sql": " - 1"
+              },
+              "mysql": {
+                "sql": " - 1"
+              },
+              "sqlite": {
+                "sql": " - 1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::UnaryOperation",
+            "sql": {
+              "postgresql": {
+                "sql": " - 1"
+              },
+              "mysql": {
+                "sql": " - 1"
+              },
+              "sqlite": {
+                "sql": " - 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +157,73 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Descending"
+          },
+          "passed": true
+        },
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::UnaryOperation",
+            "sql": {
+              "postgresql": {
+                "sql": " - 1"
+              },
+              "mysql": {
+                "sql": " - 1"
+              },
+              "sqlite": {
+                "sql": " - 1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::UnaryOperation",
+            "sql": {
+              "postgresql": {
+                "sql": " - 1"
+              },
+              "mysql": {
+                "sql": " - 1"
+              },
+              "sqlite": {
+                "sql": " - 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 2,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 3,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     }
   ],
