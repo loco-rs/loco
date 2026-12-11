@@ -232,7 +232,7 @@ async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
 
 /// `Topic.where(id: ids)` and `where.not(id: ids)` over more ids than a statement may bind: the count
 /// of rows found (L112/L115 and L123/L126).
-async fn too_many_binds(db: &impl loco_orm::Exec, len: i64, keys: [&str; 2]) {
+async fn too_many_binds(db: &impl loco_orm::Executor, len: i64, keys: [&str; 2]) {
     let ids: Vec<Id<Topic>> = (1..=len).map(Id::new).collect();
     let found = Topic::filter(Topic::id.in_list(ids.clone()))
         .count(db)
