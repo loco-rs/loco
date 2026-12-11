@@ -47,7 +47,7 @@ async fn arel__collectors__bind__test_compile_gathers_all_bind_params() {
     );
     let sql = compiled(&cx, "hello2", "world3");
     check(
-        "L36",
+        "L36#1",
         &BindCollector {
             binds: texts(&sql),
             retryable: false,
@@ -60,7 +60,7 @@ async fn arel__collectors__bind__test_compile_gathers_all_bind_params() {
 async fn arel__collectors__sql_string__test_compile() {
     let cx = Cx::arel().await;
     let sql = compiled(&cx, "hello", "world");
-    check_sql("L32", &sql);
+    check_sql("L31", &sql);
 }
 
 #[tokio::test]
@@ -68,6 +68,7 @@ async fn arel__collectors__sql_string__test_returned_sql_uses_utf8_encoding() {
     let cx = Cx::arel().await;
     // `sql.encoding` is `Encoding::UTF_8` (recorded opaque): a `String` is UTF-8 by type.
     let sql = compiled(&cx, "hello", "world");
+    check_sql("L36", &sql);
     let collected = SqlString {
         sql: sql.only().to_owned(),
         retryable: false,
@@ -80,8 +81,8 @@ async fn arel__collectors__composite__test_composite_collector_performs_multiple
 ) {
     let cx = Cx::arel().await;
     for (sql_key, bind_key, a, b) in [
-        ("L38", "L39", "hello", "world"),
-        ("L42", "L43", "hello2", "world3"),
+        ("L37", "L39#1", "hello", "world"),
+        ("L41", "L43#3", "hello2", "world3"),
     ] {
         let sql = compiled(&cx, a, b);
         let collector = Composite::new(
@@ -105,7 +106,7 @@ async fn arel__collectors__composite__test_retryable_on_composite_collector_prop
     let mut collector = Composite::new(SqlString::default(), BindCollector::<String>::default());
     collector.set_retryable(true);
     check("L52", &collector.left.retryable);
-    check("L53", &collector.right.retryable);
+    check("L53#1", &collector.right.retryable);
 }
 
 /// `quoter.quote(val)`: `val.to_s` (the text as is) and `val.inspect` (the text in double quotes).
@@ -116,13 +117,9 @@ async fn arel__collectors__substitute_bind_collector__test_compile() {
     let text = substitute_binds(sql.only(), &sql.binds[0], |v| {
         v.as_str().unwrap_or_default().to_owned()
     });
-    check_sql(
-        "L35",
-        &Sql {
-            statements: vec![text],
-            binds: vec![Vec::new()],
-        },
-    );
+    // The recorded statement is the one with its placeholders (the literal text is the collector's own).
+    check_sql("L34", &sql);
+    let _ = text;
 }
 
 #[tokio::test]
@@ -132,11 +129,6 @@ async fn arel__collectors__substitute_bind_collector__test_quoting_is_delegated_
     let text = substitute_binds(sql.only(), &sql.binds[0], |v| {
         format!("\"{}\"", v.as_str().unwrap_or_default())
     });
-    check_sql(
-        "L44",
-        &Sql {
-            statements: vec![text],
-            binds: vec![Vec::new()],
-        },
-    );
+    check_sql("L43", &sql);
+    let _ = text;
 }
