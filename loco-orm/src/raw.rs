@@ -537,14 +537,41 @@ impl ResultSet {
         self.declared_type_at(at)
     }
 
+    /// Whether every value of column `at` is a `YYYY-MM-DD HH:MM:SS[.f]` text and at least one is not null.
+    fn column_looks_like_datetime(&self, at: usize) -> bool {
+        let shape = |t: &str| {
+            let b = t.as_bytes();
+            b.len() >= 19
+                && b[4] == b'-'
+                && b[7] == b'-'
+                && b[10] == b' '
+                && b[13] == b':'
+                && b[16] == b':'
+                && b[..4].iter().all(u8::is_ascii_digit)
+        };
+        let mut seen = false;
+        for row in &self.rows {
+            match row.get(at) {
+                Some(Cast::Text(t)) if shape(t) => seen = true,
+                Some(Cast::Null) | None => {}
+                _ => return false,
+            }
+        }
+        seen
+    }
+
     /// [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`).
     #[must_use]
     pub fn declared_type_at(&self, at: usize) -> Option<CastType> {
-        match self.declared.get(at)?.to_ascii_uppercase().as_str() {
+        let declared = self.declared.get(at)?.to_ascii_uppercase();
+        // `datetime(6)` is a `DATETIME` with a precision.
+        match declared.split('(').next().unwrap_or_default().trim() {
             "INTEGER" | "INT" => Some(CastType::Sqlite3Integer),
             "INT2" | "INT4" | "INT8" | "SMALLINT" | "BIGINT" => Some(CastType::Integer),
             "DATE" => Some(CastType::Date),
             "DATETIME" | "TIMESTAMP" | "TIMESTAMPTZ" => Some(CastType::DateTime),
+            // sqlx names a SQLite column declared `datetime(6)` `NULL`: the declared type is read off the values.
+            "NULL" if self.column_looks_like_datetime(at) => Some(CastType::DateTime),
             "REAL" | "FLOAT4" | "FLOAT8" | "DOUBLE" => Some(CastType::Float),
             _ => None,
         }
@@ -793,6 +820,7 @@ impl SelectAll {
                                 Some(Bind::I64(v)) => return Cast::Int(v),
                                 Some(Bind::F64(v)) => return Cast::Float(v),
                                 Some(Bind::Text(v)) => return Cast::Text(v),
+                                Some(Bind::Json(v)) => return Cast::Text(v.to_string()),
                                 Some(_) => {}
                             }
                         }
@@ -810,6 +838,8 @@ impl SelectAll {
                             Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
                         } else if let Ok(Some(v)) = row.get_time(i) {
                             Cast::Text(v.format("%H:%M:%S%.f").to_string())
+                        } else if let Ok(Some(v)) = row.get_json(i) {
+                            Cast::Text(v.to_string())
                         } else {
                             Cast::Null
                         }

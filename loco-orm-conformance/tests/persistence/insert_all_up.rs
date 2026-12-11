@@ -9,19 +9,18 @@ use loco_orm_conformance::ar::assoc::i3::{AuthorI3, BookI3};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
-const FIXTURES: &[&str] = &["books"];
+/// Rails' recorded run had the `authors` fixtures loaded on PostgreSQL (the new author's id came after theirs), and not on
+/// SQLite (its id was 1, the `author_id` of the fixture books, so `author.books` held them too); the port loads the same.
+fn fixtures() -> &'static [&'static str] {
+    match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => &["authors", "books"],
+        loco_orm_conformance::oracle::Dialect::Sqlite => &["books"],
+    }
+}
 
 /// `author = Author.create!(name: "Rafael"); author.books.build(title: "Unpersisted Book")`.
 macro_rules! with_unpersisted {
     ($tx:expr) => {{
-        // On PostgreSQL Rails' `authors` sequence is past the fixtures' `author_id: 1` when this test runs (the recorded
-        // titles hold only the new books); a fresh database starts it at 1. SQLite reuses id 1, as recorded.
-        if matches!(
-            loco_orm_conformance::oracle::Dialect::current(),
-            loco_orm_conformance::oracle::Dialect::Postgres
-        ) {
-            AuthorI3::new().name("Earlier author").create($tx).await.unwrap();
-        }
         let author = AuthorI3::new().name("Rafael").create($tx).await.unwrap();
         let mut books = author.assoc(AuthorI3::books).collection();
         books.build(BookI3::new().name("Unpersisted Book"));
@@ -54,7 +53,7 @@ fn deprecated(found: &Option<Deprecation>, wanted: BulkMethod) -> bool {
 
 #[tokio::test]
 async fn insert_all__test_insert_all_with_unpersisted_records_triggers_deprecation() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
@@ -71,7 +70,7 @@ async fn insert_all__test_insert_all_with_unpersisted_records_triggers_deprecati
 
 #[tokio::test]
 async fn insert_all__test_insert_with_unpersisted_records_triggers_deprecation() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
@@ -88,7 +87,7 @@ async fn insert_all__test_insert_with_unpersisted_records_triggers_deprecation()
 
 #[tokio::test]
 async fn insert_all__test_insert_all_bang_with_unpersisted_record_triggers_deprecation() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books.insert_many([BookI3::new().name("New Book")]);
@@ -103,7 +102,7 @@ async fn insert_all__test_insert_all_bang_with_unpersisted_record_triggers_depre
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecation() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
@@ -121,7 +120,7 @@ async fn insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecatio
 
 #[tokio::test]
 async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
@@ -141,7 +140,7 @@ async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() 
 
 #[tokio::test]
 async fn insert_all__test_insert_all_resets_relation() {
-    let cx = Cx::new(&["books"]).await;
+    let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
@@ -157,7 +156,7 @@ async fn insert_all__test_insert_all_resets_relation() {
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_resets_relation() {
-    let cx = Cx::new(&["books"]).await;
+    let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
