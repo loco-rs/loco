@@ -313,8 +313,9 @@ pub mod __private {
         related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };
     pub use crate::model::{
-        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
-        Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
+        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
+        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
+        Writable,
     };
     pub use crate::password::{ResetsPassword, SecurePassword};
     pub use crate::query::LazyReads;
