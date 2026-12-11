@@ -133,9 +133,9 @@ area = "attributes"
 ruby = "test_nil_raises_error_when_allow_nil_is_false"
 class = "AggregationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:composed-non-nil"]
+status = "compile-fail"
+decision = "D3050"
+tags = ["spec:type-guaranteed:composed-non-nil", "was:na(R17)"]
 
 [[test]]
 id = "aggregations__test_allow_nil_address_loaded_when_only_some_attributes_are_nil"
@@ -174,9 +174,9 @@ area = "attributes"
 ruby = "test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false"
 class = "AggregationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:composed-non-nil"]
+status = "compile-fail"
+decision = "D3050"
+tags = ["spec:type-guaranteed:composed-non-nil", "was:na(R17)"]
 
 [[test]]
 id = "aggregations__test_do_not_run_the_converter_when_nil_was_set"
