@@ -407,6 +407,8 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 | `sum(e)` | `SUM(e)`, cast so the type is stable | `i64` for integers, `Decimal` for decimals, `f64` for floats; nullable |
 | `avg(e)` | `AVG(e)` | `f64` for integers and floats, `Decimal` for decimals; nullable |
 | `min(e)` / `max(e)` | | type of `e`; nullable |
+| `min_distinct(e)` / `max_distinct(e)` | `MIN(DISTINCT e)` / `MAX(DISTINCT e)` | type of `e`; nullable |
+| `raw::insert_values(t)` / `raw::update(t)` / `raw::select_text()` | `INSERT .. VALUES` with `InsertValue::literal` text unescaped; `UPDATE t SET <text>`; `SELECT` from SQL text (D3515) | |
 | `coalesce(e, fallback)` | `COALESCE` | type of `e`; nullability of `fallback` |
 | `lower(e)` / `upper(e)` | | `String` |
 | `trim(e)` / `ltrim(e)` / `rtrim(e)` | strips spaces (U+0020) only, on both dialects | `String` |

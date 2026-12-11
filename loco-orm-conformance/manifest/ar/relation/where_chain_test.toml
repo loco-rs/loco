@@ -378,8 +378,9 @@ area = "querying"
 ruby = "test_not_inverts_where_clause"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_chain__test_not_with_nil"
@@ -408,8 +409,9 @@ area = "querying"
 ruby = "test_not_eq_with_preceding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_chain__test_not_eq_with_succeeding_where"
@@ -418,8 +420,9 @@ area = "querying"
 ruby = "test_not_eq_with_succeeding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_chain__test_chaining_multiple"
@@ -428,8 +431,9 @@ area = "querying"
 ruby = "test_chaining_multiple"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "na(R12)"
-decision = "D844"
+status = "port"
+decision = "D3521"
+tags = ["d3521:was:na(R12)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_one_condition"

@@ -661,9 +661,9 @@ area = "querying"
 ruby = "test_unscope_merging"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R12)"
-decision = "D846"
-tags = ["spec-gap:11:unscope", "covered-by:loco-orm/tests/r3_features.rs::guide_composition"]
+status = "port"
+decision = "D3521"
+tags = ["spec-gap:11:unscope", "covered-by:loco-orm/tests/r3_features.rs::guide_composition", "d3521:was:na(R12)"]
 
 [[test]]
 id = "scoping__default_scoping__test_order_in_default_scope_should_not_prevail"

@@ -54,7 +54,9 @@ pub enum Func {
     Avg,
     AvgDistinct,
     Min,
+    MinDistinct,
     Max,
+    MaxDistinct,
     Coalesce,
     Greatest,
     Least,
@@ -342,7 +344,9 @@ impl Node {
                     | Func::Avg
                     | Func::AvgDistinct
                     | Func::Min
+                    | Func::MinDistinct
                     | Func::Max
+                    | Func::MaxDistinct
             ),
             Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
                 inner.is_aggregate()

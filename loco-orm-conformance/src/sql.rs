@@ -1592,15 +1592,18 @@ fn result_cast_at<'t>(toks: &'t [Tok], i: usize, schema: &Schema) -> Option<(&'t
     if !word(toks.get(i)?, "CAST") || !op(toks.get(i + 1)?, "(") {
         return None;
     }
-    let Tok::Word(agg) = toks.get(i + 2)? else {
+    // A `DISTINCT` aggregate is written `CAST((AVG(DISTINCT x)) AS ..)`: the aggregate in its own parentheses.
+    let wrapped = op(toks.get(i + 2)?, "(") && matches!(toks.get(i + 3), Some(Tok::Word(_)));
+    let at = i + usize::from(wrapped);
+    let Tok::Word(agg) = toks.get(at + 2)? else {
         return None;
     };
-    if !op(toks.get(i + 3)?, "(") {
+    if !op(toks.get(at + 3)?, "(") {
         return None;
     }
     // The aggregate's closing parenthesis.
     let mut depth = 0usize;
-    let mut close = i + 3;
+    let mut close = at + 3;
     loop {
         let t = toks.get(close)?;
         if op(t, "(") {
@@ -1613,16 +1616,23 @@ fn result_cast_at<'t>(toks: &'t [Tok], i: usize, schema: &Schema) -> Option<(&'t
         }
         close += 1;
     }
-    let want = result_cast(agg, &toks[i + 4..close], schema)?;
-    if !word(toks.get(close + 1)?, "AS") {
+    let want = result_cast(agg, &toks[at + 4..close], schema)?;
+    let mut after = close + 1;
+    if wrapped {
+        if !op(toks.get(after)?, ")") {
+            return None;
+        }
+        after += 1;
+    }
+    if !word(toks.get(after)?, "AS") {
         return None;
     }
-    let ty = toks.get(close + 2..close + 2 + want.len())?;
+    let ty = toks.get(after + 1..after + 1 + want.len())?;
     if !ty.iter().zip(want).all(|(t, w)| word(t, w)) {
         return None;
     }
-    let end = close + 2 + want.len();
-    op(toks.get(end)?, ")").then_some((&toks[i + 2..=close], end + 1))
+    let end = after + 1 + want.len();
+    op(toks.get(end)?, ")").then_some((&toks[at + 2..=close], end + 1))
 }
 
 /// Does the bound `value` equal the literal `lit` Rails wrote in its place?
