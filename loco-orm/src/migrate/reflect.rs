@@ -212,6 +212,28 @@ impl DbColumn {
         }
     }
 
+    /// Rails' `column.default_function` (PostgreSQL): the catalog's default text when the column has no literal default
+    /// and the text looks like a function call, a `(..)::type` cast, `CURRENT_DATE` or `CURRENT_TIMESTAMP`
+    /// (`%r{\w+\(.*\)|\(.*\)::\w+|CURRENT_DATE|CURRENT_TIMESTAMP}`). Any other expression
+    /// (`(4 + 4) * 2 / 4`) is neither a default nor a default function.
+    #[must_use]
+    pub fn default_function(&self) -> Option<&str> {
+        let text = self.default_sql.as_deref()?;
+        if self.default_text().is_some() {
+            return None;
+        }
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let call = text.char_indices().any(|(i, c)| {
+            c == '(' && text[..i].chars().next_back().is_some_and(word) && text[i..].contains(')')
+        });
+        let cast = text.char_indices().any(|(i, c)| {
+            c == '(' && text[i..].match_indices(")::").any(|(j, _)| {
+                text[i + j + 3..].chars().next().is_some_and(word)
+            })
+        });
+        (call || cast || text.contains("CURRENT_DATE") || text.contains("CURRENT_TIMESTAMP")).then_some(text)
+    }
+
     /// A boolean column's literal default.
     #[must_use]
     pub fn default_bool(&self) -> Option<bool> {
@@ -246,6 +268,9 @@ pub struct DbIndex {
     pub nulls_not_distinct: bool,
     /// `INCLUDE (..)` columns, stored without being part of the key (PostgreSQL 11+).
     pub include: Vec<String>,
+    /// `pg_index.indisvalid`: false for the leftover of a failed `CREATE INDEX CONCURRENTLY`.
+    /// Always true on SQLite.
+    pub valid: bool,
 }
 
 /// A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`.
@@ -1232,6 +1257,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 opclass: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
                 include: Vec::new(),
+                valid: true,
             });
         }
         Ok(all)
@@ -1327,6 +1353,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         .iter()
                         .map(|p| unquote(p))
                         .collect(),
+                    valid: r.get_i64(12)?.unwrap_or(1) != 0,
                 });
             }
             return Ok(out);
@@ -1363,6 +1390,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         opclass: Vec::new(),
                         nulls_not_distinct: false,
                         include: Vec::new(),
+                        valid: true,
                     },
                     partial: flag(r, 3)?,
                     expression: false,
