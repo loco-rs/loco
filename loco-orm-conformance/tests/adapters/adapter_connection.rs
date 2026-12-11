@@ -636,6 +636,6 @@ async fn connection_adapters__standalone_connection__test_database_version_with_
     }
     let cx = Cx::isolated(&[]).await;
     let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
-    let v = db.database_version().await.unwrap();
+    let v = db.schema().database_version().await.unwrap();
     check("L22", &DbVersion(db.dialect(), v));
 }

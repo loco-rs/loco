@@ -2316,35 +2316,6 @@ impl Db {
         f();
     }
 
-    /// Rails `connection.database_version`: the server's version as one number, `major * 10000 + minor * 100 + patch`
-    /// on SQLite (`3.45.1` is `34501`) and the server's own `server_version_num` on PostgreSQL (`160016` for 16.16).
-    ///
-    /// # Errors
-    /// The database does not answer.
-    pub async fn database_version(&self) -> Result<u32> {
-        match self.inner.dialect {
-            Dialect::Postgres => {
-                let (v,) = crate::raw::query::<(String,)>("SHOW server_version_num")
-                    .one(self)
-                    .await?;
-                v.parse()
-                    .map_err(|_| Error::Configuration(format!("server_version_num `{v}`")))
-            }
-            Dialect::Sqlite => {
-                let (v,) = crate::raw::query::<(String,)>("SELECT sqlite_version()")
-                    .one(self)
-                    .await?;
-                let mut parts = v.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
-                let (a, b, c) = (
-                    parts.next().unwrap_or(0),
-                    parts.next().unwrap_or(0),
-                    parts.next().unwrap_or(0),
-                );
-                Ok(a * 10_000 + b * 100 + c)
-            }
-        }
-    }
-
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
