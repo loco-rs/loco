@@ -11893,6 +11893,26 @@ fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
     Ok(out)
 }
 
+/// Rails' `detect_enum_conflict!`: the value names that would shadow what a model or its queries already answer to.
+const RESERVED_CLASS_METHODS: &[(&str, &str)] = &[
+    ("new", "Loco"),
+    ("public", "Loco"),
+    ("private", "Loco"),
+    ("protected", "Loco"),
+    ("name", "Loco"),
+    ("superclass", "Loco"),
+    ("query", "Loco"),
+    ("find", "Loco"),
+    ("filter", "Loco"),
+    ("records", "Query"),
+    ("to_ary", "Query"),
+    ("scope_for_create", "Query"),
+];
+const RESERVED_INSTANCE_METHODS: &[&str] = &["id", "valid", "save", "change", "reload", "delete"];
+/// Enum (column) names Rails refuses: `columns`, `logger` and `attributes` are methods of every model.
+const RESERVED_ENUM_NAMES: &[(&str, bool)] =
+    &[("column", true), ("logger", false), ("attributes", false)];
+
 /// The scopes, predicates and bang setters Rails' `enum` generates for one bound column.
 fn enum_methods(
     binding: &EnumBinding,
@@ -11900,7 +11920,7 @@ fn enum_methods(
     variants: &[syn::Ident],
     method_names: &[Option<String>],
     krate: &Tokens,
-) -> Tokens {
+) -> Result<Tokens> {
     let model = &binding.model;
     let column = &binding.column;
     let model_text = model
@@ -11908,6 +11928,54 @@ fn enum_methods(
         .last()
         .map(|s| s.ident.to_string())
         .unwrap_or_default();
+    let column_text = column.unraw().to_string();
+    let conflict = |what: &str, kind: &str, method: &str, source: &str, span: proc_macro2::Span| {
+        Error::new(
+            span,
+            format!(
+                "You tried to define an enum named \"{what}\" on the model \"{model_text}\", but this will generate {kind} method \"{method}\", which is already defined by {source}."
+            ),
+        )
+    };
+    for (reserved, class) in RESERVED_ENUM_NAMES {
+        if column_text == *reserved {
+            let (kind, method) = if *class {
+                ("a class", format!("{reserved}s"))
+            } else {
+                ("an instance", (*reserved).to_owned())
+            };
+            return Err(conflict(&column_text, kind, &method, "Loco", column.span()));
+        }
+    }
+    for (variant, given) in variants.iter().zip(method_names) {
+        let value = given
+            .clone()
+            .unwrap_or_else(|| snake_case(&variant.unraw().to_string()));
+        if binding.scopes && binding.prefix.is_none() && binding.suffix.is_none() {
+            if let Some((_, source)) = RESERVED_CLASS_METHODS.iter().find(|(m, _)| *m == value) {
+                return Err(conflict(
+                    &column_text,
+                    "a class",
+                    &value,
+                    source,
+                    variant.span(),
+                ));
+            }
+        }
+        if binding.instance_methods
+            && binding.prefix.is_none()
+            && binding.suffix.is_none()
+            && RESERVED_INSTANCE_METHODS.contains(&value.as_str())
+        {
+            return Err(conflict(
+                &column_text,
+                "an instance",
+                &value,
+                "Loco",
+                variant.span(),
+            ));
+        }
+    }
     let names: Vec<String> = variants
         .iter()
         .zip(method_names)
@@ -11983,7 +12051,7 @@ fn enum_methods(
         }
     }
     let warnings_fn = syn::Ident::new(&format!("{}_enum_warnings", column.unraw()), column.span());
-    quote! {
+    Ok(quote! {
         impl #model {
             #(#items)*
             /// What Rails logs when the enum's values clash with the generated negative scopes.
@@ -11991,7 +12059,7 @@ fn enum_methods(
                 ::std::vec![#(#warnings),*]
             }
         }
-    }
+    })
 }
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -12063,7 +12131,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let methods: Vec<Tokens> = bindings
         .iter()
         .map(|binding| enum_methods(binding, name, &idents, &method_names, &krate))
-        .collect();
+        .collect::<Result<_>>()?;
     Ok(quote! {
         #core
         #(#methods)*

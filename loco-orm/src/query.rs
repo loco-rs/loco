@@ -20,7 +20,9 @@ mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
+mod values;
 pub use scoping::Scoped;
+pub use values::QueryValues;
 
 pub use batches::{
     loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches,

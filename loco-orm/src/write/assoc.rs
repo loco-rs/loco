@@ -12,7 +12,7 @@ use std::marker::PhantomData;
 use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
 use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
 use crate::error::{Error, Op, Result};
-use crate::exec::{Executor, Suits};
+use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
 use crate::query::{fetch_models, related_query, Query};
@@ -2800,6 +2800,68 @@ where
         self.built.last().expect("just pushed")
     }
 
+    /// The shape of one row of a bulk write through this collection: the owner's key wins over one the row names.
+    fn bulk_shape<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+        let mut values = new.__partial();
+        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        Built::new(with_scope_defaults::<R>(values))
+    }
+
+    /// Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
+    /// keeps the collection's own state right (`loaded?` goes false; a target holding unsaved records is kept and reported).
+    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::write::InsertMany::new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many).
+    pub fn upsert_many<N, I>(
+        &self,
+        rows: I,
+    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::upsert::Upsert::__new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+    /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
+    /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
+    /// Rails reports (`ActiveRecord.deprecator`) comes back as [`Written::deprecation`].
+    ///
+    /// # Errors
+    /// What the write returns.
+    pub async fn write<E, W>(&mut self, write: W, db: &E) -> Result<Written<W::Output>>
+    where
+        E: Executor,
+        W: BulkWrite<R::Target, E>,
+    {
+        let unpersisted = self.built.len();
+        let method = write.method();
+        let output = write.run_on(db).await?;
+        let deprecation = if unpersisted == 0 {
+            self.reset();
+            None
+        } else {
+            let found = crate::error::Deprecation::BulkWriteWithUnpersisted {
+                model: R::Target::NAME,
+                method,
+                unpersisted,
+            };
+            tracing::warn!(target: "loco_orm::deprecation", "{}", found.message());
+            Some(found)
+        };
+        Ok(Written {
+            output,
+            deprecation,
+        })
+    }
+
     /// Rails `include?` of a record added with `build`: it is in the target. Compared by the
     /// shape's place in the target (a shape is not a stored row, so it has no key).
     #[must_use]
@@ -3686,5 +3748,58 @@ pub(super) fn key_text(bind: &crate::types::Bind) -> String {
 fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
     if let Some(chain) = M::__chain() {
         chain.__built(values);
+    }
+}
+
+/// The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would have reported.
+#[derive(Debug)]
+pub struct Written<T> {
+    /// What the write returned (the rows written for `insert_many(..).run`).
+    pub output: T,
+    /// Set when the collection held unsaved records.
+    pub deprecation: Option<crate::error::Deprecation>,
+}
+
+/// A bulk write [`Collection::write`] can send: `insert_many(..)` and `upsert_many(..).on_conflict(..)..`.
+#[allow(async_fn_in_trait)]
+pub trait BulkWrite<M, E> {
+    /// What the write answers.
+    type Output;
+    /// Rails' name of the method (`insert_all`, `insert_all!`, `upsert_all`).
+    fn method(&self) -> crate::error::BulkMethod;
+    /// Send it.
+    fn run_on(self, db: &E) -> impl Future<Output = Result<Self::Output>> + Send;
+}
+
+impl<M, E> BulkWrite<M, E> for crate::write::InsertMany<M>
+where
+    M: Writable,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        if self.ignores_conflicts() {
+            crate::error::BulkMethod::InsertAll
+        } else {
+            crate::error::BulkMethod::InsertAllBang
+        }
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
+    }
+}
+
+impl<M, S, E> BulkWrite<M, E> for crate::upsert::UpsertOn<M, S, crate::upsert::Bulk>
+where
+    M: Writable,
+    S: crate::upsert::Ready,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        crate::error::BulkMethod::UpsertAll
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
     }
 }

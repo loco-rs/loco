@@ -870,6 +870,26 @@ impl<E: Executor> SchemaReader<'_, E> {
         }
     }
 
+    /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
+    /// composite key (it has no single sequence).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
+        if !self.postgres() {
+            return Ok(None);
+        }
+        let keys: Vec<&str> = M::COLUMNS
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| c.name)
+            .collect();
+        match keys.as_slice() {
+            [key] => self.default_sequence_name(M::TABLE, key).await,
+            _ => Ok(None),
+        }
+    }
+
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
     pub async fn current_schema(&self) -> Result<String> {
         if !self.postgres() {

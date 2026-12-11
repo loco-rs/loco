@@ -110,6 +110,7 @@ mod relation__where;
 mod relation__where_chain;
 mod relation_scoping_xl;
 mod relation_xl;
+mod relation_xl2;
 mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}

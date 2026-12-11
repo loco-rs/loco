@@ -1934,3 +1934,52 @@ pub(crate) fn strict_loading_message(model: &str, association: &str, target: &st
         "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
     )
 }
+
+/// Which bulk write a [`Deprecation`] is about (Rails' `insert_all`, `insert_all!`, `upsert_all`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BulkMethod {
+    /// `insert_all`.
+    InsertAll,
+    /// `insert_all!`.
+    InsertAllBang,
+    /// `upsert_all`.
+    UpsertAll,
+}
+
+/// What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association
+/// channel, which is [`Error::DeprecatedAssociation`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Deprecation {
+    /// A bulk write through a collection whose target holds unsaved records (they are kept; Rails reset the target before).
+    BulkWriteWithUnpersisted {
+        /// The model of the collection's rows.
+        model: &'static str,
+        /// The bulk write.
+        method: BulkMethod,
+        /// How many unsaved records the target held.
+        unpersisted: usize,
+    },
+}
+
+impl Deprecation {
+    /// Rails' text.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match self {
+            Self::BulkWriteWithUnpersisted {
+                model,
+                method,
+                unpersisted,
+            } => {
+                let name = match method {
+                    BulkMethod::InsertAll => "insert_all",
+                    BulkMethod::InsertAllBang => "insert_all!",
+                    BulkMethod::UpsertAll => "upsert_all",
+                };
+                format!(
+                    "Using {name} on a {model} association with {unpersisted} unpersisted record(s) in the target is deprecated: the unpersisted records are now kept in the target instead of being discarded."
+                )
+            }
+        }
+    }
+}

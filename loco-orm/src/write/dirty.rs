@@ -345,6 +345,20 @@ impl<M: Model> Saved<M> {
         }
     }
 
+    /// Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`.
+    #[must_use]
+    pub fn dup(&self) -> Self
+    where
+        M: Clone,
+        AttributeChange<M>: Clone,
+    {
+        Self {
+            record: self.record.clone(),
+            changes: self.changes.clone(),
+            kept: self.kept.clone(),
+        }
+    }
+
     #[doc(hidden)]
     #[must_use]
     pub fn __with_kept(mut self, kept: Vec<Kept>) -> Self {

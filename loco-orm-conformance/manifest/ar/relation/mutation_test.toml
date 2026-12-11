@@ -11,8 +11,7 @@ area = "querying"
 ruby = "test_##{method}!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_select"
@@ -21,8 +20,7 @@ area = "querying"
 ruby = "test_#_select!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_order"
@@ -31,8 +29,7 @@ area = "querying"
 ruby = "test_#order!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_order_with_symbol_prepends_the_table_name"
@@ -41,8 +38,7 @@ area = "querying"
 ruby = "test_#order!_with_symbol_prepends_the_table_name"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_order_on_non_string_does_not_attempt_regexp_match_for_references"
@@ -83,8 +79,7 @@ area = "querying"
 ruby = "test_#limit!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_method_2"
@@ -103,8 +98,7 @@ area = "querying"
 ruby = "test_#from!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_lock"
@@ -123,8 +117,7 @@ area = "querying"
 ruby = "test_#reorder!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_reorder_with_symbol_prepends_the_table_name"
@@ -133,8 +126,7 @@ area = "querying"
 ruby = "test_#reorder!_with_symbol_prepends_the_table_name"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R12)"
-decision = "D844"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_reverse_order"
@@ -185,8 +177,7 @@ area = "querying"
 ruby = "test_none!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_distinct"

@@ -1,0 +1,99 @@
+//! Rails `relation.values` and the single readers beside it: what a query holds, as a snapshot.
+
+use crate::ast::{Clause, SelectAst};
+use crate::model::Model;
+
+use super::Query;
+
+/// A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query. A single value is `None`
+/// until the query says it (Rails `nil`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct QueryValues {
+    /// Tables of the inner joins (`joins_values`).
+    pub joins: Vec<&'static str>,
+    /// Tables of the left joins (`left_outer_joins_values`).
+    pub left_outer_joins: Vec<&'static str>,
+    /// `references_values`.
+    pub references: Vec<String>,
+    /// `extending_values`.
+    pub extending: Vec<&'static str>,
+    /// `annotate_values`.
+    pub annotate: Vec<&'static str>,
+    /// `optimizer_hints_values`.
+    pub optimizer_hints: Vec<&'static str>,
+    /// `unscope_values`.
+    pub unscope: Vec<Clause>,
+    /// `limit_value`.
+    pub limit: Option<u64>,
+    /// `offset_value`.
+    pub offset: Option<u64>,
+    /// `readonly_value`.
+    pub readonly: Option<bool>,
+    /// `distinct_value`: `Some(true)` after `distinct`.
+    pub distinct: Option<bool>,
+    /// `lock_value`: whether a lock was asked for.
+    pub lock: Option<bool>,
+    /// `reordering_value`: `Some(true)` after `reorder`.
+    pub reordering: Option<bool>,
+    /// `skip_query_cache_value`.
+    pub skip_query_cache: Option<bool>,
+    /// `none`: the query matches nothing.
+    pub none: bool,
+    /// `table`: the name a `from_table` reads.
+    pub table: Option<&'static str>,
+}
+
+fn values_of(ast: &SelectAst) -> QueryValues {
+    QueryValues {
+        joins: ast
+            .joins
+            .iter()
+            .filter(|j| !j.left)
+            .map(|j| j.table)
+            .collect(),
+        left_outer_joins: ast
+            .joins
+            .iter()
+            .filter(|j| j.left)
+            .map(|j| j.table)
+            .collect(),
+        references: ast.references.clone(),
+        extending: ast.extending.clone(),
+        annotate: ast.annotations.clone(),
+        optimizer_hints: ast.optimizer_hints.clone(),
+        unscope: ast.unscoped.clone(),
+        limit: ast.limit,
+        offset: ast.offset,
+        readonly: ast.readonly,
+        distinct: ast.distinct.then_some(true),
+        lock: ast.lock.as_ref().map(|_| true),
+        reordering: ast.reordering.then_some(true),
+        skip_query_cache: ast.skip_cache.then_some(true),
+        none: ast.none,
+        table: ast.from_table,
+    }
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Rails `relation.values`: a snapshot of what the query holds.
+    #[must_use]
+    pub fn values(&self) -> QueryValues {
+        values_of(&self.ast)
+    }
+
+    /// Rails `empty_scope?`: the query has nothing the model's own scope does not.
+    #[must_use]
+    pub fn is_empty_scope(&self) -> bool {
+        self.ast == Query::<M>::new().into_ast()
+    }
+
+    /// A scope that may answer nothing (Rails `scope :x, -> { .. }` whose body returns `nil`): `None` keeps the query as it is
+    /// (Rails `body.call(*args) || all`).
+    #[must_use]
+    pub fn scope_opt(self, scope: impl FnOnce(Self) -> Option<Self>) -> Self
+    where
+        Self: Clone,
+    {
+        scope(self.clone()).unwrap_or(self)
+    }
+}

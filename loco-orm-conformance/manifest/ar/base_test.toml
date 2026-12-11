@@ -41,8 +41,7 @@ area = "misc"
 ruby = "test_arel_attribute_normalization"
 class = "BasicsTest"
 kind = "def"
-status = "na(R12)"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_incomplete_schema_loading"
@@ -51,8 +50,8 @@ area = "misc"
 ruby = "test_incomplete_schema_loading"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "na(R09)"
+decision = "D3116"
 
 [[test]]
 id = "base__test_column_names_are_escaped"
@@ -201,8 +200,7 @@ area = "misc"
 ruby = "test_previously_changed_dup"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
 
 [[test]]
 id = "base__test_preserving_time_objects"
@@ -424,8 +422,8 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
+decision = "D3116"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -790,8 +788,7 @@ area = "misc"
 ruby = "test_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_new_record_returns_boolean"
@@ -1186,8 +1183,8 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
+decision = "D3116"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1197,8 +1194,7 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "port"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1208,8 +1204,7 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D406"
+status = "port"
 tags = ["was:deferred(table-name-config)"]
 
 [[test]]
@@ -1330,8 +1325,8 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
+decision = "D3116"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1500,8 +1495,8 @@ area = "misc"
 ruby = "test_attribute_names_on_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "compile-fail"
+decision = "D3116"
 
 [[test]]
 id = "base__test_touch_should_raise_error_on_a_new_object"

@@ -689,8 +689,7 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
 tags = ["spec:12:in-memory-state"]
 
 [[test]]
@@ -744,8 +743,7 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
 tags = ["spec:12:in-memory-state"]
 
 [[test]]
@@ -836,8 +834,7 @@ area = "persistence"
 ruby = "test_insert_all_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R18)"
-decision = "D2153"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_without_unpersisted_records_has_no_deprecation"
@@ -855,8 +852,7 @@ area = "persistence"
 ruby = "test_insert_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R18)"
-decision = "D2153"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_without_unpersisted_records_has_no_deprecation"
@@ -874,8 +870,7 @@ area = "persistence"
 ruby = "test_insert_all_bang_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R18)"
-decision = "D2153"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_bang_without_unpersisted_records_has_no_deprecation"
@@ -893,8 +888,7 @@ area = "persistence"
 ruby = "test_upsert_all_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R18)"
-decision = "D2153"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecation"
@@ -912,8 +906,7 @@ area = "persistence"
 ruby = "test_upsert_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R18)"
-decision = "D2153"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_without_unpersisted_records_has_no_deprecation"

@@ -2058,6 +2058,15 @@ pub struct InsertMany<M> {
     _model: PhantomData<fn() -> M>,
 }
 
+impl<M> InsertMany<M> {
+    /// Whether a conflicting row is skipped (`insert_all`, not `insert_all!`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn ignores_conflicts(&self) -> bool {
+        self.ignore_conflicts
+    }
+}
+
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
     /// whole records). `Post::insert_many` is this with the model fixed.
