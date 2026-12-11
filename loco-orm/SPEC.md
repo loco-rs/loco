@@ -3756,6 +3756,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
 - D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
 - D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
+- D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 

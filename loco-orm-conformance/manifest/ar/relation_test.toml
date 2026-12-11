@@ -197,9 +197,9 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D118"
-tags = ["spec-gap:11:merge"]
+status = "na(R12)"
+decision = "D3507"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
 id = "relation__test_merging_an_empty_hash_into_a_relation"
@@ -219,9 +219,9 @@ area = "querying"
 ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D118"
-tags = ["spec-gap:11:merge"]
+status = "na(R12)"
+decision = "D3507"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
 id = "relation__test_merging_nil_or_false_raises"
@@ -259,9 +259,9 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D118"
-tags = ["spec-gap:11:merge"]
+status = "na(R12)"
+decision = "D3507"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
 id = "relation__test_merging_readonly_false"

@@ -199,3 +199,27 @@ async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
             .map(|(_, t)| t),
     );
 }
+
+#[tokio::test]
+async fn date__test_assign_valid_dates() {
+    // `Topic.new("last_read(1i)" => .., "last_read(2i)" => .., "last_read(3i)" => ..)` is
+    // `multiparameter::assign_date` (unit XP, D3507, coordinator ruling).
+    let _cx = Cx::new(&[]).await;
+    let parts = |d: [i32; 3]| {
+        vec![
+            ("last_read(1i)", d[0].to_string()),
+            ("last_read(2i)", d[1].to_string()),
+            ("last_read(3i)", d[2].to_string()),
+        ]
+    };
+    for valid in [[2007, 11, 30], [1993, 2, 28], [2008, 2, 29]] {
+        let last_read = loco_orm::multiparameter::assign_date("last_read", parts(valid));
+        check("L26", &last_read.ok().flatten());
+    }
+    // An impossible day rolls over as Ruby's `Time.local` does (2007-11-31 is 2007-12-01): no
+    // error.
+    for invalid in [[2007, 11, 31], [1993, 2, 29], [2007, 2, 29]] {
+        let last_read = loco_orm::multiparameter::assign_date("last_read", parts(invalid));
+        loco_orm_conformance::oracle::check_holds("L30", last_read.is_ok_and(|d| d.is_some()));
+    }
+}

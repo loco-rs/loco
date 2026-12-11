@@ -357,8 +357,11 @@ impl TimeZone {
     /// A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column).
     #[must_use]
     pub fn parse_time_of_day(&self, text: &str) -> Option<TimeWithZone> {
-        let t = NaiveTime::parse_from_str(text.trim(), "%H:%M:%S%.f")
-            .or_else(|_| NaiveTime::parse_from_str(text.trim(), "%H:%M"))
+        let text = text.trim();
+        let t = NaiveTime::parse_from_str(text, "%H:%M:%S%.f")
+            .or_else(|_| NaiveTime::parse_from_str(text, "%H:%M"))
+            .or_else(|_| NaiveTime::parse_from_str(&text.to_uppercase(), "%I:%M:%S%p"))
+            .or_else(|_| NaiveTime::parse_from_str(&text.to_uppercase(), "%I:%M%p"))
             .ok()?;
         Some(self.at(NaiveDate::from_ymd_opt(2000, 1, 1)?.and_time(t)))
     }
