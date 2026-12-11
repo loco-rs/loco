@@ -3,6 +3,7 @@
 use chrono::{Datelike, Timelike};
 use loco_orm::multiparameter::{self, Tz, Zone};
 use loco_orm::{DefaultTimezone, Error};
+use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
 use std::ops::Not;
 
@@ -634,4 +635,76 @@ impl Ser for ZoneIs {
     fn ser(&self) -> serde_json::Value {
         serde_json::json!({ "__opaque": if self.0 { "ActiveSupport::TimeZone" } else { "Unequal" } })
     }
+}
+
+// ---- rows of other files that assign multiparameter attributes (base_test, type/time_test) ----
+
+/// `assert_instance_of ::Time, value`: the class the oracle records.
+struct TimeClass;
+
+impl Ser for TimeClass {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": "Time" })
+    }
+}
+
+/// `Topic.new("written_on(4i)" => "16", ..)`: no date part, so one error on `written_on`.
+#[tokio::test]
+async fn base__test_initialize_with_invalid_attribute() {
+    let _cx = Cx::new(&[]).await;
+    let (result, attribute) = failed(multiparameter::assign_datetime(
+        "written_on",
+        written_keys(&["16", "24", "00"]),
+        UTC,
+    ));
+    check_err("L362", &result);
+    let errors =
+        multiparameter::assign_datetime("written_on", written_keys(&["16", "24", "00"]), UTC)
+            .unwrap_err();
+    check("L367", &i64::try_from(errors.0.len()).unwrap());
+    check("L368", &attribute.expect("an error"));
+}
+
+/// `with_timezone_config default: :utc`: `Topic.new("bonus_time(1i)" => "2000", ..)`.
+#[tokio::test]
+async fn base__test_utc_as_time_zone_and_new() {
+    let _cx = Cx::new(&[]).await;
+    let bonus_time = multiparameter::assign_time(
+        "bonus_time",
+        vec![
+            ("bonus_time(1i)", "2000"),
+            ("bonus_time(2i)", "1"),
+            ("bonus_time(3i)", "1"),
+            ("bonus_time(4i)", "10"),
+            ("bonus_time(5i)", "35"),
+            ("bonus_time(6i)", "50"),
+        ],
+        UTC,
+    )
+    .expect("assign")
+    .expect("a time");
+    check("L563", &bonus_time.instant());
+}
+
+/// `Topic.new(bonus_time: { 4 => 10, 5 => 30 })`: the date of a `time` column is 2000-01-01, before and after a save and a reload.
+#[tokio::test]
+async fn type__time__test_default_year_is_correct() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let stamp = multiparameter::assign_time(
+        "bonus_time",
+        vec![("bonus_time(4i)", "10"), ("bonus_time(5i)", "30")],
+        UTC,
+    )
+    .expect("assign")
+    .expect("a time");
+    let time = stamp.wall().time();
+    check("L13", &time);
+    check("L14", &TimeClass);
+    let saved = Topic::new().bonus_time(time).create(&tx).await.unwrap();
+    check("L18", &saved.bonus_time);
+    check("L19", &TimeClass);
+    let reloaded = Topic::find(saved.id, &tx).await.unwrap();
+    check("L23", &reloaded.bonus_time);
+    check("L24", &TimeClass);
 }

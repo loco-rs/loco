@@ -60,6 +60,7 @@ mod sqlite3_quoting;
 mod adapter_explain;
 mod adapter_query_cache;
 mod pg_connection_logs;
+mod postgresql_range_schema;
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
 mod xm_pg_composite;
