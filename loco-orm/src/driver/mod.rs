@@ -13,6 +13,7 @@ mod copy;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
+pub mod reaper;
 pub(crate) mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;

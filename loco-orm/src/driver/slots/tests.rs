@@ -95,14 +95,16 @@ async fn a_full_pool_times_out_then_serves_in_order() {
     let order = Arc::new(Mutex::new(Vec::new()));
     let mut tasks = Vec::new();
     for n in 0..2 {
-        let pool = pool.clone();
-        let order = Arc::clone(&order);
+        let (p, order) = (pool.clone(), Arc::clone(&order));
         tasks.push(tokio::spawn(async move {
-            let lease = pool.checkout().await.unwrap();
+            let lease = p.checkout().await.unwrap();
             order.lock().unwrap().push(n);
             drop(lease);
         }));
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        // The next one queues only once this one is in the queue: no wall-clock guess.
+        while pool.stat().waiting < n + 1 {
+            tokio::task::yield_now().await;
+        }
     }
     assert_eq!(pool.stat().waiting, 2);
     drop(a);
@@ -280,7 +282,9 @@ async fn a_discarded_lease_frees_its_place_for_a_waiter() {
         let pool = pool.clone();
         tokio::spawn(async move { pool.checkout().await.map(|l| l.id()) })
     };
-    tokio::time::sleep(Duration::from_millis(30)).await;
+    while pool.stat().waiting < 1 {
+        tokio::task::yield_now().await;
+    }
     held.discard();
     drop(held);
     let id = waiting.await.unwrap().unwrap();
@@ -313,7 +317,10 @@ async fn disconnect_waits_for_leases_and_times_out() {
     // A lease returned meanwhile lets it finish.
     let p = pool.clone();
     let waiter = tokio::spawn(async move { p.disconnect_all(false, false).await });
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    // The group action is queued (it counts among the waiting) before the lease comes back.
+    while pool.stat().waiting < 1 {
+        tokio::task::yield_now().await;
+    }
     drop(a);
     waiter.await.unwrap().unwrap();
     assert_eq!(pool.stat().connections, 0);
