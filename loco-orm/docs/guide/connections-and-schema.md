@@ -1669,7 +1669,8 @@ assert!(!ledger.table_exists(&db).await?);
 `schema().columns(t)`, `column`, `indexes` and `primary_key` read a temporary table too (the pragmas see it); `tables()` and `table_exists` still list the main schema only, as Rails does.
 
 ```rust,no_run
-# use loco_orm::{migrate::CopyTable, Db};
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::CopyTable;
 # async fn f(db: &Db) -> loco_orm::Result<()> {
 db.schema()
     .copy_table("customers", "customers_scratch", &CopyTable::default().temporary().rename("name", "person_name"))
