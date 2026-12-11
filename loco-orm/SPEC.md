@@ -3755,3 +3755,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
 
 - D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
+
+- D2134 (XB): na(R14) audit, batch 2: `ConnectOptions` and `DatabaseUrl` no longer show a password in `Debug` (`exec::redact_url`); connection_handler invalid adapter, hash_config validate/inspect and encryption config_test rows -> port.

@@ -215,6 +215,36 @@ pub struct ConnectOptions {
     commit_in_order: bool,
 }
 
+/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
+/// show secrets, D2134).
+#[must_use]
+pub fn redact_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest.split_once('/').map_or((rest, None), |(a, t)| (a, Some(t)));
+    let Some((credentials, host)) = authority.rsplit_once('@') else {
+        return url.to_owned();
+    };
+    let redacted = credentials.split_once(':').map_or_else(
+        || credentials.to_owned(),
+        |(user, _)| format!("{user}:***"),
+    );
+    match tail {
+        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
+        None => format!("{scheme}://{redacted}@{host}"),
+    }
+}
+
+impl std::fmt::Debug for ConnectOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectOptions")
+            .field("url", &redact_url(&self.url))
+            .field("replica_url", &self.replica_url.as_deref().map(redact_url))
+            .finish_non_exhaustive()
+    }
+}
+
 impl ConnectOptions {
     /// Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1.
     pub fn new(url: impl Into<String>) -> Self {

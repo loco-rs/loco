@@ -29,6 +29,7 @@ mod i18n;
 mod inherited;
 mod instrumentation;
 mod pg_database_tasks;
+mod r14_config;
 mod pg_prevent_writes;
 mod pg_rake;
 mod prevent_writes;
