@@ -981,8 +981,8 @@ area = "misc"
 ruby = "test_default_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1002,8 +1002,8 @@ area = "misc"
 ruby = "test_default_in_utc_with_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1013,8 +1013,8 @@ area = "misc"
 ruby = "test_switching_default_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1024,8 +1024,8 @@ area = "misc"
 ruby = "test_mutating_time_objects"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1035,8 +1035,8 @@ area = "misc"
 ruby = "test_connection_in_local_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3026"
 tags = ["spec:12.20"]
 
 [[test]]

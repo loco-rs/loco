@@ -109,6 +109,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3023 | XK | base_test: 4 record-is-a-value R17 rows ported (draft / saved_change_to id) | decisions/D3023.md |
 | D3024 | XK | Time zones reopened (SPEC 12.20): loco_orm::zone, Time.zone via with_zone, zone-aware attribute types; 8 attribute_methods rows ported | decisions/D3024.md |
 | D3025 | XK | traces/sqlite-rev: Rails recorded with reverse_unordered_selects for the 5 scan-order rows; oracle picks it in the reverse run | decisions/D3025.md |
+| D3026 | XK | base_test default_timezone rows (5) ported with Cx::in_zone; see D3024 batch 3 | decisions/D3024.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
