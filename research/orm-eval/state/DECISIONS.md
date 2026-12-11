@@ -2866,3 +2866,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2939 | XJ | database_selector: 4 rows ported; a read request prevents writes even on the writing role | decisions/D2939.md |
 | D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
 | D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
+| D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |

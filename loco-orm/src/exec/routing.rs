@@ -141,6 +141,16 @@ impl Registry {
         out
     }
 
+    /// Rails `ActiveRecord.disconnect_all!`: close every connection of every pool the registry holds (idle ones now, the ones in use
+    /// when they come back); the next statement opens new ones. Returns how many it closed.
+    pub async fn disconnect_all(&self) -> usize {
+        let mut closed = 0;
+        for db in self.databases.values() {
+            closed += db.flush_idle(0).await;
+        }
+        closed
+    }
+
     /// The shards registered for `base`, in name order.
     #[must_use]
     pub fn shards(&self, base: Base) -> Vec<ShardKey> {
