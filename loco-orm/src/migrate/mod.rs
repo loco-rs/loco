@@ -34,6 +34,7 @@ pub mod reflect;
 mod runner;
 mod schema;
 mod schema_cache;
+pub use schema_cache::{CachedIndex, SchemaCache};
 mod schema_migration;
 mod tasks;
 

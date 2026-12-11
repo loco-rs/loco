@@ -109,3 +109,225 @@ async fn connection_adapters__schema_cache__test_columns_hash_is_not_populated_b
         .unwrap();
     check("L414", &cx.db().columns_hash_cached("courses"));
 }
+
+// ---- the dump file (D2723): `SchemaCache::dump_to` / `load`, plain and gzip --------------------------------
+
+use loco_orm::exec::CachedColumn;
+use loco_orm::migrate::{CachedIndex, SchemaCache};
+use loco_orm::query_assertions::check_queries_count;
+use std::path::PathBuf;
+
+/// `Tempfile.new(["schema_cache-", ext])`: a path in a directory of its own, removed with the guard.
+struct Temp(PathBuf);
+
+impl Temp {
+    fn new(test: &str, name: &str) -> (Self, PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "loco_orm_schema_cache_{}_{test}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        (Self(dir), path)
+    }
+}
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The columns, data source, key and indexes of `courses`, as a cache answers them.
+async fn courses_answers(
+    db: &Db,
+    cache: &mut SchemaCache,
+) -> (
+    Vec<CachedColumn>,
+    Option<bool>,
+    Option<Vec<String>>,
+    Vec<CachedIndex>,
+) {
+    (
+        cache.columns(db, "courses").await.unwrap(),
+        cache.data_source_exists(db, "courses").await.unwrap(),
+        cache.primary_keys(db, "courses").await.unwrap(),
+        cache.indexes(db, "courses").await.unwrap(),
+    )
+}
+
+/// What the Rails tests assert of a loaded cache, inside `assert_no_queries(include_schema: true)`: three
+/// columns, three in the hash, the data source, the key and one index of `courses`.
+async fn assert_answers_without_queries(db: &Db, cache: &mut SchemaCache, key: &str) {
+    let (_answers, verdict) = check_queries_count(db, Some(0), true, async {
+        (
+            cache.columns(db, "courses").await.unwrap().len(),
+            cache.data_source_exists(db, "courses").await.unwrap(),
+            cache
+                .primary_keys(db, "courses")
+                .await
+                .unwrap()
+                .and_then(|k| k.into_iter().next()),
+            cache.indexes(db, "courses").await.unwrap().len(),
+        )
+    })
+    .await;
+    check(key, &queries_sent(0, &verdict));
+}
+
+/// The number of statements an `assert_*_queries(n)` block sent: `n` when the assertion held.
+fn queries_sent(n: usize, verdict: &Result<(), String>) -> usize {
+    if verdict.is_ok() {
+        n
+    } else {
+        n + 1
+    }
+}
+
+async fn dump_and_load(db: &Db, test: &str, name: &str) -> SchemaCache {
+    let (_guard, path) = Temp::new(test, name);
+    SchemaCache::new().dump_to(db, &path).await.unwrap();
+    let loaded = SchemaCache::load(&path).unwrap();
+    std::mem::forget(_guard);
+    loaded
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_dump_and_load() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = dump_and_load(cx.db(), "yaml", "schema_cache.yml").await;
+    assert_answers_without_queries(cx.db(), &mut cache, "L102").await;
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_dump_and_load_with_gzip() {
+    let cx = Cx::new(&[]).await;
+    let (_guard, path) = Temp::new("yaml_gz", "schema_cache.yml.gz");
+    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    // Rails gunzips and loads the YAML by hand, then loads the file the usual way; both read `load`.
+    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L141").await;
+    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L153").await;
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_marshal_dump_and_load_via_disk() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = dump_and_load(cx.db(), "marshal", "schema_cache.dump").await;
+    assert_answers_without_queries(cx.db(), &mut cache, "L283").await;
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_marshal_dump_and_load_with_gzip() {
+    let cx = Cx::new(&[]).await;
+    let (_guard, path) = Temp::new("marshal_gz", "schema_cache.dump.gz");
+    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L343").await;
+    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L354").await;
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_cache_path_can_be_in_directory() {
+    let cx = Cx::new(&[]).await;
+    let (_guard, dir) = Temp::new("directory", "nested");
+    let filename = dir.join("schema.json");
+    check("L119", &filename.exists());
+    SchemaCache::new()
+        .dump_to(cx.db(), &filename)
+        .await
+        .unwrap();
+    check("L121", &filename.exists());
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_clearing() {
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let mut cache = SchemaCache::new();
+    cache.columns(db, "courses").await.unwrap();
+    cache.data_source_exists(db, "courses").await.unwrap();
+    cache.primary_keys(db, "courses").await.unwrap();
+    cache.indexes(db, "courses").await.unwrap();
+    cache.clear();
+    check("L250", &cache.size());
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_clear_data_source_cache() {
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let mut cache = SchemaCache::new();
+    check(
+        "L393",
+        &cache
+            .data_source_exists(db, "courses")
+            .await
+            .unwrap()
+            .is_some_and(|b| b),
+    );
+    cache.clear_data_source_cache("courses");
+    let (_, verdict) = check_queries_count(db, Some(1), true, async {
+        cache.data_source_exists(db, "courses").await.unwrap()
+    })
+    .await;
+    check("L396", &queries_sent(1, &verdict));
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_marshal_dump_and_load_with_ignored_tables() {
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    // `ActiveRecord.schema_cache_ignored_tables = ["professors"]`
+    check("L296", &SchemaCache::new().ignored_table("professors"));
+    let ignoring = || SchemaCache::new().ignoring(&["professors"]);
+    check("L298", &ignoring().ignored_table("professors"));
+    let (_guard, path) = Temp::new("ignored", "schema_cache.dump");
+    ignoring().dump_to(db, &path).await.unwrap();
+    let mut cache = SchemaCache::load(&path).unwrap().ignoring(&["professors"]);
+    check(
+        "L310",
+        &cache
+            .data_source_exists(db, "courses")
+            .await
+            .unwrap()
+            .is_some_and(|b| b),
+    );
+    check("L311", &cache.columns(db, "courses").await.unwrap().len());
+    check("L312", &cache.columns(db, "courses").await.unwrap().len());
+    check(
+        "L313",
+        &cache
+            .data_source_exists(db, "courses")
+            .await
+            .unwrap()
+            .is_some_and(|b| b),
+    );
+    check(
+        "L314",
+        &cache
+            .primary_keys(db, "courses")
+            .await
+            .unwrap()
+            .and_then(|k| k.into_iter().next()),
+    );
+    check("L315", &cache.indexes(db, "courses").await.unwrap().len());
+    // An ignored table answers as a table that does not exist.
+    check(
+        "L318",
+        &cache.data_source_exists(db, "professors").await.unwrap(),
+    );
+    let mut loaded = SchemaCache::load(&path).unwrap().ignoring(&["professors"]);
+    check_err("L319", &loaded.columns(db, "professors").await);
+    check_err("L322", &loaded.columns(db, "professors").await);
+    check(
+        "L325",
+        &loaded.primary_keys(db, "professors").await.unwrap(),
+    );
+    let none: Vec<String> = loaded
+        .indexes(db, "professors")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    check("L326", &none);
+}
