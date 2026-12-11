@@ -42,8 +42,7 @@ area = "fixtures"
 ruby = "test_doesnt_rely_on_active_support_test_case_specific_methods"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
 
 [[test]]
 id = "test_fixtures__test_run_successfully"

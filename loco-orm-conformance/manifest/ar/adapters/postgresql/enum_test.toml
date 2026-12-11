@@ -144,7 +144,8 @@ ruby = "test_schema_load"
 class = "PostgresqlEnumTest"
 kind = "def"
 status = "port"
-tags = ["was:na(R10)"]
+decision = "D2739"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_drop_enum"
@@ -192,7 +193,8 @@ ruby = "test_schema_dump_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
 status = "port"
-tags = ["was:na(R10)"]
+decision = "D2739"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_enums_with_same_name_in_different_schemas"
@@ -202,7 +204,8 @@ ruby = "test_schema_dump_enums_with_same_name_in_different_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
 status = "port"
-tags = ["was:na(R10)"]
+decision = "D2739"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_load_scoped_to_schemas"
@@ -212,5 +215,6 @@ ruby = "test_schema_load_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
 status = "port"
-tags = ["was:na(R10)"]
+decision = "D2739"
+dialects = ["postgres"]
 

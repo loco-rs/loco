@@ -176,6 +176,51 @@ async fn associations__join_model__test_has_many_distinct_through_find() {
 
 // ---- polymorphic has_many through taggings --------------------------------------------------
 
+/// `tags.*, authors.id as author_id`: a tag and the extra selected column, read as its attribute.
+#[loco_orm::projection(Tag)]
+pub struct TagWithAuthor {
+    pub id: Id<Tag>,
+    pub name: Option<String>,
+    pub taggings_count: Option<i32>,
+    #[select(loco_orm::sql::raw_expr::<i64>("authors.id"))]
+    pub author_id: Option<i64>,
+}
+
+impl Ser for TagWithAuthor {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({"__record": "Tag", "attributes": {
+            "id": self.id.ser(),
+            "name": self.name.ser(),
+            "taggings_count": self.taggings_count.ser(),
+            "author_id": self.author_id.ser(),
+        }})
+    }
+}
+
+#[tokio::test]
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    // `posts(:welcome).tags.add_joins_and_select`: `select("tags.*, authors.id as author_id")` and the
+    // two raw left joins, `.to_a` (no LIMIT), then `.first`.
+    let rows = welcome
+        .related(Post::tags)
+        .join_sql(
+            "left outer join posts on taggings.taggable_id = posts.id \
+             left outer join authors on posts.author_id = authors.id",
+        )
+        .select_as::<TagWithAuthor>()
+        .all(&tx)
+        .await
+        .unwrap();
+    let tag = rows.into_iter().next().unwrap();
+    check("L92", &tag);
+    // `assert_nothing_raised { tag.author_id }`
+    check("L93", &tag.author_id);
+}
+
 #[tokio::test]
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model() {
     let cx = Cx::new(FIXTURES).await;

@@ -91,6 +91,9 @@ pub struct Face {
     /// :puzzled_polymorphic_face`, an inverse no class declares (reading it is fine).
     #[morph_to(Human)]
     pub puzzled_polymorphic_human: Option<FacePuzzledPolymorphicHuman>,
+    /// `belongs_to :super_human, polymorphic: true`.
+    #[morph_to(Human)]
+    pub super_human: Option<FaceSuperHuman>,
 }
 crate::ser_model!(Face);
 
@@ -103,6 +106,61 @@ pub struct Interest {
     pub human_id: Option<Id<Human>>,
 }
 crate::ser_model!(Interest);
+
+/// `Human` for the callback rows (`Interest.after_find`/`after_initialize` reading `human`, L678/L688).
+#[model(table = "humans")]
+#[has_many(interests: CbInterest, foreign_key = human_id, inverse_of = human)]
+pub struct CbHuman {
+    pub id: Id<CbHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbHuman);
+
+thread_local! {
+    static FOUND: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((0, true)) };
+    static INITIALIZED: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((0, true)) };
+}
+
+/// `Interest` with `after_find { raise unless association(:human).loaded? && human.present? }` and the same
+/// `after_initialize`: each callback counts its calls and whether the owner it was given is the row's own
+/// (`human_id`).
+#[model(table = "interests", callbacks)]
+#[belongs_to(human: CbHuman, inverse_of = interests)]
+pub struct CbInterest {
+    pub id: Id<CbInterest>,
+    pub topic: Option<String>,
+    pub human_id: Option<Id<CbHuman>>,
+}
+crate::ser_model!(CbInterest);
+
+impl Callbacks for CbInterest {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_find_with(CbInterest::human, |row, human| {
+            FOUND.with(|c| {
+                let (n, ok) = c.get();
+                c.set((n + 1, ok && row.human_id == Some(human.id)));
+            });
+        });
+        chain.after_initialize_with(CbInterest::human, |row, human| {
+            INITIALIZED.with(|c| {
+                let (n, ok) = c.get();
+                c.set((n + 1, ok && row.human_id == Some(human.id)));
+            });
+        });
+    }
+}
+
+/// The `after_find` calls since the last take: how many ran and whether each saw its own owner.
+#[must_use]
+pub fn take_found() -> (usize, bool) {
+    FOUND.with(|c| c.replace((0, true)))
+}
+
+/// The `after_initialize` calls since the last take.
+#[must_use]
+pub fn take_initialized() -> (usize, bool) {
+    INITIALIZED.with(|c| c.replace((0, true)))
+}
 
 /// `mixed_case_monkeys` (`mixed_case_monkey.rb`): `belongs_to :human`. The table has no
 /// `human_id`; only the reflection is read.
@@ -139,11 +197,34 @@ crate::ser_model!(Bulb);
 /// `posts` (`post.rb`): `has_many :comments`.
 #[model(table = "posts")]
 #[has_many(comments: Comment, foreign_key = post_id, inverse_of = post)]
+#[belongs_to(author: Author, inverse_of = posts)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
+    pub author_id: Option<Id<Author>>,
 }
 crate::ser_model!(Post);
+
+/// `SpecialPost < Post` (reflection only: Rails inherits `Post`'s `author`, here it is declared again; the
+/// STI filter is not applied, the row only reflects).
+#[model(table = "posts")]
+#[belongs_to(author: Author, inverse_of = special_posts)]
+pub struct SpecialPost {
+    pub id: Id<SpecialPost>,
+    pub title: String,
+    pub author_id: Option<Id<Author>>,
+}
+crate::ser_model!(SpecialPost);
+
+/// `authors` (`author.rb`): `has_many :posts`, `has_many :special_posts`.
+#[model(table = "authors")]
+#[has_many(posts: Post, foreign_key = author_id, inverse_of = author)]
+#[has_many(special_posts: SpecialPost, foreign_key = author_id, inverse_of = author)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+}
+crate::ser_model!(Author);
 
 /// `comments` (`comment.rb`): `belongs_to :post`, `has_many :ratings`.
 #[model(table = "comments")]
@@ -214,6 +295,9 @@ crate::ser_model!(Club);
 pub struct Sponsor {
     pub id: Id<Sponsor>,
     pub club_id: Option<Id<Club>>,
+    /// `belongs_to :sponsor, polymorphic: true`.
+    #[morph_to(Club)]
+    pub sponsor: Option<SponsorSponsor>,
 }
 crate::ser_model!(Sponsor);
 

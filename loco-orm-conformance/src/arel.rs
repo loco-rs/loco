@@ -28,6 +28,15 @@ pub struct User {
 }
 crate::ser_model!(User);
 
+/// `users` read through `nickname` and `name` (`homogeneous_in_test.rb` custom attribute node).
+#[model(table = "users")]
+pub struct UserNick {
+    pub id: Id<UserNick>,
+    pub name: Option<String>,
+    pub nickname: Option<String>,
+}
+crate::ser_model!(UserNick);
+
 /// `users` read through `created_at` as an instant. Rails' `Time.now` / `DateTime.now`
 /// literals (`insert_manager_test.rb`, `to_sql_test.rb`) carry a time of day, which the
 /// `Date` of [`User`] cannot bind; the table is the same, so the SQL is too.

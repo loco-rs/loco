@@ -366,6 +366,9 @@ struct ModelArgs {
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`, and a column the table no longer has
+    /// reads as NULL (Rails' cached columns after `remove_column`).
+    select_star: bool,
     /// `#[model(alias_attribute(new_name = "name"))]`: Rails `alias_attribute :new_name, :name`.
     aliases: Vec<(String, String)>,
     /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
@@ -638,6 +641,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         inspect: false,
         wire: false,
         enumerate_columns: false,
+        select_star: false,
         aliases: Vec::new(),
         table_prefix: None,
         table_suffix: None,
@@ -687,6 +691,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("inspect", Meta::Path(_)) => out.inspect = true,
             ("wire", Meta::Path(_)) => out.wire = true,
             ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("select_star", Meta::Path(_)) => out.select_star = true,
             ("alias_attribute", Meta::List(list)) => {
                 let pairs =
                     list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -985,7 +990,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -1911,6 +1916,9 @@ struct FieldInfo {
     /// `#[column(stored(color, size))]` (Rails `store_accessor` / `store accessors:`): the keys of a
     /// store column, listed by `Model::stored_attributes()` (D2115).
     stored: Vec<String>,
+    /// `#[column(stored(..Parent, width))]`: the keys the parent model's store column already lists (Rails: a
+    /// subclass's `stored_attributes` start with its parent's).
+    stored_from: Option<syn::Path>,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2953,6 +2961,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut has_default = false;
     let mut default_function = false;
     let mut stored: Vec<String> = Vec::new();
+    let mut stored_from: Option<syn::Path> = None;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2993,8 +3002,19 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         default_function = true;
                     }
                     ("stored", Meta::List(list)) => {
-                        let keys =
-                            list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
+                        let (parent, keys) = list.parse_args_with(|input: ParseStream| {
+                            let parent = if input.peek(Token![..]) {
+                                input.parse::<Token![..]>()?;
+                                let path: syn::Path = input.parse()?;
+                                let _ = input.parse::<Option<Token![,]>>()?;
+                                Some(path)
+                            } else {
+                                None
+                            };
+                            let keys = Punctuated::<Ident, Token![,]>::parse_terminated(input)?;
+                            Ok((parent, keys))
+                        })?;
+                        stored_from = stored_from.or(parent);
                         stored.extend(keys.iter().map(std::string::ToString::to_string));
                     }
                     ("readonly", Meta::Path(_)) => readonly = true,
@@ -3455,6 +3475,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         has_default: has_default || lock_version || gen_col,
         default_function,
         stored,
+        stored_from,
         managed,
         stamp,
         lock_version,
@@ -3982,6 +4003,8 @@ struct Generator<'a> {
     wire: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
     enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`; a column the table lost reads as NULL.
+    select_star: bool,
     /// `#[model(alias_attribute(..))]` pairs.
     aliases: Vec<(String, String)>,
     /// The path of the ORM crate.
@@ -4069,6 +4092,7 @@ impl<'a> Generator<'a> {
             inspect: args.inspect,
             wire: args.wire,
             enumerate_columns: args.enumerate_columns,
+            select_star: args.select_star,
             aliases: args.aliases.clone(),
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
@@ -4450,6 +4474,8 @@ impl<'a> Generator<'a> {
                             .is_some_and(|(sti_column, _)| *sti_column == field.ident)
                         {
                             quote!(decode_nullable_strict)
+                        } else if self.select_star {
+                            quote!(decode_nullable_lenient)
                         } else {
                             quote!(decode_nullable)
                         };
@@ -5983,6 +6009,7 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let select_star = self.select_star;
         // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
         // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
         let id_value_alias = self.fields.iter().any(|f| f.column == "id")
@@ -6291,6 +6318,7 @@ impl<'a> Generator<'a> {
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
+                const SELECT_STAR: bool = #select_star;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
                 #database_const
@@ -6556,6 +6584,14 @@ impl<'a> Generator<'a> {
                         impl #p::Reflected for #ident {
                             fn __has_inverse(&self) -> bool {
                                 false
+                            }
+                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
+                                None
+                            }
+                            fn __klass(&self) -> #p::Result<&'static str> {
+                                Err(#p::Error::Configuration(
+                                    "Polymorphic associations do not support computing the class.".into(),
+                                ))
                             }
                         }
                     });
@@ -7723,6 +7759,21 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let source_const =
+                            if relation.source_type.is_some() {
+                                quote! {}
+                            } else {
+                                let source_name = relation.source.clone().unwrap_or_else(|| {
+                                    match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    }
+                                });
+                                let text = source_name.unraw().to_string();
+                                quote! { const SOURCE_NAME: &'static str = #text; }
+                            };
                         let via = if relation.source_type.is_some() {
                             quote!(#p::MorphVia)
                         } else {
@@ -7749,6 +7800,7 @@ impl<'a> Generator<'a> {
                                 type Join = <#through as #p::Relation>::Target;
                                 type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
+                                #source_const
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }
@@ -9349,11 +9401,27 @@ impl<'a> Generator<'a> {
         let stored_attrs = self
             .fields
             .iter()
-            .filter(|f| !f.stored.is_empty())
+            .filter(|f| !f.stored.is_empty() || f.stored_from.is_some())
             .map(|f| {
                 let name = f.ident.to_string();
                 let keys = &f.stored;
-                quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
+                match &f.stored_from {
+                    None => quote! { (#name, &[#(#keys),*] as &'static [&'static str]) },
+                    // A model that extends another's store: the parent's keys first, then its own.
+                    Some(parent) => quote! {{
+                        static KEYS: ::std::sync::OnceLock<::std::vec::Vec<&'static str>> = ::std::sync::OnceLock::new();
+                        let all = KEYS.get_or_init(|| {
+                            let mut all: ::std::vec::Vec<&'static str> = <#parent>::stored_attributes()
+                                .into_iter()
+                                .find(|(column, _)| *column == #name)
+                                .map(|(_, parent_keys)| parent_keys.to_vec())
+                                .unwrap_or_default();
+                            all.extend([#(#keys),*]);
+                            all
+                        });
+                        (#name, all.as_slice())
+                    }},
+                }
             });
         let store_checks = self
             .fields

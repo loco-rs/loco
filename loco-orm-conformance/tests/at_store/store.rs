@@ -676,3 +676,18 @@ async fn store__test_prefix_suffix_do_not_affect_stored_attributes() {
         &stored_keys(StoreUser::stored_attributes(), "configs"),
     );
 }
+
+#[tokio::test]
+async fn store__test_stored_attributes_are_tracked_per_subclass() {
+    let _cx = Cx::new(FIXTURES).await;
+    check(
+        "L339",
+        &stored_keys(StoreFirst::stored_attributes(), "data"),
+    );
+    check("L340", &stored_keys(StoreSub2::stored_attributes(), "data"));
+    check("L341", &stored_keys(StoreSub3::stored_attributes(), "data"));
+    check(
+        "L342",
+        &stored_keys(StoreFirst::stored_attributes(), "data"),
+    );
+}

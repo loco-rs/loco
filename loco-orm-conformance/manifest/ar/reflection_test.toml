@@ -152,8 +152,8 @@ area = "associations"
 ruby = "test_irregular_reflection_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
+decision = "D2538"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]

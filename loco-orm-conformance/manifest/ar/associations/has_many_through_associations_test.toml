@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_singleton_has_many_through"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:12.1", "t4:was:port"]
 
@@ -172,7 +172,7 @@ area = "associations"
 ruby = "test_include?"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 tags = ["was:na(R18)", "t1e:was:port"]
 
@@ -801,7 +801,7 @@ area = "associations"
 ruby = "test_get_ids_for_has_many_through_with_conditions_should_not_preload"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["t4:was:port", "spec:12.4"]
 
@@ -844,7 +844,7 @@ area = "associations"
 ruby = "test_has_many_through_uses_the_through_model_to_create_transactions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["was:na(R08)", "t1e:was:port", "h3:was:deferred(callback-chain)", "t4:was:port", "spec:12.10"]
 
@@ -873,7 +873,7 @@ area = "associations"
 ruby = "test_merge_join_association_with_has_many_through_association_proxy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["t1e:was:port", "t4:was:port", "was:port"]
 
@@ -1084,7 +1084,7 @@ area = "associations"
 ruby = "test_include_method_in_association_through_should_return_true_for_instance_added_with_build"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
@@ -1095,7 +1095,7 @@ area = "associations"
 ruby = "test_include_method_in_association_through_should_return_true_for_instance_added_with_nested_builds"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
@@ -1550,7 +1550,7 @@ area = "associations"
 ruby = "test_build_for_has_many_through_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 tags = ["was:na(R18)"]
 
@@ -1634,7 +1634,7 @@ area = "associations"
 ruby = "test_through_scope_is_affected_by_unscoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["was:na(R06)", "spec:type-guaranteed:no-ambient-scope", "na:was:port"]
 
@@ -1678,7 +1678,7 @@ area = "associations"
 ruby = "test_has_many_through_from_same_parent_to_same_child_creates_join_models"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 tags = ["was:na(R18)"]
 
@@ -1689,7 +1689,7 @@ area = "associations"
 ruby = "test_single_has_many_through_association_with_unpersisted_parent_instance"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
@@ -1700,7 +1700,7 @@ area = "associations"
 ruby = "test_nested_has_many_through_association_with_unpersisted_parent_instance"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
@@ -1763,7 +1763,7 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:12.6"]
 
@@ -1774,7 +1774,7 @@ area = "associations"
 ruby = "test_cpk_association_build_through_singular"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:12.7"]
 
