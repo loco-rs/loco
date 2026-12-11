@@ -163,3 +163,73 @@ pub struct NBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(NBulb);
+
+// ---- `strict_loading!(mode: :n_plus_one_only)` over a collection (`strict_loading_test.rb:99`) ---------------------
+
+/// `Project` with the `firm` it belongs to.
+#[model(table = "projects")]
+#[belongs_to(firm: crate::ar::assoc::Company, foreign_key = firm_id)]
+pub struct FirmProject {
+    pub id: Id<FirmProject>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<crate::ar::assoc::Company>>,
+    pub mentor_id: Option<i32>,
+}
+crate::ser_model!(FirmProject);
+
+/// `Developer` with `projects` (`has_and_belongs_to_many`).
+#[model(table = "developers")]
+#[has_and_belongs_to_many(projects: FirmProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+pub struct ProjectDeveloper {
+    pub id: Id<ProjectDeveloper>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i64>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(ProjectDeveloper);
+
+// ---- an unsaved object graph with `strict_loading!` on each object (`strict_loading_test.rb:331`) ---------------
+
+/// `Firm`: `has_one :lead_developer, class_name: "Developer"`.
+#[model(table = "companies")]
+#[has_one(lead_developer: GDeveloper, foreign_key = firm_id)]
+pub struct GFirm {
+    pub id: Id<GFirm>,
+    pub name: Option<String>,
+}
+crate::ser_model!(GFirm);
+
+/// `Developer` with the `computer` whose `developer` column holds its key.
+#[model(table = "developers")]
+#[has_one(computer: GComputer, foreign_key = developer)]
+pub struct GDeveloper {
+    pub id: Id<GDeveloper>,
+    pub name: Option<String>,
+    pub firm_id: Option<Id<GFirm>>,
+}
+crate::ser_model!(GDeveloper);
+
+/// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
+#[model(table = "computers")]
+pub struct GComputer {
+    pub id: Id<GComputer>,
+    pub system: Option<String>,
+    pub developer: Id<GDeveloper>,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i64,
+    pub timezone: Option<i64>,
+    #[timestamp(created)]
+    pub created_at: Timestamp,
+    #[timestamp(updated)]
+    pub updated_at: Timestamp,
+}
+crate::ser_model!(GComputer);

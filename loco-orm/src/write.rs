@@ -4092,9 +4092,70 @@ where
     crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
 }
 
+/// `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job
+/// first looks the owner up again, and destroys the children only when the owner is gone or `ensuring`
+/// answers true for it (Rails `DestroyAssociationAsyncJob#ensuring_owner_was`).
+///
+/// # Errors
+/// A failing read of the children, or a destroyer that refuses the job.
+pub async fn run_dependent_async_ensuring<R, E>(
+    source: &R::Source,
+    db: &E,
+    ensuring: fn(&R::Source) -> bool,
+) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Source: crate::model::Record + Keyed + Writable,
+    R::Target: crate::model::Record + Keyed + Writable,
+    crate::exec::Db: Suits<<R::Target as Model>::Write> + Suits<<R::Source as Model>::Write>,
+    <R::Source as Keyed>::Key: Send + 'static,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    let mut query = crate::query::related_query::<R>(&key);
+    if forcing(db) {
+        query = query.lifted();
+    }
+    let children = query.all(db).await?;
+    if children.is_empty() {
+        return Ok(());
+    }
+    let keys = children.iter().map(Keyed::key).collect();
+    let owner_key = source.key();
+    let check: OwnerCheck = Box::new(move |db| {
+        Box::pin(async move {
+            match <R::Source>::find(owner_key, db).await {
+                Ok(owner) => Ok(ensuring(&owner)),
+                Err(Error::NotFound { .. }) => Ok(true),
+                Err(other) => Err(other),
+            }
+        })
+    });
+    crate::exec::enqueue_after_commit(destroy_job_checked::<R::Target>(keys, Some(check)), db).await
+}
+
+/// Whether the owner still allows the job to destroy its children.
+type OwnerCheck = Box<
+    dyn for<'a> FnOnce(
+            &'a crate::exec::Db,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<bool>> + Send + 'a>,
+        > + Send,
+>;
+
 /// The job that destroys `keys` of `T` later (`association_class.where(pk => ids).find_each(&:destroy)`):
 /// each row through its own delete, so callbacks and dependents run; a row already gone is skipped.
 fn destroy_job<T>(keys: Vec<T::Key>) -> crate::exec::DestroyJob
+where
+    T: crate::model::Record + Keyed + Writable + 'static,
+    crate::exec::Db: Suits<T::Write>,
+{
+    destroy_job_checked::<T>(keys, None)
+}
+
+fn destroy_job_checked<T>(keys: Vec<T::Key>, check: Option<OwnerCheck>) -> crate::exec::DestroyJob
 where
     T: crate::model::Record + Keyed + Writable + 'static,
     crate::exec::Db: Suits<T::Write>,
@@ -4106,6 +4167,11 @@ where
         ids,
         Box::new(move |db| {
             Box::pin(async move {
+                if let Some(check) = check {
+                    if !check(db).await? {
+                        return Ok(0);
+                    }
+                }
                 let mut destroyed = 0;
                 for key in keys {
                     match T::find(key, db).await {

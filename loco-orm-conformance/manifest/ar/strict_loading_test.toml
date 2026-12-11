@@ -44,9 +44,9 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_default_mode_is_all"
@@ -198,9 +198,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_concat_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_new_record_on_build_is_ignored"
@@ -209,9 +209,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_build_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_new_record_on_writer_is_ignored"
@@ -220,9 +220,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_writer_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_has_one_reload"
@@ -272,9 +272,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_on_lazy_loading_and_strict_loading_with_pluck"
@@ -598,9 +598,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_logs_on_polymorphic_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "compile-fail"
 decision = "D3022"
-tags = ["was:na(R01)", "spec:D724"]
+tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violations_are_ignored_on_fixtures"

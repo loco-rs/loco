@@ -334,6 +334,12 @@ impl<S> super::Grouped<S> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// Merge a scope given as a closure (Rails `relation.merge(-> { select(:foo) })`, which
+    /// runs the proc on the relation): `query.merge_with(|q| q.select(Post::title))`.
+    pub fn merge_with<R>(self, scope: impl FnOnce(Self) -> R) -> R {
+        scope(self)
+    }
+
     /// Combine another query over the same model into this one (Rails `merge`). Conditions
     /// are `AND`ed, except that a condition of `other` replaces the earlier conditions on the
     /// same column (`where(id: 1).merge(where(id: 2))` reads `id = 2`, `rewhere` style).

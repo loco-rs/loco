@@ -732,3 +732,118 @@ async fn strict_loading__test_strict_loading_violation_can_log_instead_of_raise(
         r"`StrictDeveloper` is marked for strict_loading\. The AuditLog association named `:audit_logs` cannot be lazily loaded\.",
     );
 }
+
+/// `strict_loading!(mode: :n_plus_one_only)`, then `projects.first` (one row, not a loaded collection) and `.firm` of it
+/// (`:99`): the row is not strict, so its own association reads; a loaded collection's rows are.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{FirmProject, ProjectDeveloper};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = ProjectDeveloper::query()
+        .order_by(ProjectDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .strict_loading_n_plus_one();
+    let project = developer
+        .related(ProjectDeveloper::projects)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L104", &["refute_predicate"], project.is_some());
+    let read = project.unwrap().related(FirmProject::firm).first(&tx).await;
+    // The loaded collection is strict (Rails `load_target` marks its records).
+    let all = developer
+        .related(ProjectDeveloper::projects)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L106",
+        &["assert_nothing_raised"],
+        read.is_ok() && all.iter().all(|p| p.is_strict_loading()),
+    );
+}
+
+// ---- a new record that is strict: the collection it holds is a draft in a graph (`:236`, `:245`, `:254`) --------
+
+/// `Developer.new(id: ..)` with `strict_loading!`, then one of `audit_logs << AuditLog.new`, `audit_logs.build`,
+/// `audit_logs = [AuditLog.new]`: a new owner's collection is a `Graph::create` draft, which reads nothing, so it
+/// sends no statement and there is no lazy read for a strict mark to refuse.
+async fn draft_collection(_cx: &Cx) -> bool {
+    let (graph, sql) = capture(async {
+        Graph::create(StrictDeveloper::new().name("draft")).has_many(
+            StrictDeveloper::audit_logs,
+            AuditLog::new().message("message"),
+        )
+    })
+    .await;
+    sql.statements.is_empty() && graph.attached(StrictDeveloper::audit_logs) == 1
+}
+
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_new_record_on_concat_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let held = draft_collection(&cx).await;
+    check_held("L240", &["assert_nothing_raised"], held);
+}
+
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_new_record_on_build_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let held = draft_collection(&cx).await;
+    check_held("L249", &["assert_nothing_raised"], held);
+}
+
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_new_record_on_writer_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let held = draft_collection(&cx).await;
+    check_held("L258", &["assert_nothing_raised"], held);
+}
+
+/// `Firm.new`, `Computer.new` (both `strict_loading!`), `computer.firm = firm` (a `has_one :firm, through: :developer`:
+/// the through developer is built and given the firm), `firm.lead_developer = computer.developer`, `computer.save!`
+/// (`:331`). The through row is a node of the graph: the firm is saved first, then the developer with the firm's key,
+/// then the computer with the developer's.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{GComputer, GDeveloper, GFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(GFirm::new().name("SuperFirm"))
+        .has_one(
+            GFirm::lead_developer,
+            Graph::create(GDeveloper::new().name("Joe"))
+                .has_one(GDeveloper::computer, GComputer::new().extended_warranty(1)),
+        )
+        .save(&tx)
+        .await;
+    let linked = match &saved {
+        Ok(firm) => {
+            let dev = firm
+                .related(GFirm::lead_developer)
+                .first(&tx)
+                .await
+                .unwrap();
+            match dev {
+                Some(dev) => {
+                    dev.name.as_deref() == Some("Joe")
+                        && dev
+                            .related(GDeveloper::computer)
+                            .first(&tx)
+                            .await
+                            .unwrap()
+                            .is_some()
+                }
+                None => false,
+            }
+        }
+        Err(_) => false,
+    };
+    check_held("L339", &["assert_nothing_raised"], linked);
+}

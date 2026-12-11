@@ -4,6 +4,7 @@
 //! A `timestamp` default is a wall time; `:local` reads it in the process zone, `:utc` as UTC.
 use chrono::TimeZone as _;
 use loco_orm::zone::{with_zone, TimeZone};
+use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -107,4 +108,107 @@ async fn base__test_connection_in_local_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     all_three(&tx, false, ["L1198", "L1199", "L1202"]).await;
+}
+
+// ---- `preserving_time_objects`: a time written under a zone comes back as the same instant (D3024) ----
+
+use loco_orm::zone::TimeWithZone;
+use loco_orm_conformance::ser::Ser;
+
+/// `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, isdst, zone]`.
+struct BrokenDown(TimeWithZone);
+
+impl Ser for BrokenDown {
+    fn ser(&self) -> serde_json::Value {
+        let (s, mi, h, d, mo, y, wd, yd, dst, z) = self.0.to_a();
+        serde_json::json!([s, mi, h, d, mo, y, wd, yd, dst, z])
+    }
+}
+
+#[model(table = "topics")]
+pub struct WrittenTopic {
+    pub id: Id<WrittenTopic>,
+    pub written_on: Option<Timestamp>,
+}
+
+/// `Topic.create("written_on" => time)`, then `Topic.find(id).reload.written_on`.
+async fn round_trip(tx: &Transaction<'_>, time: Timestamp) -> Timestamp {
+    let topic = WrittenTopic::new()
+        .written_on(time)
+        .create(tx)
+        .await
+        .unwrap();
+    WrittenTopic::find(topic.id, tx)
+        .await
+        .unwrap()
+        .written_on
+        .unwrap()
+}
+
+#[tokio::test]
+async fn base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc()
+{
+    // `with_env_tz eastern`, `default: :utc`, `Time.use_zone "Central Time (US & Canada)"`.
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    let central = TimeZone::named("Central Time (US & Canada)").unwrap();
+    let time = central.local(2000, 1, 1, 0, 0, 0).unwrap();
+    let saved = round_trip(&tx, time.utc()).await;
+    check("L291", &(time == saved).then_some(saved));
+    check("L292", &BrokenDown(time));
+    check("L293", &BrokenDown(TimeZone::utc().show(saved)));
+}
+
+#[tokio::test]
+async fn base__test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local() {
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    let time = TimeZone::utc().local(2000, 1, 1, 0, 0, 0).unwrap();
+    let saved = round_trip(&tx, time.utc()).await;
+    check("L305", &(time == saved).then_some(saved));
+    check("L306", &BrokenDown(time));
+    // A `:local` read is shown in the process zone.
+    check(
+        "L307",
+        &BrokenDown(TimeZone::named("America/New_York").unwrap().show(saved)),
+    );
+}
+
+#[tokio::test]
+async fn base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local(
+) {
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    let central = TimeZone::named("Central Time (US & Canada)").unwrap();
+    let time = central.local(2000, 1, 1, 0, 0, 0).unwrap();
+    let saved = round_trip(&tx, time.utc()).await;
+    check("L319", &(time == saved).then_some(saved));
+    check("L320", &BrokenDown(time));
+    check(
+        "L321",
+        &BrokenDown(TimeZone::named("America/New_York").unwrap().show(saved)),
+    );
+}
+
+#[model(table = "topics")]
+pub struct DummyTimeTopic {
+    pub id: Id<DummyTimeTopic>,
+    pub bonus_time: Option<loco_orm::Time>,
+}
+
+/// `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a `time` column takes the string as 2000-01-01 05:42 (here the
+/// process zone is read as UTC by the recorder); saved, a lookup by the same value finds the topic.
+#[tokio::test]
+async fn base__test_attributes_on_dummy_time() {
+    let cx = Cx::in_zone(FIXTURES, "UTC").await;
+    let tx = cx.tx().await;
+    let parsed = TimeZone::utc().parse_time_of_day("5:42:00AM").unwrap();
+    check("L914", &parsed.utc());
+    let wall = parsed.time().time();
+    let topic = DummyTimeTopic::find(Id::new(1), &tx).await.unwrap();
+    let saved = topic.change().bonus_time(wall).update(&tx).await.unwrap();
+    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall), &tx)
+        .await
+        .unwrap();
+    check_passes("L917", found.is_some_and(|f| f.id == saved.id));
 }

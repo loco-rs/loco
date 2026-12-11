@@ -799,6 +799,9 @@ pub struct SelectAst {
     pub irreversible: Option<&'static str>,
     /// A raw order text `reverse_order` could not reverse (`Error::IrreversibleOrderText`).
     pub irreversible_text: Option<String>,
+    /// The key column of a query that eager-loads a `has_many` (its join repeats each parent): a counted select reads
+    /// distinct keys (Rails counts `DISTINCT` primary keys of an eager-loading relation).
+    pub eager_key: Option<&'static str>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -982,6 +985,7 @@ impl SelectAst {
             pending: None,
             irreversible: None,
             irreversible_text: None,
+            eager_key: None,
             reverse_fallback: None,
             eager_lead: 0,
             reordering: false,

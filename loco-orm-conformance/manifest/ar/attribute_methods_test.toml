@@ -177,7 +177,7 @@ ruby = "test_caching_a_nil_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_attribute_keys_on_a_new_instance"
@@ -247,7 +247,7 @@ ruby = "test_respond_to?"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_respond_to_with_a_custom_primary_key"
@@ -257,7 +257,7 @@ ruby = "test_respond_to?_with_a_custom_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_id_before_type_cast_with_a_custom_primary_key"
@@ -540,7 +540,7 @@ ruby = "test_overridden_write_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_overridden_read_attribute"
@@ -550,7 +550,7 @@ ruby = "test_overridden_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_read_overridden_attribute"
@@ -560,7 +560,7 @@ ruby = "test_read_overridden_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_read_overridden_attribute_with_predicate_respects_override"
@@ -570,7 +570,7 @@ ruby = "test_read_overridden_attribute_with_predicate_respects_override"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_string_attribute_predicate"
@@ -680,7 +680,7 @@ ruby = "test_undeclared_attribute_method_does_not_affect_respond_to?_and_method_
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_declared_prefixed_attribute_method_affects_respond_to_and_method_missing"
@@ -690,7 +690,7 @@ ruby = "test_declared_prefixed_attribute_method_affects_respond_to?_and_method_m
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D724"
+decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -701,7 +701,7 @@ ruby = "test_declared_suffixed_attribute_method_affects_respond_to?_and_method_m
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D724"
+decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -712,7 +712,7 @@ ruby = "test_declared_affixed_attribute_method_affects_respond_to?_and_method_mi
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D724"
+decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -753,7 +753,7 @@ ruby = "test_raises_ActiveRecord::DangerousAttributeError_when_defining_an_AR_me
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_converted_values_are_returned_after_assignment"
@@ -891,7 +891,7 @@ ruby = "test_YAML_dumping_a_record_with_time_zone-aware_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_aware_time_in_the_current_time_zone"
@@ -976,7 +976,7 @@ ruby = "test_attribute_readers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_attribute_writers_respect_access_control"
@@ -986,7 +986,7 @@ ruby = "test_attribute_writers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_attribute_predicates_respect_access_control"
@@ -996,7 +996,7 @@ ruby = "test_attribute_predicates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_bulk_updates_respect_access_control"
@@ -1006,7 +1006,7 @@ ruby = "test_bulk_updates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror"
@@ -1087,8 +1087,7 @@ area = "attributes"
 ruby = "test_#define_attribute_methods_doesn't_connect_to_the_database_when_schema_cache_is_present"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.1"]
 
 [[test]]
@@ -1109,7 +1108,7 @@ ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D724"
+decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -1120,7 +1119,7 @@ ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way,_eve
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D724"
+decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -1185,7 +1184,7 @@ ruby = "test_calling_super_when_the_parent_does_not_define_method_raises_NoMetho
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_attribute_method"
@@ -1205,7 +1204,7 @@ ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2143"
 tags = ["spec:12.1"]
 
 [[test]]
@@ -1266,7 +1265,7 @@ ruby = "test_generated_attribute_methods_ancestors_have_correct_module"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_read_attribute_before_type_cast_with_aliased_attribute"
@@ -1307,7 +1306,7 @@ ruby = "test_#alias_attribute_with_an_overridden_original_method_does_not_use_th
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_from_a_module_does_not_use_the_overridden_original_method"
@@ -1317,7 +1316,7 @@ ruby = "test_#alias_attribute_with_an_overridden_original_method_from_a_module_d
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_uses_the_overridden_alias_method"
@@ -1327,7 +1326,7 @@ ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_o
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_in_a_parent_class_uses_the_overridden_alias_method"
@@ -1337,7 +1336,7 @@ ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_o
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3609"
 
 [[test]]
 id = "attribute_methods__test_alias_attribute_with_the_same_alias_as_parent_doesn_t_issue_a_deprecation"
