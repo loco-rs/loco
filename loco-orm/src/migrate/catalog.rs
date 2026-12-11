@@ -919,17 +919,23 @@ impl Catalog {
         };
         match op {
             DdlOp::RemoveIndex(index) => {
-                if let Some(t) = self.replayed(&index.table)
-                    && !t.indexes.iter().any(|i| i.name == index.name)
-                {
-                    return missing(
-                        index.if_exists,
-                        format!(
-                            "No indexes found on {} with the options provided (no index named \
-                             `{}`)",
-                            index.table, index.name
-                        ),
-                    );
+                if let Some(t) = self.replayed(&index.table) {
+                    // Rails' `index_name_for_remove`: the name, and the columns when given, must name one index.
+                    let found = t.indexes.iter().find(|i| i.name == index.name);
+                    let matches = found.is_some_and(|i| {
+                        index.columns.is_empty()
+                            || index.expression.is_some()
+                            || i.columns == index.columns
+                    });
+                    if !matches {
+                        return missing(
+                            index.if_exists,
+                            format!(
+                                "No indexes found on {} with the options provided.",
+                                index.table
+                            ),
+                        );
+                    }
                 }
             }
             DdlOp::CreateTable { def, cond, .. } if cond.skip => {
