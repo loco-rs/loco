@@ -238,8 +238,7 @@ area = "validations"
 ruby = "test_validates_uniqueness_inside_scoping"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R06)", "t1e:was:deferred(default-scope)", "d217:was:deferred(scoping)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
