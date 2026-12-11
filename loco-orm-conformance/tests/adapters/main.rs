@@ -20,6 +20,7 @@ mod pg_adapter_exec;
 mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
+mod pg_connection_settings;
 mod pg_distinct;
 mod pg_enum;
 mod pg_enum_dump;

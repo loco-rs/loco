@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2725 | XH | PG connection_test settings rows (5), client_min_messages=warning at connect; type_lookup rows skip on PG | decisions/D2725.md |
 | D2724 | XH | PG postgresql_adapter_test index rows (12) ported over Reflect::indexes | decisions/D2724.md |
 | D2723 | XH | SchemaCache (dump_to/load, gzip, ignored tables, clear) built; 8 schema_cache_test rows ported | decisions/D2723.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |

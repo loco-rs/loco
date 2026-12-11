@@ -25,6 +25,9 @@ pub(super) async fn connect(
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
         // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
         ("intervalstyle".to_owned(), "iso_8601".to_owned()),
+        // Rails' `configure_connection` runs `SET client_min_messages TO 'warning'` (`client_min_messages`
+        // defaults to `warning`), so notices are not sent.
+        ("client_min_messages".to_owned(), "warning".to_owned()),
     ];
     // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
     // literal means the same instant in the database and in the process (D1849).
