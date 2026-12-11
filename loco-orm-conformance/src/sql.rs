@@ -103,6 +103,12 @@ impl Renders for loco_orm::raw::RawUpdate {
     }
 }
 
+impl Renders for loco_orm::raw::RawDelete {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
 impl Renders for loco_orm::raw::RawSelect {
     fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
         Ok((self.to_sql(), Vec::new()))

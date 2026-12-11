@@ -1,0 +1,8 @@
+error[E0599]: no method named `foo` found for struct `NewTopic<State>` in the current scope
+  --> tests/ui/persistence__test_reset_column_information_resets_children.rs:15:26
+   |
+ 8 | #[model(table = "topics")]
+   | -------------------------- method `foo` not found for this struct
+...
+15 |     let _ = Topic::new().foo("bar");
+   |                          ^^^ method not found in `NewTopic<()>`

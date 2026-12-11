@@ -1,0 +1,27 @@
+error[E0277]: the trait bound `[&str; 1]: loco_orm::query::Projection<Author, loco_orm::expr::ByExpr<_>>` is not satisfied
+  --> tests/ui/relations__test_method_with_blank_value.rs:13:38
+   |
+13 |     let _ = Author::query().group_by([""]);
+   |                             -------- ^^^^ the trait `Column` is not implemented for `[&str; 1]`
+   |                             |
+   |                             required by a bound introduced by this call
+   |
+help: the following other types implement trait `Column`
+  --> tests/ui/relations__test_method_with_blank_value.rs:6:1
+   |
+ 6 | #[model(table = "authors")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `author::id`
+   | `author::name`
+   = note: required for `[&str; 1]` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `[&str; 1]` to implement `loco_orm::query::Projection<Author, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::group_by`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn group_by<G, I>(self, keys: G) -> Grouped<S, M>
+   |            -------- required by a bound in this associated function
+   |     where
+   |         G: Projection<S, I>,
+   |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::group_by`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

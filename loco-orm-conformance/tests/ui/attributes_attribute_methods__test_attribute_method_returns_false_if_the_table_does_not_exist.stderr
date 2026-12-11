@@ -1,0 +1,7 @@
+error[E0070]: invalid left-hand side of assignment
+  --> tests/ui/attributes_attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist.rs:10:32
+   |
+10 |     <Keyboard as Model>::TABLE = "wibble";
+   |     -------------------------- ^
+   |     |
+   |     cannot assign to this expression

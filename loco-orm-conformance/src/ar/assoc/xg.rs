@@ -81,3 +81,11 @@ pub struct RoundTripContentTopic {
     pub title: Option<String>,
     pub content: Coded<Yaml<serde_json::Value>>,
 }
+
+/// `serialize :content, type: Array` (`YAMLColumn.new("tags", Array)`): a list of strings.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[model(table = "topics")]
+pub struct TagsTopic {
+    pub id: Id<TagsTopic>,
+    pub content: Coded<Yaml<Vec<String>>>,
+}

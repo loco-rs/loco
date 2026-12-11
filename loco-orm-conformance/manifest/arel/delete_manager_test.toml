@@ -29,7 +29,9 @@ area = "arel"
 ruby = "test_from chains"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3527"
+tags = ["d3527:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__delete_manager__test_where_uses_where_values"

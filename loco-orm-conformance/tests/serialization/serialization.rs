@@ -8,8 +8,8 @@ use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
-use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_held, check_match};
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -1376,4 +1376,127 @@ async fn coders__yaml_column__test_load_doesnt_swallow_yaml_exceptions() {
         .await
         .unwrap();
     check("L63", &YamlTopic::find(1, &tx).await.map(|_| true));
+}
+
+/// `to_json(include: :posts, methods: :favorite_quote)`: the computed key belongs to the author's level and is not
+/// asked of the included posts (a method is a closure on one model's spec, so a post cannot be asked for it).
+#[tokio::test]
+async fn json_serialization__test_should_not_call_methods_on_associations_that_dont_respond() {
+    let cx = Cx::new(JSON_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = SrAuthor::query()
+        .with(SrAuthor::posts)
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let json = Serializable::<_, SrAuthor>::of(&david)
+        .include(SrAuthor::posts, Spec::new())
+        .computed("favorite_quote", |_| "Constraints are liberating")
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match(
+        "L255",
+        &json,
+        r#""favorite_quote":"Constraints are liberating""#,
+    );
+    check("L256", &json.matches(r#""favorite_quote":"#).count());
+}
+
+/// `ActiveRecord::Base.include_root_in_json` is false: a record is rendered without a root unless asked.
+#[tokio::test]
+async fn serialization__test_include_root_in_json_is_false_by_default() {
+    let _cx = Cx::new(&[]).await;
+    let contact = Contact {
+        id: Id::new(0),
+        name: Some("Konata Izumi".to_owned()),
+        age: None,
+        avatar: None,
+        created_at: None,
+        awesome: None,
+        preferences: None,
+    };
+    let json = Serializable::new(&contact).to_json().unwrap();
+    check_held(
+        "L29",
+        &["assert_equal"],
+        !json.starts_with(r#"{"contact":"#) && json.starts_with(r#"{"id":"#),
+    );
+}
+
+/// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document (L50 is the
+/// Ruby input before the cast, which has no Rust counterpart).
+#[tokio::test]
+async fn json_shared_test_cases__test_cast_value_on_write() {
+    let m = table().await;
+    let draft = BmcJsonDataType::new()
+        .payload(doc(serde_json::json!({ "string": "foo", "symbol": "bar" })));
+    check("L51", &value(draft.attribute(BmcJsonDataType::payload)));
+    let x = draft
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L53", &value(reload(&m, &x).await.payload));
+}
+
+/// `x.dup.resolution`: a copy of the record holds the same `settings` document.
+#[tokio::test]
+async fn json_shared_test_cases__test_duplication_with_store_accessors() {
+    let m = table().await;
+    let resolution = |d: Option<&Json<serde_json::Value>>| {
+        d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
+    };
+    let x = BmcJsonDataType::new()
+        .settings(doc(serde_json::json!({ "resolution": "320\u{d7}480" })))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L140", &resolution(x.settings.as_ref()));
+    let y = BmcJsonDataType::new_from(&x);
+    check(
+        "L143",
+        &resolution(y.attribute(BmcJsonDataType::settings).as_ref()),
+    );
+}
+
+/// `YAML.dump(x)` then load: the `settings` document survives a YAML round trip.
+#[tokio::test]
+async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
+    let m = table().await;
+    let resolution = |d: &serde_json::Value| d["resolution"].as_str().map(str::to_owned);
+    let x = BmcJsonDataType::new()
+        .settings(doc(serde_json::json!({ "resolution": "320\u{d7}480" })))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let settings = x.settings.clone().map_or(serde_json::Value::Null, |j| j.0);
+    check("L148", &resolution(&settings));
+    let payload = serde_yaml::to_string(&settings).expect("dump");
+    let y: serde_json::Value = serde_yaml::from_str(&payload).expect("load");
+    check("L152", &resolution(&y));
+}
+
+/// `klass.create!(payload: time)`: a time stored in the document reads back as the string it was written as, and
+/// assigning it again is no change.
+#[tokio::test]
+async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
+    let m = table().await;
+    let time = serde_json::json!("2026-12-11T09:00:00.123Z");
+    let json = create(&m, doc(time.clone())).await;
+    let json = reload(&m, &json).await;
+    check("L200", &!json.clone().change().is_changed());
+    check("L203", &!json.change().payload(doc(time)).is_changed());
+}
+
+/// `YAMLColumn.new("tags", Array).load("--- foo")`: a stored document of the wrong class fails to read.
+#[tokio::test]
+async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
+    use loco_orm_conformance::ar::assoc::xg::TagsTopic;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    loco_orm::raw::execute("UPDATE topics SET content = '--- foo' WHERE id = 1")
+        .run(&tx)
+        .await
+        .unwrap();
+    // L35 is the message, which names Ruby classes ("was supposed to be a Array, but was a String").
+    check("L32", &TagsTopic::find(1, &tx).await.map(|_| true));
 }

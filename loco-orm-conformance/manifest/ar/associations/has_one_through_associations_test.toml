@@ -419,8 +419,8 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.6"]
 
 [[test]]
@@ -430,8 +430,8 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.7"]
 
 [[test]]

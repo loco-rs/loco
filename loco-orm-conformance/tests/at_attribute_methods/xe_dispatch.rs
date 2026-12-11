@@ -1,8 +1,8 @@
 //! `attribute_methods_test.rb`, attribute methods called by name: `respond_to?`, `public_send`
-//! and `attribute_method_prefix` / `_suffix` / `_affix` (`loco_orm::tracked::AttributeMethods`).
+//! and `attribute_method_prefix` / `_suffix` / `_affix` (`loco_orm::write::tracked::AttributeMethods`).
 use std::sync::Arc;
 
-use loco_orm::tracked::AttributeMethods;
+use loco_orm::write::tracked::AttributeMethods;
 use loco_orm_conformance::models::Keyboard;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use crate::models::AtTopic;
 
 /// `def <affix>attribute(*args) args end`: the attribute's name, then the arguments.
-fn echo() -> loco_orm::tracked::AttributeHandler {
+fn echo() -> loco_orm::write::tracked::AttributeHandler {
     Arc::new(|attribute: &str, args: &[Value]| {
         let mut all = vec![json!(attribute)];
         all.extend(args.iter().cloned());
