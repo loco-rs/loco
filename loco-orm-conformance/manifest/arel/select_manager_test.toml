@@ -904,9 +904,9 @@ area = "arel"
 ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -915,9 +915,9 @@ area = "arel"
 ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"

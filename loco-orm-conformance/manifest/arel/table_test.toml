@@ -132,7 +132,9 @@ area = "arel"
 ruby = "test_new should accept a hash"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3531"
+tags = ["d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_new_ignores_as_if_it_equals_name"
@@ -141,7 +143,9 @@ area = "arel"
 ruby = "test_new ignores as if it equals name"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3531"
+tags = ["d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_new_should_accept_literal_sql"
@@ -161,7 +165,9 @@ area = "arel"
 ruby = "test_new should accept Arel nodes"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3531"
+tags = ["d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_order_should_take_an_order"

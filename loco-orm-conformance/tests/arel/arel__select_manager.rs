@@ -965,3 +965,31 @@ async fn arel__select_manager__test_where_chains() {
     let q = User::filter(User::id.eq(Id::new(1))).select(User::id);
     check_node_sql("L1147", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_update_copies_limits() {
+    let cx = Cx::arel().await;
+    // `manager.take 1; manager.compile_update(Arel.sql("foo = bar"), id)`: the limit is copied into the key subselect
+    let sub = loco_orm::raw::select_text()
+        .project("\"users\".\"id\"")
+        .from_sql("\"users\"")
+        .limit(1);
+    let q = loco_orm::raw::update("users")
+        .set_sql("foo = bar")
+        .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
+    check_node_sql("L1015", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_update_copies_order() {
+    let cx = Cx::arel().await;
+    // `manager.order :foo; manager.compile_update(..)`: the order is copied into the key subselect
+    let sub = loco_orm::raw::select_text()
+        .project("\"users\".\"id\"")
+        .from_sql("\"users\"")
+        .order_sql("foo");
+    let q = loco_orm::raw::update("users")
+        .set_sql("foo = bar")
+        .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
+    check_node_sql("L1029", &compiled(&cx, &q));
+}

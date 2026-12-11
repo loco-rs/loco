@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3531 | XP | sprint: 13 arel rows on subjects/node SQL (compile-checked), Ruby-only rows named | decisions/D3531.md |
 | D3530 | XP | sprint: check_subject_sql loader; 3 to_sql rows | decisions/D3530.md |
 | D3529 | XP | sprint: 9 select_manager partial-statement rows | decisions/D3529.md |
 | D3528 | XP | sprint: 31 attribute_test rows on node SQL; Loco in_range(..) is 1=1, a..=a is equality, new not_in_range | decisions/D3528.md |
