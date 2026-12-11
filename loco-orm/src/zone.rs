@@ -353,6 +353,10 @@ impl TimeZone {
                 return Some(self.at(w));
             }
         }
+        // A date alone (`Time.zone.parse("2011-03-24")`) is that day's midnight in the zone.
+        if let Ok(d) = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+            return d.and_hms_opt(0, 0, 0).map(|w| self.at(w));
+        }
         None
     }
 
@@ -587,6 +591,25 @@ impl AttributeType for ZonedTimeAttr {
     }
     fn serialize(value: &TimeWithZone) -> Timestamp {
         value.instant
+    }
+}
+
+/// A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of
+/// day, read as that time on `2000-01-01` in the current zone. Casts as [`ZonedTimeAttr`].
+pub struct ZonedTimeOfDayAttr;
+
+impl AttributeType for ZonedTimeOfDayAttr {
+    type Value = TimeWithZone;
+    type Db = chrono::NaiveTime;
+    fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
+        ZonedTimeAttr::cast(input)
+    }
+    fn deserialize(db: chrono::NaiveTime) -> TimeWithZone {
+        let day_one = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap().and_time(db);
+        current().show(day_one.and_utc())
+    }
+    fn serialize(value: &TimeWithZone) -> chrono::NaiveTime {
+        value.instant.time()
     }
 }
 

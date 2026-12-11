@@ -727,3 +727,27 @@ mod rewhere {
         check("L325", &rows);
     }
 }
+
+/// `comments` with the `title` column the Rails test names (the table is only rendered, never read).
+#[model(table = "comments")]
+pub struct TitledComment {
+    pub id: Id<TitledComment>,
+    pub title: String,
+}
+
+#[tokio::test]
+async fn relation__where_chain__test_association_not_eq() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `Post.joins(:comments).where.not(comments: { title: "hello" })`: the condition on `comments`, as Rails
+    // prints `where_clause.ast` (a placeholder for the value).
+    let q = TitledComment::filter(TitledComment::title.ne("hello"));
+    let (sql, _) = q.to_sql_with_binds(cx.db().dialect()).unwrap();
+    let condition = sql
+        .split(" WHERE ")
+        .nth(1)
+        .unwrap()
+        .replace("$1", "?")
+        .replace("<>", "!=");
+    check("L221", &condition);
+}

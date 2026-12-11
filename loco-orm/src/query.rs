@@ -251,6 +251,28 @@ impl<S, T> Select<S, T> {
 }
 
 impl<M, S, L> Query<M, S, L> {
+    /// Extend the query with `E` (Rails `extending(Mod)`). The extension is a trait the
+    /// application implements for `Query<M, S, L>`; this records which ones the query was extended
+    /// with (`extending_values`), each once, in the order given. `()` adds none
+    /// (Rails `extending` with no arguments), a tuple adds each member.
+    #[must_use]
+    pub fn extending<E: ExtensionSet>(mut self) -> Self {
+        E::names(&mut self.ast.extending);
+        self
+    }
+
+    /// Rails `extending_values` (alias `extensions`): the extensions this query carries.
+    pub fn extensions(&self) -> &[&'static str] {
+        &self.ast.extending
+    }
+
+    /// Rails `relation.is_a?(Mod)`: whether the query was extended with `E`.
+    pub fn is_extended_by<E: ExtensionSet>(&self) -> bool {
+        let mut names = Vec::new();
+        E::names(&mut names);
+        !names.is_empty() && names.iter().all(|n| self.ast.extending.contains(n))
+    }
+
     /// The select as built (D255: cache keys rewrite a copy).
     pub(crate) const fn ast_ref(&self) -> &SelectAst {
         &self.ast
@@ -361,6 +383,38 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
 }
 
 pub use crate::ast::Clause;
+
+/// A named query extension (Rails `extending(Mod)`): a marker the application declares next to the
+/// trait it implements for `Query<M, S, L>`. `()` is no extension; a tuple is each of its members.
+pub trait Extension {
+    /// The name `extensions()` reports for this extension.
+    const NAME: &'static str;
+}
+
+/// What [`Query::extending`] takes: one [`Extension`], a tuple of them, or `()`.
+pub trait ExtensionSet {
+    /// Append the names not already in `out`.
+    fn names(out: &mut Vec<&'static str>);
+}
+
+impl ExtensionSet for () {
+    fn names(_: &mut Vec<&'static str>) {}
+}
+
+impl<A: ExtensionSet, B: ExtensionSet> ExtensionSet for (A, B) {
+    fn names(out: &mut Vec<&'static str>) {
+        A::names(out);
+        B::names(out);
+    }
+}
+
+impl<E: Extension> ExtensionSet for E {
+    fn names(out: &mut Vec<&'static str>) {
+        if !out.contains(&E::NAME) {
+            out.push(E::NAME);
+        }
+    }
+}
 
 /// What [`Query::eager_load`] takes: a relation (with its soft-delete ask), or `()` (an empty
 /// list, Rails `eager_load([])`) that loads nothing.
@@ -1461,6 +1515,20 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.raw_joins.push(text.to_owned());
         }
         self
+    }
+
+    /// [`join_sql`](Self::join_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
+    /// refused, as `Arel::EmptyJoinError` (Rails' `joins("")` adds nothing; Arel's `join("")` raises).
+    ///
+    /// # Errors
+    /// `Error::Configuration` ("Arel::EmptyJoinError") when `text` is blank.
+    pub fn join_text(self, text: &str) -> crate::error::Result<Self> {
+        if text.trim().is_empty() {
+            return Err(crate::error::Error::Configuration(
+                "Arel::EmptyJoinError".to_owned(),
+            ));
+        }
+        Ok(self.join_sql(text))
     }
 
     /// `INNER JOIN` a model on an explicit condition. The condition may read the

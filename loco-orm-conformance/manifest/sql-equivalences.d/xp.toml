@@ -119,3 +119,35 @@ dialect = "all"
 reason = "redundant-parentheses"
 rails = '"foo"."id" = (select 1)'
 loco = 'SELECT "foo"."id" FROM "foo" WHERE "foo"."id" = ((select 1))'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES (?, ?), (?, ?), (?, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES ($1, $2), ($3, $4), ($5, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES (?), (?), (DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES ($1), ($2), (DEFAULT)'

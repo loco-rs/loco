@@ -4,11 +4,10 @@
 //! In-memory association state (a record held after a failed assignment, `pirate.ship.name =
 //! nil` before the assignment, `Author.new(id:)`) has no counterpart in Loco (SPEC §12 rows
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::g2::*;
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
-use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
+use loco_orm_conformance::oracle::{check_held, check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -328,10 +327,30 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_enum_works_properly() {
-    if gap("oracle-trace-contaminated") {
-        return;
-    }
-    unreachable!("known gap: oracle-trace-contaminated");
+    use loco_orm_conformance::int_enums::BookStatus;
+    let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
+    let tx = cx.tx().await;
+    let author = SpecialAuthor::new().name("Test").create(&tx).await.unwrap();
+    let book = SpecialBook::new()
+        .status(BookStatus::Published)
+        .create(&tx)
+        .await
+        .unwrap();
+    author
+        .assoc(SpecialAuthor::book)
+        .set_over(None, &book, &tx)
+        .await
+        .unwrap();
+    check("L904", &book.status);
+    // `assert_not_equal 0, SpecialAuthor.joins(:book).where(books: { status: "published" }).count`:
+    // the recorded count (2) is incidental to the fixtures, the assertion is that it is not 0.
+    let published = SpecialAuthor::query()
+        .join(SpecialAuthor::book)
+        .filter(SpecialBook::status.eq(BookStatus::Published))
+        .count(&tx)
+        .await
+        .unwrap();
+    check_held("L905", &["refute_equal"], published != 0);
 }
 
 #[tokio::test]

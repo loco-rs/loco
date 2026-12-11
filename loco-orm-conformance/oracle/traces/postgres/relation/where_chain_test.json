@@ -2073,10 +2073,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"author_id\" NOT IN ($1, $2) AND \"posts\".\"title\" != $3"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"author_id\" NOT IN ($1, $2) AND \"posts\".\"title\" != $3"
           },
           "inner": [
             {
@@ -2085,7 +2085,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -3430,10 +3429,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" = $1 AND \"posts\".\"title\" != $2"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" = $1 AND \"posts\".\"title\" != $2"
           },
           "inner": [
             {
@@ -3442,7 +3441,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -3470,10 +3468,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != $1 AND \"posts\".\"title\" = $2"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != $1 AND \"posts\".\"title\" = $2"
           },
           "inner": [
             {
@@ -3482,7 +3480,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -3510,10 +3507,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != $1"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != $1"
           },
           "inner": [
             {
@@ -3522,7 +3519,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",

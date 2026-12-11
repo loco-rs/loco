@@ -1111,3 +1111,18 @@ async fn enum__test_supports_attributes_declared_with_a_explicit_type() {
     let cx = Cx::new(FIXTURES).await;
     check("L1154", &column_type(&cx, "language").await);
 }
+
+#[tokio::test]
+async fn enum__test_deserialize_enum_value_to_original_hash_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `enum :status, { proposed => 0, written => 1 }` with Struct keys: `create!(status: 0)` reads
+    // back as the key it was declared with (L1021 holds a Ruby Struct and is opaque).
+    let book = EBook::new()
+        .status(BStatus::from_int(0).unwrap())
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L1022", &(book.status == Some(BStatus::Proposed)));
+    check("L1023", &(book.status != Some(BStatus::Written)));
+}

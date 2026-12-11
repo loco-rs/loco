@@ -279,7 +279,12 @@ async fn rich_schema(db: &Db) -> Result<()> {
         .iter()
         .find(|i| i.name == "b7s_r_items_lower")
         .unwrap();
-    assert_eq!(lower.expressions, ["lower(label)", "qty DESC"]);
+    // SQLite: Rails' index reader keeps the whole parenthesised list as one expression string.
+    if pg {
+        assert_eq!(lower.expressions, ["lower(label)", "qty DESC"]);
+    } else {
+        assert_eq!(lower.expressions, ["lower(label), qty DESC"]);
+    }
     assert!(lower.columns.is_empty());
     let partial = items
         .indexes

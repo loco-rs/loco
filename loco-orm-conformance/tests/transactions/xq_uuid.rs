@@ -27,3 +27,13 @@ async fn transactions__test_the_uuid_for_null_transactions_is_nil() {
     let cx = Cx::new(&[]).await;
     check("L1664", &cx.db().transaction_uuid());
 }
+
+/// `Topic.transaction { assert_nil transaction.instance_variable_get(:@uuid) }`: nothing makes the
+/// UUID before it is asked for (`Transaction::uuid_if_computed`).
+#[tokio::test]
+async fn transactions__test_the_uuid_is_lazily_computed() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.db().begin().await.unwrap();
+    check("L1649", &tx.uuid_if_computed());
+    tx.rollback().await.unwrap();
+}

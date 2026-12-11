@@ -196,6 +196,7 @@ async fn adapters__postgresql__referential_integrity__test_does_not_print_warnin
                 message: "Should be re-raised".to_owned(),
                 dialect: loco_orm::Dialect::Postgres,
                 statement: None,
+                connection_pool: None,
             }))
         })
         .await

@@ -405,8 +405,8 @@ area = "attributes"
 ruby = "test_all_stored_attributes_are_returned"
 class = "StoreTest"
 kind = "test"
-status = "na(R10)"
-decision = "D254"
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "store__test_stored_attributes_are_tracked_per_class"
@@ -415,8 +415,8 @@ area = "attributes"
 ruby = "test_stored_attributes_are_tracked_per_class"
 class = "StoreTest"
 kind = "test"
-status = "na(R10)"
-decision = "D254"
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "store__test_stored_attributes_are_tracked_per_subclass"
@@ -515,8 +515,8 @@ area = "attributes"
 ruby = "test_prefix/suffix_do_not_affect_stored_attributes"
 class = "StoreTest"
 kind = "test"
-status = "na(R10)"
-decision = "D254"
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "store__test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type"

@@ -619,6 +619,19 @@ fn fnv(parts: &[&str]) -> u64 {
     h
 }
 
+/// The name of the PostgreSQL database this process's tests connect to (`config['arunit']['database']`).
+///
+/// # Panics
+/// Before any PostgreSQL test has opened its database.
+#[must_use]
+pub fn pg_database_name() -> String {
+    PG_DB
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .unwrap_or_else(|| panic!("oracle: no PostgreSQL database opened yet"))
+}
+
 /// The per-process clone, built on first use.
 static PG_DB: Mutex<Option<String>> = Mutex::new(None);
 

@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `Readonly<loco_orm_conformance::models::Topic>`, but its trait bounds were not satisfied
+ --> tests/ui/persistence_dup__test_is_readonly.rs:9:19
+  |
+9 |     let _ = duped.change().update(tx).await;
+  |                   ^^^^^^ method cannot be called on `Readonly<loco_orm_conformance::models::Topic>` due to unsatisfied trait bounds
+  |
+ ::: $WORKSPACE/loco-orm/src/query/readonly.rs
+  |
+  | pub struct Readonly<T>(T);
+  | ---------------------- doesn't satisfy `_: Keyed` or `_: Record`
+  |
+  = note: the following trait bounds were not satisfied:
+          `Readonly<loco_orm_conformance::models::Topic>: Keyed`
+          which is required by `Readonly<loco_orm_conformance::models::Topic>: loco_orm::Record`

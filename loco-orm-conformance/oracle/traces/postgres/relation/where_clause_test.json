@@ -15,10 +15,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND \"table\".\"name\" = $2"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND \"table\".\"name\" = $2"
           },
           "inner": [
             {
@@ -27,7 +27,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -55,10 +54,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(a) AND (b) AND (c)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(a) AND (b) AND (c)"
           },
           "inner": [
             {
@@ -67,7 +66,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -84,10 +82,10 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(a) AND (b)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(b) AND (a)"
           },
           "inner": [
             {
@@ -100,7 +98,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -121,7 +118,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "inner": [
             {
@@ -134,7 +131,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -151,7 +147,7 @@
           "occurrence": 0,
           "kind": "refute_empty",
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(anything)"
           },
           "inner": [
             {
@@ -168,7 +164,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -189,10 +184,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1"
           },
           "inner": [
             {
@@ -201,7 +196,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -349,10 +343,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id0\" = $1 AND (\"table\".\"id2\" = $2 OR \"table\".\"id3\" = $3) AND \"table\".\"id5\" = $4 AND (\"table\".\"id6\" = $5 OR \"table\".\"id7\" = $6) AND \"table\".\"id9\" = $7"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id0\" = $1 AND (\"table\".\"id2\" = $2 OR \"table\".\"id3\" = $3) AND \"table\".\"id5\" = $4 AND (\"table\".\"id6\" = $5 OR \"table\".\"id7\" = $6) AND \"table\".\"id9\" = $7"
           },
           "inner": [
             {
@@ -361,7 +355,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -389,10 +382,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"age\" >= $1"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"age\" >= $1"
           },
           "inner": [
             {
@@ -401,7 +394,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -473,10 +465,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "NOT (\"table\".\"id\" IN (1, 2, 3) AND \"table\".\"id\" NOT IN (1, 2, 3) AND \"table\".\"id\" = 1 AND \"table\".\"id\" != 2 AND \"table\".\"id\" > 1 AND \"table\".\"id\" >= 2 AND \"table\".\"id\" < 1 AND \"table\".\"id\" <= 2 AND \"table\".\"id\" IS NOT DISTINCT FROM 1 AND \"table\".\"id\" IS DISTINCT FROM 2 AND (sql literal))"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "NOT (\"table\".\"id\" IN (1, 2, 3) AND \"table\".\"id\" NOT IN (1, 2, 3) AND \"table\".\"id\" = 1 AND \"table\".\"id\" != 2 AND \"table\".\"id\" > 1 AND \"table\".\"id\" >= 2 AND \"table\".\"id\" < 1 AND \"table\".\"id\" <= 2 AND \"table\".\"id\" IS NOT DISTINCT FROM 1 AND \"table\".\"id\" IS DISTINCT FROM 2 AND (sql literal))"
           },
           "inner": [
             {
@@ -485,7 +477,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -513,10 +504,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table2\".\"id\" = $1 AND \"table\".\"id\" = $2"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table2\".\"id\" = $1 AND \"table\".\"id\" = $2"
           },
           "inner": [
             {
@@ -525,7 +516,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -553,10 +543,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND \"table\".\"name\" = 'Sean'"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND \"table\".\"name\" = 'Sean'"
           },
           "inner": [
             {
@@ -565,7 +555,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -593,10 +582,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND \"table\".\"name\" = 'Jim'"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND \"table\".\"name\" = 'Jim'"
           },
           "inner": [
             {
@@ -605,7 +594,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -633,10 +621,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND \"table\".\"name\" = $2"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND \"table\".\"name\" = $2"
           },
           "inner": [
             {
@@ -645,7 +633,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -673,10 +660,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND (foo = bar) AND (\"table\".\"id\" = 1 AND (foo = bar) AND \"table\".\"attr_1\" = 'val_1' OR \"table\".\"attr_2\" = 'val_2')"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = 1 AND (foo = bar) AND (\"table\".\"id\" = 1 AND (foo = bar) AND \"table\".\"attr_1\" = 'val_1' OR \"table\".\"attr_2\" = 'val_2')"
           },
           "inner": [
             {
@@ -685,7 +672,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -713,10 +699,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(\"table\".\"name\" = $1 OR \"table\".\"hair_color\" = $2) AND (\"table\".\"id\" = $3 OR \"table\".\"foo\" = $4)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(\"table\".\"name\" = $1 OR \"table\".\"hair_color\" = $2) AND (\"table\".\"id\" = $3 OR \"table\".\"foo\" = $4)"
           },
           "inner": [
             {
@@ -725,7 +711,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -788,10 +773,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (\"table\".\"name\" = $2 OR \"table\".\"hair_color\" = $3)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (\"table\".\"name\" = $2 OR \"table\".\"hair_color\" = $3)"
           },
           "inner": [
             {
@@ -800,7 +785,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -828,10 +812,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "inner": [
             {
@@ -840,7 +824,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -857,10 +840,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "inner": [
             {
@@ -869,7 +852,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -890,10 +872,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (foo = bar)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (foo = bar)"
           },
           "inner": [
             {
@@ -902,7 +884,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -919,10 +900,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (foo = bar)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"table\".\"id\" = $1 AND (foo = bar)"
           },
           "inner": [
             {
@@ -931,7 +912,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]

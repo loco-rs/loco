@@ -108,7 +108,21 @@ module Oracle
   end
 
   module ARSer
+    # A WhereClause as the SQL of its predicate (inline values; "" when empty). Rails compares
+    # clauses with ==, which Loco observes as the rendered condition.
+    def where_clause_sql(v)
+      ast = v.ast
+      return "" if ast.nil? || v.empty?
+      ActiveRecord::Base.lease_connection.unprepared_statement { ast.to_sql }
+    rescue StandardError => e
+      "<#{e.class}>"
+    end
+
     def ser_other(v, depth)
+      if defined?(ActiveRecord::Relation::WhereClause) && v.is_a?(ActiveRecord::Relation::WhereClause)
+        return { "__where_clause" => where_clause_sql(v) }
+      end
+
       rel = (defined?(ActiveRecord::Relation) && v.is_a?(ActiveRecord::Relation)) ||
             (defined?(ActiveRecord::Associations::CollectionProxy) && v.is_a?(ActiveRecord::Associations::CollectionProxy))
       if rel

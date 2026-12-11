@@ -18,12 +18,17 @@ use crate::exec::{Executor, Primary};
 use crate::model::Model;
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
+fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
+    name.map(|n| crate::ast::Label::new(n, crate::ast::StatementKind::Raw))
+}
+
 /// A raw statement that returns no rows; built by [`execute`].
 #[derive(Clone, Debug)]
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
     portable: bool,
+    name: Option<&'static str>,
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`.
@@ -33,10 +38,19 @@ pub fn execute(text: &str) -> RawExecute {
         sql: text.into(),
         binds: Vec::new(),
         portable: false,
+        name: None,
     }
 }
 
 impl RawExecute {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     pub fn bind<T: crate::types::IntoBind>(mut self, value: T) -> Self {
@@ -71,7 +85,7 @@ impl RawExecute {
             skip_cache: false,
             asynchronous: false,
             internal: false,
-            label: None,
+            label: raw_label(self.name),
             sql: self.sql.into(),
             binds: self.binds,
         })
@@ -627,6 +641,7 @@ pub struct SelectAll {
     sql: String,
     binds: Vec<Bind>,
     dirties: bool,
+    name: Option<&'static str>,
 }
 
 /// `connection.select_all(text)`: run `text` and keep every row with its column names.
@@ -636,10 +651,19 @@ pub fn select_all(text: &str) -> SelectAll {
         sql: text.into(),
         binds: Vec::new(),
         dirties: false,
+        name: None,
     }
 }
 
 impl SelectAll {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
@@ -668,7 +692,7 @@ impl SelectAll {
                 skip_cache: self.dirties,
                 asynchronous: false,
                 internal: false,
-                label: None,
+                label: raw_label(self.name),
                 sql: self.sql.clone().into(),
                 binds: self.binds.clone(),
             })
@@ -804,6 +828,7 @@ impl ExecQuery {
                 sql: self.sql,
                 binds: self.binds,
                 dirties: true,
+                name: None,
             }
             .run(db)
             .await?;
@@ -844,6 +869,7 @@ pub struct RawInsert {
     id_value: Option<i64>,
     /// An id of any type the caller chose (`insert(sql, nil, nil, "vuvuzela")`), handed back by `run_value`.
     id_bind: Option<Bind>,
+    name: Option<&'static str>,
 }
 
 /// Start a raw `INSERT`:
@@ -857,10 +883,19 @@ pub fn insert(text: &str) -> RawInsert {
         sequence: None,
         id_value: None,
         id_bind: None,
+        name: None,
     }
 }
 
 impl RawInsert {
+    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+    #[must_use]
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
     /// Bind the next placeholder.
     #[allow(clippy::needless_pass_by_value)]
     #[must_use]
@@ -951,7 +986,7 @@ impl RawInsert {
             skip_cache: false,
             asynchronous: false,
             internal: false,
-            label: None,
+            label: raw_label(self.name),
             sql: sql.into(),
             binds,
         };
@@ -991,6 +1026,256 @@ impl RawInsert {
             Err(Error::Database(_)) => Ok(None),
             Err(e) => Err(e),
         }
+    }
+}
+
+/// One value of a row of [`insert_values`]: a bound value or SQL text written as is.
+#[derive(Clone, Debug)]
+pub enum InsertValue {
+    /// A bound value (`?` / `$n`).
+    Bound(Bind),
+    /// SQL text, never escaped (`Arel.sql("DEFAULT")`, `Arel.sql("*")`).
+    Literal(String),
+}
+
+impl InsertValue {
+    /// A bound value.
+    #[must_use]
+    pub fn bound<V: crate::types::IntoBind>(value: V) -> Self {
+        Self::Bound(value.into_bind())
+    }
+
+    /// SQL text written as is: `InsertValue::literal("DEFAULT")`.
+    #[must_use]
+    pub fn literal(sql: impl Into<String>) -> Self {
+        Self::Literal(sql.into())
+    }
+}
+
+/// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
+/// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
+/// The typed `insert_many` binds every value of its column type (D1838); this is the escape hatch.
+#[derive(Clone, Debug)]
+pub struct RawInsertValues {
+    table: String,
+    columns: Vec<String>,
+    rows: Vec<Vec<InsertValue>>,
+}
+
+/// Start a raw `INSERT .. VALUES` into `table`:
+/// `raw::insert_values("users").columns(["name"]).row([InsertValue::literal("DEFAULT")])`.
+#[must_use]
+pub fn insert_values(table: &str) -> RawInsertValues {
+    RawInsertValues {
+        table: table.into(),
+        columns: Vec::new(),
+        rows: Vec::new(),
+    }
+}
+
+impl RawInsertValues {
+    /// The columns every row names (none: `INSERT INTO t VALUES (..)`).
+    #[must_use]
+    pub fn columns<'a>(mut self, names: impl IntoIterator<Item = &'a str>) -> Self {
+        self.columns = names.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// Append a row.
+    #[must_use]
+    pub fn row(mut self, values: impl IntoIterator<Item = InsertValue>) -> Self {
+        self.rows.push(values.into_iter().collect());
+        self
+    }
+
+    fn statement(&self, dialect: crate::error::Dialect) -> (String, Vec<Bind>) {
+        let mut sql = format!("INSERT INTO {}", quoting::quote_table_name(&self.table));
+        if !self.columns.is_empty() {
+            let cols: Vec<String> = self
+                .columns
+                .iter()
+                .map(|c| quoting::quote_column_name(c))
+                .collect();
+            sql.push_str(&format!(" ({})", cols.join(", ")));
+        }
+        let mut binds = Vec::new();
+        let rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|row| {
+                let items: Vec<String> = row
+                    .iter()
+                    .map(|v| match v {
+                        InsertValue::Literal(text) => text.clone(),
+                        InsertValue::Bound(b) => {
+                            binds.push(b.clone());
+                            if dialect == crate::error::Dialect::Postgres {
+                                format!("${}", binds.len())
+                            } else {
+                                "?".to_owned()
+                            }
+                        }
+                    })
+                    .collect();
+                format!("({})", items.join(", "))
+            })
+            .collect();
+        sql.push_str(" VALUES ");
+        sql.push_str(&rows.join(", "));
+        (sql, binds)
+    }
+
+    /// The statement and the values bound to its placeholders, without running it.
+    ///
+    /// # Errors
+    /// A bound value cannot be encoded.
+    pub fn to_sql_with_binds(
+        &self,
+        dialect: crate::error::Dialect,
+    ) -> Result<(String, Vec<crate::types::Value>)> {
+        let (sql, binds) = self.statement(dialect);
+        let values = binds
+            .iter()
+            .map(|b| match b {
+                Bind::Unencodable(message) => Err(Error::Configuration(message.clone())),
+                Bind::Held(held) => Err(Error::Configuration(held.message().to_owned())),
+                other => other.to_value().ok_or_else(|| {
+                    Error::Configuration("a bound value cannot be encoded".to_owned())
+                }),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok((sql, values))
+    }
+
+    /// Run it and answer the number of rows inserted.
+    ///
+    /// # Errors
+    /// The statement failed.
+    pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+        let (sql, binds) = self.statement(db.dialect());
+        db.__execute(Statement {
+            local: false,
+            reports: Vec::new(),
+            skip_cache: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            sql: sql.into(),
+            binds,
+        })
+        .await
+    }
+}
+
+/// `UPDATE t SET <text>` where the assignment is SQL text written as is (Rails
+/// `UpdateManager#set(Arel.sql("foo = bar"))`); built by [`update`].
+#[derive(Clone, Debug)]
+pub struct RawUpdate {
+    table: String,
+    assignments: Vec<String>,
+}
+
+/// Start a raw `UPDATE` of `table`: `raw::update("users").set_sql("name = 'x'")`.
+#[must_use]
+pub fn update(table: &str) -> RawUpdate {
+    RawUpdate {
+        table: table.into(),
+        assignments: Vec::new(),
+    }
+}
+
+impl RawUpdate {
+    /// An assignment written as is; several are joined with `, `.
+    #[must_use]
+    pub fn set_sql(mut self, text: &str) -> Self {
+        self.assignments.push(text.to_owned());
+        self
+    }
+
+    /// The statement, without running it.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        format!(
+            "UPDATE {} SET {}",
+            quoting::quote_table_name(&self.table),
+            self.assignments.join(", ")
+        )
+    }
+
+    /// Run it and answer the number of rows changed.
+    ///
+    /// # Errors
+    /// The statement failed.
+    pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+        db.__execute(Statement {
+            local: false,
+            reports: Vec::new(),
+            skip_cache: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            sql: self.to_sql().into(),
+            binds: Vec::new(),
+        })
+        .await
+    }
+}
+
+/// A `SELECT` written from parts of SQL text with no model behind it (Rails `SelectManager` with a
+/// `StringJoin` and no table: `SELECT FROM 'foo'`); built by [`select_text`].
+#[derive(Clone, Debug, Default)]
+pub struct RawSelect {
+    projections: Vec<String>,
+    from: Option<String>,
+    joins: Vec<String>,
+}
+
+/// Start a raw `SELECT`: `raw::select_text().join_sql("'foo'")` is `SELECT FROM 'foo'`.
+#[must_use]
+pub fn select_text() -> RawSelect {
+    RawSelect::default()
+}
+
+impl RawSelect {
+    /// A projection written as is.
+    #[must_use]
+    pub fn project(mut self, text: &str) -> Self {
+        self.projections.push(text.to_owned());
+        self
+    }
+
+    /// The source after `FROM`, written as is.
+    #[must_use]
+    pub fn from_sql(mut self, text: &str) -> Self {
+        self.from = Some(text.to_owned());
+        self
+    }
+
+    /// A join written as SQL text (Rails `StringJoin`), after the source as given.
+    #[must_use]
+    pub fn join_sql(mut self, text: &str) -> Self {
+        self.joins.push(text.to_owned());
+        self
+    }
+
+    /// The statement, without running it.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        let mut sql = "SELECT".to_owned();
+        if !self.projections.is_empty() {
+            sql.push(' ');
+            sql.push_str(&self.projections.join(", "));
+        }
+        let mut sources: Vec<&str> = Vec::new();
+        if let Some(from) = &self.from {
+            sources.push(from);
+        }
+        sources.extend(self.joins.iter().map(String::as_str));
+        if !sources.is_empty() {
+            sql.push_str(" FROM ");
+            sql.push_str(&sources.join(" "));
+        }
+        sql
     }
 }
 
@@ -1387,6 +1672,66 @@ impl RawCond {
             i += 1;
         }
         Ok(out)
+    }
+
+    /// Rails `Arel::Nodes::BoundSqlLiteral.new(text, positional, named)`: the checks that node makes when it is built,
+    /// with its messages (the text is `inspect`ed): positional and named values cannot be mixed, a positional
+    /// count must match the `?`s, and every `:name` needs a value (excess named values are ignored).
+    ///
+    /// # Errors
+    /// `Error::Configuration` (Rails' `Arel::BindError`) as above.
+    pub fn literal(self) -> crate::error::Result<Self> {
+        let text = &self.text;
+        let bind_error = |message: String| {
+            Err(crate::error::Error::Configuration(format!(
+                "{message} in: {text:?}"
+            )))
+        };
+        if !self.pieces.is_empty() && !self.named.is_empty() {
+            return bind_error("cannot mix positional and named binds".to_owned());
+        }
+        if !self.pieces.is_empty() {
+            let wanted = text.matches('?').count();
+            if wanted != self.pieces.len() {
+                return bind_error(format!(
+                    "wrong number of bind variables ({} for {wanted})",
+                    self.pieces.len()
+                ));
+            }
+        } else {
+            let chars: Vec<char> = text.chars().collect();
+            let mut i = 0;
+            while i < chars.len() {
+                let c = chars[i];
+                let name_at = |at: usize| {
+                    chars.get(at) == Some(&':')
+                        && chars.get(at + 1).is_some_and(char::is_ascii_alphabetic)
+                };
+                if (c == ':' || c == '\\') && name_at(i + 1) {
+                    // `::cast` and `\:name` are not placeholders.
+                    i += 2;
+                    continue;
+                }
+                if name_at(i) {
+                    let start = i + 1;
+                    let mut end = start;
+                    while chars
+                        .get(end)
+                        .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+                    {
+                        end += 1;
+                    }
+                    let name: String = chars[start..end].iter().collect();
+                    if !self.named.iter().any(|(n, _)| *n == name) {
+                        return bind_error(format!("missing value for :{name}"));
+                    }
+                    i = end;
+                    continue;
+                }
+                i += 1;
+            }
+        }
+        Ok(self)
     }
 
     /// Ruby's `statement % values` with each value's text quote-escaped (Rails
