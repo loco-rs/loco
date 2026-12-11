@@ -8,5 +8,12 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn encryption__cipher__aes256_gcm__test_inspect_does_not_show_secrets() {
     let _cx = Cx::new(&[]).await;
-    check_match("L41", &format!("{Cipher:?}"), r"\ACipher\z");
+    // The key goes in on every call; use one, then ask what the cipher shows of itself.
+    let key = loco_orm::crypto::KeyGenerator::random_key(Cipher::KEY_LEN);
+    let message = Cipher::encrypt(b"Some text", &key, false).unwrap();
+    assert_eq!(Cipher::decrypt(&message, &[&key]).unwrap(), b"Some text");
+    let shown = format!("{Cipher:?}");
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    assert!(!shown.contains(&hex), "the cipher shows its key: {shown}");
+    check_match("L41", &shown, r"\ACipher\z");
 }
