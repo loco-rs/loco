@@ -40,6 +40,7 @@ mod habtm_xn;
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
 mod nested_attributes;
 mod xd_belongs;
+mod xd_counter_cache;
 mod xd_has_many;
 mod xf_autosave;
 mod xf_habtm;

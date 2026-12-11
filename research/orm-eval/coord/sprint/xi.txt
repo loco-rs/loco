@@ -1,1 +1,0 @@
-associations__belongs_to_associations__test_with_select: L599 preload reads every author column (width differs from Rails' selected one); needs the relation-level select (type-guaranteed: select ends the query).

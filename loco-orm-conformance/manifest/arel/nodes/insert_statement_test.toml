@@ -11,7 +11,8 @@ area = "arel"
 ruby = "test_#clone clones columns and values"
 class = "Arel::Nodes::InsertStatementTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R09)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__insert_statement__test_equality_is_equal_with_equal_ivars"
