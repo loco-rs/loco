@@ -5,9 +5,25 @@
 use loco_orm::raw;
 use loco_orm::sql::{count_of, raw_expr, sum};
 use loco_orm_conformance::arel::{Named, User};
-use loco_orm_conformance::oracle::{check_holds, check_node_sql};
+use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
+
+/// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
+fn check_holds(key: &str, held: bool) {
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &[
+            "assert",
+            "assert_kind_of",
+            "assert_equal",
+            "assert_match",
+            "assert_predicate",
+            "assert_nothing_raised",
+        ],
+        held,
+    );
+}
 
 fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres
@@ -211,4 +227,74 @@ async fn arel__nodes__not__test_not_makes_a_not_node() {
             pg(),
         ),
     );
+}
+
+/// `InfixOperation.new(:+, 1, 2).as("zomg")`: an `As` over the operation (`1 + 2`).
+#[tokio::test]
+async fn arel__nodes__infix_operation__test_operation_alias() {
+    let _cx = Cx::arel().await;
+    let aliased = Sql::of(
+        &User::query().select(raw_expr::<i64>("1 + 2").as_(Named::foo)),
+        pg(),
+    );
+    check_holds("L18", aliased.only().contains(" AS "));
+    check_node_sql(
+        "L19",
+        &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
+    );
+}
+
+/// `operation.desc`: a `Descending` over the operation.
+#[tokio::test]
+async fn arel__nodes__infix_operation__test_operation_ordering() {
+    let _cx = Cx::arel().await;
+    let ordered = Sql::of(
+        &User::query()
+            .select(User::id)
+            .order_by(raw_expr::<i64>("1 + 2").desc()),
+        pg(),
+    );
+    check_holds("L26", ordered.only().ends_with("DESC"));
+    check_node_sql(
+        "L27",
+        &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
+    );
+}
+
+#[tokio::test]
+async fn arel__nodes__unary_operation__test_operation_alias() {
+    let _cx = Cx::arel().await;
+    let aliased = Sql::of(
+        &User::query().select(raw_expr::<i64>(" - 1").as_(Named::foo)),
+        pg(),
+    );
+    check_holds("L17", aliased.only().contains(" AS "));
+    check_node_sql(
+        "L18",
+        &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
+    );
+}
+
+#[tokio::test]
+async fn arel__nodes__unary_operation__test_operation_ordering() {
+    let _cx = Cx::arel().await;
+    let ordered = Sql::of(
+        &User::query()
+            .select(User::id)
+            .order_by(raw_expr::<i64>(" - 1").desc()),
+        pg(),
+    );
+    check_holds("L25", ordered.only().ends_with("DESC"));
+    check_node_sql(
+        "L26",
+        &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
+    );
+}
+
+/// `SelectCore` with a `Distinct` quantifier compiles to `SELECT DISTINCT`.
+#[tokio::test]
+async fn arel__nodes__select_core__test_set_quantifier() {
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&User::query().select(User::id).distinct(), pg());
+    check_holds("L29", sql.only().starts_with("SELECT DISTINCT"));
 }

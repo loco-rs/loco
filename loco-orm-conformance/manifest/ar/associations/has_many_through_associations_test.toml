@@ -1614,7 +1614,7 @@ area = "associations"
 ruby = "test_has_many_through_with_scope_should_accept_string_and_hash_join"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
