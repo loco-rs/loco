@@ -191,7 +191,7 @@ area = "encryption"
 ruby = "test_can't_modify_encrypted_attributes_when_frozen_encryption_is_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record__test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true"
@@ -200,7 +200,7 @@ area = "encryption"
 ruby = "test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "encryption__encryptable_record__test_won_t_change_the_encoding_of_strings"
