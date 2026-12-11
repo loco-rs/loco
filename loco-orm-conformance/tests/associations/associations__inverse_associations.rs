@@ -822,3 +822,111 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         &human.related(Human::interests).count(&tx).await.unwrap(),
     );
 }
+
+/// `book.subscribers.new(nick: ..)`, saved: the reloaded collection holds the subscriber, once (`:203`, unit XI, D2808). Rails finds the plural
+/// inverse of `Subscription#book` by itself (`automatically_invert_plural_associations`); here it is declared, which `has_inverse` reads.
+#[tokio::test]
+async fn associations__inverse_associations__test_belongs_to_should_find_inverse_has_many_automatically(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XBook, XSubscriber, XSubscription};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    check_held("L204", &["assert_equal"], has_inverse(XSubscription::book));
+    let book = XBook::new().create(&tx).await.unwrap();
+    Graph::of(&book)
+        .through(XBook::subscribers, XSubscriber::new().nick("Nickname"))
+        .save(&tx)
+        .await
+        .unwrap();
+    let subscribers = book.related(XBook::subscribers).all(&tx).await.unwrap();
+    check(
+        "L211",
+        &loco_orm_conformance::ar::assoc::q3::Relation("Subscriber", subscribers),
+    );
+    check(
+        "L212",
+        &book.related(XBook::subscribers).count(&tx).await.unwrap(),
+    );
+}
+
+/// `with_has_many_inversing`: reading `interest.human_with_callbacks` sets the inverse collection without running
+/// the parent's `after_add` (`:812`, unit XI, D2808). Reading a row never adds to a collection here.
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{CbInterest, ADD_CALLED};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = ADD_CALLED.load(Ordering::SeqCst);
+    let interest = CbInterest::query()
+        .with(CbInterest::human_with_callbacks)
+        .find(
+            Id::new(loco_orm_conformance::fixtures::interests::TRAINSPOTTING),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let human = interest.human_with_callbacks();
+    check_held(
+        "L815",
+        &["refute_predicate"],
+        human.is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
+    );
+}
+
+/// The polymorphic twin of `should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many`: `llama_wrangling` belongs to
+/// Gordon through `polymorphic_human`, and the copy `human.polymorphic_interests` holds is not the row changed (`:1004`).
+#[tokio::test]
+async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{PHuman, PInterest};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut interest = PInterest::find(
+        Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let humans = PHuman::query()
+        .filter(PHuman::name.eq("Gordon"))
+        .with(PHuman::polymorphic_interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let human_interests = humans[0].polymorphic_interests();
+    check_held("L1007", &["refute_nil"], !human_interests.is_empty());
+    let found = human_interests.iter().find(|i| i.id == interest.id);
+    check_held("L1009", &["refute_nil"], found.is_some());
+    let mut iz: PInterest = (**found.unwrap()).clone();
+    check("L1010", &iz.topic);
+    interest.topic = Some("Eating cheese with a spoon".to_owned());
+    check_held("L1012", &["refute_equal"], interest.topic != iz.topic);
+    iz.topic = Some("Cow tipping".to_owned());
+    check_held("L1014", &["refute_equal"], interest.topic != iz.topic);
+}
+
+/// `polymorphic_human_with_callbacks` read from an interest sets the inverse without running `after_add` (`:1032`).
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{CbPInterest, ADD_CALLED};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = ADD_CALLED.load(Ordering::SeqCst);
+    let interest = CbPInterest::query()
+        .with(CbPInterest::polymorphic_human)
+        .find(
+            Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
+            &tx,
+        )
+        .await
+        .unwrap();
+    check_held(
+        "L1035",
+        &["refute_predicate"],
+        interest.polymorphic_human().is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
+    );
+}

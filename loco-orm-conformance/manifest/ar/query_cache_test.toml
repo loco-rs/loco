@@ -132,7 +132,7 @@ area = "querying"
 ruby = "test_query_cache_across_threads"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D119"
 tags = ["t1f:was:na(R07)"]
 
@@ -715,7 +715,7 @@ area = "querying"
 ruby = "test_threads_use_the_same_connection"
 class = "QueryCacheExpiryTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
 decision = "D625"
 
 [[test]]

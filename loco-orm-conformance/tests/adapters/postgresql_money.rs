@@ -210,3 +210,39 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
     let back = PostgresqlMoney::find(money.id, m.db()).await.unwrap();
     check("L133", &dec(&back.wealth));
 }
+
+#[tokio::test]
+async fn adapters__postgresql__money__test_update_all_with_money_string() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let money = PostgresqlMoney::new().create(m.db()).await.unwrap();
+    // `update_all(wealth: "987.65")`: a string cast to money (the text parses to the same decimal)
+    PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
+        .change()
+        .wealth(Some(Money("987.65".parse().unwrap())))
+        .update_all(m.db())
+        .await
+        .unwrap();
+    let back = PostgresqlMoney::find(money.id, m.db()).await.unwrap();
+    check("L117", &dec(&back.wealth));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__money__test_update_all_with_money_big_decimal() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let money = PostgresqlMoney::new().create(m.db()).await.unwrap();
+    // `update_all(wealth: "123.45".to_d)`: a BigDecimal cast to money
+    PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
+        .change()
+        .wealth(Some(Money("123.45".parse().unwrap())))
+        .update_all(m.db())
+        .await
+        .unwrap();
+    let back = PostgresqlMoney::find(money.id, m.db()).await.unwrap();
+    check("L125", &dec(&back.wealth));
+}

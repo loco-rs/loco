@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_build_fixture_sql"

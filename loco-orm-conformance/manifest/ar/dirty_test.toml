@@ -206,7 +206,7 @@ area = "persistence"
 ruby = "test_virtual_attribute_will_change"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(virtual-attributes)"]
 
@@ -384,7 +384,7 @@ area = "persistence"
 ruby = "test_field_named_field"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D163"
 tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)", "d2:was:deferred(virtual-attributes)"]
 
@@ -478,7 +478,7 @@ area = "persistence"
 ruby = "test_attribute_changed?_doesn't_compute_in-place_changes_for_unrelated_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D163"
 tags = ["spec-gap:12.8", "d2:was:deferred(dirty-tracking)"]
 
@@ -489,7 +489,7 @@ area = "persistence"
 ruby = "test_attribute_will_change!_doesn't_try_to_save_non-persistable_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D163"
 tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)", "d2:was:deferred(virtual-attributes)"]
 
@@ -500,7 +500,7 @@ area = "persistence"
 ruby = "test_virtual_attributes_are_not_written_with_partial_writes_off"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(virtual-attributes)"]
 

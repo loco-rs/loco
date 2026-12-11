@@ -545,8 +545,12 @@ where
         .expect("the checks panicked")
 }
 
-#[tokio::test]
-async fn sqlite() -> Result<()> {
+#[test]
+fn sqlite() -> Result<()> {
+    on_big_stack(sqlite_run)
+}
+
+async fn sqlite_run() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     // Boxed: the unoptimized future is too big for a test thread's stack (D1831).
     Box::pin(guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite)).await

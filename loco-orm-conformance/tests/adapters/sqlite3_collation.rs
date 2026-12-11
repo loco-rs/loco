@@ -109,3 +109,27 @@ async fn adapters__sqlite3__collation__test_change_column_with_collation() {
     check("L55", &Sym::new(rails_type(c.ty)));
     check("L56", &c.collation);
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__collation__test_schema_dump_includes_collation() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["collation_table_sqlite3"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    loco_orm_conformance::oracle::check_match(
+        "L61",
+        &out,
+        r#"t\.string\("string_nocase"\)\.collation\(Collation::NoCase\)"#,
+    );
+    loco_orm_conformance::oracle::check_match(
+        "L62",
+        &out,
+        r#"t\.text\("text_rtrim"\)\.collation\(Collation::Named\("RTRIM"\.into\(\)\)\)"#,
+    );
+}

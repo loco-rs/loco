@@ -23,6 +23,7 @@ mod persistence_xp;
 mod r04;
 mod rr;
 mod sg;
+mod xg_virtual;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}

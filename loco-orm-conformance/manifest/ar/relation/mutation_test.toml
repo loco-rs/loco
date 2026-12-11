@@ -61,8 +61,8 @@ area = "querying"
 ruby = "test_extending!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2527"
+status = "port"
+decision = "D2528"
 tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
@@ -72,8 +72,8 @@ area = "querying"
 ruby = "test_extending!_with_empty_args"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2527"
+status = "port"
+decision = "D2528"
 tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]

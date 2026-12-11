@@ -284,6 +284,15 @@ impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
 #[doc(hidden)]
 pub struct RawFragment;
 
+/// A raw fragment as a condition of no scope (Rails `Arel.sql("omg")` given where a node is):
+/// it combines with typed conditions (`Cond::all_of`) and goes where a `Cond` is asked for, such
+/// as the `ON` of [`join_as`](crate::query::Query::join_as).
+impl From<crate::raw::RawCond> for Cond<()> {
+    fn from(raw: crate::raw::RawCond) -> Self {
+        Self::from_node(raw.into_node())
+    }
+}
+
 impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
     fn into_cond_node(self) -> Node {
         self.into_node()
@@ -1029,6 +1038,10 @@ where
 {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         let expr = self.into_node();
+        // Rails `order_values.compact_blank`: blank order text adds nothing.
+        if matches!(&expr, Node::Fragment { text, .. } if text.trim().is_empty()) {
+            return;
+        }
         let bare = matches!(&expr, Node::Fragment { binds, .. } if binds.is_empty());
         out.push(OrderAst {
             expr,

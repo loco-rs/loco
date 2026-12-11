@@ -198,6 +198,79 @@ pub const fn table_alias_length(dialect: Dialect) -> usize {
     }
 }
 
+/// Rails' `native_database_types` keys: the column types a migration may name (`t.<type>`), in the adapter's order.
+#[must_use]
+pub const fn native_database_types(dialect: Dialect) -> &'static [&'static str] {
+    match dialect {
+        Dialect::Postgres => &[
+            "primary_key",
+            "string",
+            "text",
+            "integer",
+            "bigint",
+            "float",
+            "decimal",
+            "datetime",
+            "timestamp",
+            "timestamptz",
+            "time",
+            "date",
+            "daterange",
+            "numrange",
+            "tsrange",
+            "tstzrange",
+            "int4range",
+            "int8range",
+            "binary",
+            "boolean",
+            "xml",
+            "tsvector",
+            "hstore",
+            "inet",
+            "cidr",
+            "macaddr",
+            "uuid",
+            "json",
+            "jsonb",
+            "ltree",
+            "citext",
+            "point",
+            "line",
+            "lseg",
+            "box",
+            "path",
+            "polygon",
+            "circle",
+            "bit",
+            "bit_varying",
+            "money",
+            "interval",
+            "oid",
+            "enum",
+        ],
+        _ => &[
+            "primary_key",
+            "string",
+            "text",
+            "integer",
+            "float",
+            "decimal",
+            "datetime",
+            "time",
+            "date",
+            "binary",
+            "boolean",
+            "json",
+        ],
+    }
+}
+
+/// Rails' `valid_type?(type)`: the dialect has a native type of that name.
+#[must_use]
+pub fn valid_type(dialect: Dialect, name: &str) -> bool {
+    native_database_types(dialect).contains(&name)
+}
+
 /// `table_alias_for(name)` with the dialect's alias length: the name cut to `length` bytes (back to
 /// a character boundary) and `.` written as `_`.
 #[must_use]

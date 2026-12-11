@@ -420,7 +420,7 @@ area = "persistence"
 ruby = "test_becomes_errors_base"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 

@@ -816,3 +816,44 @@ async fn associations__has_one_through_associations__test_association_build_cons
 ) {
     built_club_then_saved(77).await;
 }
+
+/// `minivan.dashboard = dashboard` on a new minivan (a `has_one :dashboard, through: :speedometer` over a `belongs_to`): the minivan gets
+/// a speedometer that belongs to the dashboard, so both read back the dashboard (`:410`, unit XI, D2808). The through record is a node of the graph:
+/// the dashboard is first, then the speedometer with its key, then the minivan with the speedometer's.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner(
+) {
+    use loco_orm_conformance::ar::assoc::t1::Speedometer;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dashboard = Dashboard::find("d1", &tx).await.unwrap();
+    let minivan = Graph::create(Minivan::new().minivan_id("mnew"))
+        .belongs_to(
+            Minivan::speedometer,
+            Graph::create(Speedometer::new().speedometer_id("snew")).belongs_to(
+                Speedometer::dashboard,
+                Graph::update(dashboard.clone().change()),
+            ),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let through = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L416", &through);
+    let speedometer = minivan
+        .related(Minivan::speedometer)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let via_speedometer = speedometer
+        .related(Speedometer::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L417", &via_speedometer);
+}

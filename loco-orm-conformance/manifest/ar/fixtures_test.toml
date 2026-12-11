@@ -246,7 +246,7 @@ area = "fixtures"
 ruby = "test_logger_level_invariant"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -404,7 +404,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_set_up_with_database_env_variable"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -1295,7 +1295,8 @@ area = "fixtures"
 ruby = "test_uses_writing_connection_for_fixtures"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "deferred(rails-errored)"
+status = "port"
+decision = "D2942"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

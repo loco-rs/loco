@@ -207,6 +207,12 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
+    // Rails `relation.extending!(*other.extensions)`: a union, in order.
+    for name in other.extending {
+        if !ast.extending.contains(&name) {
+            ast.extending.push(name);
+        }
+    }
     // Rails `unscope_values`: what the merged relation took off is taken off here first.
     for clause in &other.unscoped {
         crate::query::Unscope::apply(*clause, ast);

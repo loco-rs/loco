@@ -120,6 +120,8 @@ async fn scoping__named_scoping__test_model_class_should_respond_to_extending() 
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
     // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`
-    let outcome = F1Comment::query().extending().destroy_all(&tx).await;
+    let outcome = OopsExtension::extending(F1Comment::query())
+        .destroy_all(&tx)
+        .await;
     check_err("L600", &outcome);
 }

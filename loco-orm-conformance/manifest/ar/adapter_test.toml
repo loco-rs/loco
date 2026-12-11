@@ -41,7 +41,8 @@ area = "adapters"
 ruby = "test_valid_column"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2727"
 
 [[test]]
 id = "adapter__test_invalid_column"
@@ -50,7 +51,8 @@ area = "adapters"
 ruby = "test_invalid_column"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2727"
 
 [[test]]
 id = "adapter__test_tables"
@@ -125,7 +127,8 @@ area = "adapters"
 ruby = "test_remove_index_when_name_and_wrong_column_name_specified"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2727"
 
 [[test]]
 id = "adapter__test_remove_index_when_name_and_wrong_column_name_specified_positional_argument"
@@ -134,7 +137,8 @@ area = "adapters"
 ruby = "test_remove_index_when_name_and_wrong_column_name_specified_positional_argument"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2727"
 
 [[test]]
 id = "adapter__test_current_database"
@@ -143,7 +147,9 @@ area = "adapters"
 ruby = "test_current_database"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2727"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_exec_query_queries_with_no_result_set_return_an_empty_activerecord_result"
@@ -182,7 +188,7 @@ area = "adapters"
 ruby = "test_charset"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R15)"
 
 [[test]]
 id = "adapter__test_collation"
@@ -191,7 +197,7 @@ area = "adapters"
 ruby = "test_collation"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R15)"
 
 [[test]]
 id = "adapter__test_show_nonexistent_variable_returns_nil"
@@ -200,7 +206,7 @@ area = "adapters"
 ruby = "test_show_nonexistent_variable_returns_nil"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R15)"
 
 [[test]]
 id = "adapter__test_not_specifying_database_name_for_cross_database_selects"
@@ -209,7 +215,7 @@ area = "adapters"
 ruby = "test_not_specifying_database_name_for_cross_database_selects"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R15)"
 
 [[test]]
 id = "adapter__test_disable_prepared_statements"
