@@ -1095,6 +1095,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         raw.pop().map(|t| Attached {
             shape: t.shape,
             key: t.key,
+            stored: t.stored,
             marked: t.marked,
             _row: PhantomData,
         })
