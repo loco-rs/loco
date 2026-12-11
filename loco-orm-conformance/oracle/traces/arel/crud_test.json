@@ -41,6 +41,53 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::FakeCrudder",
+          "sql": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -81,6 +128,68 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::FakeCrudder",
+          "sql": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::InsertManager",
+          "sql": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES ('foo')"
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -120,6 +229,83 @@
           },
           "observed": "node_sql",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::FakeCrudder",
+          "sql": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"id\" = 'foo'"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"id\" = 'foo'"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"id\" = 'foo'"
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     }

@@ -18,8 +18,8 @@
           "at": 15,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": -1764185828557194381,
-          "value": -1764185828557194381,
+          "expected": -2085066614900735921,
+          "value": -2085066614900735921,
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -32,8 +32,8 @@
           "at": 16,
           "occurrence": 1,
           "kind": "refute_equal",
-          "expected": -1764185828557194381,
-          "value": -58227222539274480,
+          "expected": -2085066614900735921,
+          "value": -409335501463946178,
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -58,8 +58,8 @@
           "at": 23,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": -1764185828557194381,
-          "value": -1675751642947181282,
+          "expected": -2085066614900735921,
+          "value": -4522356660678522196,
           "passed": true,
           "volatile": true,
           "volatile_paths": [

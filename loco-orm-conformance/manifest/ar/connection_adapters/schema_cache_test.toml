@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_cached?"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2734"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_yaml_dump_and_load"
@@ -221,7 +222,8 @@ area = "adapters"
 ruby = "test_gzip_dumps_identical"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2734"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_data_source_exist"
