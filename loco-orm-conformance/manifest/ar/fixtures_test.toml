@@ -32,7 +32,9 @@ area = "fixtures"
 ruby = "test_bulk_insert_multiple_table_with_a_multi_statement_query"
 class = "FixturesTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails"
@@ -41,7 +43,9 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails"
 class = "FixturesTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction"
@@ -50,7 +54,9 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction"
 class = "FixturesTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_multi_statements_enabled"

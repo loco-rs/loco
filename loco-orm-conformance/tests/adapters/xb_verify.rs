@@ -67,7 +67,16 @@ async fn adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re
     let conn = db.acquire().await.unwrap();
     raw::execute("SELECT 1").run(&conn).await.unwrap();
     // A statement future dropped half way (a cancelled task, Rails' non-`StandardError`).
-    let mut slow = Box::pin(raw::execute("SELECT pg_sleep(5)").run(&conn));
+    // (`pg_sleep` does not exist on SQLite: a long recursive count stands in there.)
+    let sleep = if matches!(
+        loco_orm_conformance::oracle::Dialect::current(),
+        loco_orm_conformance::oracle::Dialect::Postgres
+    ) {
+        "SELECT pg_sleep(5)"
+    } else {
+        "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 50000000) SELECT count(*) FROM c"
+    };
+    let mut slow = Box::pin(raw::execute(sleep).run(&conn));
     let polled = std::future::poll_fn(|cx| {
         let _ = slow.as_mut().poll(cx);
         std::task::Poll::Ready(())

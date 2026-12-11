@@ -25,6 +25,7 @@ mod associations__bidirectional_destroy_dependencies;
 mod associations__callbacks;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
 mod associations__deprecation;
+mod associations__eager_load_includes_full_sti_class;
 mod associations__misc_xp;
 mod associations__sti_build;
 mod associations__sx_unsaved;
@@ -48,7 +49,6 @@ mod associations_y1;
 mod delegated_type;
 mod kq;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
-mod associations__eager_load_includes_full_sti_class {}
 /// `associations/extension_test.rb`: 12 manifest rows, 0 `port`.
 mod associations__extension {}
 /// `associations/has_one_associations_test.rb`: 105 manifest rows, 23 `port`.

@@ -55,7 +55,9 @@ area = "adapters"
 ruby = "test_no_oid_warning"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_type_cast"

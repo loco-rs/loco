@@ -3480,3 +3480,20 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 `tests/at_attribute_methods/zone.rs` ports the Rails rows.
 
 `raw::quoting::quote_with_timezone(&Bind::Timestamp(t), dialect, DefaultTimezone::Local)` writes the literal Rails' `quoted_date(t.getlocal)` writes (the process zone's wall time); `tests/misc/quoting.rs` runs the `local` rows with `Cx::in_zone`.
+
+## 582. SQL text where the typed builders have no spelling (XP, D3515)
+
+```rust
+// A value written as SQL text, unescaped: `INSERT INTO "users" ("name") VALUES ('david'), (DEFAULT)`.
+raw::insert_values("users").columns(["name"])
+    .row([InsertValue::bound("david")])
+    .row([InsertValue::literal("DEFAULT")])
+    .run(db).await?;
+raw::update("users").set_sql("foo = bar").run(db).await?;   // UPDATE "users" SET foo = bar
+// A common table named by text, no column list: WITH expr1 AS (SELECT * FROM "bar") SELECT * FROM expr1
+Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
+    .with_text_cte("expr1", Bar::query().select(raw_expr::<i64>("*")));
+```
+
+`RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::join_text("")` refuses blank text as `EmptyJoinError`.
+`min_distinct` / `max_distinct` join `sum_distinct` and `avg_distinct`.

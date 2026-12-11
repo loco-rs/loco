@@ -727,7 +727,11 @@ fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
         *counter = occ + 1;
         occ
     };
-    let list_key = if st.arel { "compiles" } else { "assertions" };
+    let list_key = if st.arel && sql_side {
+        "compiles"
+    } else {
+        "assertions"
+    };
     let list = st.trace[list_key].as_array().map_or(&[][..], Vec::as_slice);
     let on_line: Vec<&Value> = list
         .iter()
@@ -737,7 +741,7 @@ fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
         list.iter()
             .filter(|a| a["at"].as_u64() == Some(line))
             .nth(occ)
-    } else if st.arel {
+    } else if st.arel && sql_side {
         on_line.get(occ).copied()
     } else {
         on_line
@@ -1234,6 +1238,10 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
 
 /// Replace `attr` of every record of a relation (`records[*].attributes.<attr>`) by the mask.
 fn mask_record_attr(v: &mut Value, attr: &str) {
+    // One record (`{"__record": .., "attributes": ..}`), not a relation of them.
+    if let Some(cell) = v.get_mut("attributes").and_then(|a| a.get_mut(attr)) {
+        *cell = json!({ "__masked": true });
+    }
     let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
         return;
     };
@@ -1249,11 +1257,6 @@ fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Op
     let st = guard
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
-    assert!(
-        !st.arel,
-        "oracle: `{}`: Arel traces record SQL only; use check_sql",
-        st.id
-    );
     let a = lookup(st, key, false);
     let expected = match expected_of(&a) {
         Expected::Skip(why) => return skip(st, key, &why),

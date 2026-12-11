@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_instants, Instants};
+use loco_orm_conformance::oracle::{check_err, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -615,9 +615,95 @@ async fn with_lock_person(tx: &Transaction<'_>, person: &People) -> Result<Optio
     .await
 }
 
-// `ActiveRecord::Base.while_preventing_writes` has no equivalent: a write is refused by the
-// type of the executor, not by a flag (the `*_when_preventing_writes` rows are compile-fail), so
-// the nested `while_preventing_writes(false)` rows are the plain rows.
+// `ActiveRecord::Base.while_preventing_writes { .. }` is `tx.preventing_writes()`, a guard value
+// over the executor (D2154): a lock read through it is `Error::ReadOnly`, on SQLite too, where the
+// lock writes no SQL. The nested `while_preventing_writes(false)` rows are the plain rows.
+
+/// `person.lock!` (or `lock!(CUSTOM_LOCK)`) through the guard; `share` is the custom lock.
+async fn lock_guarded(tx: &Transaction<'_>, person: &People, share: bool) -> Result<People> {
+    let guard = tx.preventing_writes();
+    if share {
+        People::query().for_share().find(person.id, &guard).await
+    } else {
+        People::query().for_update().find(person.id, &guard).await
+    }
+}
+
+#[tokio::test]
+async fn locking__test_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    check_err("L879", &lock_guarded(&tx, &person, false).await);
+}
+
+#[tokio::test]
+async fn locking__test_custom_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    check_err("L899", &lock_guarded(&tx, &person, true).await);
+}
+
+#[tokio::test]
+async fn locking__test_with_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    // `person.with_lock { }`: the transaction's re-read is the refused lock.
+    let result = tx
+        .transaction(async |sp| {
+            People::query()
+                .for_update()
+                .find(person.id, &sp.preventing_writes())
+                .await
+                .map(|_| ())
+        })
+        .await;
+    check_err("L916", &result);
+}
+
+#[tokio::test]
+async fn locking__test_custom_with_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    let result = tx
+        .transaction(async |sp| {
+            People::query()
+                .for_share()
+                .find(person.id, &sp.preventing_writes())
+                .await
+                .map(|_| ())
+        })
+        .await;
+    check_err("L938", &result);
+}
+
+#[tokio::test]
+async fn locking__test_relation_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Person.lock.find_by id: 1`
+    let found = People::query()
+        .filter(People::id.eq(Id::new(1)))
+        .for_update()
+        .first(&tx.preventing_writes())
+        .await;
+    check_err("L953", &found);
+}
+
+#[tokio::test]
+async fn locking__test_custom_relation_lock_when_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = People::query()
+        .filter(People::id.eq(Id::new(1)))
+        .for_share()
+        .first(&tx.preventing_writes())
+        .await;
+    check_err("L971", &found);
+}
 
 #[tokio::test]
 async fn locking__test_lock_when_not_preventing_writes() {

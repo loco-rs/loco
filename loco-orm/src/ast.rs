@@ -54,7 +54,9 @@ pub enum Func {
     Avg,
     AvgDistinct,
     Min,
+    MinDistinct,
     Max,
+    MaxDistinct,
     Coalesce,
     Greatest,
     Least,
@@ -342,7 +344,9 @@ impl Node {
                     | Func::Avg
                     | Func::AvgDistinct
                     | Func::Min
+                    | Func::MinDistinct
                     | Func::Max
+                    | Func::MaxDistinct
             ),
             Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
                 inner.is_aggregate()
@@ -1335,6 +1339,9 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
+    /// A row-locking read (`for_update`, `for_share`): Rails refuses it while writes are prevented, on every
+    /// dialect, though SQLite writes no lock clause.
+    pub locked: bool,
     /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
     pub asynchronous: bool,
     /// An internal read (the schema cache behind a validation, D230): it is neither

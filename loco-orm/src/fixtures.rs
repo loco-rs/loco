@@ -1065,6 +1065,20 @@ impl Fixtures {
                 rows += 1;
             }
         }
+        // PostgreSQL: Rails' `insert_fixtures_set` sends every `INSERT` as one multi-statement
+        // query (`execute_batch`, joined by `;\n`), so a set loads in one round trip and fails as a
+        // whole. The values are written into the text then, as Rails writes them.
+        if db.dialect() == Dialect::Postgres && statements.len() > 1 {
+            let inlined: Option<Vec<String>> = statements
+                .iter()
+                .map(|s| crate::render::inline_binds(&s.sql, &s.binds, Dialect::Postgres).ok())
+                .collect();
+            if let Some(texts) = inlined {
+                let mut batch = plain(&texts.join(";\n"));
+                batch.label = Some(&BATCH_LABEL);
+                statements = vec![batch];
+            }
+        }
         for statement in statements {
             db.__execute(statement).await?;
         }
@@ -1087,6 +1101,7 @@ impl Fixtures {
                      WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
                 );
                 db.__execute(Statement {
+                    locked: false,
                     local: false,
                     reports: Vec::new(),
                     skip_cache: false,
@@ -1549,8 +1564,16 @@ macro_rules! fixture_accessors {
     };
 }
 
+/// `Fixtures Load`: the name Rails gives a fixture set's batch.
+static BATCH_LABEL: crate::ast::Label = crate::ast::Label {
+    model: "Fixtures",
+    kind: crate::ast::StatementKind::Load,
+    retryable: false,
+};
+
 fn plain(sql: &str) -> Statement {
     Statement {
+        locked: false,
         local: false,
         reports: Vec::new(),
         skip_cache: false,
@@ -1789,6 +1812,7 @@ impl JoinSet {
             .join(", ");
         let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
         Ok(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,
@@ -2071,6 +2095,7 @@ impl TableSet {
                     .join(", ");
                 let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
                 out.push(Statement {
+                    locked: false,
                     local: false,
                     reports: Vec::new(),
                     skip_cache: false,
@@ -2368,6 +2393,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
         sql.push(')');
     }
     Statement {
+        locked: false,
         local: false,
         reports: Vec::new(),
         skip_cache: false,
@@ -2666,11 +2692,9 @@ fn interpolate(value: &Yaml, label: &str) -> std::result::Result<Yaml, String> {
 fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
     use LogicalType as L;
     if matches!(value, Yaml::Null) {
-        return if column.nullable {
-            Ok(Bind::Null(column.logical))
-        } else {
-            Err("NULL in a column that is NOT NULL".into())
-        };
+        // A NULL for a NOT NULL column goes to the database, which refuses it
+        // (`NotNullViolation`, as Rails' `insert_fixtures_set` does).
+        return Ok(Bind::Null(column.logical));
     }
     let wrong = |what: &str| format!("expected {what}, got {value:?}");
     // Psych reads an unquoted `000` as the integer 0 (a YAML 1.1 octal); the YAML here keeps it

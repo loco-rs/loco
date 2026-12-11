@@ -235,6 +235,7 @@ impl Drop for Session {
 
 fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement {
+        locked: false,
         local: false,
         reports: Vec::new(),
         skip_cache: false,

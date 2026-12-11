@@ -4059,6 +4059,13 @@ where
             return;
         }
         if self.hop_mode() {
+            // Every stage of a through chain a later round asks for: a sibling branch that reads
+            // the same stage now waits for it (Rails' `future_tables`, `Preloader::Batch`).
+            let mut hops = self.hops();
+            apply_deleted(&mut hops, self.deleted);
+            for k in 0..hops.len() {
+                plan.expect(stage_select::<R>(&hops, k, None));
+            }
             return;
         }
         plan.expect(self.shape());
@@ -4235,7 +4242,6 @@ fn hop_walkable(hop: &Hop) -> bool {
         && hop.scope.limit.is_none()
         && hop.scope.offset.is_none()
         && hop.scope.joins.is_empty()
-        && !hop.scope.distinct
 }
 
 /// The statement of stage `k` of a through chain for `keys` (empty: the shape): a middle link
@@ -4278,6 +4284,9 @@ fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> S
         ast.and_filter(filter.clone());
     }
     ast.order.extend(hop.scope.order.iter().cloned());
+    if k + 1 == hops.len() && hop.scope.distinct {
+        ast.distinct = true;
+    }
     // The relation's own `annotate` comment rides every stage it reads (D542).
     if let Some(last) = hops.last() {
         for note in &last.scope.annotations {
@@ -4503,6 +4512,8 @@ where
             && self.order.is_empty()
             && self.per_parent.is_none()
             && hops.iter().all(hop_walkable)
+            // `distinct` reads on the last link only (Rails' `records.uniq!` over the source's scope).
+            && hops[..hops.len() - 1].iter().all(|h| !h.scope.distinct)
             // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
             // statement, not hop by hop (`nested_through_associations_test`, D542).
             && (hops.iter().all(|h| h.extra.is_none()) || hops.iter().all(|h| h.scope.filter.is_none()))
@@ -4917,6 +4928,7 @@ where
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
         let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
+        let distinct = hops.last().is_some_and(|h| h.scope.distinct);
         let pooled = self.pool_by_key(&hops[last]);
         let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
             .into_iter()
@@ -4952,6 +4964,11 @@ where
                 } else if let Some(list) = finals.get(&name) {
                     mine.extend(list.iter().cloned());
                 }
+            }
+            if distinct {
+                // `records.uniq!`: one entry per row the target statement returned.
+                let mut seen = std::collections::HashSet::new();
+                mine.retain(|(index, _)| seen.insert(*index));
             }
             if ordered {
                 mine.sort_by_key(|(index, _)| *index);

@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::assoc::e3::{
 };
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
+use loco_orm_conformance::oracle::{check_held, check_sequence_ids};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :authors, ...` (`has_one_associations_test.rb:40`).
@@ -799,4 +800,100 @@ async fn associations__has_one_associations__test_finding_with_interpolated_cond
         .await
         .unwrap();
     check("L513", &superior.and_then(|c| c.rating));
+}
+
+// ---- unit XI (D2809): build/reload/reset on the owner ------------------------------------------------------
+
+/// `firm.build_account("credit_limit" => 1000)`, saved: `firm.account` is that account (`:316`).
+#[tokio::test]
+async fn associations__has_one_associations__test_successful_build_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::new()
+        .type_("Firm")
+        .name("GlobalMegaCorp")
+        .create(&tx)
+        .await
+        .unwrap();
+    let account = firm
+        .assoc(Company::account)
+        .build(Account::new().credit_limit(1000))
+        .create(&tx)
+        .await;
+    check_held("L315", &["assert"], account.is_ok());
+    let found = firm.related(Company::account).first(&tx).await.unwrap();
+    check_sequence_ids("L316", &found.as_ref().map(AsRails), "id");
+}
+
+/// `firm.build_account` on a firm that is not saved sends nothing (`:321`): the build is a shape, written by nobody.
+#[tokio::test]
+async fn associations__has_one_associations__test_build_association_dont_create_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Graph::create(Company::new().type_("Firm")).has_one(Company::account, Account::new())
+    })
+    .await;
+    check("L321", &sql.statements.len());
+}
+
+/// `odegy.account` stays what it was read as until `reload_account`, which is one statement and
+/// reads the update (`:426`-`:432`). The record read with its account is the cached association.
+#[tokio::test]
+async fn associations__has_one_associations__test_reload_association() {
+    use loco_orm_conformance::fixtures::companies::ODEGY;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let odegy = Company::query()
+        .filter(Company::id.eq(Id::new(ODEGY)))
+        .with(Company::account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L426", &odegy.account().map(|a| a.credit_limit));
+    let id = odegy.account().unwrap().id;
+    Account::filter(Account::id.eq(id))
+        .change()
+        .credit_limit(80)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L428", &odegy.account().map(|a| a.credit_limit));
+    let model = Company::find(ODEGY, &tx).await.unwrap();
+    let (fresh, sql) = capture(model.assoc(Company::account).reload(&tx)).await;
+    check("L430", &sql.statements.len());
+    let (_, none) = capture(async { odegy.account().map(|a| a.credit_limit) }).await;
+    check_held("L431", &["assert_no_queries"], none.statements.is_empty());
+    check("L432", &fresh.unwrap().unwrap().credit_limit);
+}
+
+/// `reset_account` sends nothing; the next `odegy.account` is one statement and reads the update (`:465`-`:468`).
+#[tokio::test]
+async fn associations__has_one_associations__test_reset_association() {
+    use loco_orm_conformance::fixtures::companies::ODEGY;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let odegy = Company::query()
+        .filter(Company::id.eq(Id::new(ODEGY)))
+        .with(Company::account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L461", &odegy.account().map(|a| a.credit_limit));
+    let id = odegy.account().unwrap().id;
+    Account::filter(Account::id.eq(id))
+        .change()
+        .credit_limit(80)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L463", &odegy.account().map(|a| a.credit_limit));
+    let model = Company::find(ODEGY, &tx).await.unwrap();
+    let (_, sql) = capture(async { model.assoc(Company::account).reset(&tx) }).await;
+    check_held("L465", &["assert_no_queries"], sql.statements.is_empty());
+    let (read, sql) = capture(model.related(Company::account).first(&tx)).await;
+    check("L467", &sql.statements.len());
+    check("L468", &read.unwrap().unwrap().credit_limit);
 }

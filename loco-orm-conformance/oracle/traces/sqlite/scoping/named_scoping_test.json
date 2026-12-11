@@ -12624,10 +12624,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(1=1)"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "(1=1)"
           },
           "inner": [
             {
@@ -12636,7 +12636,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
