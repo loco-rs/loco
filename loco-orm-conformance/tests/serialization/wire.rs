@@ -1,6 +1,8 @@
 //! `yaml_serialization_test.rb` (Rails' YAML format) and `message_pack_test.rb` (D2626): a `#[model(wire)]` record
-//! written to and read from Rails' own wire formats (`loco_orm::wire`).
-use loco_orm::wire::{MessagePackRecord, RailsYaml, EXT_BINARY, EXT_RECORD, EXT_TIME_OF_DAY};
+//! written to and read from Rails' own wire formats (`loco_orm::msgpack::wire`).
+use loco_orm::msgpack::wire::{
+    MessagePackRecord, RailsYaml, EXT_BINARY, EXT_RECORD, EXT_TIME_OF_DAY,
+};
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic;
 use loco_orm_conformance::ar::assoc::xg::WireBinary;
 use loco_orm_conformance::oracle::check_held;
