@@ -32,6 +32,7 @@ mod pg_uuid;
 mod pg_uuid_dump;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
+mod postgresql_adapter_indexes;
 mod postgresql_adapter_keys;
 mod postgresql_array;
 mod postgresql_array_zone;
