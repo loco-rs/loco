@@ -777,14 +777,6 @@ rails = "\"users\" . \"name\" NOT ILIKE '%bacon%'"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ?"
 
 [[equivalent]]
-test = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
-key = "L730"
-dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
-rails = "\"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ? )"
-
-[[equivalent]]
 test = "arel__attributes__attribute__test_matches_all_should_create_a_grouping_node"
 key = "L501"
 dialect = "all"
@@ -809,9 +801,33 @@ rails = "\"users\" . \"name\" ILIKE '%bacon%'"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" ILIKE ?"
 
 [[equivalent]]
+test = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
+key = "L730"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ? AND \"users\" . \"name\" NOT ILIKE ? )"
+
+[[equivalent]]
 test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
 key = "L955"
-dialect = "all"
+dialect = "postgres"
 reason = "redundant-parentheses+bind-vs-literal"
 rails = "\"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ? )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ? AND \"users\" . \"name\" NOT ILIKE ? )"
+
+[[equivalent]]
+test = "arel__select_manager__test_joins_joins_itself"
+key = "L677"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\" . \"id\" = \"users_2\" . \"id\""
+loco = "SELECT \"users\" . \"id\" , \"users\" . \"name\" , \"users\" . \"bool\" , \"users\" . \"created_at\" , \"users\" . \"karma\" , \"users\" . \"income\" , \"users\" . \"first_name\" , \"users\" . \"last_name\" , \"users\" . \"age\" , \"users\" . \"nickname\" , \"users\" . \"active\" , \"users_2\" . \"id\" , \"users_2\" . \"name\" , \"users_2\" . \"bool\" , \"users_2\" . \"created_at\" , \"users_2\" . \"karma\" , \"users_2\" . \"income\" , \"users_2\" . \"first_name\" , \"users_2\" . \"last_name\" , \"users_2\" . \"age\" , \"users_2\" . \"nickname\" , \"users_2\" . \"active\" FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\" . \"id\" = \"users_2\" . \"id\""
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "postgres"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = "SELECT LOL FROM ( SELECT * FROM \"users\" ) OMG"
+loco = "SELECT \"omg\" . \"lol\" FROM ( SELECT \"users\" . \"id\" , \"users\" . \"name\" , \"users\" . \"bool\" , \"users\" . \"created_at\" , \"users\" . \"karma\" , \"users\" . \"income\" , \"users\" . \"first_name\" , \"users\" . \"last_name\" , \"users\" . \"age\" , \"users\" . \"nickname\" , \"users\" . \"active\" FROM \"users\" ) AS \"omg\""
