@@ -3,7 +3,7 @@
 //! after. Recorded on SQLite only (`rails_skipped`). Queue 205, D2514.
 use loco_orm::reflect::{DbColumn, DbDefault, DbIndex};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_holds, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const EX: &str = "id integer PRIMARY KEY AUTOINCREMENT, number integer";
@@ -350,4 +350,258 @@ async fn adapters__sqlite3__sqlite3_adapter__test_integer_cpk_column_returns_fal
             .iter()
             .any(|c| c.auto_increment),
     );
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_index_with_if_not_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.apply(|s| {
+        s.add_index("ex", "id");
+    })
+    .await
+    .unwrap();
+    // `assert_nothing_raised { add_index "ex", "id", if_not_exists: true }`
+    let again = m
+        .apply(|s| {
+            s.add_index("ex", "id").if_not_exists();
+        })
+        .await;
+    check_holds("L685", again.is_ok());
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_partial_index_with_comment() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.apply(|s| {
+        s.add_index("ex", "id")
+            .name("fun")
+            .where_("number > 0 /*tag:test*/");
+    })
+    .await
+    .unwrap();
+    let i = index(&m, "fun").await;
+    check("L711", &i.columns);
+    check("L712", &i.where_clause);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_partial_index_with_multiline_where() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    let predicate = "number > 0 AND\n  'two  spaces' = 'two  spaces'\n";
+    m.apply(move |s| {
+        s.add_index("ex", "id").name("fun").where_(predicate);
+    })
+    .await
+    .unwrap();
+    let i = index(&m, "fun").await;
+    check("L725", &i.columns);
+    check("L726", &i.where_clause);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_expression_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.apply(|s| {
+        s.add_index("ex", "id")
+            .name("expression")
+            .expression("max(id, number)");
+    })
+    .await
+    .unwrap();
+    check("L735", &key_text(&index(&m, "expression").await));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_newline() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.execute("CREATE INDEX expression ON ex (number % 10)\n")
+        .await
+        .unwrap();
+    check("L743", &key_text(&index(&m, "expression").await));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_comment() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.execute("CREATE INDEX expression on ex (number % 10) /* comment */")
+        .await
+        .unwrap();
+    check("L751", &key_text(&index(&m, "expression").await));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_expression_index_with_where() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.apply(|s| {
+        s.add_index("ex", "id")
+            .name("expression")
+            .expression("id % 10, max(id, number)")
+            .where_("id > 1000");
+    })
+    .await
+    .unwrap();
+    let i = index(&m, "expression").await;
+    check("L759", &key_text(&i));
+    check("L760", &i.where_clause);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_multiline_expression_index_with_where() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.execute("CREATE INDEX expression\nON ex (id % 10,\n  max(id, number))\nWHERE number > 0\n")
+        .await
+        .unwrap();
+    let i = index(&m, "expression").await;
+    check("L774", &key_text(&i));
+    check("L775", &i.where_clause);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_complicated_expression() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.execute("CREATE INDEX expression ON ex (id % 10, (CASE WHEN number > 0 THEN max(id, number) END))WHERE(id > 1000)")
+        .await
+        .unwrap();
+    let i = index(&m, "expression").await;
+    check("L799", &key_text(&i));
+    check("L800", &i.where_clause);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_not_everything_an_expression() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.apply(|s| {
+        s.add_index("ex", "id")
+            .name("expression")
+            .expression("id, max(id, number)");
+    })
+    .await
+    .unwrap();
+    check("L808", &key_text(&index(&m, "expression").await));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_schema_dump_with_multiline_expression_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    table(&m, "ex", EX).await;
+    m.execute("CREATE INDEX expression\nON ex (number % 10)\n")
+        .await
+        .unwrap();
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new())
+        .await
+        .unwrap()
+        .render();
+    check_match("L789", &out, r#"create_table\("ex""#);
+    check_match(
+        "L790",
+        &out,
+        r#"t\.index\(Vec::<&str>::new\(\)\)\.expression\("number % 10"\)\.name\("expression"\)"#,
+    );
+    check_match("L791", &out, r#"Could not dump table "ex""#);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_column_types() {
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm_conformance::schema::o::Owner;
+    let cx = Cx::new(&[]).await;
+    // `Owner.create!(name: "hello".encode("ascii-8bit"))`: a string, whatever its encoding, is text.
+    let owner = Owner::new()
+        .name(Some("hello".to_owned()))
+        .create(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let types = loco_orm::raw::query::<(String, String, String, String, String)>(&format!(
+        "SELECT typeof(owner_id), typeof(name), typeof(updated_at), typeof(happy_at), typeof(essay_id) \
+         FROM owners WHERE owner_id = {}",
+        owner.owner_id
+    ))
+    .first(cx.db())
+    .await
+    .unwrap_or_else(|e| panic!("typeof: {e}"))
+    .unwrap_or_default();
+    let blob = [&types.0, &types.1, &types.2, &types.3, &types.4]
+        .iter()
+        .any(|t| t.as_str() == "blob");
+    check("L91", &blob);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_supports_extensions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    check("L977", &cx.db().supports_extensions());
+}
+
+/// `assert_respond_to @conn, :enable_extension` / `:disable_extension`: the migration verbs exist
+/// and record one operation each, whatever the database.
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_respond_to_enable_extension() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut s = loco_orm::migrate::Schema::new();
+    s.enable_extension("hstore");
+    check("L981", &(s.operations().len() == 1));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_respond_to_disable_extension() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut s = loco_orm::migrate::Schema::new();
+    s.disable_extension("hstore");
+    check("L985", &(s.operations().len() == 1));
 }

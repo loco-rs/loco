@@ -67,3 +67,55 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
     };
     check("L201", &stored);
 }
+
+/// `parrots_pirates`: a join table with no primary key.
+#[model(table = "parrots_pirates", key = none)]
+pub struct XqParrotsPirate {
+    pub parrot_id: Option<i64>,
+    pub pirate_id: Option<i64>,
+}
+
+/// `klass.create!` on a keyless table, then `record.dup` raises nothing (D3612): `new_from` copies a
+/// keyless record (there is no key to leave out).
+#[tokio::test]
+async fn dup__test_dup_without_primary_key() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let record = XqParrotsPirate::new().create(&tx).await;
+    let duped = record.as_ref().map(XqParrotsPirate::new_from);
+    loco_orm_conformance::oracle::check_holds(
+        "L184",
+        duped.is_ok_and(|d| {
+            d.attribute(XqParrotsPirate::parrot_id).is_none()
+                && d.attribute(XqParrotsPirate::pirate_id).is_none()
+        }),
+    );
+}
+
+/// `Topic.validates_presence_of :title` (`repair_validations(Topic)`).
+#[model(table = "topics")]
+pub struct XqValidTopic {
+    #[key]
+    pub id: i64,
+    #[validate(presence)]
+    pub title: Option<String>,
+}
+
+/// `topic = Topic.new(title: "Literature"); duped = topic.dup`: a copy of an unsaved record validates on
+/// its own; blanking one title leaves the other record's validity alone, in both directions.
+#[tokio::test]
+async fn dup__test_dup_validity_is_independent() {
+    let _cx = Cx::new(&["topics"]).await;
+    let topic = XqValidTopic::new().title(Some("Literature".to_owned()));
+    let topic_valid_first = topic.validate().is_ok();
+    let duped = topic.clone().title(None);
+    check_held("L159", &["assert_predicate"], duped.validate().is_err());
+    let topic = topic.title(None);
+    let duped = duped.title(Some("Mathematics".to_owned()));
+    check_held("L163", &["assert_predicate"], topic.validate().is_err());
+    check_held(
+        "L164",
+        &["assert_predicate"],
+        duped.validate().is_ok() && topic_valid_first,
+    );
+}

@@ -58,8 +58,11 @@ Hash = "serde_json::Value | Json<T>"
 # D1957: a failed query assertion (assert_queries_count / _match, assertions/query_assertions_test.rb): the `Err` of loco_orm::query_assertions::check_*.
 "Minitest::Assertion" = "QueryAssertion::Failed"
 "ActiveRecord::CheckViolation" = "Error::CheckViolation"
+# D2623: a YAML column whose stored document is not YAML (coders/yaml_column_test.rb): the model read fails to decode it.
+"Psych::SyntaxError" = "Error::Decode"
 "ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
 "ActiveRecord::RangeError" = "Error::ValueOutOfRange"
+"ActiveModel::RangeError" = "Error::ValueOutOfRange"
 "ActiveRecord::ConnectionAdapters::PostgreSQL::Quoting::IntegerOutOf64BitRange" = "Error::ValueOutOfRange"
 "ActiveRecord::ValueTooLong" = "Error::ValueTooLong"
 "ActiveRecord::Deadlocked" = "Error::Deadlock"
@@ -89,10 +92,14 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::UnknownMigrationVersionError" = "Error::UnknownMigrationVersion"
 "ActiveRecord::PendingMigrationError" = "Error::PendingMigrations"
 "ActiveRecord::StatementInvalid" = "Error::Database"
-"ActiveRecord::ActiveRecordError" = "Error::Database"
+# D2152: the base class is also what delete_all/update_all raise for a relation they refuse (distinct, with): Error::Unsupported.
+"ActiveRecord::ActiveRecordError" = "Error::Database | Error::Unsupported"
 "ActiveRecord::NestedAttributes::TooManyRecords" = "Error::TooManyRecords"
 "ActiveRecord::SubclassNotFound" = "Error::Decode"
 "ArgumentError" = "Error::Configuration"
+# D3516: arel_test rows (assert_raises in the trace's `raises` list): BindError from BoundSqlLiteral.new, EmptyJoinError from join("").
+"Arel::BindError" = "Error::Configuration"
+"Arel::EmptyJoinError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
 # D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
 "OopsError" = "Error::Configuration"

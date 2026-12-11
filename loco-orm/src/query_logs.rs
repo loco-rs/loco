@@ -388,16 +388,25 @@ fn url_encode(text: &str) -> String {
     out
 }
 
-/// The identity of one dedicated [`Connection`](crate::exec::Connection) (Rails compares connection objects):
-/// [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
-/// [`QueryContext::connection`].
+/// The identity of the pooled connection a dedicated [`Connection`](crate::exec::Connection) holds (Rails compares
+/// the leased adapter object): [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
+/// [`QueryContext::connection`]. Two handles that lease the same pooled slot (one after the other) have the same id;
+/// a connection replaced by `reconnect` is a new slot and a new id (Rails keeps its adapter object across
+/// `reconnect!`: a known divergence, D3037).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ConnectionId(u64);
+pub struct ConnectionId {
+    pool: usize,
+    replica: bool,
+    slot: u64,
+}
 
 impl ConnectionId {
-    pub(crate) fn next() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    pub(crate) const fn of(pool: usize, replica: bool, slot: u64) -> Self {
+        Self {
+            pool,
+            replica,
+            slot,
+        }
     }
 }
 

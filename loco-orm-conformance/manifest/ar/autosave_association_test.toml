@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_autosave_collection_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_autosave_has_one_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_autosave_belongs_to_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -109,8 +109,8 @@ area = "associations"
 ruby = "test_cyclic_autosaves_do_not_add_multiple_validations"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -659,8 +659,8 @@ area = "associations"
 ruby = "test_circular_autosave_does_not_validate_children"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "compile-fail"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1395,8 +1395,8 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1560,8 +1560,8 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1736,8 +1736,8 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3622"
 tags = ["was:na(R18)"]
 
 [[test]]

@@ -2,10 +2,15 @@
 //! (PostgreSQL by OID, so Rails skips the file there); `sqlite_lookup_type` is the string-to-type map.
 use loco_orm::reflect::sqlite_lookup_type;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `assert_lookup_type :type, lookup` for each `lookups`: the type symbol the string maps to.
 async fn lookups(lookups: &[&str]) {
+    // Rails wraps the class in `unless current_adapter?(:PostgreSQLAdapter)`: PostgreSQL looks types up by OID.
+    if rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     for (i, lookup) in lookups.iter().enumerate() {
         let found = sqlite_lookup_type(lookup).map(Sym::new);

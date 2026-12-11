@@ -136,3 +136,7 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
   2 -> R03; 119 rows stay R09. Open (see D3611 "Left out"): migrator advisory lock id (runner divergence), recorder inverse_of,
   habtm deprecated associations 2, core virtual_field, associations inspect 2, dup 4, hstore serialized, serialized blob frozen.
 - DONE D3612: dup 2 ported, 1 R09; open: dup_without_primary_key.
+- D3613 withdrawn (XL did the lock id first), DONE D3614 (habtm deprecated readers 2 ported). Coordinator: primary_keys/postgresql_rake are XE's (XQ had already ported 3 primary_keys rows under D3610; XE told). command_recorder inverse_of -> XL.
+- DONE D3615: `read_as` built; core virtual_field + reload_models has_one_with_reload ported. Open: dup_without_primary_key, hstore_with_serialized_attributes, serialized blob frozen payload; associations inspect 2 (XA area).
+- DONE D3616: dup_without_primary_key + hstore_with_serialized_attributes ported; blob frozen payload R09. XQ share complete except associations inspect 2 (XA: in-memory collections of an unsaved owner).
+- DONE D3620-D3623 (XQ restart): dup_validity_is_independent + 4 observables; transactions 3, base 6, autosave 8 ported/compile-fail; failed COMMIT now followed by a seen ROLLBACK; XE's R09 files, relations/core R09 and the R17 groups rechecked and kept (D3623).

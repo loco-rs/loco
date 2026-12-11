@@ -117,8 +117,9 @@ area = "misc"
 ruby = "test_inspect_relation_with_virtual_field"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3615"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_inspect_with_overridden_attribute_for_inspect"

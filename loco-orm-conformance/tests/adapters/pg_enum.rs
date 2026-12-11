@@ -111,6 +111,27 @@ async fn adapters__postgresql__enum__test_enum_mapping() {
 }
 
 #[tokio::test]
+async fn adapters__postgresql__enum__test_no_oid_warning() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    // `INSERT INTO postgresql_enums VALUES (1, 'sad')`, then `PostgresqlEnum.first`: the column's
+    // type is known (no unknown-OID warning on stderr). Here the type is the model's own, so the
+    // row reads as the typed label.
+    raw::execute("INSERT INTO postgresql_enums VALUES (1, 'sad')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let first = PostgresqlEnum::query().first(cx.db()).await.unwrap();
+    check(
+        "L83",
+        &first.is_some_and(|row| row.current_mood == Some(Mood::Sad)),
+    );
+}
+
+#[tokio::test]
 async fn adapters__postgresql__enum__test_enum_type_cast() {
     if rails_skipped() {
         return;

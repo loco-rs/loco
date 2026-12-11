@@ -423,9 +423,9 @@ area = "adapters"
 ruby = "test_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D1809"
-tags = ["d1809:was:deferred(pg-hstore)"]
+status = "port"
+decision = "D3616"
+tags = ["d3600:was:na(R09)", "d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes"

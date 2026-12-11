@@ -915,6 +915,7 @@ impl DatabaseTasks {
             Dialect::Postgres => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
+                        locked: false,
                         local: false,
                         sql: "SELECT current_database()::text".into(),
                         binds: vec![],
@@ -932,6 +933,7 @@ impl DatabaseTasks {
             _ => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
+                        locked: false,
                         local: false,
                         sql: "PRAGMA database_list".into(),
                         binds: vec![],
@@ -995,6 +997,7 @@ impl DatabaseTasks {
         }
         let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
         let run = |sql: String| crate::ast::Statement {
+            locked: false,
             local: false,
             sql: sql.into(),
             binds: vec![],
@@ -1304,6 +1307,7 @@ impl DatabaseTasks {
         };
         let r = admin
             .__execute(crate::ast::Statement {
+                locked: false,
                 local: false,
                 sql: sql.into(),
                 binds: vec![],

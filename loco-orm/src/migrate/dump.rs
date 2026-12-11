@@ -263,7 +263,12 @@ impl Db {
             datetime_type: options.datetime_type.unwrap_or_else(super::datetime_type),
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
-            virtual_tables: schema.virtual_tables().await?,
+            virtual_tables: schema
+                .virtual_tables()
+                .await?
+                .into_iter()
+                .filter(|t| !options.ignored(&t.name))
+                .collect(),
             tables: schema
                 .all_tables()
                 .await?
@@ -334,6 +339,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 sql: sql.into(),
                 binds: vec![],

@@ -74,6 +74,21 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// or by a bulk write unless that write says `.record_timestamps(true)` (Rails'
     /// `Model.record_timestamps = false`).
     const RECORD_TIMESTAMPS: bool = true;
+    /// `#[model(database = "name")]` (Rails `establish_connection` / `connects_to` on the class):
+    /// the [`Base`](crate::Base) whose database this model's queries go to. A model that names
+    /// none is on `Base("ActiveRecord::Base")`.
+    const DATABASE: crate::exec::Base = crate::exec::Base("ActiveRecord::Base");
+
+    /// The executor this model uses under `scope`: the registry's database for [`Self::DATABASE`].
+    ///
+    /// # Errors
+    /// `Error::ConnectionNotDefined` when the registry has no database for it.
+    fn routed(
+        registry: &crate::exec::Registry,
+        scope: &crate::exec::Scope,
+    ) -> Result<crate::exec::Routed> {
+        registry.route(Self::DATABASE, scope)
+    }
     /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]
@@ -1580,6 +1595,39 @@ pub trait Keyed: Ordered {
         }
     }
 
+    /// The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an error, and a
+    /// repeated key is one. An empty list sends no SQL.
+    fn find_present<E: Executor, K: Into<Self::Key>>(
+        keys: impl IntoIterator<Item = K>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        let keys: Vec<Self::Key> = keys.into_iter().map(Into::into).collect();
+        async move {
+            let mut unique: Vec<Self::Key> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in keys {
+                if seen.insert(key.clone()) {
+                    unique.push(key);
+                }
+            }
+            if unique.is_empty() {
+                return Ok(Vec::new());
+            }
+            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
+                unique.len()
+            } else {
+                crate::load::chunk_of(Self::KEY_COLUMNS.len())
+            };
+            let mut found = Vec::new();
+            for chunk in unique.chunks(per_statement) {
+                let mut ast = Query::<Self>::new().into_ast();
+                ast.and_filter(keys_filter::<Self>(chunk));
+                found.extend(crate::query::fetch_models::<Self, E>(ast, db).await?);
+            }
+            Ok(found)
+        }
+    }
+
     /// The key of every row.
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
         async move { Query::<Self>::new().ids(db).await }
@@ -1760,6 +1808,7 @@ fn find_statement<M: Keyed>(
         binds,
         reports: Vec::new(),
         skip_cache: false,
+        locked: false,
         internal: false,
         // The first `find` renders the statement with its label; the cached text must keep it.
         label: Some(crate::ast::Label::new(

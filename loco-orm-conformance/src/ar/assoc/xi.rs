@@ -5,6 +5,7 @@
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
+use loco_orm::{Member, Owner};
 
 /// `Developer` with `self.strict_loading_by_default = true`.
 #[model(table = "developers", strict_loading_by_default)]
@@ -273,3 +274,255 @@ impl loco_orm::JoinHooks for LessonStudent {
         Ok(())
     }
 }
+
+// ---- a through whose join record is invalid (`has_many_through_associations_test.rb:1261`) ------------------------
+
+/// `Category`: `has_many :categorizations`, `has_many :authors, through: :categorizations`.
+#[model(table = "categories")]
+#[has_many(categorizations: XCzn, foreign_key = category_id)]
+#[has_many(authors: XCznAuthor, through = categorizations, source = author)]
+pub struct XCat {
+    pub id: Id<XCat>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XCat);
+
+/// `Categorization` with `validate { |r| r.errors.add(:base, "Invalid Categorization") }`: here `special` must be present and
+/// the join row a through writes does not set it, so the join record never passes.
+#[model(table = "categorizations")]
+#[belongs_to(author: XCznAuthor)]
+pub struct XCzn {
+    pub id: Id<XCzn>,
+    pub category_id: Option<Id<XCat>>,
+    pub author_id: Option<Id<XCznAuthor>>,
+    #[validate(presence)]
+    pub special: Option<bool>,
+}
+crate::ser_model!(XCzn);
+
+/// `Author`.
+#[model(table = "authors")]
+pub struct XCznAuthor {
+    pub id: Id<XCznAuthor>,
+    pub name: String,
+}
+crate::ser_model!(XCznAuthor);
+
+// ---- `book.subscribers.new` (`inverse_associations_test.rb:203`, the plural inverse Rails finds by itself) ------------
+
+/// `Book`: `has_many :subscriptions`, `has_many :subscribers, through: :subscriptions`.
+#[model(table = "books")]
+#[has_many(subscriptions: XSubscription, foreign_key = book_id, inverse_of = book)]
+#[has_many(subscribers: XSubscriber, through = subscriptions, source = subscriber)]
+pub struct XBook {
+    pub id: Id<XBook>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XBook);
+
+/// `Subscription`: `belongs_to :book` (the inverse of `Book#subscriptions`, declared), `belongs_to :subscriber`.
+#[model(table = "subscriptions")]
+#[belongs_to(book: XBook, inverse_of = subscriptions)]
+#[belongs_to(subscriber: XSubscriber, counter_cache = books_count)]
+pub struct XSubscription {
+    pub id: Id<XSubscription>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<Id<XBook>>,
+}
+crate::ser_model!(XSubscription);
+
+/// `Subscriber`, keyed on `nick`.
+#[model(table = "subscribers")]
+#[has_many(subscriptions: XSubscription, foreign_key = subscriber_id)]
+pub struct XSubscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+    #[column(default)]
+    pub books_count: i32,
+}
+impl crate::ser::Ser for XSubscriber {
+    fn ser(&self) -> serde_json::Value {
+        // Rails' `Subscriber` is keyed on `nick`: its `id` attribute is read as nil.
+        let mut v = crate::ser::record(self);
+        v["attributes"]["id"] = serde_json::Value::Null;
+        v["attributes"]["update_count"] = serde_json::json!(0);
+        v
+    }
+}
+
+// ---- association callbacks and the inverse (`inverse_associations_test.rb:812`) -------------------------------------------
+
+/// How many times `Human#add_called` ran in this process (`after_add: :add_called`).
+pub static ADD_CALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn add_called(_: Owner<'_, CbHuman>, _: Member<'_, CbInterest>) -> Result<()> {
+    ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// `Human`: `has_many :interests_with_callbacks, after_add: :add_called, inverse_of: :human_with_callbacks`.
+#[model(table = "humans")]
+#[has_many(interests_with_callbacks: CbInterest, foreign_key = human_id, inverse_of = human_with_callbacks, after_add = add_called)]
+pub struct CbHuman {
+    pub id: Id<CbHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbHuman);
+
+/// `Interest`: `belongs_to :human_with_callbacks, class_name: "Human", foreign_key: :human_id, inverse_of: :interests_with_callbacks`.
+#[model(table = "interests")]
+#[belongs_to(human_with_callbacks: CbHuman, foreign_key = human_id, inverse_of = interests_with_callbacks)]
+pub struct CbInterest {
+    pub id: Id<CbInterest>,
+    pub topic: Option<String>,
+    pub human_id: Option<Id<CbHuman>>,
+}
+crate::ser_model!(CbInterest);
+
+/// `Comment` of the self-referential rows: `belongs_to :parent`, `has_many :children`.
+#[model(table = "comments")]
+#[belongs_to(parent: SelfComment, foreign_key = parent_id, inverse_of = children)]
+#[has_many(children: SelfComment, foreign_key = parent_id, inverse_of = parent)]
+pub struct SelfComment {
+    pub id: Id<SelfComment>,
+    pub post_id: i64,
+    pub body: String,
+    pub parent_id: Option<Id<SelfComment>>,
+}
+crate::ser_model!(SelfComment);
+
+// ---- the polymorphic interests (`inverse_associations_test.rb:1004`, `:1032`) ----------------------------------------
+
+/// `Human`: `has_many :polymorphic_interests, class_name: "Interest", as: :polymorphic_human`.
+#[model(table = "humans")]
+#[has_many(polymorphic_interests: PInterest, as = polymorphic_human)]
+pub struct PHuman {
+    pub id: Id<PHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(PHuman);
+
+/// `Interest`: `belongs_to :polymorphic_human, polymorphic: true, inverse_of: :polymorphic_interests`.
+#[model(table = "interests")]
+pub struct PInterest {
+    pub id: Id<PInterest>,
+    pub topic: Option<String>,
+    #[morph_to(PHuman = "Human")]
+    pub polymorphic_human: Option<PInterestHuman>,
+}
+crate::ser_model!(PInterest);
+
+fn p_add_called(_: Owner<'_, CbPHuman>, _: Member<'_, CbPInterest>) -> Result<()> {
+    ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// `Human`: `has_many :polymorphic_interests_with_callbacks, as: :polymorphic_human, before_add/after_add: :add_called`.
+#[model(table = "humans")]
+#[has_many(polymorphic_interests_with_callbacks: CbPInterest, as = polymorphic_human, after_add = p_add_called)]
+pub struct CbPHuman {
+    pub id: Id<CbPHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbPHuman);
+
+/// `Interest`: `belongs_to :polymorphic_human_with_callbacks, polymorphic: true, inverse_of: :polymorphic_interests_with_callbacks`.
+#[model(table = "interests")]
+pub struct CbPInterest {
+    pub id: Id<CbPInterest>,
+    pub topic: Option<String>,
+    #[morph_to(CbPHuman = "Human")]
+    pub polymorphic_human: Option<CbPInterestHuman>,
+}
+crate::ser_model!(CbPInterest);
+
+// ---- inverse_associations_test (D2809) -------------------------------------------------------
+
+/// `Branch`: `has_many :branches`, `belongs_to :branch, optional: true`, each naming the other as its inverse.
+#[model(table = "branches")]
+#[has_many(branches: XiBranch, foreign_key = branch_id, inverse_of = branch)]
+#[belongs_to(branch: XiBranch, inverse_of = branches)]
+pub struct XiBranch {
+    pub id: Id<XiBranch>,
+    pub branch_id: Option<Id<XiBranch>>,
+}
+crate::ser_model!(XiBranch);
+
+/// `Cpk::Order` with `has_one :book`, whose `belongs_to :order` is its inverse.
+#[model(table = "cpk_orders", key = (shop_id, id))]
+#[has_one(book: XiBook, foreign_key = (shop_id, order_id), inverse_of = order)]
+pub struct XiOrder {
+    pub shop_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(XiOrder);
+
+/// `Cpk::Book`: `belongs_to :order, foreign_key: [:shop_id, :order_id], autosave: true`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: XiOrder, foreign_key = (shop_id, order_id), autosave, inverse_of = book)]
+pub struct XiBook {
+    pub author_id: Id<XiAuthor>,
+    pub id: i32,
+    pub title: Option<String>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(XiBook);
+
+/// `Cpk::Author`: `has_many :books`.
+#[model(table = "cpk_authors")]
+#[has_many(books: XiBook, foreign_key = author_id)]
+pub struct XiAuthor {
+    pub id: Id<XiAuthor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XiAuthor);
+
+// ---- eager_load_includes_full_sti_class_test (D2809) ------------------------------------------
+
+/// `Namespaced::Post` with `store_full_class_name = true`: a polymorphic reference to it stores `Namespaced::Post`.
+#[model(table = "posts")]
+#[has_one(tagging: XiNsTagging, as = taggable)]
+pub struct XiNsPostFull {
+    pub id: Id<XiNsPostFull>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiNsPostFull);
+
+/// `Namespaced::Post` with `store_full_class_name = false`: it stores the demodulized `Post`.
+#[model(table = "posts")]
+#[has_one(tagging: XiNsTagging, as = taggable)]
+pub struct XiNsPostShort {
+    pub id: Id<XiNsPostShort>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiNsPostShort);
+
+/// `Tagging`: `belongs_to :taggable, polymorphic: true`; the two spellings of the namespaced post.
+#[model(table = "taggings")]
+pub struct XiNsTagging {
+    pub id: Id<XiNsTagging>,
+    pub tag_id: Option<i32>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(XiNsPostFull = "Namespaced::Post", XiNsPostShort = "Post")]
+    pub taggable: XiNsTaggingTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XiNsTagging);

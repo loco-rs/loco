@@ -41,8 +41,8 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config_with_integer_keys"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2942"
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_switching_connections_via_handler"
@@ -159,7 +159,7 @@ area = "adapters"
 ruby = "test_default_shard_is_chosen_by_first_key_or_default"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

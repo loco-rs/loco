@@ -407,6 +407,8 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 | `sum(e)` | `SUM(e)`, cast so the type is stable | `i64` for integers, `Decimal` for decimals, `f64` for floats; nullable |
 | `avg(e)` | `AVG(e)` | `f64` for integers and floats, `Decimal` for decimals; nullable |
 | `min(e)` / `max(e)` | | type of `e`; nullable |
+| `min_distinct(e)` / `max_distinct(e)` | `MIN(DISTINCT e)` / `MAX(DISTINCT e)` | type of `e`; nullable |
+| `raw::insert_values(t)` / `raw::update(t)` / `raw::select_text()` | `INSERT .. VALUES` with `InsertValue::literal` text unescaped; `UPDATE t SET <text>`; `SELECT` from SQL text (D3515) | |
 | `coalesce(e, fallback)` | `COALESCE` | type of `e`; nullability of `fallback` |
 | `lower(e)` / `upper(e)` | | `String` |
 | `trim(e)` / `ltrim(e)` / `rtrim(e)` | strips spaces (U+0020) only, on both dialects | `String` |
@@ -873,7 +875,7 @@ A default scope is typed and named on the model: `#[model(default_scope = f)]`, 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, the base's `sti(column = type_, default = Kind::A)` is the kind a create starts with when it names none (Rails' `inheritance_column` default, D455), `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
 
-Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending(Module)` is a pattern, not an API: a trait the application implements for `Query<M, S, L>`. A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
+Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending::<Ext>()` records an `Extension` marker (`extensions()`, `is_extended_by::<Ext>()`; a merge unions them); the methods themselves are a trait the application implements for `Query<M, S, L>` (D2528). A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
 
 ### 4.6 Projections and grouping
 
@@ -3765,6 +3767,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
 - D2222 (XC): `Query::references` records, `references_values()` / `is_eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
 - D2223 (XC): `join_sql` dedupes identical text; `update_all` over a text join is `UPDATE .. FROM`; `Query::order_values(dialect)`.
+- D2224 (XC): `Select::with_related(relation, key, db)` preloads a `belongs_to` under a projection; `Keyed::find_present` reads the rows that exist.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3795,3 +3798,6 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
 - D2151 (XB): a held `Connection` trusts what is verified or recently used and verifies the rest before a statement; a dropped statement distrusts it (`clean`, `is_verified`, `seconds_since_last_activity`).
 - D2313 (XD): a text column that holds an integer key (`belongs_to` over `Option<String>`) is cast to the key (`KeyField`); two statements of one shape merge only when their scopes preload the same relations (`Plan::add_tagged`); a through relation whose last link is `distinct` is still read hop by hop in a `Preloader` (the last statement is `SELECT DISTINCT`, an owner's rows are unique); hop-mode includes tell the plan which stages they will ask for, so a sibling branch that reads the same stage waits and the two are one statement (Rails' `Preloader::Batch` `future_tables`). A relation scope may preload (`scope = |q| q.with(Tag::tagging)`): the nested loads are planned once the link's rows are in; a relation that declares `inverse_of = that_relation` already holds it, so nothing is planned.
+- D2153 (XB): `delete_all` on a query with a CTE is `Error::Unsupported` (Rails: "delete_all doesn't support with"), as for DISTINCT.
+- D2154 (XB): a row-locking read (`for_update`, `for_share`) through `preventing_writes()` is `Error::ReadOnly` on every dialect; `PreventWrites<E>` is `Lockable` when `E` is.
+- D3621 (XQ): `Transaction::uuid_if_computed()` reads the UUID only if `uuid()` already made it (Rails `@uuid` is nil until asked); a `COMMIT` that fails is followed by the driver's `ROLLBACK`, which the statement and transaction hooks see (Rails' `rollback_db_transaction` after a raising commit; SQLite keeps the transaction open after a deferred-constraint failure).

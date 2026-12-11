@@ -113,7 +113,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
 | `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§117); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` (§9, §117) |
 | `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` (§11, §119) |
-| `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
+| `extending` | `query.extending::<Ext>()` records an `Extension` marker; the methods are an extension trait the application implements for `Query<M>` (§117, D2528) |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
 ## 2. Retrieving records
@@ -2403,7 +2403,11 @@ let rows = T1::query().above_one().all(&db).await?;
 # Ok(()) }
 ```
 
-`relation.is_a?(Module)` and `extending_values` of a module made at run time have no typed form.
+To make the extension visible on the query, name it with an `Extension` marker (D2528):
+`T1::query().extending::<Ranking>()` records it, `.extensions()` lists the names
+(Rails `extending_values`, each once, in order; `extending::<()>()` adds none, a tuple adds each),
+`.is_extended_by::<Ranking>()` is `relation.is_a?(Ranking)`, and a `merge` unions the other
+side's. A module made at run time has no typed form.
 
 **What a default scope cannot do.** It is `fn(Query<M>) -> Query<M>`: it can filter and order, and
 it cannot add a preload (the load list is in the query's type, `known_gap`:
@@ -3477,7 +3481,7 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 
 `raw::quoting::quote_with_timezone(&Bind::Timestamp(t), dialect, DefaultTimezone::Local)` writes the literal Rails' `quoted_date(t.getlocal)` writes (the process zone's wall time); `tests/misc/quoting.rs` runs the `local` rows with `Cx::in_zone`.
 
-## 582. A relation scope that preloads, and grouped hop-by-hop preloads (XD, D2313)
+## 583. A relation scope that preloads, and grouped hop-by-hop preloads (XD, D2313)
 
 ```rust
 #[model(table = "taggings")]
@@ -3497,3 +3501,19 @@ A `belongs_to` over a text column (`pub author_id: Option<String>`, Rails' `post
 (`" 12 "` is 12; a value that is not an integer reaches no row), so a preload sends `authors.id IN (12)` on SQLite and PostgreSQL. Two
 includes whose scopes read the same SQL but preload different relations stay two statements (`test_preload_does_not_group_same_class_different_scope`:
 2 statements, and 3 when one scope preloads `author_address`).
+## 582. SQL text where the typed builders have no spelling (XP, D3515)
+
+```rust
+// A value written as SQL text, unescaped: `INSERT INTO "users" ("name") VALUES ('david'), (DEFAULT)`.
+raw::insert_values("users").columns(["name"])
+    .row([InsertValue::bound("david")])
+    .row([InsertValue::literal("DEFAULT")])
+    .run(db).await?;
+raw::update("users").set_sql("foo = bar").run(db).await?;   // UPDATE "users" SET foo = bar
+// A common table named by text, no column list: WITH expr1 AS (SELECT * FROM "bar") SELECT * FROM expr1
+Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
+    .with_text_cte("expr1", Bar::query().select(raw_expr::<i64>("*")));
+```
+
+`RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::join_text("")` refuses blank text as `EmptyJoinError`.
+`min_distinct` / `max_distinct` join `sum_distinct` and `avg_distinct`.

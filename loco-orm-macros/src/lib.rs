@@ -395,6 +395,8 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(database = "name")]`: the base (database) this model's queries route to.
+    database: Option<String>,
     /// `#[model(timestamps)]` (D1971): injects `created_at` / `updated_at` unless listed.
     timestamps: bool,
     /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
@@ -647,6 +649,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        database: None,
         timestamps: false,
         validators: Vec::new(),
         sti: None,
@@ -666,6 +669,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("database", Meta::NameValue(pair)) => out.database = Some(string_value(&pair.value)?),
             ("table_prefix", Meta::NameValue(pair)) => {
                 out.table_prefix = Some(string_value(&pair.value)?);
             }
@@ -1634,13 +1638,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             }
         }
     }
-    if let Some((key, _)) = &decl.ensuring_owner_was {
-        if decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async") {
-            return Err(Error::new(
-                key.span(),
-                format!("relation option `{key}` is not supported here (SPEC §5.1)"),
-            ));
-        }
+    if let Some((key, _)) = &decl.ensuring_owner_was
+        && decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async")
+    {
+        return Err(Error::new(
+            key.span(),
+            format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+        ));
     }
     if decl.through.is_some() {
         for (set, what) in [
@@ -3972,6 +3976,7 @@ struct Generator<'a> {
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
+    database: Option<String>,
     validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     join_hooks: bool,
@@ -4054,6 +4059,7 @@ impl<'a> Generator<'a> {
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
+            database: args.database.clone(),
             validators: args.validators.clone(),
             params: args.params,
             join_hooks: args.join_hooks,
@@ -4067,13 +4073,12 @@ impl<'a> Generator<'a> {
                 .as_ref()
                 .map(|s| {
                     let mut within = s.within.clone();
-                    if let Some(base) = &s.base {
-                        if !within
+                    if let Some(base) = &s.base
+                        && !within
                             .iter()
                             .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
-                        {
-                            within.insert(0, base.clone());
-                        }
+                    {
+                        within.insert(0, base.clone());
                     }
                     within
                 })
@@ -5207,7 +5212,7 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if how.to_string() == "destroy_async" => match &relation.ensuring_owner_was {
+                    None if *how == "destroy_async" => match &relation.ensuring_owner_was {
                         Some((_, check)) => quote! {
                             db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                             #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
@@ -5483,7 +5488,6 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
-                        let stmt = stmt;
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {
@@ -6000,6 +6004,8 @@ impl<'a> Generator<'a> {
             }
         });
         let record_ts = !self.no_record_timestamps;
+        let database = self.database.as_deref().map(|name| quote!(#p::Base(#name)));
+        let database_const = database.map(|b| quote!(const DATABASE: #p::Base = #b;));
         // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
         // columns). Only a model that has one gets the method.
         let transient_binds = (!self.transients.is_empty()).then(|| {
@@ -6260,6 +6266,7 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #database_const
                 #initial_values
                 #integration
 
@@ -7412,6 +7419,19 @@ impl<'a> Generator<'a> {
                     _ => quote!(#p::PolymorphicInverse),
                 }
             } else if let Some(inverse) = &relation.inverse_of {
+                // `belongs_to :branch, inverse_of: :branch` on `Branch -> Branch`: the relation names itself as its inverse
+                // (Rails `InverseOfAssociationRecursiveError`, raised when it is read; here it does not compile, D2808).
+                if *inverse == relation.name
+                    && quote!(#target).to_string() == quote!(#model).to_string()
+                {
+                    return Err(Error::new(
+                        inverse.span(),
+                        format!(
+                            "Inverse association {} (:{} in {}) is recursive.",
+                            inverse, inverse, model
+                        ),
+                    ));
+                }
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
                         inverse.span(),
@@ -7783,6 +7803,18 @@ impl<'a> Generator<'a> {
                     label = "the key and the lock version have no setter"
                 )]
                 pub trait __settable {}
+
+                /// The columns `will_change` may mark: the settable ones and the `#[transient]`
+                /// attributes (Rails `attribute_will_change!` of a virtual attribute).
+                #[doc(hidden)]
+                pub trait __willable {}
+
+                /// A `#[transient]` attribute: `FORCED` is the name a new record's draft files its
+                /// `will_change` under (`~~name`).
+                #[doc(hidden)]
+                pub trait __virtual {
+                    const FORCED: &'static str;
+                }
 
                 /// One loaded thing as a field of the serialized record (a relation by its
                 /// name); a value an `inverse_of` seeded is not written.
@@ -10276,6 +10308,18 @@ impl<'a> Generator<'a> {
                     #p::new_record_changes::<#model>(&self.values)
                 }
 
+                /// Mark a `#[transient]` attribute changed whatever its value (Rails
+                /// `attribute_will_change!` of a virtual attribute of a new record): it is in
+                /// `changes`, and nothing of it is written.
+                #[must_use]
+                pub fn will_change<C: #p::Column<Model = #model> + #module::__virtual>(mut self, _column: C) -> Self {
+                    self.values.push((
+                        <C as #module::__virtual>::FORCED,
+                        #p::Bind::Null(<C::Type as #p::SqlType>::LOGICAL),
+                    ));
+                    self
+                }
+
                 /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
                 /// new record).
                 #[must_use]
@@ -10842,9 +10886,20 @@ impl<'a> Generator<'a> {
                 let ident = &f.ident;
                 quote! {
                     impl #module::__settable for #module::#ident {}
+                    impl #module::__willable for #module::#ident {}
                     impl #p::Assignable for #module::#ident {}
                 }
             })
+            .chain(self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let forced = format!("~~{}", f.ident.unraw());
+                quote! {
+                    impl #module::__willable for #module::#ident {}
+                    impl #module::__virtual for #module::#ident {
+                        const FORCED: &'static str = #forced;
+                    }
+                }
+            }))
             .collect();
         let update_all = self.writable.then(|| {
             quote! {
@@ -11115,7 +11170,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #module::__settable>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #module::__willable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 

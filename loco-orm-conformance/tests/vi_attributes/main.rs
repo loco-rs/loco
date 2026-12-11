@@ -11,4 +11,5 @@
 )]
 
 mod attributes;
+mod xe_children;
 mod xq_inspect;

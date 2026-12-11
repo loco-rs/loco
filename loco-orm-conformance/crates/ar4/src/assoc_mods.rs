@@ -85,3 +85,7 @@ pub mod xq;
 /// Unit XI (D2807): the strict-loading audit models (`src/ar/assoc/xi.rs`).
 #[path = "../../../src/ar/assoc/xi.rs"]
 pub mod xi;
+
+/// Unit XG: virtual-attribute models of `dirty_test.rb` (`src/ar/assoc/xg.rs`).
+#[path = "../../../src/ar/assoc/xg.rs"]
+pub mod xg;

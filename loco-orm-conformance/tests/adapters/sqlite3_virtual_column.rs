@@ -273,3 +273,22 @@ async fn adapters__sqlite3__virtual_column__test_build_fixture_sql() {
     fixtures.load(m.db()).await.unwrap();
     check("L110", &(fixtures.labels::<VirtualColumn>().len() as i64));
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__virtual_column__test_schema_dumping() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let out = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["virtual_columns"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    loco_orm_conformance::oracle::check_match(
+        "L105",
+        &out,
+        r#"t\.string\("upper_name"\)[^\n]*\.generated\("UPPER\(name\)"\)"#,
+    );
+}

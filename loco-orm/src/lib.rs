@@ -173,9 +173,9 @@ pub use query::{
 };
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
-    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, RowStream, ScopeForCreate,
-    Scoped, Select, TableAlias, Unscope,
+    BatchOrder, Clause, Correlated, Cursor, Extension, ExtensionSet, Grouped, InQuery, Loaded,
+    Loading, Lockable, Locked, OrNew, Page, Partial, PrimaryKey, Query, ReadAs, ReadAsAttribute,
+    Readonly, ReadonlyQuery, RowStream, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
@@ -210,7 +210,7 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::query::{Extension, Keyset, KeysetPage, OrNew, Page, Query, Writes};
     pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob, Stored};
     pub use crate::types::{
@@ -246,6 +246,7 @@ pub mod prelude {
         TsvectorOps as _, VertexOps as _, XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
+    pub use crate::query::ReadAsAttribute as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;
     pub use crate::write::CounterCache as _;
@@ -259,10 +260,10 @@ pub mod sql {
         abs, add_days, aliased, as_db, avg, avg_decimal, avg_distinct, avg_interval, case, case_of,
         cast, coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct,
         count_of, cube, date, date_trunc, days_between, dense_rank, extract, greatest,
-        grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max, min, null,
-        rank, raw_expr, rollup, round, row_number, rtrim, seconds_between, sum, sum_distinct,
-        together, trim, typed_as, unqualified_column, upper, val, Bound, Frame, GroupingElement,
-        Window,
+        grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max,
+        max_distinct, min, min_distinct, null, rank, raw_expr, rollup, round, row_number, rtrim,
+        seconds_between, sum, sum_distinct, together, trim, typed_as, unqualified_column, upper,
+        val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -276,7 +277,7 @@ pub mod __private {
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
+        Base, Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
     };
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns,

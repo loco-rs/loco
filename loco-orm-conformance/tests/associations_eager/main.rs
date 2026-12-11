@@ -23,6 +23,7 @@ mod associations__eager;
 mod associations__eager_load_nested_include;
 /// `associations/eager_singularization_test.rb`: 6 manifest rows, 5 `port`.
 mod associations__eager_singularization;
+mod associations__eager_xc;
 mod associations__eager_xp;
 /// `associations/has_many_associations_test.rb`: 321 manifest rows, 125 `port`.
 mod associations__has_many_associations;

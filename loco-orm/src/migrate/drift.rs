@@ -90,6 +90,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 reports: Vec::new(),
                 skip_cache: false,

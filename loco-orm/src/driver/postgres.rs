@@ -25,6 +25,9 @@ pub(super) async fn connect(
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
         // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
         ("intervalstyle".to_owned(), "iso_8601".to_owned()),
+        // Rails' `configure_connection` runs `SET client_min_messages TO 'warning'` (`client_min_messages`
+        // defaults to `warning`), so notices are not sent.
+        ("client_min_messages".to_owned(), "warning".to_owned()),
     ];
     // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
     // literal means the same instant in the database and in the process (D1849).
@@ -584,6 +587,18 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let sql = statement.sql.shared();
+    // A fixture set's batch (`Fixtures Load`, several `;\n`-joined statements with the values
+    // written in) goes out as a simple query: a prepared statement holds one command.
+    if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
+        let done = super::warnings::watch(warnings, &sql, async {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
+                .execute(executor)
+                .await
+                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+        })
+        .await?;
+        return Ok(done.rows_affected());
+    }
     let query = prepare(statement)?;
     let done = super::warnings::watch(warnings, &sql, async {
         query

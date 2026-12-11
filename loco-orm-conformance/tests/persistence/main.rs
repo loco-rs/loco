@@ -23,6 +23,7 @@ mod persistence_xp;
 mod r04;
 mod rr;
 mod sg;
+mod xg_virtual;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}
@@ -48,6 +49,7 @@ mod insert_all_q3;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
 mod normalize_once;
+mod xb_becomes;
 mod xb_partial_insert;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
@@ -73,6 +75,7 @@ mod token_for {}
 mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xf_becomes;
 mod xq_dup;
 mod xq_dup_readonly;
 mod xq_primary_keys;

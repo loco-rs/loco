@@ -726,3 +726,232 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
     rows.expect("query");
     check_sql("L346", &sql);
 }
+
+// ---- Nodes::BoundSqlLiteral (unit XP, D3511): `Arel.sql(text, *binds, **named)` is
+// `raw::condition(text)` with `bind` / `bind_named` / `bind_list`; the fragment is compiled in
+// a query over `users` and matched inside its statement. ----
+
+/// The statement a raw condition compiles to in a query over `users` (not run: a placeholder
+/// Rails leaves as text is not a bind).
+fn bound(cx: &Cx, condition: loco_orm::raw::RawCond) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(
+        &User::query().filter(condition).select(User::id),
+        cx.db().dialect(),
+    )
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_positional_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = ?", [1], {})`
+    let sql = bound(&cx, loco_orm::raw::condition("id = ?").bind(1_i64));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_named_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { id: 1 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id").bind_named("id", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_will_only_consider_named_binds_starting_with_a_letter(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :0abc", [], { "0abc": 1 })`: `:0abc` is text, not a bind.
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :0abc").bind_named("0abc", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_array_values(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id IN (?)", [[1, 2, 3]], {})`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id IN (?)").bind_list([1_i64, 2, 3]),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_ignores_excess_named_parameters(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { foo: 2, id: 1, bar: 3 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id")
+            .bind_named("foo", 2_i64)
+            .bind_named("id", 1_i64)
+            .bind_named("bar", 3_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_supports_other_bound_literals_as_binds(
+) {
+    use loco_orm::raw::{condition, ListItem};
+    let cx = Cx::arel().await;
+    // `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`: a list whose last item is a bound literal of its
+    // own; compiled as `id IN (?, ?, ?)` so the fragment sits in a condition.
+    let items: [ListItem; 3] = [
+        1_i64.into(),
+        2_i64.into(),
+        condition("?").bind(3_i64).into(),
+    ];
+    let sql = bound(&cx, condition("id IN (?)").bind_items(items));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`: a table that is SQL text is `from_raw`;
+    // the statement is compiled, not run, and the fragment matched inside it (D3513).
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+// ---- Text-named common tables (unit XP, D3515): `with_text_cte*` names a CTE by text, no column list. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_table_aliases() {
+    let cx = Cx::arel().await;
+    // `Table.new(:foo).project(Arel.star).from(Arel.sql("expr2"))` with `expr1` over bar and
+    // `expr2` over baz (no model for baz: its body is SQL text).
+    let q = Foo::query()
+        .from_raw("expr2")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        )
+        .with_text_cte_sql("expr2", "SELECT * FROM \"baz\"");
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_withrecursive_handles_table_aliases()
+{
+    let cx = Cx::arel().await;
+    let q = Foo::query()
+        .from_raw("expr1")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte_recursive(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        );
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+// ---- BoundSqlLiteral refusals (unit XP, D3515): `RawCond::literal()` makes Arel's checks, as
+// `BoundSqlLiteral.new` does when it is built; `check_raises` reads the trace's `raises`. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_refuses_mixed_binds()
+{
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id = ? AND name = :name")
+        .bind(1_i64)
+        .bind_named("name", "Aaron".to_owned())
+        .literal();
+    check_raises("L805", &r);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_positional_binds_to_match_the_placeholders(
+) {
+    let _cx = Cx::arel().await;
+    let two = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .literal();
+    check_raises("L811", &two);
+    let four = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .bind(3_i64)
+        .bind(4_i64)
+        .literal();
+    check_raises("L815", &four);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_all_named_bind_params_to_be_supplied(
+) {
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id IN (:foo, :bar)")
+        .bind_named("foo", 1_i64)
+        .literal();
+    check_raises("L821", &r);
+}
+
+// ---- Aggregates over `*` (unit XP, D3520): `raw_expr("*")` is an expression the aggregates take. ----
+
+macro_rules! star {
+    () => {
+        loco_orm::sql::raw_expr::<i64>("*")
+    };
+}
+
+macro_rules! function_sql {
+    ($cx:expr, $e:expr) => {
+        loco_orm_conformance::sql::Sql::of(&loco_orm::sql::select($e), $cx.db().dialect())
+    };
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions() {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg, count, max, min, sum};
+    check_sql("L18", &function_sql!(cx, count()));
+    check_sql(
+        "L18",
+        &function_sql!(cx, sum(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))),
+    );
+    check_sql("L18", &function_sql!(cx, max(star!())));
+    check_sql("L18", &function_sql!(cx, min(star!())));
+    check_sql("L18", &function_sql!(cx, avg(star!())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values(
+) {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg_distinct, count_distinct, max_distinct, min_distinct, sum_distinct};
+    check_sql("L18", &function_sql!(cx, count_distinct(star!())));
+    check_sql(
+        "L18",
+        &function_sql!(
+            cx,
+            sum_distinct(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))
+        ),
+    );
+    check_sql("L18", &function_sql!(cx, max_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, min_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, avg_distinct(star!())));
+}

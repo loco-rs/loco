@@ -398,6 +398,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
     };
     // A locked read never comes from the query cache, even where the dialect writes no lock clause.
     statement.skip_cache = ast.skip_cache || ast.lock.is_some();
+    statement.locked = ast.lock.is_some();
     statement.reports.clone_from(&ast.reports);
     Ok(statement)
 }

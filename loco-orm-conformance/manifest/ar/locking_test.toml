@@ -566,7 +566,7 @@ area = "persistence"
 ruby = "test_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]
@@ -586,7 +586,7 @@ area = "persistence"
 ruby = "test_custom_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]
@@ -605,7 +605,7 @@ area = "persistence"
 ruby = "test_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]
@@ -625,7 +625,7 @@ area = "persistence"
 ruby = "test_custom_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]
@@ -644,7 +644,7 @@ area = "persistence"
 ruby = "test_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]
@@ -664,5 +664,5 @@ area = "persistence"
 ruby = "test_custom_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["t1f:was:na(R07)"]

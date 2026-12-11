@@ -108,13 +108,66 @@ pub(crate) fn values(ast: &SelectAst) -> Vec<String> {
     out
 }
 
-/// Rails `references_eager_loaded_tables?`: a referenced table that is neither the model's own nor one `joins` reads.
+/// Rails `tables_in_string`: the lower-cased words a SQL text follows with a `.` (`/[a-zA-Z_][.\w]+(?=.?\.)/`), once each, without
+/// `raw_sql_`.
+pub(crate) fn tables_in_string(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i].is_ascii_alphabetic() || chars[i] == '_' {
+            // `[a-zA-Z_][.\w]+` is greedy and then backs off until `.?\.` follows: take the longest run and try each end.
+            let mut end = i + 1;
+            while end < chars.len()
+                && (chars[end] == '.' || chars[end].is_alphanumeric() || chars[end] == '_')
+            {
+                end += 1;
+            }
+            let mut found = None;
+            let mut stop = end;
+            while stop > i + 1 {
+                let follows = chars.get(stop) == Some(&'.')
+                    || (chars.get(stop).is_some() && chars.get(stop + 1) == Some(&'.'));
+                if follows {
+                    found = Some(stop);
+                    break;
+                }
+                stop -= 1;
+            }
+            match found {
+                Some(stop) => {
+                    let word: String = chars[i..stop]
+                        .iter()
+                        .collect::<String>()
+                        .to_ascii_lowercase();
+                    if word != "raw_sql_" && !out.contains(&word) {
+                        out.push(word);
+                    }
+                    i = stop;
+                }
+                None => i = end,
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Rails `references_eager_loaded_tables?`: a referenced table that is neither the model's own nor one `joins` reads
+/// (a typed join, or a table a join text names).
 pub(crate) fn names_unjoined_table(ast: &SelectAst) -> bool {
+    let text_joined: Vec<String> = ast
+        .raw_joins
+        .iter()
+        .flat_map(|j| tables_in_string(j))
+        .collect();
     values(ast).iter().any(|t| {
         t != ast.table
             && !ast
                 .joins
                 .iter()
                 .any(|j| j.alias.unwrap_or(j.table) == t.as_str())
+            && !text_joined.contains(t)
     })
 }

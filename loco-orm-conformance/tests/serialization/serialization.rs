@@ -1158,6 +1158,29 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 }
 
 #[tokio::test]
+async fn json_attribute__test_invalid_json_can_be_updated() {
+    let m = table().await;
+    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    m.execute("UPDATE json_data_type SET payload = '---'")
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let payload = model.payload.clone().unwrap();
+    // `assert_equal "---", model.payload_before_type_cast`
+    check("L33", &payload.raw);
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not fail
+    // and the document is `None` (Rails wins: invalid JSON reads as nil).
+    check_held("L34", &["assert_nothing_raised"], payload.value.is_none());
+    let model = model
+        .change()
+        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .update(m.db())
+        .await
+        .unwrap();
+    check("L39", &model.payload.unwrap().value.unwrap());
+}
+
+#[tokio::test]
 async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
@@ -1315,4 +1338,42 @@ async fn json_serialization__test_should_include_root_in_json() {
     check_match("L55", &json, r#""created_at":"2006-08-01T00:00:00.000Z""#);
     check_match("L56", &json, r#""awesome":true"#);
     check_match("L57", &json, r#""preferences":\{"shows":"anime"\}"#);
+}
+
+// ---- coders/yaml_column_test.rb (D2622) ----------------------------------------------------------
+
+/// `coder.load("--- ")`: an empty YAML document is nil.
+#[tokio::test]
+async fn coders__yaml_column__test_nil_is_ok() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L40",
+        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "))
+            .ok()
+            .flatten(),
+    );
+}
+
+/// `coder.load("foo")`: text that is not a YAML document is the string itself.
+#[tokio::test]
+async fn coders__yaml_column__test_returns_string_unless_starts_with_dash() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L50",
+        &<loco_orm::Yaml<String> as loco_orm::Codec>::load(Some("foo")).ok(),
+    );
+}
+
+/// `coder.load("--- {")`: a syntax error is raised, not swallowed (`Psych::SyntaxError`, an `Error::Decode` when a model reads
+/// the column).
+#[tokio::test]
+async fn coders__yaml_column__test_load_doesnt_swallow_yaml_exceptions() {
+    use loco_orm_conformance::ar::assoc::xq::YamlTopic;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    loco_orm::raw::execute("UPDATE topics SET content = '--- {' WHERE id = 1")
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L63", &YamlTopic::find(1, &tx).await.map(|_| true));
 }

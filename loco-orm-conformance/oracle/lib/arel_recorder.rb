@@ -21,7 +21,7 @@ module Oracle
   }.freeze
 
   class << self
-    attr_reader :compiles
+    attr_reader :compiles, :raises, :asserted
 
     def deep_copy(node)
       Marshal.load(Marshal.dump(node))
@@ -31,11 +31,17 @@ module Oracle
 
     def on_test_start(_test)
       @compiles = []
+      @raises = []
+      @asserted = []
     end
 
     def on_test_end(_test, entry)
       entry["compiles"] = @compiles || []
+      entry["raises"] = @raises unless @raises.nil? || @raises.empty?
+      entry["assertions"] = @asserted unless @asserted.nil? || @asserted.empty?
       @compiles = nil
+      @raises = nil
+      @asserted = nil
     end
 
     # The MySQL and SQLite visitors mutate the node they render (they add a
@@ -85,6 +91,64 @@ module Oracle
   end
 end
 
+# `assert_raises` blocks (Nodes::BoundSqlLiteral.new refusing its binds raises
+# before any visitor runs): record the exception class and message Rails raised.
+module Oracle
+  module RaisesHook
+    def assert_raises(*exp, **kw, &blk)
+      line, at = Oracle.call_site
+      err = nil
+      begin
+        err = super
+      ensure
+        list = Oracle.raises
+        if list && err.is_a?(Exception)
+          list << { "occurrence" => list.size, "line" => line, "at" => at,
+                    "expected" => exp.map { |e| e.respond_to?(:name) ? e.name : e.to_s },
+                    "error" => err.class.name, "message" => err.message.to_s[0, 300] }
+        end
+      end
+      err
+    end
+  end
+end
+
+# Plain value assertions (assert_equal, must_be_kind_of, ...): arel traces record SQL only, so these
+# land in a separate `assertions` list ({line, at, occurrence, kind, expected, value, passed}).
+module Oracle
+  module ValueHook
+    { assert_equal: :eq, assert_same: :eq, assert_kind_of: :cls, assert_instance_of: :cls,
+      assert_nil: :one, refute_nil: :one }.each do |meth, shape|
+      define_method(meth) do |*args, **kw, &blk|
+        list = Oracle.asserted
+        return super(*args, **kw, &blk) if list.nil? || Oracle.current.nil? || Thread.current[:oracle_value_busy]
+
+        Thread.current[:oracle_value_busy] = true
+        line, at = Oracle.call_site
+        rec = { "line" => line, "at" => at, "occurrence" => list.size, "kind" => meth.to_s }
+        begin
+          rec["expected"], rec["value"] =
+            case shape
+            when :eq then [Oracle.ser(args[0]), Oracle.ser(args[1])]
+            when :cls then [{ "__class" => args[0].name }, { "__class" => args[1].class.name }]
+            else [nil, Oracle.ser(args[0])]
+            end
+          super(*args, **kw, &blk)
+          rec["passed"] = true
+        rescue Minitest::Assertion
+          rec["passed"] = false
+          raise
+        ensure
+          Thread.current[:oracle_value_busy] = false
+          list << rec
+        end
+      end
+    end
+  end
+end
+
 Arel::Visitors::Visitor.prepend(Oracle::AcceptHook)
+Minitest::Test.prepend(Oracle::ValueHook)
+Minitest::Test.prepend(Oracle::RaisesHook)
 Minitest::Test.prepend(Oracle::TestTracking)
 Minitest.after_run { Oracle.write!("kind" => "arel") }

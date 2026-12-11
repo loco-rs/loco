@@ -7610,7 +7610,7 @@
           "occurrence": 0,
           "kind": "assert_empty",
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": ""
           },
           "inner": [
             {
@@ -7623,7 +7623,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -7640,7 +7639,7 @@
           "occurrence": 0,
           "kind": "refute_empty",
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"developers\".\"name\" = $1"
           },
           "inner": [
             {
@@ -7657,7 +7656,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]

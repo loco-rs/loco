@@ -162,3 +162,89 @@ async fn relation__test_create_with_value_with_wheres() {
     // The `create_with_value = { hello: "world" }` half of this row names a column that
     // does not exist; a typed `create_with` cannot spell it, so L127 is not ported.
 }
+
+// ---- relation_test.rb, rows set aside as na(R12) and rechecked (unit XP, D3519): a relation's
+// readable state (`where_values_hash`, `references_values`, `eager_loading?`) is observable. ----
+
+fn pinned(q: &Query<Post>) -> serde_json::Value {
+    let hash = q.where_values_hash();
+    let mut out = Vec::new();
+    if let Some(id) = hash.get(Post::id) {
+        out.push(("id".to_owned(), id.ser()));
+    }
+    if hash.len() > out.len() {
+        out.push(("__other".to_owned(), serde_json::Value::Null));
+    }
+    serde_json::Value::Object(out.into_iter().collect())
+}
+
+#[tokio::test]
+async fn relation__test_empty_where_values_hash() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    check("L71", &pinned(&Post::query()));
+    // `where!(id.not_eq(10))` and `where!(id.is_distinct_from(10))` pin nothing.
+    check(
+        "L74",
+        &pinned(&Post::query().filter(Post::id.ne(Id::new(10)))),
+    );
+    check(
+        "L77",
+        &pinned(&Post::query().filter(Post::id.is_distinct_from(Id::new(10)))),
+    );
+}
+
+#[tokio::test]
+async fn relation__test_has_values() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    check(
+        "L90",
+        &pinned(&Post::query().filter(Post::id.eq(Id::new(10)))),
+    );
+}
+
+#[tokio::test]
+async fn relation__test_values_wrong_table() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // `where! Comment.arel_table[:id].eq(10)`: a condition on another table pins no column of posts.
+    let q = Post::query().filter(loco_orm::raw::condition("comments.id = ?").bind(10_i64));
+    check("L96", &pinned(&q));
+}
+
+#[tokio::test]
+async fn relation__test_tree_is_not_traversed() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // `left.or(right)` of two equalities pins nothing.
+    let q = Post::query().filter(Cond::any_of([
+        Post::id.eq(Id::new(10)),
+        Post::id.eq(Id::new(10)),
+    ]));
+    check("L105", &pinned(&q));
+}
+
+#[tokio::test]
+async fn relation__test_empty_eager_loading() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    check_held(
+        "L149",
+        &["refute_predicate"],
+        !Post::query().is_eager_loading(),
+    );
+}
+
+#[tokio::test]
+async fn relation__test_eager_load_values() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    check_held(
+        "L155",
+        &["assert_predicate"],
+        loco_orm_conformance::ar::assoc::Post::query()
+            .eager_load(loco_orm_conformance::ar::assoc::Post::comments)
+            .is_eager_loading(),
+    );
+}

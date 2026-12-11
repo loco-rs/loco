@@ -94,3 +94,24 @@ async fn fixtures__test_writing_and_reading_connections_are_the_same_for_non_def
     }
     same_then_different(ShardKey("two"), ["L1729", "L1736"]).await;
 }
+
+#[tokio::test]
+async fn fixtures__test_uses_writing_connection_for_fixtures() {
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm_conformance::schema::d::Dog;
+    let cx = Cx::new(&["dogs"]).await;
+    // `connects_to database: { writing: :default, reading: :readonly }` under the fixtures' shared pool: reading shares the writing connection.
+    let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
+    let reading = reg.route(BASE, &Scope::new().role(Role::Reading)).unwrap();
+    Dog::query().first(&reading).await.unwrap();
+    // `connected_to(role: :writing) { Dog.create! alias: "Doggo" }` inside the reading block.
+    let writing = reg.route(BASE, &Scope::new().role(Role::Writing)).unwrap();
+    let dog = Dog::new()
+        .alias(Some("Doggo".to_owned()))
+        .create(&writing)
+        .await
+        .unwrap();
+    check("L1698", &dog);
+}

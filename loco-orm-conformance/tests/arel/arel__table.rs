@@ -74,3 +74,57 @@ async fn arel__table__test_where_returns_a_tree_manager() {
     rows.expect("query");
     check_sql("L169", &sql);
 }
+
+// ---- SQL-literal arguments (unit XP, D3513): compiled, not run (`foo` names nothing). ----
+
+fn compiled(
+    cx: &Cx,
+    q: &impl loco_orm_conformance::sql::Renders,
+) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(q, cx.db().dialect())
+}
+
+#[tokio::test]
+async fn arel__table__test_order_should_take_an_order() {
+    let cx = Cx::arel().await;
+    // `@relation.order "foo"` (Rails projects nothing; the port selects the id).
+    let q = User::query()
+        .order_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .select(User::id);
+    check_sql("L140", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_project_can_project() {
+    let cx = Cx::arel().await;
+    // `@relation.project SqlLiteral.new "*"`
+    let q = User::query().select(loco_orm::sql::raw_expr::<i64>("*"));
+    check_sql("L155", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_project_takes_multiple_parameters() {
+    let cx = Cx::arel().await;
+    // `@relation.project SqlLiteral.new("*"), SqlLiteral.new("*")`
+    let q = User::query().select((
+        loco_orm::sql::raw_expr::<i64>("*"),
+        loco_orm::sql::raw_expr::<i64>("*"),
+    ));
+    check_sql("L160", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_backwards_compat_join_raises_emptyjoinerror_on_empty() {
+    let _cx = Cx::arel().await;
+    // `@relation.join ""`
+    let r = User::query().join_text("").map(|_| ());
+    check_raises("L64", &r);
+}
+
+#[tokio::test]
+async fn arel__table__test_new_should_accept_literal_sql() {
+    let _cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`; `rel.name` is the literal.
+    let rel = User::query().from_raw("generate_series(4, 2)");
+    check("L127", &rel.source_text().map(str::to_owned));
+}

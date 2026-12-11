@@ -23,3 +23,195 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors"'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_equality_makes_an_equality_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = 'foo = 1'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ?'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_or_equality_makes_a_grouping_node_with_an_or_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 OR foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE ((foo) = ? OR (foo) = ?)'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_node_with_an_and_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 AND foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ? AND (foo) = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_group_takes_a_symbol"
+key = "L43"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" GROUP BY foo'
+loco = 'SELECT "users"."id" FROM "users" GROUP BY (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_group_makes_strings_literals"
+key = "L724"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" GROUP BY foo'
+loco = 'SELECT "users"."id" FROM "users" GROUP BY (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
+key = "L109"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" HAVING foo'
+loco = 'SELECT "users"."id" FROM "users" HAVING (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
+key = "L134"
+dialect = "sqlite"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
+key = "L142"
+dialect = "sqlite"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg AND 123'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
+key = "L134"
+dialect = "postgres"
+reason = "empty-projection+explicit-as+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
+key = "L142"
+dialect = "postgres"
+reason = "empty-projection+explicit-as+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg AND 123'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
+
+[[equivalent]]
+test = "arel__table__test_order_should_take_an_order"
+key = "L140"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" ORDER BY foo'
+loco = 'SELECT "users"."id" FROM "users" ORDER BY foo'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
+key = "L1157"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = '"foo"."id" = (select 1)'
+loco = 'SELECT "foo"."id" FROM "foo" WHERE "foo"."id" = ((select 1))'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES (?, ?), (?, ?), (?, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES ($1, $2), ($3, $4), ($5, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES (?), (?), (DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES ($1), ($2), (DEFAULT)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "SUM(*)"
+loco = "SELECT SUM((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MAX(*)"
+loco = "SELECT MAX((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MIN(*)"
+loco = "SELECT MIN((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast"
+rails = "AVG(*)"
+loco = "SELECT CAST(AVG((*)) AS DOUBLE PRECISION)"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "SUM(DISTINCT *)"
+loco = "SELECT SUM(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MAX(DISTINCT *)"
+loco = "SELECT MAX(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MIN(DISTINCT *)"
+loco = "SELECT MIN(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast"
+rails = "AVG(DISTINCT *)"
+loco = "SELECT CAST((AVG(DISTINCT (*))) AS DOUBLE PRECISION)"

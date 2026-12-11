@@ -276,7 +276,9 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
             }
         }
         Node::Func(func, _) => match func {
-            Func::SumDistinct | Func::AvgDistinct => Prec::Custom,
+            Func::SumDistinct | Func::AvgDistinct | Func::MinDistinct | Func::MaxDistinct => {
+                Prec::Custom
+            }
             _ => Prec::Atom,
         },
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => prec::<D>(inner),
@@ -1550,7 +1552,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Avg => ("AVG", false, 1),
         Func::AvgDistinct => ("AVG", true, 1),
         Func::Min => ("MIN", false, 1),
+        Func::MinDistinct => ("MIN", true, 1),
         Func::Max => ("MAX", false, 1),
+        Func::MaxDistinct => ("MAX", true, 1),
         Func::Lower => ("LOWER", false, 1),
         Func::Upper => ("UPPER", false, 1),
         Func::RTrim => ("RTRIM", false, 1),

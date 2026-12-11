@@ -1236,6 +1236,7 @@ fn plain(sql: String) -> Statement {
         local: false,
         reports: Vec::new(),
         skip_cache: false,
+        locked: false,
         asynchronous: false,
         internal: false,
         label: None,
@@ -1526,6 +1527,12 @@ impl Db {
     #[must_use]
     pub fn advisory_locks_enabled(&self) -> bool {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
+    }
+
+    /// Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only).
+    #[must_use]
+    pub fn supports_extensions(&self) -> bool {
+        self.inner.dialect == Dialect::Postgres
     }
 
     /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
@@ -2155,7 +2162,11 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
-        let id = crate::query_logs::ConnectionId::next();
+        let id = crate::query_logs::ConnectionId::of(
+            Arc::as_ptr(&self.inner) as usize,
+            replica,
+            conn.slot_id(),
+        );
         Ok(Connection {
             replica,
             id,
@@ -2448,6 +2459,7 @@ impl Db {
             local: false,
             reports: Vec::new(),
             skip_cache: false,
+            locked: false,
             asynchronous: false,
             internal: false,
             label: None,
@@ -2669,6 +2681,7 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 // A handle with a default isolation level runs a write in a transaction at
                 // that level, as Rails wraps `create!` (and so `with_transaction_isolation_level`
@@ -2689,7 +2702,13 @@ impl Executor for Db {
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             if traced.is_some() {
                 // A listener is attached: acquire first, so the event carries `lock_wait`.
-                return match self.inner.pool.fetch_waited(statement).await {
+                return match self
+                    .inner
+                    .pool
+                    .fetch_waited(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool))
+                {
                     Ok((rows, waited)) => instrument::fetched(
                         traced.map(|pending| pending.with_lock_wait(waited)),
                         Ok(rows),
@@ -2697,7 +2716,14 @@ impl Executor for Db {
                     Err(error) => instrument::fetched(traced, Err(error)),
                 };
             }
-            instrument::fetched(traced, self.inner.pool.fetch(statement).await)
+            instrument::fetched(
+                traced,
+                self.inner
+                    .pool
+                    .fetch(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     fn __fetch_first(
@@ -2705,6 +2731,7 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
+            let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
                 return Ok(self.__fetch(statement).await?.into_iter().next());
             }
@@ -2713,11 +2740,19 @@ impl Executor for Db {
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
-            instrument::fetched_first(traced, self.inner.pool.fetch_first(statement).await)
+            instrument::fetched_first(
+                traced,
+                self.inner
+                    .pool
+                    .fetch_first(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 let tx = self.begin_planned(&TxOptions::new(), false).await?;
                 return match tx.core.execute(statement).await {
@@ -2733,7 +2768,14 @@ impl Executor for Db {
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
-            instrument::executed(traced, self.inner.pool.execute(statement).await)
+            instrument::executed(
+                traced,
+                self.inner
+                    .pool
+                    .execute(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
@@ -3672,6 +3714,7 @@ fn bare(sql: String) -> Statement {
         local: false,
         reports: Vec::new(),
         skip_cache: false,
+        locked: false,
         asynchronous: false,
         internal: false,
         label: None,
@@ -4156,6 +4199,13 @@ impl Transaction<'_> {
             .get_or_init(|| uuid::Uuid::new_v4().to_string())
     }
 
+    /// The UUID if [`uuid`](Self::uuid) has already made it, `None` before (what Rails reads as the
+    /// transaction's `@uuid`: a transaction that was never asked has none, nothing makes it eagerly).
+    #[must_use]
+    pub fn uuid_if_computed(&self) -> Option<&str> {
+        self.core.uuid.get().map(String::as_str)
+    }
+
     /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
     #[must_use]
     pub fn is_invalidated(&self) -> bool {
@@ -4397,7 +4447,17 @@ impl Transaction<'_> {
         let outcome = match sent {
             Ok(()) if begun => {
                 let text = open.control_text("COMMIT");
-                open.close(&text.clone(), tx.commit_with(text)).await
+                let rollback = open.control_text("ROLLBACK");
+                let (hooks, dialect) = (open.hooks.clone(), open.dialect);
+                let committed = open.close(&text.clone(), tx.commit_with(text)).await;
+                if committed.is_err()
+                    && let Some(p) = hooks.start_control(&rollback, dialect)
+                {
+                    // The driver rolled the failed commit back; the log sees that statement too
+                    // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
+                    let _ = p.finished(&Ok(()));
+                }
+                committed
             }
             Ok(()) => tx.commit().await,
             Err(e) => {

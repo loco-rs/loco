@@ -1259,3 +1259,25 @@ async fn transactions__test_return_from_transaction_commits() {
     check("L547", &approved(&tx, topics::FIRST).await);
     check("L548", &approved(&tx, topics::SECOND).await);
 }
+
+#[tokio::test]
+async fn transactions__test_deprecation_on_ruby_timeout_outside_inner_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `catch { Topic.transaction { Topic.transaction(requires_new: true) { first.approved = true;
+    // first.save! }; throw timeout } }`: the throw leaves the outer block, which commits what the
+    // inner savepoint wrote. Rust has no `throw`, so the early `Ok` is it; the deprecation Rails
+    // asserts away (`assert_not_deprecated`) has no counterpart here: nothing warns.
+    let block: Result<()> = tx
+        .transaction(async |outer| {
+            outer
+                .transaction::<_, _, Error>(async |inner| {
+                    set_approved(inner, topics::FIRST, true).await
+                })
+                .await?;
+            Ok(())
+        })
+        .await;
+    block.unwrap();
+    check("L496", &approved(&tx, topics::FIRST).await);
+}
