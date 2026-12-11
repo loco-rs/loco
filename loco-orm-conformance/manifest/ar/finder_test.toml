@@ -1348,7 +1348,8 @@ area = "querying"
 ruby = "test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "na(R16)"
+status = "compile-fail"
+tags = ["d3103:was:na(R16)", "d3103:compile-fail-probe"]
 
 [[test]]
 id = "finder__test_first_with_at_least_primary_key"

@@ -9,7 +9,7 @@ use crate::error::{Error, Result};
 use crate::exec::Dialect;
 
 /// A parsed connection URL.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct DatabaseUrl {
     /// The adapter named by the scheme (`postgres`, `postgresql` or `sqlite`, `sqlite3`).
     pub dialect: Option<Dialect>,
@@ -31,6 +31,25 @@ pub struct DatabaseUrl {
     /// A URL with a scheme this crate does not interpret (`jdbc:`, `http(s)://`), kept exactly
     /// as given, as Rails keeps it under the `url` key. Every other part is then empty.
     pub verbatim: Option<String>,
+}
+
+impl std::fmt::Debug for DatabaseUrl {
+    /// The password is not shown (Rails `HashConfig#inspect`, D2134).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DatabaseUrl")
+            .field("dialect", &self.dialect)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("password", &self.password.as_ref().map(|_| "***"))
+            .field("database", &self.database)
+            .field("params", &self.params)
+            .field(
+                "verbatim",
+                &self.verbatim.as_deref().map(crate::exec::redact_url),
+            )
+            .finish()
+    }
 }
 
 fn decode(text: &str) -> String {
@@ -243,7 +262,8 @@ impl Adapters {
     /// Let `scheme` stand for `dialect`.
     #[must_use]
     pub fn alias(mut self, scheme: &str, dialect: Dialect) -> Self {
-        let scheme = scheme.to_ascii_lowercase();
+        // `protocol_adapters.custom_protocol` answers the scheme `custom-protocol` (D2135).
+        let scheme = scheme.to_ascii_lowercase().replace('_', "-");
         self.aliases.retain(|(s, _)| *s != scheme);
         self.aliases.push((scheme, dialect));
         self
@@ -252,7 +272,7 @@ impl Adapters {
     fn get(&self, scheme: &str) -> Option<Dialect> {
         self.aliases
             .iter()
-            .find(|(s, _)| s.eq_ignore_ascii_case(scheme))
+            .find(|(s, _)| s.eq_ignore_ascii_case(&scheme.replace('_', "-")))
             .map(|(_, d)| *d)
     }
 }

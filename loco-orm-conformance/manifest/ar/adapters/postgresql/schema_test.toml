@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_schema_names"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_schema"
@@ -146,7 +148,9 @@ area = "adapters"
 ruby = "test_data_source_exists?"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists_when_on_schema_search_path"
@@ -155,7 +159,9 @@ area = "adapters"
 ruby = "test_data_source_exists_when_on_schema_search_path"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists_when_not_on_schema_search_path"
@@ -164,7 +170,9 @@ area = "adapters"
 ruby = "test_data_source_exists_when_not_on_schema_search_path"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists_wrong_schema"
@@ -173,7 +181,9 @@ area = "adapters"
 ruby = "test_data_source_exists_wrong_schema"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists_quoted_names"
@@ -182,7 +192,9 @@ area = "adapters"
 ruby = "test_data_source_exists_quoted_names"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists_quoted_table"
@@ -191,7 +203,9 @@ area = "adapters"
 ruby = "test_data_source_exists_quoted_table"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_with_schema_prefixed_table_name"
@@ -355,7 +369,9 @@ area = "adapters"
 ruby = "test_primary_key_with_schema_specified"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_primary_key_assuming_schema_search_path"
@@ -364,7 +380,9 @@ area = "adapters"
 ruby = "test_primary_key_assuming_schema_search_path"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_specified"
@@ -382,7 +400,9 @@ area = "adapters"
 ruby = "test_current_schema"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_prepared_statements_with_multiple_schemas"
@@ -400,7 +420,9 @@ area = "adapters"
 ruby = "test_schema_exists?"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_reset_pk_sequence"

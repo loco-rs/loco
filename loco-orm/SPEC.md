@@ -3754,3 +3754,11 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+- D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
+
+- D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
+
+- D2134 (XB): na(R14) audit, batch 2: `ConnectOptions` and `DatabaseUrl` no longer show a password in `Debug` (`exec::redact_url`); connection_handler invalid adapter, hash_config validate/inspect and encryption config_test rows -> port.
+
+- D2135 (XB): na(R14) audit, batch 3: `merge_and_resolve_default_url_config_test` (25 rows -> port against `DatabaseConfigs`: the environment is a value, not `ENV`); `Adapters` treats `custom_protocol` and `custom-protocol` as one scheme.
+- D2136 (XB): `migrate::DbConfig::from_url(name, url)` reads `schema_dump`, `query_cache`, `replica`, `database_tasks`, `seeds`, `use_metadata_table` from the URL query; `QueryCacheSetting {Off, Size, Named}`.
