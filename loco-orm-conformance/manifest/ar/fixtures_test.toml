@@ -1305,8 +1305,8 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2932"
+status = "port"
+decision = "D2935"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -1316,8 +1316,8 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same_for_non_default_shards"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2932"
+status = "port"
+decision = "D2935"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

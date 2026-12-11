@@ -109,7 +109,9 @@ area = "adapters"
 ruby = "test_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_primary_key_works_tables_containing_capital_letters"
@@ -118,7 +120,9 @@ area = "adapters"
 ruby = "test_primary_key_works_tables_containing_capital_letters"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_non_standard_primary_key"
@@ -127,7 +131,9 @@ area = "adapters"
 ruby = "test_non_standard_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_primary_key_returns_nil_for_no_pk"
@@ -136,7 +142,9 @@ area = "adapters"
 ruby = "test_primary_key_returns_nil_for_no_pk"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled"
@@ -181,7 +189,9 @@ area = "adapters"
 ruby = "test_serial_sequence"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_default_sequence_name"
@@ -190,7 +200,9 @@ area = "adapters"
 ruby = "test_default_sequence_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_default_sequence_name_bad_table"
@@ -199,7 +211,9 @@ area = "adapters"
 ruby = "test_default_sequence_name_bad_table"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for"
@@ -208,7 +222,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_non_standard_primary_key"
@@ -217,7 +233,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_with_non_standard_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_seq"
@@ -226,7 +244,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_no_seq"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_pk"
@@ -235,7 +255,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_no_pk"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_table_not_found"
@@ -244,7 +266,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_table_not_found"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2716"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid"

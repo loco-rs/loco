@@ -1051,6 +1051,9 @@ fn render_index(i: &DbIndex) -> String {
     for c in &i.desc {
         let _ = write!(out, ".desc({})", rust_str(c));
     }
+    for (c, text) in &i.order {
+        let _ = write!(out, ".order({}, {})", rust_str(c), rust_str(text));
+    }
     if let Some(c) = i.comment.as_deref().filter(|c| !c.trim().is_empty()) {
         let _ = write!(out, ".comment({})", rust_str(c));
     }
