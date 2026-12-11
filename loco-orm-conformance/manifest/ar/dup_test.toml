@@ -132,7 +132,9 @@ area = "persistence"
 ruby = "test_dup_timestamps_are_cleared"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3612"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_locking_column_is_cleared"
@@ -175,6 +177,7 @@ ruby = "test_dup_validity_is_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3612"
 
 [[test]]
 id = "dup__test_dup_with_default_scope"
@@ -203,4 +206,6 @@ area = "persistence"
 ruby = "test_dup_record_not_persisted_after_rollback_transaction"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3612"
+tags = ["d3600:was:na(R09)"]
