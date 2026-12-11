@@ -99,3 +99,18 @@ pub struct XnFooTz {
     pub happened_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 crate::ser_model!(XnFooTz);
+
+/// `has_many :books, dependent: :destroy_async, ensuring_owner_was: :destroyed?`
+/// (`has_many_associations_test.rb`, `test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async`).
+#[model(table = "authors")]
+#[has_many(books: XnBook, foreign_key = author_id, dependent = destroy_async, ensuring_owner_was = loco_orm::destroyed)]
+pub struct XnShelf {
+    pub id: Id<XnShelf>,
+    pub name: Option<String>,
+}
+
+#[model(table = "books")]
+pub struct XnBook {
+    pub id: Id<XnBook, i32>,
+    pub author_id: Option<Id<XnShelf>>,
+}

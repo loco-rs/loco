@@ -126,5 +126,7 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
   quoting 4, finder 3 stay R09.
 - invalid_connection_test `inspect_on_model_class_does_not_raise`: Rails defines the class only under MySQL (empty traces on
   SQLite and PostgreSQL); left for the coordinator (needs an `adapter:other-only` tag or a reason, not R09).
-- Next: serialized, json_shared, clone, transactions, base_test, attribute_methods, then the "unsure" files incl. primary_keys,
-  postgresql_rake.
+- DONE D3608: `Transaction::uuid` built (2 ported), transaction-state 3 compile-fail, transactions 11 + clone 2 + serialized 2 R09.
+- DONE D3609: json pretty_print ported; base 3 compile-fail; base 21, attribute_methods 25, json_shared 3 R09.
+- Next: the "unsure" files outside XE's share (tasks done by XE; autosave, transactions done; primary_keys, postgresql_rake,
+  scoping, associations, migrations, adapters ...), then core inspect_relation_with_virtual_field and associations inspect 2.

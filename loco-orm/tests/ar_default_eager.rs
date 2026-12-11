@@ -107,7 +107,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(sql.len(), 1, "{sql:?}");
     assert_eq!(
         sql[0],
-        r#"SELECT "de_posts"."id" AS "t0_r0", "de_posts"."author_id" AS "t0_r1", "de_posts"."title" AS "t0_r2", "de_authors"."id" AS "t1_r0", "de_authors"."name" AS "t1_r1", "de_authors"."active" AS "t1_r2", "de_authors"."id" IS NOT NULL FROM "de_posts" LEFT OUTER JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" ORDER BY "de_posts"."id" ASC"#
+        r#"SELECT "de_posts"."id" AS "t0_r0", "de_posts"."author_id" AS "t0_r1", "de_posts"."title" AS "t0_r2", "de_authors"."id" AS "t1_r0", "de_authors"."name" AS "t1_r1", "de_authors"."active" AS "t1_r2" FROM "de_posts" LEFT OUTER JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" ORDER BY "de_posts"."id" ASC"#
     );
     let names: Vec<&str> = posts.iter().map(|p| p.author().name.as_str()).collect();
     assert_eq!(names, ["ann", "ann", "bob"]);
@@ -173,7 +173,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         sql,
         fit(
-            r#"SELECT "de_posts"."id" AS "t0_r0", "de_posts"."author_id" AS "t0_r1", "de_posts"."title" AS "t0_r2", "de_authors"."id" AS "t1_r0", "de_authors"."name" AS "t1_r1", "de_authors"."active" AS "t1_r2", "de_authors"."id" IS NOT NULL FROM "de_posts" INNER JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" WHERE "de_authors"."active" = ? ORDER BY "de_posts"."id" ASC"#
+            r#"SELECT "de_posts"."id" AS "t0_r0", "de_posts"."author_id" AS "t0_r1", "de_posts"."title" AS "t0_r2", "de_authors"."id" AS "t1_r0", "de_authors"."name" AS "t1_r1", "de_authors"."active" AS "t1_r2" FROM "de_posts" INNER JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" WHERE "de_authors"."active" = ? ORDER BY "de_posts"."id" ASC"#
         )
     );
     assert_eq!(

@@ -22,6 +22,30 @@ pub struct Peg {
     pub yard_id: Option<Id<Yard>>,
 }
 
+fn never(_: &Keep) -> bool {
+    false
+}
+
+fn always(_: &Allow) -> bool {
+    true
+}
+
+/// `ensuring_owner_was`: the job leaves the children alone while the owner exists and the answer is false.
+#[model(table = "xc_da_yards")]
+#[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async, ensuring_owner_was = never)]
+pub struct Keep {
+    pub id: Id<Keep>,
+    pub name: String,
+}
+
+/// The same, with an answer of true.
+#[model(table = "xc_da_yards")]
+#[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async, ensuring_owner_was = always)]
+pub struct Allow {
+    pub id: Id<Allow>,
+    pub name: String,
+}
+
 /// The app's queue: keeps the jobs until a worker runs them.
 #[derive(Default)]
 struct Queue(Mutex<Vec<DestroyJob>>);
@@ -95,6 +119,51 @@ async fn run(url: &str, ddl: &[&str]) {
     assert!(queue.0.lock().unwrap().is_empty());
     assert_eq!(Peg::query().count(&db).await.unwrap(), 2);
 
+    // `ensuring_owner_was`: an owner that is gone lets the job destroy the children; one that is back
+    // (here, recreated under its key) is asked first, and a false answer keeps them.
+    for (answer, expected) in [(false, 0), (true, 2)] {
+        let (id, name) = if answer {
+            let owner = Allow::new().name("allow").create(&db).await.unwrap();
+            for _ in 0..2 {
+                Peg::new()
+                    .yard_id(Id::new(*owner.id.get()))
+                    .create(&db)
+                    .await
+                    .unwrap();
+            }
+            let id = *owner.id.get();
+            owner.delete(&db).await.unwrap();
+            (id, "allow")
+        } else {
+            let owner = Keep::new().name("keep").create(&db).await.unwrap();
+            for _ in 0..2 {
+                Peg::new()
+                    .yard_id(Id::new(*owner.id.get()))
+                    .create(&db)
+                    .await
+                    .unwrap();
+            }
+            let id = *owner.id.get();
+            owner.delete(&db).await.unwrap();
+            (id, "keep")
+        };
+        let jobs = std::mem::take(&mut *queue.0.lock().unwrap());
+        assert_eq!(jobs.len(), 1);
+        // Put the owner back, as a record the job finds.
+        raw::execute(&format!(
+            "INSERT INTO xc_da_yards (id, name) VALUES ({id}, '{name}')"
+        ))
+        .run(&db)
+        .await
+        .unwrap();
+        for job in jobs {
+            assert_eq!(job.run(&db).await.unwrap(), expected, "{name}");
+        }
+        raw::execute(&format!("DELETE FROM xc_da_pegs WHERE yard_id = {id}"))
+            .run(&db)
+            .await
+            .unwrap();
+    }
     // One committed transaction, one job per destroyed owner, queued after the commit.
     db.transaction(async |tx| {
         y.delete(tx).await?;

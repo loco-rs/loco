@@ -487,13 +487,13 @@ impl Cardinality for Many {
         loads
     }
     type RowsInN<R: Relation<Card = Self>> =
-        Query<R::Target, R::Target, (StrictMark, LazyLoads<R>)>;
+        Query<R::Target, R::Target, (CollectionMark, LazyLoads<R>)>;
     fn rows_in_n<R: Relation<Card = Self>>(
         query: Query<R::Target>,
         owner: Option<&R::Source>,
     ) -> Self::RowsInN<R> {
         query.with_loads((
-            StrictMark,
+            CollectionMark::default(),
             <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
         ))
     }
@@ -2550,6 +2550,33 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
+/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
+/// runs in `load_target`): every row of the loaded collection is strict, but a single row read through the
+/// collection (`first`, `find`) is not (D2807).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CollectionMark {
+    single: bool,
+}
+
+impl<M: Model> Load<M> for CollectionMark {
+    type Value = bool;
+    fn strict_value(value: &bool) -> bool {
+        *value
+    }
+    fn single(&mut self) {
+        self.single = true;
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
+        let strict = !self.single;
+        let count = parents.len();
+        async move { Ok(vec![strict; count]) }
+    }
+}
+
 /// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
 /// on a relation, D2114): a set with it at its head is not strict-loading, whatever else it carries
 /// (a strict-by-default model's rows included). Added by `Record::strict_loading_off()` and
@@ -3164,6 +3191,10 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     fn strict_value(_value: &Self::Value) -> bool {
         false
     }
+    /// The read is of one row (`first`, `find`), not of a collection (D2807): a mark that
+    /// applies to a loaded collection only ([`CollectionMark`]) stands down.
+    #[doc(hidden)]
+    fn single(&mut self) {}
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -3239,6 +3270,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// set (D1326, D1343).
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
+    /// [`Load::single`] for every load of the set.
+    #[doc(hidden)]
+    fn single(&mut self) {}
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// `wrap` undone: the record and what is loaded next to it.
@@ -3384,6 +3418,10 @@ where
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
+    fn single(&mut self) {
+        <H as Load<M>>::single(&mut self.0);
+        <T as LoadSet<M>>::single(&mut self.1);
+    }
     fn strict_in(values: &Self::Values) -> bool {
         if <H as Load<M>>::LOOSE {
             return false;
@@ -4089,9 +4127,6 @@ where
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect();
         }
-        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(
-            self.read_alias(),
-        ))));
         columns.extend(self.nested.eager_columns());
         columns
     }
@@ -5274,7 +5309,9 @@ where
                 let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
                 for &index in group {
                     let row = &rows[index];
-                    if <bool as SqlType>::decode(row, offset + width)? != Some(true) {
+                    // A `LEFT JOIN` that matched no row leaves the target's key columns NULL (Rails reads
+                    // presence the same way, from the key, with no marker column of its own).
+                    if !joined_present::<R>(row, offset)? {
                         continue;
                     }
                     let target = <R::Target as Model>::__found(row, offset)?;
@@ -5294,7 +5331,7 @@ where
                 self.nested.load(&flat, db).await?
             } else {
                 self.nested
-                    .load_rows(&flat, &target_rows, rows, offset + width + 1, db)
+                    .load_rows(&flat, &target_rows, rows, offset + width, db)
                     .await?
             };
             let mut out = Vec::with_capacity(parents.len());
@@ -5317,14 +5354,26 @@ where
     }
 }
 
-/// The column of the last link's target that is non-null exactly when the `LEFT JOIN`
-/// matched a row (the marker `eager_load` reads, D174).
-fn joined_marker<R: Relation>(alias: Option<&'static str>) -> Node {
-    let hops = R::hops();
-    hops.last().map_or_else(
-        || Node::column(<R::Target as Model>::TABLE, "id"),
-        |hop| Node::column(alias.unwrap_or(hop.to_table), hop.to_col),
-    )
+/// Whether a joined row of `eager_load` matched a target: the target's key columns (or, with no key, the column the
+/// last link joins on) are non-NULL in the row, whose target columns start at `offset` (D174, D2523).
+fn joined_present<R: Relation>(row: &crate::driver::Row, offset: usize) -> Result<bool> {
+    let columns = <R::Target as Model>::COLUMNS;
+    let mut keys: Vec<usize> = columns
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.primary_key)
+        .map(|(i, _)| i)
+        .collect();
+    if keys.is_empty() {
+        let joined = R::hops().last().map_or("id", |hop| hop.to_col);
+        keys.extend(columns.iter().position(|c| c.name == joined));
+    }
+    for at in keys {
+        if row.is_null(offset + at)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the

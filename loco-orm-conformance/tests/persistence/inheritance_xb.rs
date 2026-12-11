@@ -65,11 +65,11 @@ async fn stored_type(tx: &Transaction<'_>, id: i64) -> Option<String> {
     loco_orm::raw::query::<(Option<String>,)>(&format!(
         "SELECT type FROM companies WHERE id = {marker}"
     ))
-        .bind(id)
-        .first(tx)
-        .await
-        .unwrap()
-        .and_then(|r| r.0)
+    .bind(id)
+    .first(tx)
+    .await
+    .unwrap()
+    .and_then(|r| r.0)
 }
 
 #[tokio::test]
@@ -85,7 +85,11 @@ async fn inheritance__test_should_store_demodulized_class_name_with_store_full_s
 async fn inheritance__test_should_store_full_class_name_with_store_full_sti_class_option_enabled() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let item = NamespacedCompany::new().name("x").create(&tx).await.unwrap();
+    let item = NamespacedCompany::new()
+        .name("x")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L112", &stored_type(&tx, *item.id.get()).await);
 }
 
