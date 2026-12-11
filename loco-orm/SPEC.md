@@ -2488,7 +2488,9 @@ the ambient connection (R07) and have no counterpart.
   `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
   and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
   and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
-  transaction, connection or replica from it keeps it. No thread-local state. `BEGIN`, `SAVEPOINT`,
+  transaction, connection or replica from it keeps it. A dedicated `Connection` names itself in the context
+  (`QueryContext::connection() -> Option<ConnectionId>`, `Connection::id()`; Rails `context[:connection]`) unless the
+  context already names one (`with_connection`, D3036). No thread-local state. `BEGIN`, `SAVEPOINT`,
   `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment (D250); `COMMIT` and `ROLLBACK` are
   sqlx's own text and stay bare. That is a divergence, not a design choice (Rails tags them too): the
   remaining part of gap `query-log-control-statements` (UPSTREAM U3).
