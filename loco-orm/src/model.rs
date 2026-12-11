@@ -17,6 +17,7 @@ use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 pub mod hints;
+pub mod registry;
 mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
@@ -703,17 +704,39 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
     }
 
+    /// Whether the model is abstract (`#[model(abstract_class)]`, Rails `abstract_class = true`): it names
+    /// a table and queries, but no record is built from it.
+    #[doc(hidden)]
+    const ABSTRACT: bool = false;
+
+    /// The model this one `extends` (Rails `<` when the parent is not an STI base): its base class and
+    /// whether it is abstract.
+    #[doc(hidden)]
+    fn __parent() -> Option<(&'static str, bool)> {
+        None
+    }
+
+    /// Rails `abstract_class?`.
+    #[must_use]
+    fn is_abstract_class() -> bool {
+        Self::ABSTRACT
+    }
+
     /// Rails `base_class`: the name of the root model of this model's family (itself for a
-    /// base model).
+    /// base model, or one whose parent is abstract).
     #[must_use]
     fn base_class_name() -> &'static str {
-        Self::__sti_base_name().unwrap_or(Self::NAME)
+        match (Self::__sti_base_name(), Self::__parent()) {
+            (Some(base), _) => base,
+            (None, Some((parent_base, false))) => parent_base,
+            _ => Self::NAME,
+        }
     }
 
     /// Rails `base_class?`: the model is the root of its family, not a subtype.
     #[must_use]
     fn is_base_class() -> bool {
-        !Self::STI
+        Self::base_class_name() == Self::NAME
     }
 
     /// Rails `descends_from_active_record?`: the model is a base model (a subtype of a

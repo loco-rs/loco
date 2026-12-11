@@ -21,6 +21,11 @@ macro_rules! no {
 }
 
 no!(
+    Abstract,
+    "`{Self}` is an abstract class and cannot be instantiated.",
+    "declare a concrete model that `extends` it (Rails `AbstractCompany.new` raises NotImplementedError)"
+);
+no!(
     NoSave,
     "a record has no `save`: it is a value, and a change is a statement",
     "write `post.change().title(\"x\").update(db).await?` (Rails `post.title = \"x\"; post.save`); `Post::new().title(\"x\").create(db).await?` makes a new row"
@@ -49,6 +54,13 @@ no!(
 /// The Rails methods of a record or a model that Loco answers with a message.
 #[doc(hidden)]
 pub trait RailsMethods: Sized {
+    /// Rails `AbstractCompany.new`.
+    fn new() -> Ready<Result<()>>
+    where
+        Self: Abstract,
+    {
+        unreachable!("Abstract has no implementations")
+    }
     /// Rails `post.save`.
     fn save<A>(self, _db: A) -> Ready<Result<()>>
     where
