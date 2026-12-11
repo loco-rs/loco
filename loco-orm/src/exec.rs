@@ -1736,6 +1736,20 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
+        if dialect == Dialect::Sqlite {
+            // Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
+            let rest = options.url.trim_start_matches("sqlite:");
+            let path = rest
+                .trim_start_matches("//")
+                .split('?')
+                .next()
+                .unwrap_or("");
+            if path.is_empty() {
+                return Err(Error::Configuration(
+                    "No database file specified. Missing argument: database".to_string(),
+                ));
+            }
+        }
         let read_uncommitted = options
             .pragmas
             .iter()
@@ -1827,7 +1841,7 @@ impl Db {
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
         hooks.set_commit_first(options.commit_first);
-        Ok(Self {
+        let db = Self {
             default_isolation: options.default_isolation,
             query_context: None,
             guards: None,
@@ -1849,7 +1863,9 @@ impl Db {
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
-        })
+        };
+        db.inner.hooks.set_pool(db.pool_id(Role::Writing));
+        Ok(db)
     }
 
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the

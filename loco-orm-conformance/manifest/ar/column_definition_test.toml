@@ -11,8 +11,7 @@ area = "migrations"
 ruby = "test_should_not_include_default_clause_when_default_is_null"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "na(R12)"
-decision = "Rails builds this SQL with a DummyAdapter whose SchemaCreation has no quoting, no NULL clause and no dialect; loco-orm renders column definitions only per dialect (SQLite, PostgreSQL), so the abstract text has no counterpart to compare (D3105)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -22,8 +21,7 @@ area = "migrations"
 ruby = "test_should_include_default_clause_when_default_is_present"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "na(R12)"
-decision = "Rails builds this SQL with a DummyAdapter whose SchemaCreation has no quoting, no NULL clause and no dialect; loco-orm renders column definitions only per dialect (SQLite, PostgreSQL), so the abstract text has no counterpart to compare (D3105)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -33,6 +31,5 @@ area = "migrations"
 ruby = "test_should_specify_not_null_if_null_option_is_false"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "na(R12)"
-decision = "Rails builds this SQL with a DummyAdapter whose SchemaCreation has no quoting, no NULL clause and no dialect; loco-orm renders column definitions only per dialect (SQLite, PostgreSQL), so the abstract text has no counterpart to compare (D3105)"
+status = "port"
 tags = ["t1e:was:port"]

@@ -122,8 +122,8 @@ area = "migrations"
 ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
 class = "MigrationTest"
 kind = "def"
-status = "na(R07)"
-decision = "the only assertion compares two opaque connection objects (`assert_not_equal temp_conn, lease_connection`), which the oracle records as a skip, so a port could not fail under perturbation; `create_table force: true` on a missing table is covered by the create_table_force rows (D3105)"
+status = "port"
+decision = "D2945"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -191,8 +191,8 @@ area = "migrations"
 ruby = "test_migration_instance_has_connection"
 class = "MigrationTest"
 kind = "def"
-status = "na(R07)"
-decision = "Rails compares two opaque connection objects (`migration.connection == Base.lease_connection`); a Change has no connection accessor, it records into a Schema and data steps are handed the Db (D3105)"
+status = "port"
+decision = "D2945"
 
 [[test]]
 id = "migration__test_method_missing_delegates_to_connection"

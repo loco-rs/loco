@@ -875,6 +875,7 @@ pub struct RawInsert {
     /// An id of any type the caller chose (`insert(sql, nil, nil, "vuvuzela")`), handed back by `run_value`.
     id_bind: Option<Bind>,
     name: Option<&'static str>,
+    discover_key: bool,
 }
 
 /// Start a raw `INSERT`:
@@ -889,6 +890,7 @@ pub fn insert(text: &str) -> RawInsert {
         id_value: None,
         id_bind: None,
         name: None,
+        discover_key: false,
     }
 }
 
@@ -906,6 +908,15 @@ impl RawInsert {
     #[must_use]
     pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
         self.binds.push(value.into_bind());
+        self
+    }
+
+    /// `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema,
+    /// `PRAGMA table_xinfo` and the table's `sqlite_master` row on SQLite, both named `SCHEMA`) and take it as
+    /// the `RETURNING` column.
+    #[must_use]
+    pub const fn returning_primary_key(mut self) -> Self {
+        self.discover_key = true;
         self
     }
 
@@ -984,7 +995,7 @@ impl RawInsert {
         self.run_here(db).await
     }
 
-    async fn run_here<E: Primary>(self, db: &E) -> Result<Option<i64>> {
+    async fn run_here<E: Primary>(mut self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
             locked: false,
             local: false,
@@ -996,6 +1007,9 @@ impl RawInsert {
             sql: sql.into(),
             binds,
         };
+        if self.discover_key && self.returning.is_none() {
+            self.returning = discover_key(db, &self.sql).await?;
+        }
         if let Some(pk) = &self.returning {
             let sql = format!(
                 "{} RETURNING \"{}\"",
@@ -1033,6 +1047,60 @@ impl RawInsert {
             Err(e) => Err(e),
         }
     }
+}
+
+/// The primary key column of the table an `INSERT INTO <table>` names, read as Rails does on SQLite.
+async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
+    let rest = sql.trim_start()[6.min(sql.trim_start().len())..].trim_start();
+    let rest = rest
+        .get(4..)
+        .filter(|_| rest.to_ascii_lowercase().starts_with("into"))
+        .unwrap_or(rest)
+        .trim_start();
+    let table: String = rest
+        .chars()
+        .take_while(|c| !c.is_whitespace() && *c != '(')
+        .collect::<String>()
+        .trim_matches(|c| c == '"' || c == '`')
+        .to_owned();
+    let schema = |sql: String| Statement {
+        locked: false,
+        local: false,
+        reports: Vec::new(),
+        skip_cache: true,
+        asynchronous: false,
+        internal: false,
+        label: Some(crate::ast::Label::new(
+            "",
+            crate::ast::StatementKind::Schema,
+        )),
+        sql: sql.into(),
+        binds: Vec::new(),
+    };
+    if db.dialect() == crate::error::Dialect::Postgres {
+        let keys = crate::migrate::reflect::Reflect::schema(db)
+            .primary_key(&table)
+            .await?;
+        return Ok(keys.into_iter().next());
+    }
+    let info = db
+        .__fetch(schema(format!(
+            "PRAGMA table_xinfo(\"{}\")",
+            table.replace('"', "\"\"")
+        )))
+        .await?;
+    db.__fetch(schema(format!(
+        "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = '{}'",
+        table.replace('\'', "''")
+    )))
+    .await?;
+    let mut key = None;
+    for row in &info {
+        if row.get_i64(5)?.unwrap_or(0) > 0 && key.is_none() {
+            key = row.get_string(1)?;
+        }
+    }
+    Ok(key)
 }
 
 /// One value of a row of [`insert_values`]: a bound value or SQL text written as is.

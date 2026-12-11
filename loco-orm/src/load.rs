@@ -49,6 +49,8 @@ type BuildFn = Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>;
 type Follower = Box<dyn Fn(&Fetched, &mut Plan) + Send + Sync>;
 
 struct PlanEntry {
+    /// What tells two statements of one shape apart (see [`ScopeLoads::tag`]).
+    tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
     seen: std::collections::HashSet<String>,
@@ -61,8 +63,21 @@ impl Plan {
     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
     /// makes the statement for a chunk of keys.
     pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
+        self.add_tagged(shape, keys, build, "");
+    }
+
+    /// As [`Plan::add`], for a statement that only merges with one of the same `tag`.
+    pub(crate) fn add_tagged(
+        &mut self,
+        shape: SelectAst,
+        keys: Vec<Bind>,
+        build: BuildFn,
+        tag: &str,
+    ) {
         let at = match self.entries.iter().position(|entry| {
-            !entry.ran && (entry.shape == shape || star_twin(&entry.shape, &shape))
+            !entry.ran
+                && entry.tag == tag
+                && (entry.shape == shape || star_twin(&entry.shape, &shape))
         }) {
             Some(at) => {
                 // A middle stage (`t.*`) and a plain read of the same table share one statement
@@ -76,6 +91,7 @@ impl Plan {
             }
             None => {
                 self.entries.push(PlanEntry {
+                    tag: tag.to_owned(),
                     shape,
                     keys: Vec::new(),
                     seen: std::collections::HashSet::new(),
@@ -177,6 +193,11 @@ pub struct Fetched {
 }
 
 impl Fetched {
+    /// Whether a statement of this shape has been sent.
+    pub(crate) fn has(&self, shape: &SelectAst) -> bool {
+        self.entries.iter().any(|(known, _)| known == shape)
+    }
+
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
         // The statement itself; only when none ran, the twin that reads the same rows with
         // named columns (see `Plan::add`).
@@ -611,6 +632,66 @@ pub struct HopScope {
     pub group_by: Vec<Node>,
     /// `HAVING` of that grouped scope.
     pub having: Option<Node>,
+    /// The scope preloads (`-> { includes(:tagging) }`): planned once the link's rows are in.
+    pub loads: Option<ScopeLoads>,
+}
+
+/// What a relation scope preloads, erased: given the rows its link read, it plans the
+/// statements of the nested loads (Rails reads a scope's `includes` after the rows it scopes).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopeLoads {
+    /// The relations the scope preloads: two scopes with equal statements but other preloads
+    /// are other loaders (Rails' `LoaderQuery` compares the preload values).
+    pub tag: String,
+    plan: std::sync::Arc<dyn Fn(&[&crate::driver::Row], &mut Plan) + Send + Sync>,
+    models: std::sync::Arc<dyn Fn(&dyn std::any::Any, &mut Plan) + Send + Sync>,
+}
+
+impl std::fmt::Debug for ScopeLoads {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ScopeLoads({})", self.tag)
+    }
+}
+
+impl PartialEq for ScopeLoads {
+    fn eq(&self, other: &Self) -> bool {
+        self.tag == other.tag
+    }
+}
+
+impl ScopeLoads {
+    fn of<M: Model, L: LoadSet<M>>(loads: L, inverse: Option<&'static str>) -> Option<Self> {
+        // A declared `inverse_of` already holds the relation the scope preloads (Rails'
+        // automatic scope inversing seeds it from the rows that were read), so there is
+        // nothing left to load.
+        let names = loads.relation_names();
+        if loads.size() == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
+            return None;
+        }
+        let tag = names.join(",");
+        let for_rows = loads.clone();
+        let for_models = loads;
+        Some(Self {
+            tag,
+            plan: std::sync::Arc::new(move |rows, plan| {
+                let models: Vec<M> = rows
+                    .iter()
+                    .filter_map(|row| M::__from_row(row, 0).ok())
+                    .collect();
+                if !models.is_empty() {
+                    for_rows.plan(&models, plan);
+                }
+            }),
+            models: std::sync::Arc::new(move |models, plan| {
+                if let Some(models) = models.downcast_ref::<Vec<M>>()
+                    && !models.is_empty()
+                {
+                    for_models.plan(models, plan);
+                }
+            }),
+        })
+    }
 }
 
 /// Why a join, `exists` or `with` refuses a relation scope that groups.
@@ -733,6 +814,7 @@ impl HopScope {
         }
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
+        self.loads = other.loads.or_else(|| self.loads.take());
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
@@ -795,11 +877,16 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
 
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
-pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
+pub fn scope_last<M: Model, S, L: LoadSet<M>>(
+    hops: &mut [Hop],
+    f: fn(Query<M>) -> Query<M, S, L>,
+    inverse: Option<&'static str>,
+) {
     // The default scope is already on the link (`default_hop_scope`).
-    let ast = f(Query::<M>::raw()).into_ast();
+    let (ast, loads) = f(Query::<M>::raw()).into_ast_and_loads();
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
     let mut scope = hop_scope_of(ast);
+    scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
     // `unscope(:order)` drops the order of the links before this one (HT, D202).
     scope.unorders = clauses.contains(&crate::ast::Clause::Order);
     if let Some(last) = hops.last_mut() {
@@ -911,6 +998,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         lead: None,
         group_by: ast.group_by,
         having: ast.having,
+        loads: None,
     }
 }
 
@@ -3212,6 +3300,11 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Note the statements a later round of this load will ask for (see [`Plan::expect`]).
     #[doc(hidden)]
     fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relation this load reads, when it reads one.
+    #[doc(hidden)]
+    fn relation_name(&self) -> Option<&'static str> {
+        None
+    }
     /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
@@ -3295,6 +3388,11 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// Note the statements a later round of these loads will ask for.
     #[doc(hidden)]
     fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relations this set loads, newest first.
+    #[doc(hidden)]
+    fn relation_names(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
@@ -3464,6 +3562,11 @@ where
         self.0.anticipate(plan);
         self.1.anticipate(plan);
     }
+    fn relation_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.0.relation_name().into_iter().collect();
+        names.extend(self.1.relation_names());
+        names
+    }
     fn size(&self) -> usize {
         1 + self.1.size()
     }
@@ -3608,6 +3711,9 @@ where
     }
     fn anticipate(&self, plan: &mut Plan) {
         self.0.anticipate(plan);
+    }
+    fn relation_name(&self) -> Option<&'static str> {
+        self.0.relation_name()
     }
     fn groups(&self) -> bool {
         self.0.groups()
@@ -4054,6 +4160,10 @@ where
         true
     }
 
+    fn relation_name(&self) -> Option<&'static str> {
+        Some(R::NAME)
+    }
+
     fn anticipate(&self, plan: &mut Plan) {
         if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
             return;
@@ -4090,7 +4200,13 @@ where
             let deleted = self.deleted;
             let per_parent = self.per_parent;
             let hops = self.hops();
-            plan.add(
+            let tag = self
+                .hops()
+                .last()
+                .and_then(|hop| hop.scope.loads.as_ref())
+                .map(|loads| loads.tag.clone())
+                .unwrap_or_default();
+            plan.add_tagged(
                 self.shape(),
                 to_read.iter().map(SqlType::to_bind).collect(),
                 Box::new(move |chunk| {
@@ -4103,7 +4219,27 @@ where
                         chunk,
                     )
                 }),
+                &tag,
             );
+            // A scope that preloads (`-> { includes(:author_address) }`) plans its loads on the
+            // rows this statement reads.
+            if let Some(loads) = self.hops().last().and_then(|hop| hop.scope.loads.clone()) {
+                let this = self.clone();
+                let owners = parents.to_vec();
+                let done = std::sync::atomic::AtomicBool::new(false);
+                plan.follow(Box::new(move |fetched, plan| {
+                    use std::sync::atomic::Ordering;
+                    if done.load(Ordering::SeqCst) || !fetched.has(&this.shape()) {
+                        return;
+                    }
+                    done.store(true, Ordering::SeqCst);
+                    if let Ok(rows) = this.planned_rows(&owners, fetched) {
+                        let targets: Vec<R::Target> =
+                            rows.into_iter().map(|(target, _)| target).collect();
+                        (loads.models)(&targets, plan);
+                    }
+                }));
+            }
         }
         if self.nests_planned() {
             // The relations nested under this one are asked for once its rows are in, so that
@@ -4842,6 +4978,28 @@ where
         let asked = stage.clone();
         let last_stage = hops.len();
         plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        // A link whose scope preloads (`-> { includes(:tagging) }`) plans those loads once its
+        // stage has been read.
+        for (at, hop) in hops.iter().enumerate() {
+            let Some(loads) = hop.scope.loads.clone() else {
+                continue;
+            };
+            let shape = stage_select::<R>(&hops, at, None);
+            let asked = stage.clone();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst)
+                    || asked.load(Ordering::SeqCst) <= at
+                    || !fetched.has(&shape)
+                {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                let rows: Vec<&crate::driver::Row> = fetched.rows(&shape).collect();
+                (loads.plan)(&rows, plan);
+            }));
+        }
         if nested {
             // The relations nested under this one are asked for once the last stage is in
             // (Rails' `Preloader` takes the levels below a through together).
@@ -6316,6 +6474,23 @@ impl<K: Clone> KeyField<K> for K {
 impl<K: Clone> KeyField<K> for Option<K> {
     fn key_option(&self) -> Self {
         self.clone()
+    }
+}
+
+/// A text column that holds an integer key (Rails' `postesques.author_id` is a `string` that
+/// `belongs_to :author` reads as the author's integer id): the text is cast to the key type the
+/// way Rails' attribute cast does, and a value that is not an integer reaches no row.
+impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+    fn key_option(&self) -> Option<crate::types::Id<M>> {
+        self.as_deref()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+            .map(crate::types::Id::new)
+    }
+}
+
+impl<M> KeyField<crate::types::Id<M>> for String {
+    fn key_option(&self) -> Option<crate::types::Id<M>> {
+        self.trim().parse::<i64>().ok().map(crate::types::Id::new)
     }
 }
 

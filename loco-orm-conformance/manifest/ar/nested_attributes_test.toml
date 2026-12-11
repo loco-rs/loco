@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_base_should_have_an_empty_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_should_add_a_proc_to_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_should_raise_an_ArgumentError_for_non_existing_associations"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_reject_if_method_without_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_reject_if_method_with_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -241,8 +241,8 @@ area = "associations"
 ruby = "test_allows_class_to_override_setter_and_call_super"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -252,8 +252,8 @@ area = "associations"
 ruby = "test_accepts_nested_attributes_for_can_be_overridden_in_subclasses"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -285,8 +285,8 @@ area = "associations"
 ruby = "test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -296,8 +296,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -439,8 +439,8 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -461,8 +461,8 @@ area = "associations"
 ruby = "test_should_defer_updating_nested_associations_until_after_base_attributes_are_set"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -560,8 +560,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -802,8 +802,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -813,8 +813,8 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes_for_has_many"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "compile-fail"
+decision = "D2533"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -890,8 +890,8 @@ area = "associations"
 ruby = "test_should_not_overwrite_unsaved_updates_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -901,8 +901,8 @@ area = "associations"
 ruby = "test_should_preserve_order_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -912,8 +912,8 @@ area = "associations"
 ruby = "test_should_refresh_saved_records_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -923,8 +923,8 @@ area = "associations"
 ruby = "test_should_not_remove_scheduled_destroys_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1121,8 +1121,8 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)", "spec:11:assign_attributes", "na:was:port"]
 
 [[test]]
@@ -1132,8 +1132,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1143,8 +1143,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1209,8 +1209,8 @@ area = "associations"
 ruby = "test_attr_accessor_of_child_should_be_value_provided_during_update"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1352,8 +1352,8 @@ area = "associations"
 ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R17)"
-decision = "D453"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)", "was:port"]
 
 [[test]]
@@ -1407,8 +1407,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_based_on_the_delegated_type"
 class = "TestNestedAttributesForDelegatedType"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R05)", "spec:11:delegated_type", "na:was:port"]
 
 [[test]]

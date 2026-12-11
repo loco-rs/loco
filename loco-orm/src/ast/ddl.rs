@@ -250,6 +250,8 @@ pub struct TableDef {
     /// `create_table(.., options: "UNLOGGED")` or the `create_unlogged_tables` setting:
     /// `CREATE UNLOGGED TABLE` on PostgreSQL; a temporary table is never also unlogged.
     pub unlogged: bool,
+    /// `create_table(.., options: "PARTITION BY LIST (kind)")`: text written after the closing parenthesis.
+    pub options: Option<String>,
 }
 
 impl TableDef {

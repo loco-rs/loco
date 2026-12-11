@@ -156,3 +156,60 @@ async fn fixture_set__file__test_extracts_model_class_from_config_row() {
         .unwrap();
     check("L145", &fx.config_model_class::<Post>());
 }
+
+#[tokio::test]
+async fn fixture_set__file__test_render_context_helper() {
+    if oracle::rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `context_class.class_eval { def fixture_helper; "Fixture helper"; end }`: the render context is the template hook.
+    let fx = Fixtures::new()
+        .with_template(|expr| match expr {
+            "fixture_helper" => Ok("Fixture helper".to_owned()),
+            other => Err(loco_orm::Error::Configuration(format!(
+                "undefined local variable or method `{other}'"
+            ))),
+        })
+        .table::<Account>("one:\n  name: <%= fixture_helper %>\n")
+        .unwrap();
+    let rows: Vec<(String, serde_json::Value)> = fx
+        .labels::<Account>()
+        .iter()
+        .map(|l| {
+            (
+                (*l).to_owned(),
+                serde_json::json!({ "name": fx.raw_value::<Account>(l, "name") }),
+            )
+        })
+        .collect();
+    check("L92", &rows);
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_independent_render_contexts() {
+    if oracle::rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // The first file defines `leaked_method` in its own render context; each `Fixtures` (each file) renders with a context of its own, so the
+    // second file, rendered with a context that does not define the name, cannot see it.
+    let defines = |expr: &str| match expr {
+        "leaked_method" => Ok("leak".to_owned()),
+        other => Err(loco_orm::Error::Configuration(format!(
+            "undefined local variable or method `{other}'"
+        ))),
+    };
+    let first = Fixtures::new()
+        .with_template(defines)
+        .table::<Account>("one:\n  name: <%= leaked_method %>\n");
+    let second = Fixtures::new()
+        .with_template(|expr| {
+            Err(loco_orm::Error::Configuration(format!(
+                "undefined local variable or method `{expr}'"
+            )))
+        })
+        .table::<Account>("one:\n  name: <%= leaked_method %>\n");
+    first.unwrap();
+    check_err("L130", &second.map(|_| ()));
+}

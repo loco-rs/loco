@@ -22,7 +22,7 @@ area = "querying"
 ruby = "test_+_is_associative,_but_not_commutative"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -86,7 +86,7 @@ area = "querying"
 ruby = "test_merge_with_or/and_correctly_handles_SQL_literals_and_attributes"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -107,7 +107,7 @@ area = "querying"
 ruby = "test_invert_cannot_handle_nil"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -117,7 +117,7 @@ area = "querying"
 ruby = "test_invert_wraps_the_ast_inside_a_NAND_node"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -127,7 +127,7 @@ area = "querying"
 ruby = "test_except_removes_binary_predicates_referencing_a_given_column"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_except_jumps_over_unhandled_binds_(like_with_OR)_correctly"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -177,7 +177,7 @@ area = "querying"
 ruby = "test_or_joins_the_two_clauses_using_OR"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -187,7 +187,7 @@ area = "querying"
 ruby = "test_or_returns_an_empty_where_clause_when_either_side_is_empty"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -197,7 +197,7 @@ area = "querying"
 ruby = "test_or_places_common_conditions_before_the_OR"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -207,7 +207,7 @@ area = "querying"
 ruby = "test_or_can_detect_identical_or_as_being_a_common_condition"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -217,7 +217,7 @@ area = "querying"
 ruby = "test_or_will_use_only_common_conditions_if_one_side_only_has_common_conditions"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
