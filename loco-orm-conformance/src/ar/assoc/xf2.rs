@@ -2,6 +2,7 @@
 //! "circular references do not perform unnecessary queries").
 #![allow(missing_docs)]
 use loco_orm::prelude::*;
+use loco_orm::{Member, Owner};
 
 /// `Ship`: `has_many :parts, autosave`, `has_many :treasures`.
 #[model(table = "ships")]
