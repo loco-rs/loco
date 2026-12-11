@@ -528,7 +528,7 @@ area = "misc"
 ruby = "test_find_by_slug_with_range"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
