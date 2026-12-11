@@ -111,7 +111,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_large_number"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -940,7 +940,7 @@ area = "attributes"
 ruby = "test_serializable?_with_large_number_label"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
