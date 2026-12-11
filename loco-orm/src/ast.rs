@@ -672,6 +672,9 @@ pub struct OrderAst {
     pub expr: Node,
     pub desc: bool,
     pub nulls: Option<Nulls>,
+    /// A raw text term (Rails `order("title DESC")` or `order(Arel.sql(..))`, a `String` rather than an `Ordering`):
+    /// reversing it rewrites the text, where a sorted term flips its direction.
+    pub bare: bool,
 }
 
 /// One join.
@@ -1107,6 +1110,7 @@ impl OrderAst {
             expr: self.expr,
             desc: !self.desc,
             nulls: self.nulls.map(Nulls::flipped),
+            bare: self.bare,
         }
     }
 }

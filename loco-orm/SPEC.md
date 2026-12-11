@@ -3743,6 +3743,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
 - D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
+- D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 

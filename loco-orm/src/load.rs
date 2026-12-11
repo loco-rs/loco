@@ -4346,12 +4346,14 @@ fn windowed_per_parent<R: Relation>(
             expr,
             desc: false,
             nulls: None,
+            bare: false,
         })
         .collect();
     ast.order.push(OrderAst {
         expr: Node::AliasRef(NUMBER),
         desc: false,
         nulls: None,
+        bare: false,
     });
     ast
 }
