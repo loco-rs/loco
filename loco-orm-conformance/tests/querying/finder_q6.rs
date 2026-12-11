@@ -1007,3 +1007,54 @@ async fn finder__test_hash_condition_local_time_interpolation_with_default_timez
         .await;
     check("L1623", &found);
 }
+
+// A row that was `deferred(fixture-post-taggings-comment)` (unit XN, D3304):
+// `Post.tagged_with_comment` is `joins(:taggings).where(taggings: { comment: .. })`.
+#[tokio::test]
+async fn finder__test_exists_with_polymorphic_relation() {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::assoc::t3::{Post as TPost, Tagging};
+    let cx = Cx::new(&["posts", "taggings", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let post = TPost::new()
+        .title("Post")
+        .body("default")
+        .create(&tx)
+        .await
+        .unwrap();
+    post.assoc(TPost::taggings)
+        .create(Tagging::new().comment("tagging comment"), &tx)
+        .await
+        .unwrap();
+    let relation = || {
+        TPost::query()
+            .join(TPost::taggings)
+            .filter(Tagging::comment.eq("tagging comment"))
+    };
+    check(
+        "L237",
+        &relation()
+            .filter(TPost::title.in_list(["Post"]))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L238",
+        &relation()
+            .filter(TPost::title.like("Post%"))
+            .exists(&tx)
+            .await,
+    );
+    check("L239", &relation().exists(&tx).await);
+    check(
+        "L240",
+        &relation().filter(TPost::id.eq(post.id)).exists(&tx).await,
+    );
+    // `exists?(post.id.to_s)`: the text is cast to the key. (`exists?(false)`, L243, is the
+    // `finder__test_exists_returns_false_with_false_arg` probe: a bool is no condition.)
+    let id = Id::<TPost>::new(cast::integer(&post.id.get().to_string()).unwrap());
+    check(
+        "L241",
+        &relation().filter(TPost::id.eq(id)).exists(&tx).await,
+    );
+}
