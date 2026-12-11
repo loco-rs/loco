@@ -17,4 +17,5 @@ mod models;
 mod predicates;
 mod r04;
 mod time_zone_converter;
+mod xq_attribute_for_inspect;
 mod zone;

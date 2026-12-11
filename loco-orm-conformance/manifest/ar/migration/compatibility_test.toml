@@ -455,7 +455,7 @@ area = "migrations"
 ruby = "test_create_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 tags = ["g2:was:na(R16)", "g2a:was:port"]
 
 [[test]]
@@ -495,7 +495,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_should_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_integer_primary_key_should_not_be_auto_incremented"
@@ -504,7 +504,8 @@ area = "migrations"
 ruby = "test_legacy_integer_primary_key_should_not_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_legacy_primary_key_in_create_table_should_be_integer"
@@ -513,7 +514,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_in_create_table_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_primary_key_in_change_table_should_be_integer"
@@ -522,7 +523,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_in_change_table_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_add_column_with_legacy_primary_key_should_be_integer"
@@ -531,7 +532,7 @@ area = "migrations"
 ruby = "test_add_column_with_legacy_primary_key_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_join_table_foreign_keys_should_be_integer"
@@ -540,7 +541,7 @@ area = "migrations"
 ruby = "test_legacy_join_table_foreign_keys_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_join_table_column_options_should_be_overwritten"
@@ -549,7 +550,7 @@ area = "migrations"
 ruby = "test_legacy_join_table_column_options_should_be_overwritten"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_bigint_primary_key_should_be_auto_incremented"

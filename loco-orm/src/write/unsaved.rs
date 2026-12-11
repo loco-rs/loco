@@ -20,11 +20,13 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 ///
 /// `==` is Rails': the same instance, or the same model with a key that is set on every
 /// part and equal. Two `Topic.new` are therefore unequal; two records with the same
-/// non-NULL key are equal. It has no `Eq`: a record is not equal to itself without a key
-/// only by identity, which a clone keeps.
+/// non-NULL key are equal. A record is equal to itself (and to its clones) by identity, so
+/// `==` is an equivalence and `Unsaved` is `Eq` and `Hash` (Rails `eql?` and `hash`).
 #[derive(Clone, Debug)]
 pub struct Unsaved<M: Model> {
     binds: Vec<Bind>,
+    /// The `#[transient]` attributes, after the columns (set by the create shape, else NULL).
+    extra: Vec<(&'static str, Bind)>,
     instance: u64,
     model: PhantomData<fn() -> M>,
 }
@@ -49,8 +51,23 @@ impl<M: Model> Unsaved<M> {
                     .unwrap_or(Bind::Null(column.logical))
             })
             .collect();
+        let extra = M::ATTRIBUTES
+            .iter()
+            .filter(|a| !M::COLUMNS.iter().any(|c| c.name == **a))
+            .map(|a| {
+                let set = values
+                    .iter()
+                    .rev()
+                    .find(|(name, _)| *name == *a || name.strip_prefix('~') == Some(*a));
+                (
+                    *a,
+                    set.map_or(Bind::Null(LogicalType::Text), |(_, b)| b.clone()),
+                )
+            })
+            .collect();
         Ok(Self {
             binds,
+            extra,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             model: PhantomData,
         })
@@ -60,20 +77,45 @@ impl<M: Model> Unsaved<M> {
     /// [`crate::inspect`]).
     #[must_use]
     pub fn inspect(&self) -> String {
-        crate::inspect::record::<M>(&self.binds)
+        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
+            &self.binds,
+            &self.extra,
+            crate::inspect::listed::<M>().as_deref(),
+            &|_, s| s,
+        ))
+    }
+
+    /// Rails' `attribute_for_inspect(:name)` of the new record (see [`Model::attribute_inspect`]).
+    #[must_use]
+    pub fn attribute_inspect<C: crate::model::Column<Model = M>>(&self, _column: C) -> String {
+        M::COLUMNS
+            .iter()
+            .position(|c| c.name == C::NAME)
+            .and_then(|i| {
+                self.binds
+                    .get(i)
+                    .map(|b| crate::inspect::attribute::<M>(M::COLUMNS[i].field, b))
+            })
+            .unwrap_or_else(|| "nil".to_owned())
     }
 
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     pub fn full_inspect(&self) -> String {
-        crate::inspect::text::<M>(&crate::inspect::lines::<M>(&self.binds, None, &|_, s| s))
+        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
+            &self.binds,
+            &self.extra,
+            None,
+            &|_, s| s,
+        ))
     }
 
     /// Ruby's `PP.pp` of the new record (see [`Model::pretty_print`]).
     #[must_use]
     pub fn pretty_print(&self) -> String {
         let listed = crate::inspect::listed::<M>();
-        let lines = crate::inspect::lines::<M>(&self.binds, listed.as_deref(), &|_, s| s);
+        let lines =
+            crate::inspect::lines::<M>(&self.binds, &self.extra, listed.as_deref(), &|_, s| s);
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -85,21 +127,49 @@ impl<M: Model> Unsaved<M> {
     }
 }
 
+impl<M: Model> Unsaved<M> {
+    /// The key's binds when every part of it is set (Rails `id` present), else `None`.
+    fn full_key(&self) -> Option<Vec<&Bind>> {
+        let keys: Vec<&Bind> = M::COLUMNS
+            .iter()
+            .zip(&self.binds)
+            .filter(|(c, _)| c.primary_key)
+            .map(|(_, b)| b)
+            .collect();
+        (!keys.is_empty() && keys.iter().all(|b| !matches!(b, Bind::Null(_)))).then_some(keys)
+    }
+}
+
 impl<M: Model> PartialEq for Unsaved<M> {
     fn eq(&self, other: &Self) -> bool {
         if self.instance == other.instance {
             return true;
         }
-        let keys: Vec<usize> = M::COLUMNS
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.primary_key)
-            .map(|(at, _)| at)
-            .collect();
-        !keys.is_empty()
-            && keys.iter().all(|&at| {
-                !matches!(self.binds[at], Bind::Null(_)) && self.binds[at] == other.binds[at]
-            })
+        match (self.full_key(), other.full_key()) {
+            (Some(a), Some(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// `==` is reflexive: a record equals itself (and its clones) by identity.
+impl<M: Model> Eq for Unsaved<M> {}
+
+/// Rails' `hash` (`core.rb`): a record with its key set hashes by its model and key, so two
+/// records with the same key collapse in a `HashSet` (`[Book.new(id: [1, 2])] | [Book.new(id: [1,
+/// 2])]`); one without hashes by identity, so two new records never do. Records of two models never
+/// share a hash for the same key.
+impl<M: Model> std::hash::Hash for Unsaved<M> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self.full_key() {
+            Some(key) => {
+                std::any::TypeId::of::<M>().hash(state);
+                for bind in key {
+                    format!("{bind:?}").hash(state);
+                }
+            }
+            None => self.instance.hash(state),
+        }
     }
 }
 
