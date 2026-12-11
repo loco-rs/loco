@@ -7,8 +7,7 @@
 
 use loco_orm::model::Model;
 use loco_orm_conformance::ar::assoc::t2::{Company, Firm, NamespacedCompany};
-use loco_orm_conformance::ar::assoc::t3::{Author, Post, SpecialPost, StiPost};
-use loco_orm_conformance::oracle::{check_err, check_held};
+use loco_orm_conformance::ar::assoc::t3::{Post, SpecialPost, StiPost};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -133,105 +132,4 @@ async fn inheritance__test_new_with_complex_inheritance() {
         .create(&tx)
         .await;
     loco_orm_conformance::oracle::check_held("L367", &["assert_nothing_raised"], built.is_ok());
-}
-
-// ---- abstract models and `compute_type` (D2162) ----
-
-#[model(table = "people", abstract_class)]
-pub struct LoosePerson {
-    pub id: Id<LoosePerson>,
-}
-
-#[model(table = "people", extends = LoosePerson)]
-pub struct LooseDescendant {
-    pub id: Id<LooseDescendant>,
-}
-
-#[model(table = "people")]
-pub struct TightPerson {
-    pub id: Id<TightPerson>,
-}
-
-#[model(table = "people", extends = TightPerson)]
-pub struct TightDescendant {
-    pub id: Id<TightDescendant>,
-}
-
-#[tokio::test]
-async fn inheritance__test_abstract_class() {
-    let _cx = Cx::new(&[]).await;
-    check_held("L162", &["refute_predicate"], !Post::is_abstract_class());
-    check_held(
-        "L163",
-        &["assert_predicate"],
-        LoosePerson::is_abstract_class(),
-    );
-    check_held(
-        "L164",
-        &["refute_predicate"],
-        !LooseDescendant::is_abstract_class(),
-    );
-}
-
-#[tokio::test]
-async fn inheritance__test_abstract_inheritance_base_class() {
-    let _cx = Cx::new(&[]).await;
-    check("L181", &class(LoosePerson::base_class_name()));
-    check_held("L182", &["assert_predicate"], LoosePerson::is_base_class());
-    check("L183", &class(LooseDescendant::base_class_name()));
-    check_held(
-        "L184",
-        &["assert_predicate"],
-        LooseDescendant::is_base_class(),
-    );
-    check("L185", &class(TightPerson::base_class_name()));
-    check_held("L186", &["assert_predicate"], TightPerson::is_base_class());
-    check("L187", &class(TightDescendant::base_class_name()));
-    check_held(
-        "L188",
-        &["refute_predicate"],
-        !TightDescendant::is_base_class(),
-    );
-}
-
-fn models() -> loco_orm::model::registry::ModelRegistry {
-    loco_orm::model::registry::ModelRegistry::new()
-        .register::<Company>()
-        .register::<Author>()
-}
-
-#[tokio::test]
-async fn inheritance__test_compute_type_success() {
-    let _cx = Cx::new(&[]).await;
-    let found = models().compute_type::<Company>("Author").expect("Author");
-    check(
-        "L61",
-        &class(if found.is::<Author>() {
-            found.name
-        } else {
-            "?"
-        }),
-    );
-}
-
-#[tokio::test]
-async fn inheritance__test_compute_type_nonexistent_constant() {
-    use loco_orm::model::registry::ModelRegistry;
-    let _cx = Cx::new(&[]).await;
-    let missing = models().compute_type::<Company>("NonexistentModel");
-    check_err("L65", &missing);
-    let message = missing
-        .as_ref()
-        .err()
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    loco_orm_conformance::oracle::check_match(
-        "L68",
-        &message,
-        "uninitialized constant Company::NonexistentModel",
-    );
-    check(
-        "L69",
-        &ModelRegistry::candidates::<Company>("NonexistentModel")[0],
-    );
 }

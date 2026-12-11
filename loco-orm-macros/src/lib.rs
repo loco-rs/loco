@@ -374,10 +374,6 @@ struct ModelArgs {
     table_prefix: Option<String>,
     table_suffix: Option<String>,
     singular: bool,
-    /// `abstract_class`: Rails `self.abstract_class = true`.
-    abstract_class: bool,
-    /// `extends = Parent`: Rails `class Child < Parent` for a parent that is not an STI base.
-    extends: Option<syn::Path>,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
@@ -646,8 +642,6 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         table_prefix: None,
         table_suffix: None,
         singular: false,
-        abstract_class: false,
-        extends: None,
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
@@ -687,8 +681,6 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.table_suffix = Some(string_value(&pair.value)?);
             }
             ("singular", Meta::Path(_)) => out.singular = true,
-            ("abstract_class", Meta::Path(_)) => out.abstract_class = true,
-            ("extends", Meta::NameValue(pair)) => out.extends = Some(crate_path(&pair.value)?),
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
@@ -4007,8 +3999,6 @@ struct Generator<'a> {
     validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     join_hooks: bool,
-    abstract_class: bool,
-    extends: Option<syn::Path>,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
     sti_base: Option<syn::Path>,
@@ -4093,8 +4083,6 @@ impl<'a> Generator<'a> {
             validators: args.validators.clone(),
             params: args.params,
             join_hooks: args.join_hooks,
-            abstract_class: args.abstract_class,
-            extends: args.extends.clone(),
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
@@ -6149,24 +6137,6 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let abstract_items = {
-            let flag = self.abstract_class.then(|| {
-                quote!(
-                    const ABSTRACT: bool = true;
-                )
-            });
-            let parent = self.extends.as_ref().map(|parent| {
-                quote! {
-                    fn __parent() -> ::core::option::Option<(&'static str, bool)> {
-                        ::core::option::Option::Some((
-                            <#parent as #p::Model>::base_class_name(),
-                            <#parent as #p::Model>::ABSTRACT,
-                        ))
-                    }
-                }
-            });
-            quote! { #flag #parent }
-        };
         let sti_items = self.sti.map(|(column, kinds)| {
             if kinds.is_empty() {
                 // The base of the hierarchy: no condition, and `becomes_as` into it
@@ -6333,7 +6303,6 @@ impl<'a> Generator<'a> {
                 type Write = #write_kind;
                 #scoped
                 #sti_items
-                #abstract_items
                 #hooked
                 #validated
                 #defaults
@@ -9461,15 +9430,6 @@ impl<'a> Generator<'a> {
             .into_iter()
             .chain(transient_initial)
             .collect();
-        let new_fn = (!self.abstract_class).then(|| {
-            quote! {
-                /// The create shape with nothing set.
-                pub fn new() -> #new_shape<(#(#state,)*)> {
-                    #init
-                    #new_shape { values: ::std::vec![#(#initial_tokens),*], state: ::core::marker::PhantomData }
-                }
-            }
-        });
         let create = self.writable.then(|| {
             quote! {
                 /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
@@ -9508,7 +9468,11 @@ impl<'a> Generator<'a> {
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }
 
-                #new_fn
+                /// The create shape with nothing set.
+                pub fn new() -> #new_shape<(#(#state,)*)> {
+                    #init
+                    #new_shape { values: ::std::vec![#(#initial_tokens),*], state: ::core::marker::PhantomData }
+                }
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
                 /// as few statements as possible and returns the number inserted.
@@ -9806,7 +9770,7 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect();
-        let blank = (self.writable && !self.abstract_class).then(|| {
+        let blank = self.writable.then(|| {
             quote! {
                 impl #p::Blank for #model {
                     type Shape = #new_shape<(#(#state,)*)>;
