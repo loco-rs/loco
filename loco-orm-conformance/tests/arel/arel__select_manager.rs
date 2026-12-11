@@ -785,3 +785,39 @@ async fn arel__select_manager__test_join_raises_emptyjoinerror_on_empty() {
     let r = User::query().join_text("").map(|_| ());
     check_raises("L604", &r);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_offset_should_return_the_offset() {
+    let _cx = Cx::arel().await;
+    // `mgr.offset = 10; mgr.offset`
+    check("L213", &User::query().offset(10).offset_value());
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_taken_should_return_limit() {
+    let _cx = Cx::arel().await;
+    // `manager.take 10; manager.taken`
+    check("L378", &User::query().limit(10).limit_value());
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_sql_returns_nil_when_there_are_no_wheres() {
+    // `manager.from table; manager.where_sql`: no `WHERE` text without a condition
+    let cx = Cx::arel().await;
+    let (sql, _) = User::query().to_sql_with_binds(cx.db().dialect()).unwrap();
+    check(
+        "L982",
+        &sql.split_once(" WHERE ").map(|(_, w)| w.to_owned()),
+    );
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_projections_reads_projections() {
+    let _cx = Cx::arel().await;
+    // `manager.project Arel.sql("foo"), Arel.sql("bar")`; `manager.projections`
+    let q = loco_orm::sql::select((
+        loco_orm::sql::raw_expr::<i64>("foo"),
+        loco_orm::sql::raw_expr::<i64>("bar"),
+    ));
+    check("L1086", &q.select_values());
+}

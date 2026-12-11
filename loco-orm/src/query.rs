@@ -1082,6 +1082,18 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The row limit (Rails `limit_value`, Arel `taken`): `None` without one.
+    #[must_use]
+    pub const fn limit_value(&self) -> Option<u64> {
+        self.ast.limit
+    }
+
+    /// The row offset (Rails `offset_value`, Arel `offset`): `None` without one.
+    #[must_use]
+    pub const fn offset_value(&self) -> Option<u64> {
+        self.ast.offset
+    }
+
     /// Rails `order_values`: each order term as text. A raw text term is its text with its values written in
     /// (`Arel.sql("title LIKE ?", "%suffix")` is `title LIKE '%suffix'`); a column is `"table"."column"` (`DESC` when
     /// descending).
