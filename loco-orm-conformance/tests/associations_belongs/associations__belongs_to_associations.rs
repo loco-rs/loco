@@ -1838,3 +1838,49 @@ async fn associations__belongs_to_associations__test_assigning_nil_on_an_associa
         .await;
     check_held("L1314", &["assert_nothing_raised"], cleared.is_ok());
 }
+
+/// A default scope on the target is evaluated for each read, not cached: reading `comment.post` before and after a reload
+/// sends different binds (`:256`-`:261`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached() {
+    use loco_orm_conformance::ar::assoc::xi::{
+        reset_scope_counter, scope_counter, XiCntComment, XiCntPost,
+    };
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    reset_scope_counter();
+    check("L256", &scope_counter());
+    let comment = XiCntComment::query()
+        .order_by(XiCntComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L258", &scope_counter());
+    let (_, first) =
+        loco_orm_conformance::sql::capture(comment.related(XiCntComment::post).first(&tx)).await;
+    let comment = XiCntComment::find(comment.id, &tx).await.unwrap();
+    let (_, second) =
+        loco_orm_conformance::sql::capture(comment.related(XiCntComment::post).first(&tx)).await;
+    check_held(
+        "L261",
+        &["refute_equal"],
+        first.binds != second.binds || first.statements != second.statements,
+    );
+    let _ = XiCntPost::NAME;
+}
+
+/// A polymorphic reference whose type is forced to another name than its record's saves and reads (`:1482`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiAttachmentRecord, XiBlob};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let blob = XiBlob::new().create(&tx).await.unwrap();
+    let attachment = XiAttachment::new()
+        .record(XiAttachmentRecord::XiDocument(Id::new(*blob.id.get())))
+        .create(&tx)
+        .await;
+    check_held("L1482", &["assert_nothing_raised"], attachment.is_ok());
+}
