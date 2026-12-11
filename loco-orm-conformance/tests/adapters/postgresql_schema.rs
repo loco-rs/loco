@@ -319,6 +319,15 @@ async fn setup() -> Mig {
         "CREATE INDEX a_index_things_on_name ON test_schema.things USING btree (name)".to_owned(),
         "CREATE INDEX a_index_things_on_name ON test_schema2.things USING btree (name)".to_owned(),
         "CREATE TABLE test_schema.table_with_pk (id serial primary key)".to_owned(),
+        "CREATE INDEX b_index_things_on_different_columns_in_each_schema ON test_schema.things USING btree (email)".to_owned(),
+        "CREATE INDEX b_index_things_on_different_columns_in_each_schema ON test_schema2.things USING btree (moment)".to_owned(),
+        "CREATE INDEX c_index_full_text_search ON test_schema.things USING gin ((to_tsvector('english', coalesce(things.name, ''))))".to_owned(),
+        "CREATE INDEX c_index_full_text_search ON test_schema2.things USING gin ((to_tsvector('english', coalesce(things.name, ''))))".to_owned(),
+        "CREATE INDEX d_index_things_on_description_desc ON test_schema.things USING btree (description DESC)".to_owned(),
+        "CREATE INDEX d_index_things_on_description_desc ON test_schema2.things USING btree (description DESC)".to_owned(),
+        "CREATE INDEX e_index_things_on_name_vector ON test_schema.things USING gin (name_vector)".to_owned(),
+        "CREATE INDEX e_index_things_on_name_vector ON test_schema2.things USING gin (name_vector)".to_owned(),
+        "CREATE TABLE test_schema2.table_with_pk (id serial primary key)".to_owned(),
     ] {
         m.execute(&sql)
             .await
@@ -1279,5 +1288,125 @@ async fn adapters__postgresql__schema__test_schema_exists() {
     for name in ["public", "test_schema", "test_schema2", "darkside"] {
         check("L534", &m.db().schema().schema_exists(name).await.unwrap());
     }
+    teardown(&m).await;
+}
+
+const INDEXES: [&str; 6] = [
+    "a_index_things_on_name",
+    "b_index_things_on_different_columns_in_each_schema",
+    "c_index_full_text_search",
+    "d_index_things_on_description_desc",
+    "e_index_things_on_name_vector",
+    "e_index_things_on_name_vector",
+];
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_index_name_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = with_path(&["test_schema"]).await;
+    for (key, name) in ["L384", "L385", "L386", "L387", "L388", "L389"]
+        .iter()
+        .zip(INDEXES)
+    {
+        check(
+            key,
+            &db.schema().index_name_exists("things", name).await.unwrap(),
+        );
+    }
+    check(
+        "L390",
+        &db.schema()
+            .index_name_exists("things", "missing_index")
+            .await
+            .unwrap(),
+    );
+    // `supports_partitioned_indexes?`: a partitioned table and an index over its partition key.
+    partitioned(&m).await;
+    m.execute("CREATE UNIQUE INDEX index_measurements_on_logdate_and_city_id ON test_schema.measurements (logdate, city_id)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    check(
+        "L395",
+        &db.schema()
+            .index_name_exists("measurements", "index_measurements_on_logdate_and_city_id")
+            .await
+            .unwrap(),
+    );
+    check(
+        "L399",
+        &m.db()
+            .schema()
+            .index_name_exists("test_schema.things", "a_index_things_on_name")
+            .await
+            .unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dump_indexes_for_table_with_scheme_specified_in_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check(
+        "L416",
+        &m.db()
+            .schema()
+            .indexes("test_schema.things")
+            .await
+            .unwrap()
+            .len(),
+    );
+    partitioned(&m).await;
+    m.execute("CREATE UNIQUE INDEX index_measurements_on_logdate_and_city_id ON test_schema.measurements (logdate, city_id)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    check(
+        "L422",
+        &m.db()
+            .schema()
+            .indexes("test_schema.measurements")
+            .await
+            .unwrap()
+            .len(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_specified() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    unmatched_pk(&m).await;
+    // `pk, seq = pk_and_sequence_for(given)`; the sequence's `Name` is a Rails object (opaque).
+    let first = m
+        .db()
+        .schema()
+        .pk_and_sequence_for("\"test_schema\".\"table_with_pk\"")
+        .await
+        .unwrap();
+    check(
+        "L496",
+        &first.as_ref().map(|p| p.column.clone()).unwrap_or_default(),
+    );
+    let second = m
+        .db()
+        .schema()
+        .pk_and_sequence_for("\"test_schema\".\"table_with_unmatched_sequence_for_pk\"")
+        .await
+        .unwrap();
+    check(
+        "L496#1",
+        &second
+            .as_ref()
+            .map(|p| p.column.clone())
+            .unwrap_or_default(),
+    );
     teardown(&m).await;
 }
