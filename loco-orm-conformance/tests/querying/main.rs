@@ -64,6 +64,7 @@ mod finder_st;
 mod finder_xp;
 mod q3_gaps;
 mod xb_strong;
+mod xb_unprepared;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
 mod dy;

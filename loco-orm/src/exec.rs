@@ -2476,6 +2476,13 @@ impl Db {
         self.inner.hooks.prepares_statements()
     }
 
+    /// Rails `connection.unprepared_statement { .. }`: the statements `future` sends are not
+    /// prepared (their values are written into the SQL, as with `prepared_statements(false)`),
+    /// and `prepared_statements_enabled()` answers `false` inside it. Scopes nest.
+    pub async fn unprepared_statement<F: std::future::Future>(&self, future: F) -> F::Output {
+        crate::unprepared::scope(future).await
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.

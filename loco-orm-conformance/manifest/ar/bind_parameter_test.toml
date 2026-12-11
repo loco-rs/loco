@@ -162,8 +162,7 @@ area = "querying"
 ruby = "test_bind_params_to_sql_with_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -173,8 +172,7 @@ area = "querying"
 ruby = "test_nested_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R13)"]
 
 [[test]]
