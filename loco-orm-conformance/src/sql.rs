@@ -1754,6 +1754,8 @@ fn number_matches(lit: &str, value: &Value) -> bool {
 fn text_matches(lit: &str, value: &Value) -> bool {
     let text = match value {
         Value::Text(s) => return s == lit,
+        // Rails' abstract quoting writes a boolean as `'t'` / `'f'` (D83).
+        Value::Bool(b) => return lit == if *b { "t" } else { "f" },
         Value::Uuid(u) => u.to_string(),
         Value::Date(d) => d.to_string(),
         Value::Time(t) => t.to_string(),
