@@ -1,6 +1,6 @@
 //! `associations/belongs_to_associations_test.rb`, the rows that were `na` (SPRINT, XD): a
 //! loaded row is a snapshot (`reload_firm` is a new read), `build_*` is the shape of the new row.
-use loco_orm_conformance::ar::assoc::{Account, Client, Company};
+use loco_orm_conformance::ar::assoc::{Account, AsRails, Client, Company, Invoice, LineItem};
 use loco_orm_conformance::ar::ds::DsClient;
 use loco_orm_conformance::prelude::*;
 
@@ -110,4 +110,96 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     let (firm, sql) = capture(account.related(Account::firm).take(&tx)).await;
     check("L534", &sql.statements.len());
     check("L535", &firm.unwrap().map(|f| f.name));
+}
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+const WRAP: usize = 2;
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = LineItem::new().create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    invoice.delete(&tx).await.unwrap();
+    let (_, sql) = capture(item.delete(&tx)).await;
+    check("L892", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = LineItem::new().create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    // `line_item.invoice = nil` (unsaved) then `touch`: the removed parent is touched as well.
+    let (_, sql) = capture(item.change().invoice_id(None).update(&tx)).await;
+    check("L863", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = LineItem::new().create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let other = Invoice::new().balance(0).create(&tx).await.unwrap();
+    // `line_item.invoice = Invoice.create!` (unsaved) then `touch`: both parents are touched.
+    let (_, sql) = capture(item.change().invoice_id(other.id).update(&tx)).await;
+    check("L901", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_proxy_assignment() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = Account::find(Id::new(1), &tx).await.unwrap();
+    let firm = account.related(Account::firm).take(&tx).await.unwrap();
+    // `account.firm = account.firm`: assigning what the association already holds is no error.
+    let firm = firm.unwrap();
+    account.assoc(Account::firm).set(&firm, &tx).await.unwrap();
+    check("L266", &AsRails(&firm));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reloading_association_with_key_change() {
+    use loco_orm_conformance::fixtures::companies::{ANOTHER_FIRM, FIRST_FIRM, SECOND_CLIENT};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = Client::find(Id::new(SECOND_CLIENT), &tx).await.unwrap();
+    let another = Company::find(Id::new(ANOTHER_FIRM), &tx).await.unwrap();
+    // `client.firm = another_firm; firm.reload`
+    let client = client.assoc(Client::firm).set(&another, &tx).await.unwrap();
+    let target = client.related(Client::firm).take(&tx).await.unwrap();
+    check("L1381", &target.as_ref().map(AsRails));
+    // `client.client_of = first_firm.id; firm.reload`
+    let client = client
+        .change()
+        .client_of(Id::new(FIRST_FIRM))
+        .update(&tx)
+        .await
+        .unwrap();
+    let target = client.related(Client::firm).take(&tx).await.unwrap();
+    check("L1385", &target.as_ref().map(AsRails));
 }

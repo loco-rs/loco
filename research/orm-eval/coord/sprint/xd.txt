@@ -1,0 +1,1 @@
+associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent  Rails 3 statements (the parent object in memory is destroyed, so no touch is sent); loco touches the parent by key after the delete (UPDATE invoices .. 0 rows) = 4. Needs a loaded-parent notion on the typed row or a skip of touch when the parent row is gone.

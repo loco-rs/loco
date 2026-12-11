@@ -198,8 +198,9 @@ area = "associations"
 ruby = "test_proxy_assignment"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D2314"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_type_mismatch"
@@ -717,9 +718,9 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_removed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
-tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_update"
@@ -758,9 +759,9 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D551"
-tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent"
@@ -769,9 +770,9 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_reassigned_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
-tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_after_update"
@@ -1185,9 +1186,9 @@ area = "associations"
 ruby = "test_reloading_association_with_key_change"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_counter_cache"
