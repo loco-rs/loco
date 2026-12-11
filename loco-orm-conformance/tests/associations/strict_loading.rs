@@ -324,3 +324,411 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck()
         &dev.audit_logs().iter().map(|l| l.id).collect::<Vec<_>>(),
     );
 }
+
+// ---- the flag, the default and the marks (unit XI, D2807; formerly `na(R01)`) ----------------------------------
+
+use loco_orm_conformance::ar::assoc::xi::{AuditedDeveloper, PlainLog, SbdDeveloper, SbdLog};
+
+/// `Developer.all.each { |d| assert_not d.strict_loading? }` and `Developer.strict_loading.each { .. }` (`:125`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for d in StrictDeveloper::query().all(&tx).await.unwrap() {
+        check_held("L126", &["refute"], !d.is_strict_loading());
+    }
+    for d in StrictDeveloper::query()
+        .strict_loading()
+        .all(&tx)
+        .await
+        .unwrap()
+    {
+        check_held("L127", &["assert_predicate"], d.is_strict_loading());
+    }
+}
+
+/// `with_strict_loading_by_default(Developer)`: every row is strict; `Developer.strict_loading(false)` is not (`:130`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_by_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for d in SbdDeveloper::query().all(&tx).await.unwrap() {
+        check_held("L132", &["assert_predicate"], d.is_strict_loading());
+    }
+    for d in SbdDeveloper::query()
+        .strict_loading_off()
+        .all(&tx)
+        .await
+        .unwrap()
+    {
+        check_held("L133", &["refute"], !d.is_strict_loading());
+    }
+}
+
+/// A model declared `strict_loading_by_default = true` is strict, one declared `false` (here: not declared) is not (`:137`).
+/// A record is a loaded row, so each model's first row stands for `Class.new(..).new`.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_by_default_can_be_set_per_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let model1 = SbdDeveloper::query().first(&tx).await.unwrap().unwrap();
+    let model2 = first_developer(&tx).await;
+    check_held("L148", &["assert_predicate"], model1.is_strict_loading());
+    check_held("L149", &["refute_predicate"], !model2.is_strict_loading());
+}
+
+/// `Developer.preload(:audit_logs).strict_loading.first`: the developer and its audit logs are strict (`:364`).
+#[tokio::test]
+async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_parent_is_strict_loading(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    audit_logs(&tx).await;
+    let dev = AuditedDeveloper::query()
+        .with(AuditedDeveloper::audit_logs)
+        .strict_loading()
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L373", &["assert_predicate"], dev.is_strict_loading());
+    check_held(
+        "L374",
+        &["assert"],
+        dev.audit_logs().iter().all(|l| l.is_strict_loading()),
+    );
+}
+
+/// `with_strict_loading_by_default(AuditLog)`: preloaded audit logs are strict, their developer is not (`:377`).
+#[tokio::test]
+async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    audit_logs(&tx).await;
+    let dev = AuditedDeveloper::query()
+        .with(AuditedDeveloper::sbd_audit_logs)
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L387", &["refute_predicate"], !dev.is_strict_loading());
+    check_held(
+        "L388",
+        &["assert"],
+        dev.sbd_audit_logs().iter().all(|l| l.is_strict_loading()),
+    );
+}
+
+/// `Developer.eager_load(:audit_logs).strict_loading.first`, then `.strict_loading(false)` (`:408`).
+#[tokio::test]
+async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    audit_logs(&tx).await;
+    let dev = AuditedDeveloper::query()
+        .eager_load(AuditedDeveloper::audit_logs)
+        .strict_loading()
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L417", &["assert_predicate"], dev.is_strict_loading());
+    check_held(
+        "L418",
+        &["assert"],
+        dev.audit_logs().iter().all(|l| l.is_strict_loading()),
+    );
+    let dev = AuditedDeveloper::query()
+        .eager_load(AuditedDeveloper::audit_logs)
+        .strict_loading_off()
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L422", &["refute_predicate"], !dev.is_strict_loading());
+    check_held(
+        "L423",
+        &["assert"],
+        dev.audit_logs().iter().all(|l| !l.is_strict_loading()),
+    );
+}
+
+/// `with_strict_loading_by_default(AuditLog)`: eager-loaded audit logs are strict, and so is `AuditLog.last` (`:426`).
+#[tokio::test]
+async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    audit_logs(&tx).await;
+    let dev = AuditedDeveloper::query()
+        .eager_load(AuditedDeveloper::sbd_audit_logs)
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L436", &["refute_predicate"], !dev.is_strict_loading());
+    let last = SbdLog::query()
+        .order_by(SbdLog::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L437", &["assert_predicate"], last.is_strict_loading());
+    check_held(
+        "L438",
+        &["assert"],
+        dev.sbd_audit_logs().iter().all(|l| l.is_strict_loading()),
+    );
+}
+
+/// `Developer.eager_load(:strict_loading_audit_logs).first`: a `strict_loading: true` association marks the rows an
+/// eager load joins (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`); a plain read after
+/// `strict_loading(false)` marks none (`:392`).
+#[tokio::test]
+async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading_in_hm_relation(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    audit_logs(&tx).await;
+    let dev = AuditedDeveloper::query()
+        .eager_load(AuditedDeveloper::strict_loading_audit_logs)
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held(
+        "L401",
+        &["assert"],
+        dev.strict_loading_audit_logs()
+            .iter()
+            .all(|l| l.is_strict_loading()),
+    );
+    let dev = AuditedDeveloper::query()
+        .eager_load(AuditedDeveloper::strict_loading_audit_logs)
+        .strict_loading_off()
+        .order_by(AuditedDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let plain = dev
+        .related(AuditedDeveloper::audit_logs)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L405",
+        &["assert"],
+        plain.iter().all(|l| !l.is_strict_loading()),
+    );
+}
+
+/// Three audit logs for the first developer (`3.times { AuditLog.create(developer: developer, ..) }`).
+async fn audit_logs(tx: &Transaction<'_>) {
+    let dev = AuditedDeveloper::query()
+        .order_by(AuditedDeveloper::id)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    for _ in 0..3 {
+        PlainLog::new()
+            .message("I am message")
+            .developer_id(dev.id)
+            .create(tx)
+            .await
+            .unwrap();
+    }
+}
+
+use loco_orm_conformance::ar::assoc::xi::{MentoredDeveloper, NpDeveloper, RequiredLog};
+
+/// `Developer.first.strict_loading_all?`: the default mode (`:111`).
+#[tokio::test]
+async fn strict_loading__test_default_mode_is_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = first_developer(&tx).await;
+    check_held(
+        "L113",
+        &["assert_predicate"],
+        developer.is_strict_loading_all(),
+    );
+}
+
+/// `self.strict_loading_mode = :n_plus_one_only` on a model (`:116`): `#[model(strict_loading_mode = "n_plus_one_only")]`.
+#[tokio::test]
+async fn strict_loading__test_default_mode_can_be_changed_globally() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = NpDeveloper::query().first(&tx).await.unwrap().unwrap();
+    check_held(
+        "L122",
+        &["assert_predicate"],
+        developer.is_strict_loading_n_plus_one_only() && !developer.is_strict_loading_all(),
+    );
+}
+
+/// `Developer.first` strict by default, `AuditLogRequired.create!(developer_id:, ..)`: the presence check of the parent
+/// is not a lazy read of the strict row (`:188`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_is_ignored_in_validation_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = SbdDeveloper::query()
+        .order_by(SbdDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L191", &["assert_predicate"], developer.is_strict_loading());
+    let created = RequiredLog::new()
+        .developer_id(developer.id)
+        .message("i am a message")
+        .create(&tx)
+        .await;
+    check_held("L193", &["assert_nothing_raised"], created.is_ok());
+}
+
+/// `developer.required_audit_logs.build(message:)` then `developer.save!` on a strict developer (`:199`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_reflection_is_ignored_in_validation_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = SbdDeveloper::query()
+        .order_by(SbdDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L202", &["assert_predicate"], developer.is_strict_loading());
+    let saved = developer
+        .assoc(SbdDeveloper::required_audit_logs)
+        .create(RequiredLog::new().message("I am message"), &tx)
+        .await;
+    saved.unwrap();
+}
+
+/// `developer.strict_loading!`, then `audit_logs << AuditLog.new(message:)` (`:209`): writing through a strict row reads nothing.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_on_concat_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = first_developer(&tx).await.strict_loading();
+    let added = developer
+        .assoc(StrictDeveloper::audit_logs)
+        .create(AuditLog::new().message("message"), &tx)
+        .await;
+    check_held("L213", &["assert_nothing_raised"], added.is_ok());
+}
+
+/// `developer.audit_logs.build(message:)` on a strict developer (`:218`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_on_build_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = first_developer(&tx).await.strict_loading();
+    let built = developer
+        .assoc(StrictDeveloper::audit_logs)
+        .build(AuditLog::new().message("message"));
+    check_held(
+        "L222",
+        &["assert_nothing_raised"],
+        !built.__set_values().is_empty(),
+    );
+}
+
+/// `developer.audit_logs = [AuditLog.new(message:)]` on a strict developer (`:227`): `replace`.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_on_writer_is_ignored() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = first_developer(&tx).await.strict_loading();
+    let log = AuditLog::new()
+        .message("message")
+        .developer_id(developer.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let replaced = developer
+        .assoc(StrictDeveloper::audit_logs)
+        .replace(&[log], &tx)
+        .await;
+    check_held("L231", &["assert_nothing_raised"], replaced.is_ok());
+}
+
+/// `belongs_to :strict_loading_off_mentor, strict_loading: false` on a strict-by-default developer reads lazily (`:486`).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_can_be_turned_off_on_an_association_in_a_model_with_strict_loading_on(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mentor = Mentor::new().name("Mentor").create(&tx).await.unwrap();
+    let developer = MentoredDeveloper::query()
+        .order_by(MentoredDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let developer = developer
+        .change()
+        .mentor_id(Some(mentor.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let read = developer
+        .related(MentoredDeveloper::strict_loading_off_mentor)
+        .one(&tx)
+        .await;
+    check_held(
+        "L493",
+        &["assert_nothing_raised"],
+        developer.is_strict_loading() && read.is_ok(),
+    );
+}
+
+/// `ActiveRecord.action_on_strict_loading_violation = :log`: a lazy read on a strict developer runs and logs the
+/// violation Rails writes (`:681`; the model is `StrictDeveloper` here).
+#[tokio::test]
+async fn strict_loading__test_strict_loading_violation_can_log_instead_of_raise() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let logged = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = logged.clone();
+    cx.db()
+        .on_strict_loading_violation(move |e| sink.lock().unwrap().push(e.message()));
+    cx.db()
+        .set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
+    check_held(
+        "L684",
+        &["assert_equal"],
+        cx.db().action_on_strict_loading_violation() == loco_orm::StrictLoadingAction::Log,
+    );
+    let developer = first_developer(&tx).await;
+    check_held(
+        "L687",
+        &["refute_predicate"],
+        !developer.is_strict_loading(),
+    );
+    let developer = developer.strict_loading();
+    check_held("L690", &["assert_predicate"], developer.is_strict_loading());
+    let read = developer
+        .related(StrictDeveloper::audit_logs)
+        .all(&tx)
+        .await;
+    read.unwrap();
+    let log = logged.lock().unwrap().join("\n");
+    check_match(
+        "L766",
+        &log,
+        r"`StrictDeveloper` is marked for strict_loading\. The AuditLog association named `:audit_logs` cannot be lazily loaded\.",
+    );
+}

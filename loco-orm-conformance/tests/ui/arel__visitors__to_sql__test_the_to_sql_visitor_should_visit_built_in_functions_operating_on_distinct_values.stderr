@@ -1,0 +1,45 @@
+error[E0277]: the trait bound `&str: loco_orm::expr::IntoExpr` is not satisfied
+  --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values.rs:10:47
+   |
+10 |     let _ = User::query().select(sum_distinct("*"));
+   |                                  ------------ ^^^ the trait `loco_orm::Column` is not implemented for `&str`
+   |                                  |
+   |                                  required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `loco_orm::Column`:
+             ___
+             abbreviation
+             atoms_in_universe
+             auto_id
+             bar_id
+             belongs_key
+             big_bank_balance
+             bigint_default
+           and $N others
+   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+note: required by a bound in `sum_distinct`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | pub fn sum_distinct<X>(expr: X) -> Expr<Agg<X::Scope>, <X::Type as Summable>::Sum, Nullable>
+   |        ------------ required by a bound in this function
+   | where
+   |     X: IntoExpr,
+   |        ^^^^^^^^ required by this bound in `sum_distinct`
+
+error[E0277]: the trait bound `&str: loco_orm::Column` is not satisfied
+  --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values.rs:10:34
+   |
+10 |     let _ = User::query().select(sum_distinct("*"));
+   |                                  ^^^^^^^^^^^^^^^^^ the trait `loco_orm::Column` is not implemented for `&str`
+   |
+   = help: the following other types implement trait `loco_orm::Column`:
+             ___
+             abbreviation
+             atoms_in_universe
+             auto_id
+             bar_id
+             belongs_key
+             big_bank_balance
+             bigint_default
+           and $N others
+   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`

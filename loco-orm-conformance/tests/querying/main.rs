@@ -107,6 +107,7 @@ mod relation__where_chain;
 mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
+mod joins_xc;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
