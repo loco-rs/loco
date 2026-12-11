@@ -1792,6 +1792,33 @@ pub fn check_equals_configured(key: &str, actual: &str, configured: &str) {
     }
 }
 
+/// Rails' `assert_equal a, b` where both sides are run-specific (a digest of a temporary file): Rails must have
+/// passed, and the port's two values must be equal. Perturbed, the pair is made to differ.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal`, or the two values differ.
+#[track_caller]
+pub fn check_pair_equal<T: PartialEq + std::fmt::Debug>(key: &str, a: &T, b: &T) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal") && rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key} is not a passing assert_equal",
+        st.id
+    );
+    let equal = (a == b) != perturb_on();
+    if equal {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: values differ in `{id}` at {key}: {a:?} against {b:?}");
+    }
+}
+
 /// [`check_equals_recorded_expected`] where some attributes of the recorded record text are the
 /// instants of the recording run (`created_at: "2026-.."`): the values of the `volatile` attributes
 /// are replaced by `~` on both sides before the texts are compared, everything else must be equal.

@@ -20,10 +20,10 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::WithRecursive"
+              "__class": "Arel::Nodes::NullsLast"
             },
             {
-              "__class": "Arel::Nodes::With"
+              "__class": "Arel::Nodes::Ordering"
             },
             {
               "__class": "Arel::Nodes::Unary"
@@ -80,7 +80,10 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Binary"
+              "__class": "Arel::Nodes::Range"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -134,7 +137,10 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Range"
+              "__class": "Arel::Nodes::WithRecursive"
+            },
+            {
+              "__class": "Arel::Nodes::With"
             },
             {
               "__class": "Arel::Nodes::Unary"
@@ -191,9 +197,6 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Cte"
-            },
-            {
               "__class": "Arel::Nodes::Binary"
             },
             {
@@ -248,7 +251,7 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::UnionAll"
+              "__class": "Arel::Nodes::Cte"
             },
             {
               "__class": "Arel::Nodes::Binary"
@@ -305,7 +308,7 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::InfixOperation"
+              "__class": "Arel::Nodes::UnionAll"
             },
             {
               "__class": "Arel::Nodes::Binary"
@@ -362,10 +365,10 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::UnaryOperation"
+              "__class": "Arel::Nodes::InfixOperation"
             },
             {
-              "__class": "Arel::Nodes::Unary"
+              "__class": "Arel::Nodes::Binary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -419,7 +422,10 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Nary"
+              "__class": "Arel::Nodes::UnaryOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -470,6 +476,60 @@
           "line": 18,
           "at": 14,
           "occurrence": 8,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Nary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 9,
           "kind": "assert_includes",
           "expected": [
             {
@@ -529,7 +589,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 9,
+          "occurrence": 10,
           "kind": "assert_includes",
           "expected": [
             {
@@ -583,7 +643,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 10,
+          "occurrence": 11,
           "kind": "assert_includes",
           "expected": [
             {
@@ -619,7 +679,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 11,
+          "occurrence": 12,
           "kind": "assert_includes",
           "expected": [
             {
@@ -676,7 +736,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 12,
+          "occurrence": 13,
           "kind": "assert_includes",
           "expected": [
             {
@@ -712,7 +772,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 13,
+          "occurrence": 14,
           "kind": "assert_includes",
           "expected": [
             {
@@ -769,7 +829,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 14,
+          "occurrence": 15,
           "kind": "assert_includes",
           "expected": [
             {
@@ -826,7 +886,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 15,
+          "occurrence": 16,
           "kind": "assert_includes",
           "expected": [
             {
@@ -883,7 +943,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 16,
+          "occurrence": 17,
           "kind": "assert_includes",
           "expected": [
             {
@@ -940,7 +1000,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 17,
+          "occurrence": 18,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1000,7 +1060,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 18,
+          "occurrence": 19,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1060,7 +1120,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 19,
+          "occurrence": 20,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1123,7 +1183,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 20,
+          "occurrence": 21,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1177,7 +1237,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 21,
+          "occurrence": 22,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1231,7 +1291,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 22,
+          "occurrence": 23,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1288,7 +1348,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 23,
+          "occurrence": 24,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1342,7 +1402,64 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 24,
+          "occurrence": 25,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Group"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 26,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1402,64 +1519,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 25,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Quoted"
-            },
-            {
-              "__class": "Arel::Nodes::Unary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
-          "occurrence": 26,
+          "occurrence": 27,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1470,63 +1530,6 @@
             },
             {
               "__class": "Arel::Nodes::Binary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
-          "occurrence": 27,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Group"
-            },
-            {
-              "__class": "Arel::Nodes::Unary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -1694,7 +1697,7 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Grouping"
+              "__class": "Arel::Nodes::Quoted"
             },
             {
               "__class": "Arel::Nodes::Unary"
@@ -1748,6 +1751,63 @@
           "line": 18,
           "at": 14,
           "occurrence": 31,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Grouping"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 32,
           "kind": "assert_includes",
           "expected": [
             {
@@ -1810,72 +1870,9 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 32,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
           "occurrence": 33,
           "kind": "assert_includes",
           "expected": [
-            {
-              "__class": "Arel::Nodes::Sum"
-            },
-            {
-              "__class": "Arel::Nodes::Function"
-            },
-            {
-              "__class": "Arel::FilterPredications"
-            },
-            {
-              "__class": "Arel::WindowPredications"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
             {
               "__class": "Arel::Nodes::Node"
             },
@@ -1907,132 +1904,6 @@
           "line": 18,
           "at": 14,
           "occurrence": 34,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Max"
-            },
-            {
-              "__class": "Arel::Nodes::Function"
-            },
-            {
-              "__class": "Arel::FilterPredications"
-            },
-            {
-              "__class": "Arel::WindowPredications"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
-          "occurrence": 35,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Min"
-            },
-            {
-              "__class": "Arel::Nodes::Function"
-            },
-            {
-              "__class": "Arel::FilterPredications"
-            },
-            {
-              "__class": "Arel::WindowPredications"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
-          "occurrence": 36,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2095,11 +1966,137 @@
         {
           "line": 18,
           "at": 14,
+          "occurrence": 35,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Sum"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 36,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Max"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
           "occurrence": 37,
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Avg"
+              "__class": "Arel::Nodes::Min"
             },
             {
               "__class": "Arel::Nodes::Function"
@@ -2162,6 +2159,69 @@
           "kind": "assert_includes",
           "expected": [
             {
+              "__class": "Arel::Nodes::Avg"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 39,
+          "kind": "assert_includes",
+          "expected": [
+            {
               "__class": "Arel::Nodes::Extract"
             },
             {
@@ -2215,7 +2275,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 39,
+          "occurrence": 40,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2275,7 +2335,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 40,
+          "occurrence": 41,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2335,71 +2395,11 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 41,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::IsNotDistinctFrom"
-            },
-            {
-              "__class": "Arel::Nodes::FetchAttribute"
-            },
-            {
-              "__class": "Arel::Nodes::Binary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
           "occurrence": 42,
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::IsDistinctFrom"
+              "__class": "Arel::Nodes::IsNotDistinctFrom"
             },
             {
               "__class": "Arel::Nodes::FetchAttribute"
@@ -2516,7 +2516,13 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::SelectStatement"
+              "__class": "Arel::Nodes::IsDistinctFrom"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -2567,6 +2573,60 @@
           "line": 18,
           "at": 14,
           "occurrence": 45,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::SelectStatement"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 46,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2626,7 +2686,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 46,
+          "occurrence": 47,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2686,7 +2746,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 47,
+          "occurrence": 48,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2746,7 +2806,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 48,
+          "occurrence": 49,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2803,7 +2863,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 49,
+          "occurrence": 50,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2860,7 +2920,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 50,
+          "occurrence": 51,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2920,7 +2980,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 51,
+          "occurrence": 52,
           "kind": "assert_includes",
           "expected": [
             {
@@ -2980,7 +3040,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 52,
+          "occurrence": 53,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3040,7 +3100,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 53,
+          "occurrence": 54,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3094,7 +3154,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 54,
+          "occurrence": 55,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3154,7 +3214,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 55,
+          "occurrence": 56,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3214,7 +3274,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 56,
+          "occurrence": 57,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3274,7 +3334,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 57,
+          "occurrence": 58,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3328,7 +3388,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 58,
+          "occurrence": 59,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3388,71 +3448,11 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 59,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Contains"
-            },
-            {
-              "__class": "Arel::Nodes::InfixOperation"
-            },
-            {
-              "__class": "Arel::Nodes::Binary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
           "occurrence": 60,
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Overlaps"
+              "__class": "Arel::Nodes::Contains"
             },
             {
               "__class": "Arel::Nodes::InfixOperation"
@@ -3569,6 +3569,66 @@
           "kind": "assert_includes",
           "expected": [
             {
+              "__class": "Arel::Nodes::Overlaps"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 63,
+          "kind": "assert_includes",
+          "expected": [
+            {
               "__class": "Arel::Nodes::Or"
             },
             {
@@ -3622,7 +3682,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 63,
+          "occurrence": 64,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3682,7 +3742,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 64,
+          "occurrence": 65,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3739,7 +3799,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 65,
+          "occurrence": 66,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3799,7 +3859,64 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 66,
+          "occurrence": 67,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Lock"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 68,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3859,67 +3976,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 67,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Subtraction"
-            },
-            {
-              "__class": "Arel::Nodes::InfixOperation"
-            },
-            {
-              "__class": "Arel::Nodes::Binary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
-          "occurrence": 68,
+          "occurrence": 69,
           "kind": "assert_includes",
           "expected": [
             {
@@ -3979,7 +4036,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 69,
+          "occurrence": 70,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4039,14 +4096,17 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 70,
+          "occurrence": 71,
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::Lock"
+              "__class": "Arel::Nodes::Subtraction"
             },
             {
-              "__class": "Arel::Nodes::Unary"
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
             },
             {
               "__class": "Arel::Nodes::NodeExpression"
@@ -4096,7 +4156,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 71,
+          "occurrence": 72,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4153,7 +4213,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 72,
+          "occurrence": 73,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4213,7 +4273,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 73,
+          "occurrence": 74,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4273,7 +4333,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 74,
+          "occurrence": 75,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4309,7 +4369,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 75,
+          "occurrence": 76,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4369,7 +4429,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 76,
+          "occurrence": 77,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4426,7 +4486,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 77,
+          "occurrence": 78,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4486,7 +4546,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 78,
+          "occurrence": 79,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4543,7 +4603,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 79,
+          "occurrence": 80,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4603,7 +4663,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 80,
+          "occurrence": 81,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4663,7 +4723,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 81,
+          "occurrence": 82,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4723,7 +4783,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 82,
+          "occurrence": 83,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4786,7 +4846,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 83,
+          "occurrence": 84,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4846,7 +4906,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 84,
+          "occurrence": 85,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4903,7 +4963,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 85,
+          "occurrence": 86,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4942,7 +5002,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 86,
+          "occurrence": 87,
           "kind": "assert_includes",
           "expected": [
             {
@@ -4999,7 +5059,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 87,
+          "occurrence": 88,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5056,7 +5116,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 88,
+          "occurrence": 89,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5113,7 +5173,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 89,
+          "occurrence": 90,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5170,7 +5230,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 90,
+          "occurrence": 91,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5227,7 +5287,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 91,
+          "occurrence": 92,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5284,7 +5344,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 92,
+          "occurrence": 93,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5320,7 +5380,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 93,
+          "occurrence": 94,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5356,7 +5416,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 94,
+          "occurrence": 95,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5413,7 +5473,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 95,
+          "occurrence": 96,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5470,7 +5530,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 96,
+          "occurrence": 97,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5506,7 +5566,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 97,
+          "occurrence": 98,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5563,7 +5623,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 98,
+          "occurrence": 99,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5614,7 +5674,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 99,
+          "occurrence": 100,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5650,7 +5710,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 100,
+          "occurrence": 101,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5707,7 +5767,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 101,
+          "occurrence": 102,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5743,7 +5803,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 102,
+          "occurrence": 103,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5797,7 +5857,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 103,
+          "occurrence": 104,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5854,7 +5914,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 104,
+          "occurrence": 105,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5911,7 +5971,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 105,
+          "occurrence": 106,
           "kind": "assert_includes",
           "expected": [
             {
@@ -5968,7 +6028,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 106,
+          "occurrence": 107,
           "kind": "assert_includes",
           "expected": [
             {
@@ -6025,7 +6085,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 107,
+          "occurrence": 108,
           "kind": "assert_includes",
           "expected": [
             {
@@ -6082,7 +6142,7 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 108,
+          "occurrence": 109,
           "kind": "assert_includes",
           "expected": [
             {
@@ -6118,69 +6178,9 @@
         {
           "line": 18,
           "at": 14,
-          "occurrence": 109,
-          "kind": "assert_includes",
-          "expected": [
-            {
-              "__class": "Arel::Nodes::Ordering"
-            },
-            {
-              "__class": "Arel::Nodes::Unary"
-            },
-            {
-              "__class": "Arel::Nodes::NodeExpression"
-            },
-            {
-              "__class": "Arel::Math"
-            },
-            {
-              "__class": "Arel::OrderPredications"
-            },
-            {
-              "__class": "Arel::AliasPredication"
-            },
-            {
-              "__class": "Arel::Predications"
-            },
-            {
-              "__class": "Arel::Expressions"
-            },
-            {
-              "__class": "Arel::Nodes::Node"
-            },
-            {
-              "__class": "Arel::FactoryMethods"
-            },
-            {
-              "__class": "Object"
-            },
-            {
-              "__class": "ActiveSupport::Tryable"
-            },
-            {
-              "__class": "JSON::GeneratorMethods"
-            },
-            {
-              "__class": "Kernel"
-            },
-            {
-              "__class": "BasicObject"
-            }
-          ],
-          "value": {
-            "__class": "Arel::Nodes::Node"
-          },
-          "passed": true
-        },
-        {
-          "line": 18,
-          "at": 14,
           "occurrence": 110,
           "kind": "assert_includes",
           "expected": [
-            {
-              "__class": "Arel::Nodes::NullsFirst"
-            },
             {
               "__class": "Arel::Nodes::Ordering"
             },
@@ -6239,7 +6239,7 @@
           "kind": "assert_includes",
           "expected": [
             {
-              "__class": "Arel::Nodes::NullsLast"
+              "__class": "Arel::Nodes::NullsFirst"
             },
             {
               "__class": "Arel::Nodes::Ordering"

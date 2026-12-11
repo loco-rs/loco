@@ -925,6 +925,38 @@
           "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3640 [label=\"<f0>Arel::Nodes::NotRegexp\"];\n3660 [label=\"<f0>Arel::Attributes::Attribute\"];\n3680 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n3740 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n3640 -> 3660 [label=\"left\"];\n3660 -> 3680 [label=\"relation\"];\n3680 -> 3700 [label=\"name\"];\n3660 -> 3720 [label=\"name\"];\n3640 -> 3740 [label=\"right\"];\n3740 -> 3760 [label=\"expr\"];\n3640 -> 20 [label=\"case_sensitive\"];\n}",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -1061,6 +1093,38 @@
           },
           "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4340 [label=\"<f0>Arel::Nodes::Regexp\"];\n4360 [label=\"<f0>Arel::Attributes::Attribute\"];\n4380 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n4400 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n4340 -> 4360 [label=\"left\"];\n4360 -> 4380 [label=\"relation\"];\n4380 -> 3700 [label=\"name\"];\n4360 -> 3720 [label=\"name\"];\n4340 -> 4400 [label=\"right\"];\n4400 -> 3760 [label=\"expr\"];\n4340 -> 20 [label=\"case_sensitive\"];\n}",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },

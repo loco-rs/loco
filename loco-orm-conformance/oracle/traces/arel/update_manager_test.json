@@ -43,6 +43,53 @@
           "value": "UPDATE \"users\" SET \"name\" = ?",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = $1"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = ?"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -87,6 +134,53 @@
           },
           "value": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = NULL LIMIT 10"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -159,6 +253,53 @@
           ],
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"posts\""
+            },
+            "mysql": {
+              "sql": "\"posts\""
+            },
+            "sqlite": {
+              "sql": "\"posts\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "mysql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "sqlite": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -230,6 +371,53 @@
           ],
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"posts\""
+            },
+            "mysql": {
+              "sql": "\"posts\""
+            },
+            "sqlite": {
+              "sql": "\"posts\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "mysql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "sqlite": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -254,6 +442,53 @@
             "count(posts.id) >= 2"
           ],
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"posts\""
+            },
+            "mysql": {
+              "sql": "\"posts\""
+            },
+            "sqlite": {
+              "sql": "\"posts\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "mysql": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            },
+            "sqlite": {
+              "sql": "UPDATE INNER JOIN \"users\" \"posts\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -303,6 +538,71 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "mysql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "sqlite": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -351,6 +651,71 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "mysql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "sqlite": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -392,6 +757,53 @@
           "expected": "UPDATE \"users\" SET \"name\" = NULL",
           "value": "UPDATE \"users\" SET \"name\" = NULL",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = NULL"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -435,6 +847,38 @@
           "value": "UPDATE \"users\" SET foo = bar",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -476,6 +920,68 @@
           "expected": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'",
           "value": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"id\" = 1, \"users\".\"name\" = 'hello'"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -531,6 +1037,71 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "mysql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "sqlite": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -572,6 +1143,38 @@
           "expected": "UPDATE \"users\"",
           "value": "UPDATE \"users\"",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -621,6 +1224,38 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -663,6 +1298,53 @@
           "value": "UPDATE \"users\" INNER JOIN \"posts\"",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" FROM CROSS JOIN \"posts\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" INNER JOIN \"posts\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" FROM INNER JOIN \"posts\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"posts\""
+            },
+            "mysql": {
+              "sql": "\"posts\""
+            },
+            "sqlite": {
+              "sql": "\"posts\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -704,6 +1386,53 @@
           "expected": "UPDATE \"users\" WHERE \"users\".\"id\" = 1",
           "value": "UPDATE \"users\" WHERE \"users\".\"id\" = 1",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     },
@@ -752,6 +1481,53 @@
           },
           "observed": "node_sql",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::UpdateManager",
+          "sql": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     }

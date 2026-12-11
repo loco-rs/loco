@@ -62,6 +62,38 @@
           "observed": "node_sql",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -83,6 +115,44 @@
           "value": 1,
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "mysql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "sqlite": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "mysql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "sqlite": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -103,6 +173,44 @@
           "expected": 2,
           "value": 2,
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "mysql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "sqlite": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "mysql": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            },
+            "sqlite": {
+              "error": "NoMethodError",
+              "message": "undefined method `table_alias' for an instance of String"
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     }

@@ -1,0 +1,3 @@
+column_definition__test_should_not_include_default_clause_when_default_is_null: fails on PG (Loco writes `character varying(20)`, Rails' dummy adapter `varchar(20)`); SQLite passes
+column_definition__test_should_include_default_clause_when_default_is_present: same
+column_definition__test_should_specify_not_null_if_null_option_is_false: same
