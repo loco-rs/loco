@@ -223,20 +223,20 @@ impl<M: Model> AttributeMethods<M> {
     /// Rails `public_send(name, *args)`: the declared affix's handler, or the attribute read.
     ///
     /// # Errors
-    /// [`Error::NoMethod`](crate::Error::NoMethod) when `name` is no method of the model.
+    /// [`Error::NoMethod`](crate::error::Error::NoMethod) when `name` is no method of the model.
     pub fn call(
         &self,
         record: &M,
         name: &str,
         args: &[serde_json::Value],
-    ) -> crate::Result<serde_json::Value> {
+    ) -> crate::error::Result<serde_json::Value> {
         if let Some((attribute, handler)) = self.matched(name) {
             return Ok(handler(attribute, args));
         }
         if let Some(Bind::Text(t)) = read_attribute(record, name) {
             return Ok(serde_json::Value::String(t));
         }
-        Err(crate::Error::NoMethod {
+        Err(crate::error::Error::NoMethod {
             model: M::NAME,
             name: name.to_owned(),
         })

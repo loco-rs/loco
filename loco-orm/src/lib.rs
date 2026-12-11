@@ -70,7 +70,6 @@ pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
 pub mod structure;
-pub mod tracked;
 pub mod zone;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
