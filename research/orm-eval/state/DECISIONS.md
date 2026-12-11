@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3533 | XP | sprint: 5 more attribute_test rows (count, eq, contains, overlaps, caster) | decisions/D3533.md |
 | D3532 | XP | sprint: in_values/not_in_values; 6 attribute_test rows | decisions/D3532.md |
 | D3531 | XP | sprint: 13 arel rows on subjects/node SQL (compile-checked), Ruby-only rows named | decisions/D3531.md |
 | D3530 | XP | sprint: check_subject_sql loader; 3 to_sql rows | decisions/D3530.md |

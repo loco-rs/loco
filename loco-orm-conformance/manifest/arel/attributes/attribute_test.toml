@@ -456,7 +456,9 @@ area = "arel"
 ruby = "test_#count should take a distinct param"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_return_an_equality_node"
@@ -465,7 +467,9 @@ area = "arel"
 ruby = "test_#eq should return an equality node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_generate_in_sql"
@@ -1234,7 +1238,9 @@ area = "arel"
 ruby = "test_#contains should create a Contains node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_contains_should_generate_in_sql"
@@ -1253,7 +1259,9 @@ area = "arel"
 ruby = "test_#overlaps should create an Overlaps node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_overlaps_should_generate_in_sql"
@@ -1293,8 +1301,9 @@ area = "arel"
 ruby = "test_type casting type casts when given an explicit caster"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+decision = "D3533"
+tags = ["g2:was:na(R12)", "d3533:was:na(R04)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
