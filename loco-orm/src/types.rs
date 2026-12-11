@@ -2,6 +2,7 @@
 
 pub mod cast;
 pub mod registry;
+pub mod type_map;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
