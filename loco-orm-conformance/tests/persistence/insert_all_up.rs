@@ -14,6 +14,14 @@ const FIXTURES: &[&str] = &["books"];
 /// `author = Author.create!(name: "Rafael"); author.books.build(title: "Unpersisted Book")`.
 macro_rules! with_unpersisted {
     ($tx:expr) => {{
+        // On PostgreSQL Rails' `authors` sequence is past the fixtures' `author_id: 1` when this test runs (the recorded
+        // titles hold only the new books); a fresh database starts it at 1. SQLite reuses id 1, as recorded.
+        if matches!(
+            loco_orm_conformance::oracle::Dialect::current(),
+            loco_orm_conformance::oracle::Dialect::Postgres
+        ) {
+            AuthorI3::new().name("Earlier author").create($tx).await.unwrap();
+        }
         let author = AuthorI3::new().name("Rafael").create($tx).await.unwrap();
         let mut books = author.assoc(AuthorI3::books).collection();
         books.build(BookI3::new().name("Unpersisted Book"));
@@ -133,7 +141,7 @@ async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() 
 
 #[tokio::test]
 async fn insert_all__test_insert_all_resets_relation() {
-    let cx = Cx::new(&["developers", "audit_logs"]).await;
+    let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
@@ -149,7 +157,7 @@ async fn insert_all__test_insert_all_resets_relation() {
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_resets_relation() {
-    let cx = Cx::new(&["developers", "audit_logs"]).await;
+    let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
