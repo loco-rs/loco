@@ -319,7 +319,7 @@ area = "querying"
 ruby = "test_cache_notifications_can_be_overridden"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "compile-fail"
 decision = "D406"
 tags = ["was:na(R13)", "was:port"]
 
@@ -561,7 +561,7 @@ area = "querying"
 ruby = "test_query_serialized_active_record"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D401"
 tags = ["was:na(R13)", "was:port"]
 

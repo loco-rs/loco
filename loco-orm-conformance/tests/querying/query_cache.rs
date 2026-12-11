@@ -1259,3 +1259,67 @@ async fn query_cache__test_threads_use_the_same_connection() {
         .unwrap();
     same_conn("L1145", "assert_equal", connection_1 == connection_2);
 }
+
+/// `QuerySerializedParamTest::YAMLObj` with `serialize :payload` over any YAML document.
+#[model(table = "yaml_objs")]
+pub struct YamlDocObj {
+    pub id: Id<YamlDocObj>,
+    pub payload: Option<Coded<Yaml<serde_json::Value>>>,
+}
+
+/// A topic as Rails records it: the columns, `content` decoded (`serialize :content`).
+fn shown_topic(
+    topic: &loco_orm_conformance::ar::assoc::xg::round_trip::Topic,
+) -> serde_json::Value {
+    let mut value = loco_orm_conformance::ser::record(topic);
+    value["attributes"]["content"] = serde_json::json!(topic.content.0);
+    value
+}
+
+#[tokio::test]
+async fn query_cache__test_query_serialized_active_record() {
+    use loco_orm_conformance::ar::assoc::xg::round_trip::Topic as RtTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ddl = match OracleDialect::current() {
+        OracleDialect::Sqlite => {
+            "CREATE TABLE yaml_objs (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, payload text)"
+        }
+        OracleDialect::Postgres => "CREATE TABLE yaml_objs (id serial PRIMARY KEY, payload text)",
+    };
+    raw::execute(ddl).run(&tx).await.unwrap();
+    let mut topic = RtTopic::query().first(&tx).await.unwrap().unwrap();
+    check("L949", &shown_topic(&topic));
+    // The document holds the whole topic under the key Rails' symbol `:topic` is shown as.
+    let payload = |t: &RtTopic| {
+        Coded::<Yaml<serde_json::Value>>(serde_json::json!({ ":topic": shown_topic(t) }))
+    };
+    YamlDocObj::new()
+        .payload(payload(&topic))
+        .create(&tx)
+        .await
+        .unwrap();
+    let record = |o: &YamlDocObj| {
+        serde_json::json!({
+            "__record": "QuerySerializedParamTest::YAMLObj",
+            "attributes": {"id": o.id.get(), "payload": o.payload.as_ref().map(|p| p.0.clone())},
+        })
+    };
+    let found = YamlDocObj::filter(YamlDocObj::payload.eq(payload(&topic)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L954", &found.as_ref().map(record));
+    // The relation holds the document it was built with: changing the topic afterwards does not change it.
+    let relation = YamlDocObj::filter(YamlDocObj::payload.eq(payload(&topic)));
+    topic.title = Some("New Title".to_owned());
+    check(
+        "L958",
+        &relation.first(&tx).await.unwrap().as_ref().map(record),
+    );
+    let again = YamlDocObj::filter(YamlDocObj::payload.eq(payload(&topic)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L960", &again.as_ref().map(record));
+}
