@@ -15,6 +15,7 @@
 
 mod finder_zone;
 mod hb;
+mod relations_eager;
 mod rr;
 mod s2_gaps;
 

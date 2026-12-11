@@ -72,6 +72,6 @@ async fn relations__test_to_sql_on_eager_join() {
     let cx = Cx::new(FIXTURES).await;
     let query = EPost::query()
         .eager_load(EPost::last_comment)
-        .order_by(EComment::id.desc());
+        .order_by(loco_orm::sql::raw_expr::<i64>("comments.id DESC"));
     check_relation_sql("L776", &Sql::of(&query, cx.db().dialect()));
 }
