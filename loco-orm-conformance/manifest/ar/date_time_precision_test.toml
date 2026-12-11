@@ -127,7 +127,7 @@ area = "attributes"
 ruby = "test_writing_a_blank_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 dialects = ["postgres"]
 
@@ -138,7 +138,7 @@ area = "attributes"
 ruby = "test_writing_a_date_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 dialects = ["postgres"]
 
