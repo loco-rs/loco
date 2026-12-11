@@ -697,3 +697,25 @@ async fn migration__change_table__test_remove_exclusion_constraint_removes_exclu
     });
     check("L13", &mock.verify(&ops));
 }
+
+#[tokio::test]
+async fn migration__change_table__test_primary_key_creates_primary_key_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "id");
+    // `t.primary_key :id, first: true`: the key column is added to the table; `first:` is MySQL's
+    // column position, which loco-orm has no word for.
+    let ops = mig::change_table("delete_me", |t| {
+        t.big_integer("id").primary_key();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_table_name_set() {
+    let _cx = Cx::new(&[]).await;
+    let mut name = String::new();
+    mig::change_table("delete_me", |t| name = t.table_name().to_owned());
+    check("L348", &mig::Sym::new(&name));
+    check("L13", &Mock::new().verify(&[]));
+}

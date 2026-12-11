@@ -12,6 +12,7 @@ ruby = "test_respond_to_delegates"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "Ruby `respond_to?` of a recorder that wraps an arbitrary object; a recorder is a typed Schema with no wrapped receiver (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_send_calls_super"
@@ -20,7 +21,7 @@ area = "migrations"
 ruby = "test_send_calls_super"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__command_recorder__test_send_delegates_to_record"
@@ -29,7 +30,7 @@ area = "migrations"
 ruby = "test_send_delegates_to_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["g2:was:na(R09)", "g2a:was:port"]
 
 [[test]]
@@ -40,6 +41,7 @@ ruby = "test_unknown_commands_delegate"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "Ruby `method_missing` forwarding an unknown command to the wrapped connection; no wrapped object exists (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_inverse_of_raise_exception_on_unknown_commands"
@@ -48,7 +50,7 @@ area = "migrations"
 ruby = "test_inverse_of_raise_exception_on_unknown_commands"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_irreversible_commands_raise_exception"
@@ -425,6 +427,7 @@ ruby = "test_invert_add_index_with_disabled_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index/enable_index) exist on MySQL only; `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_disabled_option"
@@ -434,6 +437,7 @@ ruby = "test_invert_remove_index_with_disabled_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index/enable_index) exist on MySQL only; `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_disable_index"
@@ -443,6 +447,7 @@ ruby = "test_invert_disable_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index/enable_index) exist on MySQL only; `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_enable_index"
@@ -452,6 +457,7 @@ ruby = "test_invert_enable_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index/enable_index) exist on MySQL only; `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index"
@@ -469,8 +475,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_positional_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D401"
+status = "compile-fail"
 tags = ["was:port", "spec:type-guaranteed:typed-index-options"]
 
 [[test]]
@@ -480,8 +485,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D401"
+status = "compile-fail"
 tags = ["was:port", "spec:type-guaranteed:typed-index-options"]
 
 [[test]]

@@ -3550,6 +3550,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `DatabaseTasks::register_task(pattern, Arc<dyn AdapterTask>)` is Rails' `register_task(/pattern/, klass)`: the task whose pattern the URL scheme contains handles `create_with`, `drop_with`, `purge_with`, `charset_with`, `collation_with`, `structure_dump` and `structure_load`. A later registration wins over earlier ones and over the built-in SQLite and PostgreSQL tasks; an adapter with none is `Error::Configuration`. `DatabaseTasks::migrate` clears the schema cache afterward (`schema_cache.clear!`); `version_check(fn)` replaces the target-version check (Rails stubs `check_target_version`).
 
+### 10.18 Migration lock and versions (D3105)
+
+The migrator holds PostgreSQL advisory lock `crc32(current_database) * 2053462845` (`advisory_lock_id`, `Migrator::advisory_lock_id`), Rails' `generate_migrator_advisory_lock_id`: two migrators of one database exclude each other whatever their schema. `Migrator::with_advisory_lock(|lock| ..)` runs a block under it; a lock that is not there to release is `Error::ConcurrentMigration` (`ConcurrentMigrationError`, label `migration_locked`, as `MigrationLocked`). `Compat::version()` is the Rails release a level is (`Migration.current_version` is `Compat::Current.version()`); `Schema::compat_level()` reads the level back; `TableBuilder::table_name()` is Rails' `t.name`. `Schema::datetime_type` and `DumpOptions::datetime_type` set `datetime_type` for one migration or one dump; the dump writes `t.datetime` for a zoned column and `t.timestamp_naive` for a naive one while it is `Timestamptz`. `DumpOptions::force_cascade()` writes `create_table_force_cascade`.
+
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.

@@ -131,7 +131,7 @@ area = "migrations"
 ruby = "test_primary_key_creates_primary_key_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_integer_creates_integer_column"
@@ -264,6 +264,7 @@ ruby = "test_column_creates_column_with_disabled_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index / enable_index) exist on MySQL only: `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__change_table__test_index_creates_disabled_index"
@@ -273,6 +274,7 @@ ruby = "test_index_creates_disabled_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index / enable_index) exist on MySQL only: `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__change_table__test_disable_index_disables_index"
@@ -282,6 +284,7 @@ ruby = "test_disable_index_disables_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index / enable_index) exist on MySQL only: `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__change_table__test_enable_index_enables_index"
@@ -291,6 +294,7 @@ ruby = "test_enable_index_enables_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index / enable_index) exist on MySQL only: `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__change_table__test_index_creates_index"
@@ -440,7 +444,7 @@ area = "migrations"
 ruby = "test_table_name_set"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 
 [[test]]
 id = "migration__change_table__test_check_constraint_creates_check_constraint"

@@ -1089,6 +1089,9 @@ pub enum Error {
     Irreversible { version: i64, operation: String },
     /// Another process holds the migration lock.
     MigrationLocked,
+    /// Rails `ConcurrentMigrationError`: the migration lock could not be released, another process
+    /// took it.
+    ConcurrentMigration,
     /// A destructive task against a database whose stored environment is protected
     /// (Rails `ProtectedEnvironmentError`, D229).
     ProtectedEnvironment { environment: String },
@@ -1296,6 +1299,8 @@ impl Error {
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
+            // Rails raises `ConcurrentMigrationError` for a lock held elsewhere and for a lock that cannot be released.
+            Self::ConcurrentMigration => "migration_locked",
             Self::ProtectedEnvironment { .. } => "protected_environment",
             Self::EnvironmentMismatch { .. } => "environment_mismatch",
             Self::NoEnvironmentInSchema => "no_environment_in_schema",
@@ -1484,6 +1489,9 @@ impl fmt::Display for Error {
                 write!(f, "migration {version} cannot be reversed: {operation}")
             }
             Self::MigrationLocked => f.write_str("another process holds the migration lock"),
+            Self::ConcurrentMigration => {
+                f.write_str("\n\nFailed to release advisory lock\n\n")
+            }
             Self::ProtectedEnvironment { environment } => write!(
                 f,
                 "You are attempting to run a destructive action against your '{environment}' database"
