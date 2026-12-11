@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use loco_orm::fixtures::Fixtures;
-use loco_orm_conformance::oracle::{self, check_held};
+use loco_orm_conformance::oracle::{self, check_held, check_holds};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -182,4 +182,22 @@ async fn fixtures__test_this_should_run_cleanly() {
         .load(&tx)
         .await;
     check_held("L1225", &["assert"], loaded.is_ok());
+}
+
+#[tokio::test]
+async fn fixtures__test_no_rollback_in_teardown_unless_transaction_active() {
+    use loco_orm_conformance::ar::assoc::xp::Topic;
+    let cx = Cx::new(&[]).await;
+    let open = || async { i64::from(cx.db().acquire().await.unwrap().transaction_open()) };
+    check("L1245", &open().await);
+    // `load_fixtures` raises ("argh"): setting the fixtures up fails, here as a template that cannot render.
+    let setup = Fixtures::new()
+        .with_template(|_| Err(loco_orm::Error::Configuration("argh".to_owned())))
+        .table::<Topic>("one:\n  title: <%= argh %>\n")
+        .map(|_| ());
+    loco_orm_conformance::oracle::check_err("L1246", &setup);
+    check("L1247", &open().await);
+    // The teardown has nothing to roll back: the connection is as before.
+    check_holds("L1248", open().await == 0);
+    check("L1249", &open().await);
 }

@@ -859,7 +859,7 @@ area = "fixtures"
 ruby = "test_no_rollback_in_teardown_unless_transaction_active"
 class = "FixturesBrokenRollbackTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
