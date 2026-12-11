@@ -43,6 +43,53 @@
           "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"income\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"income\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"income\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -85,6 +132,53 @@
           "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"income\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"income\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"income\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -126,6 +220,68 @@
           "expected": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")",
           "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")",
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"year\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"year\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"year\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"income\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"income\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"income\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     }

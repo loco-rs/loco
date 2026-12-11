@@ -191,7 +191,9 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_am am ON am.oid = i.relam \
-             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
+             WHERE (CASE WHEN $1::text ~ '^[^.]*\\.' THEN n.nspname = substring($1::text from '^([^.]*)\\.') \
+                         WHEN $1::text IS NULL THEN n.nspname = current_schema() \
+                         ELSE pg_table_is_visible(t.oid) END) AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
                AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
                AND NOT EXISTS (SELECT 1 FROM pg_constraint con \
                                WHERE con.conindid = ix.indexrelid AND con.contype IN ('u', 'x')) \
