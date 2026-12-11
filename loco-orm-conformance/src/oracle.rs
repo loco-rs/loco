@@ -1977,6 +1977,8 @@ pub fn check_passes(key: &str, held: bool) {
                 | "assert_same"
                 | "refute_same"
                 | "assert_predicate"
+                | "assert_instance_of"
+                | "assert_kind_of"
                 | "refute_predicate"
         ),
         "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil/assert_same/refute_same",
