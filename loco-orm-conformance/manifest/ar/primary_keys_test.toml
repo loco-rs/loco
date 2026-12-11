@@ -299,8 +299,7 @@ area = "persistence"
 ruby = "test_primary_key_update_with_custom_key_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R17)"
-decision = "D278"
+status = "port"
 tags = ["spec:12.90"]
 
 [[test]]

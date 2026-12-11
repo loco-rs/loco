@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypts_strings"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__aes256_gcm__test_works_with_empty_strings"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_works_with_empty_strings"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__aes256_gcm__test_uses_non_deterministic_encryption_by_default"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_uses_non-deterministic_encryption_by_default"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__aes256_gcm__test_in_deterministic_mode_it_generates_the_same_ciphertext_for_the_same_inputs"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_in_deterministic_mode,_it_generates_the_same_ciphertext_for_the_same_inputs"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__aes256_gcm__test_it_generates_different_ivs_for_different_ciphertexts"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_it_generates_different_ivs_for_different_ciphertexts"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__aes256_gcm__test_inspect_does_not_show_secrets"
