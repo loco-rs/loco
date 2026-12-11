@@ -1222,6 +1222,14 @@ fn sorted_array(v: &Value) -> Value {
             items.sort_by_key(ToString::to_string);
             Value::Array(items)
         }
+        // A relation (`{"__relation": class, "records": [..]}`) is unordered in its records.
+        Value::Object(map) if map.contains_key("__relation") => {
+            let mut map = map.clone();
+            if let Some(records) = map.get("records") {
+                map.insert("records".to_owned(), sorted_array(records));
+            }
+            Value::Object(map)
+        }
         other => other.clone(),
     }
 }
