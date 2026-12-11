@@ -3775,3 +3775,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.
 - D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
+- D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
