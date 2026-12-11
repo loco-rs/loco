@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3507 | XP | R03 audit: scoping/null_relation/base/field_ordered/bind_parameter 7 rows ported (Scoped with raw::condition, where_values_hash, bind_list, in_order_of on a joined column) | decisions/D3507.md |
 | D3506 | XP | R03 audit: where/select/persistence 5 rows ported; a blank raw condition adds nothing (Rails where("")) | decisions/D3506.md |
 | D3606 | XQ | batch enumerators 4 ported (`InBatches` lazy, `first_n`, `each_record`); enum frozen mapping compile-fail; 9 enum `respond_to?`/override rows, 6 calculations block/stub rows, 1 batches row stay na(R09) | decisions/D3606.md |
 | D3505 | XP | R03 audit: associations/eager_test 3 rows ported (raw::condition beside eager_load / with) | decisions/D3505.md |

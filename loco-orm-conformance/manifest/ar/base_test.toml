@@ -1086,8 +1086,9 @@ area = "misc"
 ruby = "test_quoting_arrays"
 class = "BasicsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D255"
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)"]
 
 [[test]]
 id = "base__test_quote"

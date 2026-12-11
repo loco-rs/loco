@@ -253,9 +253,9 @@ area = "querying"
 ruby = "test_scoped_find_include"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D131"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)", "was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_joins"
@@ -517,9 +517,9 @@ area = "querying"
 ruby = "test_merge_options"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D131"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)", "was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_merge_inner_scope_has_priority"
