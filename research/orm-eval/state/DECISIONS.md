@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3505 | XP | R03 audit: associations/eager_test 3 rows ported (raw::condition beside eager_load / with) | decisions/D3505.md |
 | D3504 | XP | R03 audit: calculations_test 5 rows ported (typed group, per-dialect long column model, raw_expr pluck/pick, count_values of a raw select); COUNT of a raw fragment renders bare as Arel does | decisions/D3504.md |
 | D2714 | XH | three PG index-opclass dump rows ported; nulls order not in the dump (gap) | decisions/D2714.md |
 | D3503 | XP | R03 audit: finder_test 10 rows ported (raw where/find_by/having with binds as raw::condition, find_by! as take_required); RawCond keeps extra positional values so too many binds is an error | decisions/D3503.md |
