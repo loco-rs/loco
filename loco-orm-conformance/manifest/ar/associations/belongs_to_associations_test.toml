@@ -442,8 +442,8 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -1337,8 +1337,8 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R18)", "was:port"]
 
 [[test]]
@@ -1419,8 +1419,8 @@ area = "associations"
 ruby = "test_polymorphic_with_false"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
+decision = "D2812"
 
 [[test]]
 id = "associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type"
@@ -1429,8 +1429,8 @@ area = "associations"
 ruby = "test_stale_tracking_doesn't_care_about_the_type"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R04)"
-decision = "D61"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
