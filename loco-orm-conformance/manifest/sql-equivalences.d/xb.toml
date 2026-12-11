@@ -1,0 +1,9 @@
+# XB (D2146): the unprepared form of the authors `IN` statement (values written into the SQL).
+
+[[equivalent]]
+test = "bind_parameter__test_bind_params_to_sql_with_unprepared_statements"
+key = "L231"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" IN ( 1 , 2 , 3 )'

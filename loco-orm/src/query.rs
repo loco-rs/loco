@@ -1720,6 +1720,21 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
+    /// `GROUP BY` on a query that still reads whole records, with its loads (Rails
+    /// `Developer.includes(projects: :developers).group("developers.id, ..")`). Each call adds
+    /// its keys after the earlier ones, so a grouping wider than one tuple is several calls;
+    /// group by every column the statement reads, as PostgreSQL requires.
+    #[must_use]
+    pub fn group_records<G, I>(mut self, keys: G) -> Self
+    where
+        G: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        self.ast.group_by.extend(nodes);
+        self
+    }
+
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
@@ -3118,6 +3133,32 @@ impl<S, M, T: ProjectionOf<M>> Projection<S, ByProjection> for AsProjection<M, T
 #[doc(hidden)]
 pub fn __projection_node<S, I, X: Projection<S, I>>(expr: X, out: &mut ProjectionNodes) {
     expr.nodes(out);
+}
+
+/// A `#[select(expr)]` field of a `#[projection]` struct: the expression is selected under the
+/// field's name (Rails `select("COUNT(*) AS total_posts")`: the record's attribute is
+/// `total_posts`, and `having("total_posts > 2")` can name it). A column read under its own name,
+/// or an expression already aliased, is left as it is.
+#[doc(hidden)]
+pub fn __projection_node_named<S, I, X: Projection<S, I>>(
+    expr: X,
+    name: &'static str,
+    out: &mut ProjectionNodes,
+) {
+    let mut nodes = Vec::new();
+    expr.nodes(&mut nodes);
+    if let [node] = nodes.as_slice() {
+        let keep = match node {
+            Node::Aliased(..) => true,
+            Node::Column { column, .. } => *column == name,
+            _ => false,
+        };
+        if !keep {
+            out.push(Node::Aliased(Box::new(node.clone()), name));
+            return;
+        }
+    }
+    out.extend(nodes);
 }
 
 /// One field of a `#[projection]` struct, read at the expression's own type (the macro's

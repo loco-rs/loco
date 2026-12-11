@@ -1870,3 +1870,20 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_collecti
     let devel = Graph::create(Developer::new()).habtm(Developer::projects, Project::new());
     check("L299", &devel.targets(Developer::projects).len());
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `categories(:technology).posts.first`, then `title = ..; save!`.
+    let category = MsCategory::find(2, &tx).await.unwrap();
+    let welcome = category
+        .related(MsCategory::posts)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = welcome.change().title("Something else").update(&tx).await;
+    check("L674", &saved.is_ok());
+}

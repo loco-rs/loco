@@ -132,3 +132,6 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
   scoping, associations, migrations, adapters ...), then core inspect_relation_with_virtual_field and associations inspect 2.
 - DONE D3610: primary_keys 3, default_scoping 1, transaction_isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows R09.
 - Left untouched: autosave_association 24 and tasks/database_tasks 11 (classified by XE in R09-XE.md).
+- DONE D3611: change_table table_name_set + inverse reciprocal load ported; loaded-relation 4 compile-fail; relations 2 -> R02,
+  2 -> R03; 119 rows stay R09. Open (see D3611 "Left out"): migrator advisory lock id (runner divergence), recorder inverse_of,
+  habtm deprecated associations 2, core virtual_field, associations inspect 2, dup 4, hstore serialized, serialized blob frozen.

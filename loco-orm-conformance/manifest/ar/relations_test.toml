@@ -38,9 +38,9 @@ area = "querying"
 ruby = "test_dynamic_finder"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D724"
-tags = ["was:na(R02)", "spec:D724"]
+status = "na(R02)"
+decision = "D3611"
+tags = ["d3600:was:na(R09)", "was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_multivalue_where"
@@ -80,7 +80,7 @@ ruby = "test_to_yaml"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -742,7 +742,9 @@ area = "querying"
 ruby = "test_find_on_hash_conditions"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R03)"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_joins_with_string_array"
@@ -780,9 +782,9 @@ area = "querying"
 ruby = "test_respond_to_dynamic_finders"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D724"
-tags = ["was:na(R02)", "spec:D724"]
+status = "na(R02)"
+decision = "D3611"
+tags = ["d3600:was:na(R09)", "was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_respond_to_class_methods_and_scopes"
@@ -792,7 +794,7 @@ ruby = "test_respond_to_class_methods_and_scopes"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3611"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -873,7 +875,9 @@ area = "querying"
 ruby = "test_includes_with_select"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R03)"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_preloading_with_associations_and_merges"
@@ -1015,6 +1019,7 @@ ruby = "test_where_id_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_where_relation_with_delegated_ar_object"
@@ -1024,6 +1029,7 @@ ruby = "test_where_relation_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_find_by_with_delegated_ar_object"
@@ -1033,6 +1039,7 @@ ruby = "test_find_by_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_find_with_list_of_ar"
@@ -1704,6 +1711,7 @@ ruby = "test_find_or_create_by_race_condition"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_find_or_create_by_with_create_with"
@@ -2006,6 +2014,7 @@ ruby = "test_intersection_with_array"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_primary_key"
@@ -2403,7 +2412,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_multi_value_methods"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_single_value_methods"
@@ -2412,7 +2423,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_single_value_methods"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_merge"
@@ -2421,7 +2434,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_merge!"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_extending"
@@ -2430,7 +2445,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_extending!"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "relations__test_relations_with_cached_arel_can_t_be_mutated_internal_api"
@@ -2440,6 +2457,7 @@ ruby = "test_relations_with_cached_arel_can't_be_mutated_[internal_API]"
 class = "RelationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relations__test_relations_show_the_records_in_inspect"
@@ -2667,9 +2685,9 @@ area = "querying"
 ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D162"
-tags = ["spec-gap:11:unscope", "spec:11:string-column"]
+status = "compile-fail"
+decision = "D3510"
+tags = ["spec-gap:11:unscope", "spec:11:string-column", "d3510:was:na(R03)"]
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"
@@ -2780,6 +2798,7 @@ ruby = "test_relation_with_private_kernel_method"
 class = "RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 tags = ["t1f:was:na(R02)"]
 
 [[test]]

@@ -23,6 +23,7 @@ ruby = "test_marshal_dump"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_through_associations__test_through_association_with_joins"
@@ -834,6 +835,7 @@ ruby = "test_association_proxy_transaction_method_starts_transaction_in_associat
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_uses_the_through_model_to_create_transactions"
@@ -944,9 +946,9 @@ area = "associations"
 ruby = "test_collection_build_with_nonstandard_primary_key_on_belongs_to"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
-tags = ["was:na(R18)", "t1e:was:port"]
+tags = ["was:na(R18)", "t1e:was:port", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_collection_create_with_nonstandard_primary_key_on_belongs_to"
@@ -1251,8 +1253,9 @@ area = "associations"
 ruby = "test_select_chosen_fields_only"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3509"
+tags = ["t1e:was:port", "d3509:was:na(R03)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_get_has_many_through_belongs_to_ids_with_conditions"

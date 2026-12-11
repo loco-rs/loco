@@ -298,3 +298,214 @@ async fn connection_adapters__connection_handlers_multi_db__test_default_handler
     check("L372", &Sym::new("writing"));
     check("L373", &Sym::new("reading"));
 }
+
+// ---- connection_handlers_sharding_db_test.rb (D2937)
+
+/// The same pool answered for two lookups (`assert_equal base_pool, default_pool`).
+fn same_pool(a: &loco_orm::Routed, b: &loco_orm::Routed) -> Option<Pool> {
+    (a.pool_id() == b.pool_id()).then_some(Pool)
+}
+
+fn shard_syms(reg: &Registry) -> Vec<Sym> {
+    let mut keys = reg.shards(BASE);
+    keys.sort();
+    keys.iter().map(|k| Sym::new(k.0)).collect()
+}
+
+fn named(configs: &DatabaseConfigs, name: &str) -> loco_orm::RoleConfig {
+    role_config(&configs.find_db_config(name, "default_env").unwrap())
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let configs = DatabaseConfigs::new()
+        .named("default_env", "primary", db("test/db/primary.sqlite3"))
+        .named(
+            "default_env",
+            "primary_shard_one",
+            db("test/db/primary_shard_one.sqlite3"),
+        );
+    let (default, shard_one) = (with_replica(&cx).await, with_replica(&cx).await);
+    let reg = Registry::new()
+        .connect(BASE, ShardKey::DEFAULT, default)
+        .with_config(
+            BASE,
+            ShardKey::DEFAULT,
+            Role::Writing,
+            named(&configs, "primary"),
+        )
+        .connect(BASE, ShardKey("shard_one"), shard_one)
+        .with_config(
+            BASE,
+            ShardKey("shard_one"),
+            Role::Writing,
+            named(&configs, "primary_shard_one"),
+        );
+    let route = |shard| reg.route(BASE, &Scope::new().shard(shard)).unwrap();
+    let (base_pool, default_pool) = (
+        reg.route(BASE, &Scope::new()).unwrap(),
+        route(ShardKey::DEFAULT),
+    );
+    check("L48", &shard_syms(&reg));
+    check("L49", &same_pool(&base_pool, &default_pool));
+    let cfg = default_pool.db_config(&reg).unwrap();
+    check("L50", &cfg.database);
+    check("L51", &cfg.name);
+    let one = route(ShardKey("shard_one"));
+    check("L53", &Some(Pool));
+    let cfg = one.db_config(&reg).unwrap();
+    check("L54", &cfg.database);
+    check("L55", &cfg.name);
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config_with_shards_and_replica(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let configs = DatabaseConfigs::new()
+        .named("default_env", "primary", db("test/db/primary.sqlite3"))
+        .named_hidden(
+            "default_env",
+            "primary_replica",
+            db("test/db/primary.sqlite3"),
+            true,
+            true,
+        )
+        .named(
+            "default_env",
+            "primary_shard_one",
+            db("test/db/primary_shard_one.sqlite3"),
+        )
+        .named_hidden(
+            "default_env",
+            "primary_shard_one_replica",
+            db("test/db/primary_shard_one.sqlite3"),
+            true,
+            true,
+        );
+    let mut reg = Registry::new();
+    for (shard, writing, reading) in [
+        (ShardKey::DEFAULT, "primary", "primary_replica"),
+        (
+            ShardKey("shard_one"),
+            "primary_shard_one",
+            "primary_shard_one_replica",
+        ),
+    ] {
+        reg = reg
+            .connect(BASE, shard, with_replica(&cx).await)
+            .with_config(BASE, shard, Role::Writing, named(&configs, writing))
+            .with_config(BASE, shard, Role::Reading, named(&configs, reading));
+    }
+    let route = |role, shard| {
+        reg.route(BASE, &Scope::new().role(role).shard(shard))
+            .unwrap()
+    };
+    let base = |role| reg.route(BASE, &Scope::new().role(role)).unwrap();
+    let report = |keys: [&str; 3], r: &loco_orm::Routed, reg: &Registry| {
+        let cfg = r.db_config(reg).unwrap();
+        check(keys[1], &cfg.database);
+        check(keys[2], &cfg.name);
+    };
+    check(
+        "L83",
+        &same_pool(
+            &base(Role::Writing),
+            &route(Role::Writing, ShardKey::DEFAULT),
+        ),
+    );
+    report(
+        ["", "L84", "L85"],
+        &route(Role::Writing, ShardKey::DEFAULT),
+        &reg,
+    );
+    check(
+        "L89",
+        &same_pool(
+            &base(Role::Reading),
+            &route(Role::Reading, ShardKey::DEFAULT),
+        ),
+    );
+    report(
+        ["", "L90", "L91"],
+        &route(Role::Reading, ShardKey::DEFAULT),
+        &reg,
+    );
+    check("L93", &Some(Pool));
+    report(
+        ["", "L94", "L95"],
+        &route(Role::Writing, ShardKey("shard_one")),
+        &reg,
+    );
+    check("L97", &Some(Pool));
+    report(
+        ["", "L98", "L99"],
+        &route(Role::Reading, ShardKey("shard_one")),
+        &reg,
+    );
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_sharding_db__test_switching_connections_via_handler(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let mut reg = Registry::new();
+    for shard in [ShardKey::DEFAULT, ShardKey("shard_one")] {
+        reg = reg.connect(BASE, shard, with_replica(&cx).await);
+    }
+    let is = |scope: &Scope, role, shard| {
+        reg.route(BASE, scope)
+            .is_ok_and(|r| r.role() == role && r.shard() == shard)
+    };
+    let sym = |role| {
+        Sym::new(if role == Role::Reading {
+            "reading"
+        } else {
+            "writing"
+        })
+    };
+    // The four blocks, in the order Rails runs them; each checks the current role, then every (role, shard) pair.
+    let blocks = [
+        (Role::Reading, ShardKey::DEFAULT, 187, true),
+        (Role::Writing, ShardKey::DEFAULT, 196, false),
+        (Role::Reading, ShardKey("shard_one"), 205, true),
+        (Role::Writing, ShardKey("shard_one"), 214, false),
+    ];
+    for (role, shard, line, prevents) in blocks {
+        let scope = Scope::new().role(role).shard(shard);
+        let routed = reg.route(BASE, &scope).unwrap();
+        let k = |n: u32| format!("L{}", line + n);
+        check(&k(0), &sym(routed.role()));
+        check(&k(1), &is(&scope, role, shard));
+        let other = |r, s| is(&scope, r, s);
+        let (opp, other_shard) = (
+            if role == Role::Reading {
+                Role::Writing
+            } else {
+                Role::Reading
+            },
+            if shard == ShardKey::DEFAULT {
+                ShardKey("shard_one")
+            } else {
+                ShardKey::DEFAULT
+            },
+        );
+        check(&k(2), &other(opp, shard));
+        check(&k(3), &other(role, other_shard));
+        check(&k(4), &other(opp, other_shard));
+        // `assert_predicate preventing_writes?` for reading, `refute_predicate` (recorded as the refutation holding) for writing.
+        let refusal = routed.is_preventing_writes();
+        check(&k(5), &if prevents { refusal } else { !refusal });
+    }
+}

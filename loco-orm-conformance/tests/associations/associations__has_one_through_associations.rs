@@ -657,3 +657,162 @@ async fn associations__has_one_through_associations__test_loading_cpk_associatio
         .unwrap();
     check("L467", &held);
 }
+
+// ---- unit XI (D2808): `member.club = club` on a member that is not saved ---------------------------------------------
+
+/// `member.club = Club.new(name: "Da Club")`, then `save!`: the member, the club and the `current_membership` that links them
+/// are written in one save, and the join row holds both keys (`:122`). `current_membership` is a `type = 1` membership: the join
+/// row is given what its scope would give it.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Graph::create(Na::new().name("Sean Griffin"))
+        .through_one(
+            Na::club,
+            NaClub::new().name("Da Club"),
+            NaMembership::new().type_(Some(1)),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let club = NaClub::query()
+        .filter(NaClub::name.eq("Da Club"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L130", &["assert"], member.id.get() > &0);
+    check_held("L131", &["assert"], club.id.get() > &0);
+    check_held("L132", &["assert_equal"], join.member_id == Some(member.id));
+    check_held("L133", &["assert_equal"], join.club_id == Some(club.id));
+}
+
+/// `new_member.club = clubs(:moustache_club)`, then `save`: the club stays the one fixture, the join row is made (`:86`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_builds_through_record_for_new(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let moustache = NaClub::find(Id::new(clubs::MOUSTACHE_CLUB), &tx)
+        .await
+        .unwrap();
+    let member = Graph::create(Na::new().name("Jane"))
+        .through_one(
+            Na::club,
+            Graph::update(moustache.clone().change()),
+            NaMembership::new().type_(Some(1)),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L89", &["assert"], join.is_some());
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        "L90",
+        &["assert_equal"],
+        join.and_then(|j| j.club_id) == Some(moustache.id),
+    );
+    check_held("L91", &["assert_equal"], club.as_ref() == Some(&moustache));
+    check_held("L92", &["assert"], member.id.get() > &0);
+    check_held("L93", &["assert_equal"], club.as_ref() == Some(&moustache));
+}
+
+/// `new_member.create_club` (a stored member): the club and the `current_membership` between them both exist afterwards (`:55`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    member
+        .assoc(Na::club)
+        .create(NaClub::new(), &tx)
+        .await
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held("L58", &["refute_nil"], join.is_some());
+    check_held("L59", &["refute_nil"], club.is_some());
+}
+
+/// `new_member.build_club` / `association(:club).build`, then `save`: the club is built with its join row, neither saved until the
+/// member is, then both are (`:62`, `:74`). The built pair is a graph; nothing is stored before `save`.
+async fn built_club_then_saved(first: u32) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let graph =
+        Graph::of(&member).through_one(Na::club, NaClub::new(), NaMembership::new().type_(Some(1)));
+    let before = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        &format!("L{first}"),
+        &["assert"],
+        graph.attached(Na::club) == 1,
+    );
+    check_held(
+        &format!("L{}", first + 1),
+        &["assert_equal"],
+        graph.attached(Na::club) == 1,
+    );
+    check_held(
+        &format!("L{}", first + 2),
+        &["assert_predicate"],
+        before.is_none(),
+    );
+    check_held(
+        &format!("L{}", first + 3),
+        &["assert_predicate"],
+        before.is_none(),
+    );
+    graph.save(&tx).await.unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        &format!("L{}", first + 4),
+        &["assert"],
+        join.is_some() && club.is_some(),
+    );
+    check_held(
+        &format!("L{}", first + 5),
+        &["assert_predicate"],
+        club.is_some(),
+    );
+    check_held(
+        &format!("L{}", first + 6),
+        &["assert_predicate"],
+        join.is_some(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_builds_through_record(
+) {
+    built_club_then_saved(65).await;
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_association_build_constructor_builds_through_record(
+) {
+    built_club_then_saved(77).await;
+}
