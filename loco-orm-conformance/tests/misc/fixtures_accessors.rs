@@ -8,7 +8,11 @@ use loco_orm::fixtures::{all_table_names, FixtureCache, Fixtures};
 use loco_orm::query_assertions::check_queries_count;
 use loco_orm_conformance::ar::assoc::r3::RTopic;
 use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::{Comment, RandomlyNamedTable1, RandomlyNamedTable2, RandomlyNamedTable3, Author, AuthorAddress, Category, FkTestHasFk, FkTestHasPk, Course, Developer, FunnyJoke, Item, Organization, Post, Topic};
+use loco_orm_conformance::models::{
+    Author, AuthorAddress, Category, Comment, Course, Developer, FkTestHasFk, FkTestHasPk,
+    FunnyJoke, Item, Organization, Post, RandomlyNamedTable1, RandomlyNamedTable2,
+    RandomlyNamedTable3, Topic,
+};
 use loco_orm_conformance::oracle::{self, check_held};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -21,7 +25,14 @@ fn file(name: &str) -> PathBuf {
 /// (the skeleton's `SELECT` fails on SQLite with it; PostgreSQL cuts the name at 63), always NULL.
 fn account_record(account: &Account) -> serde_json::Value {
     let mut v = loco_orm_conformance::ser::Ser::ser(account);
-    let width = if matches!(loco_orm_conformance::oracle::Dialect::current(), loco_orm_conformance::oracle::Dialect::Postgres) { 63 } else { 64 };
+    let width = if matches!(
+        loco_orm_conformance::oracle::Dialect::current(),
+        loco_orm_conformance::oracle::Dialect::Postgres
+    ) {
+        63
+    } else {
+        64
+    };
     v["attributes"]["a".repeat(width)] = serde_json::Value::Null;
     v
 }
@@ -37,7 +48,10 @@ async fn fixtures__test_instantiation() {
     let tx = cx.tx().await;
     // `topics["first"].find`
     let _topic = first_topic(&tx).await;
-    check("L507", &json!({ "__class": <Topic as loco_orm::model::Model>::NAME }));
+    check(
+        "L507",
+        &json!({ "__class": <Topic as loco_orm::model::Model>::NAME }),
+    );
 }
 
 #[tokio::test]
@@ -52,21 +66,30 @@ async fn fixtures__test_fixtures_from_root_yml_with_instantiation() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
     // `@unknown`: the `unknown` row of `accounts.yml`, `id: 2`.
-    check("L515", &Account::find(Id::new(2), &tx).await.unwrap().credit_limit);
+    check(
+        "L515",
+        &Account::find(Id::new(2), &tx).await.unwrap().credit_limit,
+    );
 }
 
 #[tokio::test]
 async fn fixtures__test_fixtures() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
-    check("L612", &account_record(&Account::find(Id::new(1), &tx).await.unwrap()));
+    check(
+        "L612",
+        &account_record(&Account::find(Id::new(1), &tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
 async fn fixtures__test_fixtures_2() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
-    check("L635", &account_record(&Account::find(Id::new(1), &tx).await.unwrap()));
+    check(
+        "L635",
+        &account_record(&Account::find(Id::new(1), &tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -85,7 +108,9 @@ async fn fixtures__test_accessor_methods() {
     let cx = Cx::new(&["topics", "developers", "accounts"]).await;
     let tx = cx.tx().await;
     check("L776", &first_topic(&tx).await.title);
-    let jamis = Developer::find_by(Developer::name.eq("Jamis"), &tx).await.unwrap();
+    let jamis = Developer::find_by(Developer::name.eq("Jamis"), &tx)
+        .await
+        .unwrap();
     check("L777", &jamis.map(|d| d.name));
     check(
         "L778",
@@ -101,10 +126,18 @@ async fn fixtures__test_accessor_methods_with_multiple_args() {
         .table_file::<Topic>(file("topics.yml"))
         .unwrap();
     // `topics(:first, :second)`.
-    let both = fx.get_all::<Topic, _>(&["first", "second"], &tx).await.unwrap();
+    let both = fx
+        .get_all::<Topic, _>(&["first", "second"], &tx)
+        .await
+        .unwrap();
     check("L782", &(both.len() as i64));
     // `topics([:first, :second])`: a label that is no label.
-    check_err("L783", &fx.get::<Topic, _>("[:first, :second]", &tx).await.map(|_| ()));
+    check_err(
+        "L783",
+        &fx.get::<Topic, _>("[:first, :second]", &tx)
+            .await
+            .map(|_| ()),
+    );
 }
 
 #[tokio::test]
@@ -143,8 +176,15 @@ async fn leaky(name: &str, line: &str) {
         "ruby:\n  id: 1\n  name: Ruby Development\n  college_id: {}\n",
         loco_orm::fixtures::identify("FIU")
     );
-    Fixtures::new().table::<Course>(&yaml).unwrap().load(&tx).await.unwrap();
-    let ruby = Course::find_by(Course::name.eq("Ruby Development"), &tx).await.unwrap();
+    Fixtures::new()
+        .table::<Course>(&yaml)
+        .unwrap()
+        .load(&tx)
+        .await
+        .unwrap();
+    let ruby = Course::find_by(Course::name.eq("Ruby Development"), &tx)
+        .await
+        .unwrap();
     check(line, &ruby);
     ruby.unwrap().delete(&tx).await.unwrap();
 }
@@ -180,7 +220,10 @@ async fn fixtures__test_uses_fixture_class_defined_in_yaml() {
         .unwrap();
     fx.load(&tx).await.unwrap();
     let _post: Post = fx.get("second_welcome", &tx).await.unwrap();
-    check("L977", &json!({ "__class": <Post as loco_orm::model::Model>::NAME }));
+    check(
+        "L977",
+        &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
+    );
 }
 
 #[tokio::test]
@@ -195,7 +238,10 @@ async fn fixtures__test_uses_set_fixture_class() {
         .unwrap();
     fx.load(&tx).await.unwrap();
     let _post: Post = fx.get("bad_welcome", &tx).await.unwrap();
-    check("L997", &json!({ "__class": <Post as loco_orm::model::Model>::NAME }));
+    check(
+        "L997",
+        &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
+    );
 }
 
 const JOKES: &str = "a_joke:\n  id: 1\n  name: Knock knock\n\nanother_joke:\n  id: 2\n  name: |\n       The \\n Aristocrats\n       Ate the candy\n";
@@ -361,7 +407,11 @@ async fn fixtures__test_cache() {
     check_held("L1309", &["assert"], cache.is_loaded(&base));
     // `create_fixtures("categories")` again sends nothing.
     let (loaded, none) = check_queries_count(db, Some(0), false, cache.load(&base, db)).await;
-    check_held("L1311", &["assert_no_queries"], none.is_ok() && loaded.unwrap().is_none());
+    check_held(
+        "L1311",
+        &["assert_no_queries"],
+        none.is_ok() && loaded.unwrap().is_none(),
+    );
     // `load_extra_fixture("posts")`
     let posts = Fixtures::new()
         .table::<Post>("welcome:\n  id: 1\n  author_id: 1\n  title: Welcome to the weblog\n  body: Such a lovely day\n")
@@ -382,10 +432,15 @@ async fn fixtures__test_named_accessor_for_randomly_named_fixture_and_class() {
     // `set_fixture_class :randomly_named_a9 => ClassNameThatDoesNotFollowCONVENTIONS`
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = Fixtures::new().table::<RandomlyNamedTable1>(RANDOM).unwrap();
+    let fx = Fixtures::new()
+        .table::<RandomlyNamedTable1>(RANDOM)
+        .unwrap();
     fx.load(&tx).await.unwrap();
     let _row: RandomlyNamedTable1 = fx.get("first_instance", &tx).await.unwrap();
-    check("L1530", &json!({ "__class": "ClassNameThatDoesNotFollowCONVENTIONS" }));
+    check(
+        "L1530",
+        &json!({ "__class": "ClassNameThatDoesNotFollowCONVENTIONS" }),
+    );
 }
 
 #[tokio::test]
@@ -399,9 +454,15 @@ async fn fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and
         .unwrap();
     fx.load(&tx).await.unwrap();
     let _a: RandomlyNamedTable2 = fx.get("first_instance", &tx).await.unwrap();
-    check("L1535", &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS1" }));
+    check(
+        "L1535",
+        &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS1" }),
+    );
     let _b: RandomlyNamedTable3 = fx.get("second_instance", &tx).await.unwrap();
-    check("L1537", &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS2" }));
+    check(
+        "L1537",
+        &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS2" }),
+    );
 }
 
 // ---- FixtureWithSetModelClassTest -------------------------------------------------------------
@@ -456,7 +517,10 @@ async fn fixtures__test_loads_the_associations_to_fixtures_with_set_model_class(
         .iter()
         .map(loco_orm_conformance::ser::Ser::ser)
         .collect();
-    check("L983", &json!({ "__relation": "Comment", "records": records }));
+    check(
+        "L983",
+        &json!({ "__relation": "Comment", "records": records }),
+    );
     let linked = Post::find(Id::new(*comment.post_id.get()), &tx)
         .await
         .unwrap();
