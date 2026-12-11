@@ -382,6 +382,68 @@ fn owned_mode<R: Relation>(fresh: bool) -> u8 {
 /// Which way a value is attached (keeps the impls apart).
 #[doc(hidden)]
 pub struct ShapeMark;
+/// A record another attachment of the same graph will have saved by the time it is read: create the
+/// attachment with [`Graph::saved_into`], attach the `Sibling` where the record is wanted (a
+/// polymorphic `belongs_to`, a `has_many`). Reading it before it is saved is `Error::Configuration`.
+pub struct Sibling<T>(std::sync::Arc<std::sync::OnceLock<T>>);
+
+impl<T> Clone for Sibling<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Default for Sibling<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> Sibling<T> {
+    /// A sibling that holds nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self(std::sync::Arc::default())
+    }
+
+    /// The saved record, once the attachment that saves it has run.
+    #[must_use]
+    pub fn get(&self) -> Option<&T> {
+        self.0.get()
+    }
+}
+
+#[doc(hidden)]
+pub struct SiblingMark;
+
+impl<T: Keyed + Writable> IntoChild<T, SiblingMark> for Sibling<T> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
+impl<T: Keyed + Writable + Sync> Pending<T> for Sibling<T> {
+    fn __validate(&self, _errors: &mut ValidationErrors) {}
+    fn __key(&self) -> Option<Bind> {
+        self.0.get().map(|record| record.key().to_bind())
+    }
+    fn __stored(&self) -> Option<&T> {
+        self.0.get()
+    }
+    async fn __persist<E: Executor>(
+        self,
+        _inject: Vec<(&'static str, Bind)>,
+        _mode: u8,
+        _skip: bool,
+        _db: &E,
+    ) -> Result<Option<T>> {
+        self.0.get().cloned().map(Some).ok_or_else(|| {
+            Error::Configuration("a Sibling was read before the attachment that saves it".into())
+        })
+    }
+}
+
 #[doc(hidden)]
 pub struct GraphMark;
 #[doc(hidden)]
@@ -473,6 +535,8 @@ pub struct Graph<M: Keyed + Writable, K = ()> {
     skip: bool,
     indexed: bool,
     marked: bool,
+    /// Where the saved record is handed to a sibling attachment (see [`Sibling`]).
+    sibling: Option<Sibling<M>>,
 }
 
 impl<M: Keyed + Writable> Graph<M, ()> {
@@ -485,6 +549,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
@@ -496,6 +561,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
@@ -507,6 +573,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
             skip: false,
             indexed: false,
             marked: false,
+            sibling: None,
         }
     }
 
@@ -694,6 +761,15 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         })
     }
 
+    /// Hand the record this graph saves to `sibling`, so another attachment of the same owner can
+    /// refer to it (Rails builds `ship.parts.build(..)` and `ship.treasures.build(looter: part)`
+    /// from one in-memory part). The attachment that reads it must come after this one.
+    #[must_use]
+    pub fn saved_into(mut self, sibling: &Sibling<M>) -> Self {
+        self.sibling = Some(sibling.clone());
+        self
+    }
+
     #[doc(hidden)]
     pub(super) fn __push<H>(self, kid: H) -> Graph<M, (H, K)> {
         Graph {
@@ -702,6 +778,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             skip: self.skip,
             indexed: self.indexed,
             marked: self.marked,
+            sibling: self.sibling,
         }
     }
 }
@@ -1045,6 +1122,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             root,
             mut kids,
             skip: own,
+            sibling,
             ..
         } = self;
         let skip = skip || own;
@@ -1093,6 +1171,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 Saved::new(record, changed)
             }
         };
+        if let Some(sibling) = &sibling {
+            let _ = sibling.0.set((*saved).clone());
+        }
         kids.__after(&saved, fresh, skip, db).await?;
         let mut kept = Vec::new();
         kids.__kept(&mut kept);
