@@ -7,6 +7,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
 | D3610 | XQ | `Unsaved::primary_key_values_present`, `Executor::transaction_isolation`; primary_keys 3, default_scoping 1, isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows stay na(R09) | decisions/D3610.md |
+| D2716 | XH | PG primary_key / pk_and_sequence_for / serial_sequence / default_sequence_name: 12 rows ported, Reflect::serial_sequence + default_sequence_name built | decisions/D2716.md |
+| D2715 | XH | `DbIndex::order`: index nulls ordering read from pg_index and dumped; two schema_test rows ported | decisions/D2715.md |
 | D1997 | coordinator | oracle mapping: ExclusiveConnectionTimeoutError = Error::ExclusiveConnectionTimeout (pool exclusive actions) | decisions/D1997.md |
 | D3609 | XQ | json pretty_print ported; base 3 compile-fail (mixed-type sort, runtime table_name); base 21, attribute_methods 25, json_shared 3 stay na(R09) (marshal, respond_to?, singleton overrides, dup, YAML) | decisions/D3609.md |
 | D1996 | coordinator | layers: connection_pool (XD pool handle) ranks with driver (4) so exec may return it | decisions/D1996.md |
