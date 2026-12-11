@@ -142,6 +142,20 @@ type Buffer = Option<(Vec<String>, Vec<Vec<Value>>, usize)>;
 
 static BUFFER: Mutex<Buffer> = Mutex::new(None);
 
+/// `StatementEvent::allow_retry` of each statement [`capture`] saw, in order (Rails `payload[:allow_retry]`, the
+/// collector's `retryable`), kept for the last capture.
+static RETRY: Mutex<(Vec<bool>, Vec<bool>)> = Mutex::new((Vec::new(), Vec::new()));
+
+fn retry() -> MutexGuard<'static, (Vec<bool>, Vec<bool>)> {
+    RETRY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether each statement of the last [`capture`] could be retried after a connection error, in the order sent.
+#[must_use]
+pub fn captured_allow_retry() -> Vec<bool> {
+    retry().1.clone()
+}
+
 fn buffer() -> MutexGuard<'static, Buffer> {
     BUFFER.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -158,6 +172,7 @@ pub fn record(event: &StatementEvent<'_>) {
     if let Some((statements, binds, _)) = buffer().as_mut() {
         statements.push(event.sql().trim().to_owned());
         binds.push(event.binds().to_vec());
+        retry().0.push(event.allow_retry());
     }
 }
 
@@ -170,9 +185,14 @@ pub async fn capture<F: Future>(fut: F) -> (F::Output, Sql) {
 /// [`capture`], plus how many transaction-control statements (`SAVEPOINT`, `RELEASE`, ..) the
 /// hook saw. `sql.statements.len() + control` is what Rails' `assert_queries_count` counts.
 pub async fn capture_counted<F: Future>(fut: F) -> (F::Output, Sql, usize) {
+    retry().0.clear();
     *buffer() = Some((Vec::new(), Vec::new(), 0));
     let out = fut.await;
     let (statements, binds, control) = buffer().take().unwrap_or_default();
+    {
+        let mut r = retry();
+        r.1 = std::mem::take(&mut r.0);
+    }
     (out, Sql { statements, binds }, control)
 }
 

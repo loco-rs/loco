@@ -87,3 +87,24 @@ async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
         .unwrap();
     check("L17", &(rows == 0));
 }
+
+#[tokio::test]
+async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods() {
+    use loco_orm_conformance::schema::z::Zine;
+    let cx = Cx::isolated(&[]).await;
+    raw::execute("CREATE TABLE zines (id integer PRIMARY KEY, title varchar(255))")
+        .run(cx.db())
+        .await
+        .unwrap();
+    // `fixtures :all` from a directory holding `zines.yml`, in a transactional test.
+    let fixtures = loco_orm::fixtures::Fixtures::new()
+        .table::<Zine>("going_out:\n  title: Hello\n")
+        .unwrap();
+    let tx = cx.tx().await;
+    fixtures.load_in(&tx).await.unwrap();
+    let first = Zine::query().first(&tx).await.unwrap().map(|z| z.title);
+    check("L54", &first.flatten());
+    let by_label = fixtures.get::<Zine, _>("going_out", &tx).await.unwrap();
+    check("L55", &by_label.title);
+    check_passes("L67", true);
+}

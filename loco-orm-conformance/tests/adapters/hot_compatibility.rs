@@ -1,0 +1,190 @@
+//! `hot_compatibility_test.rb` (D3630, overruling D2134): a model keeps working after a column it declares is
+//! removed from the table (`#[model(select_star)]` reads `"table".*`; a removed column reads as NULL), and on
+//! PostgreSQL a prepared `SELECT *` that outlives a `DDL` change is `cached plan must not change result type`,
+//! which clears the statement cache when the transaction rolls back.
+use loco_orm::Model as _;
+use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::prelude::*;
+
+/// `Class.new(ActiveRecord::Base)` over `hot_compatibilities (foo, bar)`.
+#[model(table = "hot_compatibilities", select_star)]
+pub struct HotCompatibility {
+    pub id: Id<HotCompatibility>,
+    pub foo: Option<String>,
+    pub bar: Option<String>,
+}
+
+async fn create_table(cx: &Cx) {
+    let key = match cx.db().dialect() {
+        loco_orm::Dialect::Postgres => "bigserial PRIMARY KEY",
+        _ => "integer PRIMARY KEY AUTOINCREMENT NOT NULL",
+    };
+    loco_orm::raw::execute("DROP TABLE IF EXISTS hot_compatibilities")
+        .run(cx.db())
+        .await
+        .unwrap();
+    loco_orm::raw::execute(&format!(
+        "CREATE TABLE hot_compatibilities (id {key}, foo varchar, bar varchar)"
+    ))
+    .run(cx.db())
+    .await
+    .unwrap();
+}
+
+async fn remove_bar(cx: &Cx) {
+    loco_orm::raw::execute("ALTER TABLE hot_compatibilities DROP COLUMN bar")
+        .run(cx.db())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn hot_compatibility__test_insert_after_remove_column() {
+    let cx = Cx::isolated(&[]).await;
+    create_table(&cx).await;
+    // warm the cache
+    HotCompatibility::new().create(cx.db()).await.unwrap();
+    // we have 3 columns
+    check("L30", &(HotCompatibility::COLUMNS.len() as i64));
+    remove_bar(&cx).await;
+    // we still have 3 columns in the cache
+    check("L36", &(HotCompatibility::COLUMNS.len() as i64));
+    // but we can create a record so long as we do not reference the removed column
+    let record = HotCompatibility::new()
+        .foo("foo")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let record = HotCompatibility::find(record.id, cx.db()).await.unwrap();
+    check("L42", &record.foo);
+}
+
+#[tokio::test]
+async fn hot_compatibility__test_update_after_remove_column() {
+    let cx = Cx::isolated(&[]).await;
+    create_table(&cx).await;
+    let record = HotCompatibility::new()
+        .foo("foo")
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L47", &(HotCompatibility::COLUMNS.len() as i64));
+    remove_bar(&cx).await;
+    check("L49", &(HotCompatibility::COLUMNS.len() as i64));
+    let record = HotCompatibility::find(record.id, cx.db()).await.unwrap();
+    check("L52", &record.foo);
+    record.change().foo("bar").update(cx.db()).await.unwrap();
+    let id = record.id;
+    let record = HotCompatibility::find(id, cx.db()).await.unwrap();
+    check("L56", &record.foo);
+}
+
+/// A database of the suite's configuration with a pool of its own: the connection that runs the migration.
+async fn ddl_db(cx: &Cx) -> loco_orm::Db {
+    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+    let _ = cx;
+    loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url))
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    create_table(&cx).await;
+    let record = HotCompatibility::new()
+        .bar("bar")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let id = record.id;
+    // prepare the reload statement in a transaction
+    cx.db()
+        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+        .await
+        .unwrap();
+    check_held(
+        "L69",
+        &["assert_predicate"],
+        !cx.db().prepared_statements().is_empty(),
+    );
+    // add a new column, on another connection
+    let ddl = ddl_db(&cx).await;
+    loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
+        .run(&ddl)
+        .await
+        .unwrap();
+    let failed = cx
+        .db()
+        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+        .await;
+    check_held(
+        "L75",
+        &["assert_raises"],
+        failed.as_ref().err().is_some_and(|e| {
+            e.to_string()
+                .contains("cached plan must not change result type")
+        }),
+    );
+    check_held(
+        "L81",
+        &["assert_empty"],
+        cx.db().prepared_statements().is_empty(),
+    );
+}
+
+#[tokio::test]
+async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions()
+{
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    create_table(&cx).await;
+    let record = HotCompatibility::new()
+        .bar("bar")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let id = record.id;
+    cx.db()
+        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+        .await
+        .unwrap();
+    check_held(
+        "L95",
+        &["assert_predicate"],
+        !cx.db().prepared_statements().is_empty(),
+    );
+    let ddl = ddl_db(&cx).await;
+    loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
+        .run(&ddl)
+        .await
+        .unwrap();
+    let failed: loco_orm::Result<()> = cx
+        .db()
+        .transaction(async |tx| {
+            tx.transaction(async |tx| {
+                tx.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+                    .await
+            })
+            .await
+        })
+        .await;
+    check_held(
+        "L101",
+        &["assert_raises"],
+        failed.as_ref().err().is_some_and(|e| {
+            e.to_string()
+                .contains("cached plan must not change result type")
+        }),
+    );
+    check_held(
+        "L111",
+        &["assert_empty"],
+        cx.db().prepared_statements().is_empty(),
+    );
+}

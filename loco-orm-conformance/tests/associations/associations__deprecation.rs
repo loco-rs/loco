@@ -13,7 +13,7 @@ use loco_orm::load::RelationInfo;
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode};
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_match, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
 use serde_json::{json, Value};
@@ -324,4 +324,41 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
         "L224",
         &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)),
     );
+}
+
+/// `:warn` mode with a logger (`Db::on_deprecated_association` stands for the logger): the messages the report
+/// wrote for `DATS::Car.new.deprecated_tires`.
+async fn warned(cx: &Cx, backtrace: bool) -> Vec<String> {
+    let config = DeprecatedAssociations::mode(DeprecationMode::Warn);
+    cx.db().set_deprecated_associations(if backtrace {
+        config.backtrace(true)
+    } else {
+        config
+    });
+    let messages: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = Arc::clone(&messages);
+    cx.db()
+        .on_deprecated_association(move |_, message| sink.lock().unwrap().push(message.to_owned()));
+    let tx = cx.tx().await;
+    read_deprecated_tires(&tx).await.unwrap();
+    let seen = messages.lock().unwrap().clone();
+    seen
+}
+
+const WARNING: &str = r"The association (DATS::)?Car#deprecated_tires is deprecated, the method deprecated_tires was invoked";
+
+#[tokio::test]
+async fn associations__deprecation__test_report_warns_in_warn_mode() {
+    let cx = Cx::new(&["cars"]).await;
+    let messages = warned(&cx, false).await;
+    // the call-site `(file:line:in ..` that follows is a Ruby caller frame
+    check_match("L38", &messages[0], WARNING);
+}
+
+#[tokio::test]
+async fn associations__deprecation__test_report_warns_in_warn_mode_2() {
+    let cx = Cx::new(&["cars"]).await;
+    // `backtrace: true`: the message, then the caller's frames (`\tfile:line:in ..`, L152: Ruby frames).
+    let messages = warned(&cx, true).await;
+    check_match("L38", &messages[0], WARNING);
 }

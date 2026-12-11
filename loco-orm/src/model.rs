@@ -101,6 +101,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `enumerate_columns_in_select_statements`).
     #[doc(hidden)]
     const ENUMERATE_COLUMNS: bool = false;
+
+    /// `#[model(select_star)]`: a read selects `"table".*`, and a column the table lost reads as NULL (Rails' cached
+    /// columns after `remove_column`, `hot_compatibility_test`).
+    #[doc(hidden)]
+    const SELECT_STAR: bool = false;
     /// The columns of a composite key in key order, when that is not the struct's field order
     /// (empty otherwise): the implicit order follows it (D243).
     #[doc(hidden)]

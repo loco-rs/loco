@@ -1671,8 +1671,8 @@ area = "misc"
 ruby = "test_.columns_hash_raises_an_error_if_the_record_has_an_empty_table_name"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D2739"
 
 [[test]]
 id = "base__test_ignored_columns_have_no_attribute_methods"

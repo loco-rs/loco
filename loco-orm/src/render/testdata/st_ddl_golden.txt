@@ -652,7 +652,19 @@ bulk mixed [pg] ALTER TABLE "s"."t" ADD COLUMN "a" integer NOT NULL ; ALTER TABL
 bulk empty [lite] (none)
 bulk empty [pg] (none)
 create_enum [lite] (none)
-create_enum [pg] CREATE TYPE "s"."mood" AS ENUM ('a', 'b''c')
+create_enum [pg] DO $$
+BEGIN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_type t
+      JOIN pg_namespace n ON t.typnamespace = n.oid
+      WHERE t.typname = 'mood'
+        AND n.nspname = 's'
+    ) THEN
+        CREATE TYPE "s"."mood" AS ENUM ('a', 'b''c');
+    END IF;
+END
+$$;
 drop_enum [lite] (none)
 drop_enum [pg] DROP TYPE IF EXISTS "mood"
 drop_enum plain [lite] (none)

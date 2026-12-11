@@ -22,6 +22,7 @@ ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::InsertStatementTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__insert_statement__test_equality_is_not_equal_with_different_ivars"
@@ -31,3 +32,4 @@ ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::InsertStatementTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"

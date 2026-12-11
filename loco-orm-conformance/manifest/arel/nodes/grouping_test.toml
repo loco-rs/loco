@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_should create Equality nodes"
 class = "Arel::Nodes::GroupingTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__grouping__test_equality_is_equal_with_equal_ivars"
