@@ -10,6 +10,7 @@ These sum up the coordinator's rulings so far. Where older briefs disagree, this
 - Also fix every row listed in `research/orm-eval/coord/sprint/<unit>.txt`, and any rows the coordinator sends from the full run.
 - A failure in another unit's file: leave it and tell the coordinator in one line.
 - Never two cargo jobs at once on your machine. Use `CARGO_BUILD_JOBS=2` if memory is tight.
+- FIX DONE needs every test binary you touched run UNFILTERED on both databases (18:50 amendment: filtered runs missed cross-unit breakage). List the failures that are not yours by file in your reply.
 - When green, reply `FIX DONE <unit> <sha>` with your pass count on each database.
 The owner's order: implement every remaining test now, in batches, and keep going when a few fail. Fixing comes after.
 - **Scope:** every row in your area that is not a passing `port` or a justified `compile-fail`. That includes the `na` rows you or a predecessor kept. Build the missing feature and port the row. Stay `na` only for: a MySQL/Trilogy-only feature, Rust's types forbidding the input (then compile-fail), or Ruby-only machinery listed above (fork, Fiber, Marshal, ObjectSpace, autoloading, stubs of Rails internals, object_id identity).

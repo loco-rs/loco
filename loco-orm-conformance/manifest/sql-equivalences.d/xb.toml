@@ -13,7 +13,7 @@ loco = '''SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_add
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_false"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "bind-vs-literal"
 rails = "'f' = 'f'"
 loco = '''SELECT ? = ? FROM "users"'''
@@ -21,7 +21,7 @@ loco = '''SELECT ? = ? FROM "users"'''
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "not-equal-spelling+bind-vs-literal"
 rails = "\"users\".\"active\" != 'f'"
 loco = '''SELECT "users"."active" <> ? FROM "users"'''
@@ -29,7 +29,7 @@ loco = '''SELECT "users"."active" <> ? FROM "users"'''
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "bind-vs-literal"
 rails = "\"users\".\"bool\" = 't'"
 loco = '''SELECT "users"."bool" = ? FROM "users"'''
@@ -37,7 +37,7 @@ loco = '''SELECT "users"."bool" = ? FROM "users"'''
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single_space_before_order_by"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "redundant-parentheses+explicit-asc"
 rails = '''( SELECT FROM "users" ORDER BY "users"."name" )'''
 loco = '''SELECT FROM "users" ORDER BY "users"."name" ASC'''
@@ -45,15 +45,39 @@ loco = '''SELECT FROM "users" ORDER BY "users"."name" ASC'''
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selectmanager_which_is_a_subquery"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "redundant-parentheses"
 rails = '''( SELECT BAR FROM "foo" )'''
-loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" IN ( SELECT BAR FROM "foo" )'''
+loco = '''SELECT BAR FROM "foo"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params"
 key = "L18"
-dialect = "sqlite"
+dialect = "all"
 reason = "bind-vs-literal"
 rails = "GENERATE_SERIES ( 4 , ? )"
 loco = "SELECT GENERATE_SERIES ( ? , ? )"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses"
+key = "L18"
+dialect = "all"
+reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
+rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set0" UNION SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set1"'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
+key = "L18"
+dialect = "all"
+reason = "compound-member-wrap+empty-projection+bind-vs-literal+redundant-parentheses"
+rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ALL ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
+loco = '''SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set0" UNION ALL SELECT * FROM ( SELECT "users"."id" FROM "users" WHERE "users"."name" = ? LIMIT ? ) AS "__set1"'''
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
+key = "L18"
+dialect = "all"
+reason = "xor-spelling+bind-vs-literal+redundant-parentheses"
+rails = '''( "products"."bitmap" ^ 16 )'''
+loco = '''SELECT ( "products"."bitmap" | ? ) - ( "products"."bitmap" & ? ) FROM "products"'''

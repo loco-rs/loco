@@ -4252,7 +4252,9 @@ impl TxCore {
             rollback_only: AtomicBool::new(false),
             uuid: std::sync::OnceLock::new(),
         };
-        let sends = explicit || !self.plan.lazy;
+        // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
+        // `begin_transaction(_lazy: false)` is the outer one only).
+        let sends = explicit || (!self.plan.lazy && !self.fixture.load(Ordering::Relaxed));
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.

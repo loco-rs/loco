@@ -74,8 +74,10 @@ async fn run(url: &str, ddl: &[&str]) {
     assert_eq!(wrote.role(at(102), true), Role::Reading);
     assert_eq!(wrote.role(at(500), true), Role::Reading);
     assert_eq!(wrote.role(at(500), false), Role::Writing);
-    // The scope it builds routes: a delayed read is the writing executor, a late one the reading one.
-    assert!(!route(&wrote.scope(at(101), true)).is_preventing_writes());
+    // The scope it builds routes: a delayed read is the writing executor and a late one the reading one,
+    // and both refuse writes (Rails' `Resolver#read` is `connected_to(.., prevent_writes: true)`).
+    assert!(route(&wrote.scope(at(101), true)).is_preventing_writes());
+    assert!(!route(&wrote.scope(at(101), false)).is_preventing_writes());
     assert!(route(&wrote.scope(at(103), true)).is_preventing_writes());
     // A write request is not read-only even after a long quiet.
     assert!(!route(&session.scope(at(900), false)).is_preventing_writes());

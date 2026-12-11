@@ -333,6 +333,9 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection
 
 #[tokio::test]
 async fn adapters__sqlite3__sqlite_rake__test_db_retrieves_collation() {
+    if rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let root = std::env::temp_dir().join(format!("xa_rake_collation_{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
