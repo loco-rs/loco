@@ -255,9 +255,9 @@ area = "associations"
 ruby = "test_associations_loaded_for_all_records"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.6"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once"
@@ -339,9 +339,9 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_loading_with_no_associations"

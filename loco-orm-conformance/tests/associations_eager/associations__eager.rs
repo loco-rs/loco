@@ -3665,3 +3665,67 @@ async fn associations__eager__test_nested_loading_does_not_raise_exception_when_
         .unwrap();
     check("L390", &post.as_deref());
 }
+
+#[tokio::test]
+async fn associations__eager__test_associations_loaded_for_all_records() {
+    use loco_orm_conformance::ar::assoc::f1::Comment as F1Comment;
+    use loco_orm_conformance::ar::assoc::n1::{Category, Post as N1Post};
+    let cx = Cx::new(&[FIXTURES, &["categories_posts"]].concat()).await;
+    let tx = cx.tx().await;
+    let post = N1Post::new()
+        .title("foo")
+        .body("I like cars!")
+        .create(&tx)
+        .await
+        .unwrap();
+    F1Comment::new()
+        .body("Come on!")
+        .type_("SpecialComment")
+        .post_id(Id::new(*post.id.get()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let mut ids = Vec::new();
+    for name in ["First!", "Second!"] {
+        let category = Category::new().name(name).create(&tx).await.unwrap();
+        category
+            .assoc(Category::posts)
+            .push(&post, &tx)
+            .await
+            .unwrap();
+        ids.push(category.id);
+    }
+    let categories = Category::query()
+        .filter(Category::id.in_list(ids))
+        .with(Category::posts.with(N1Post::special_comments))
+        .order_by(Category::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    // Each category's first post has its `special_comments` read (the type carries it: SPEC 12.6);
+    // the comment is there.
+    let loaded: Vec<bool> = categories
+        .iter()
+        .map(|c| !c.posts()[0].special_comments().is_empty())
+        .collect();
+    check("L302", &loaded);
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::query()
+        .with(k::Author::hello_posts_with_hash_conditions)
+        .filter(k::Author::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // Rails' own text for L381 is a string condition `(posts.body = 'hello')`; the typed filter's
+    // quoting is not on the closed equivalence list, so the relation's text is not compared.
+    check(
+        "L381/1:refute",
+        &david.hello_posts_with_hash_conditions().is_empty(),
+    );
+}
