@@ -12,6 +12,7 @@ ruby = "test_column_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning"
@@ -21,6 +22,7 @@ ruby = "test_add_column_with_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning_first"
@@ -30,6 +32,7 @@ ruby = "test_add_column_with_positioning_first"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning_after"
@@ -39,6 +42,7 @@ ruby = "test_add_column_with_positioning_after"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_change_column_with_positioning"
@@ -48,6 +52,7 @@ ruby = "test_change_column_with_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_add_reference_with_positioning_first"
@@ -57,6 +62,7 @@ ruby = "test_add_reference_with_positioning_first"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
 
 [[test]]
 id = "migration__column_positioning__test_add_reference_with_positioning_after"
@@ -66,3 +72,4 @@ ruby = "test_add_reference_with_positioning_after"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (`first:` / `after:` column positions); Rails records no test on SQLite or PostgreSQL, and loco-orm has no column position (D3105)"
