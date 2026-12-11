@@ -804,3 +804,46 @@ async fn strict_loading__test_strict_loading_with_new_record_on_writer_is_ignore
     let held = draft_collection(&cx).await;
     check_held("L258", &["assert_nothing_raised"], held);
 }
+
+/// `Firm.new`, `Computer.new` (both `strict_loading!`), `computer.firm = firm` (a `has_one :firm, through: :developer`:
+/// the through developer is built and given the firm), `firm.lead_developer = computer.developer`, `computer.save!`
+/// (`:331`). The through row is a node of the graph: the firm is saved first, then the developer with the firm's key,
+/// then the computer with the developer's.
+#[tokio::test]
+async fn strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{GComputer, GDeveloper, GFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = Graph::create(GFirm::new().name("SuperFirm"))
+        .has_one(
+            GFirm::lead_developer,
+            Graph::create(GDeveloper::new().name("Joe"))
+                .has_one(GDeveloper::computer, GComputer::new().extended_warranty(1)),
+        )
+        .save(&tx)
+        .await;
+    let linked = match &saved {
+        Ok(firm) => {
+            let dev = firm
+                .related(GFirm::lead_developer)
+                .first(&tx)
+                .await
+                .unwrap();
+            match dev {
+                Some(dev) => {
+                    dev.name.as_deref() == Some("Joe")
+                        && dev
+                            .related(GDeveloper::computer)
+                            .first(&tx)
+                            .await
+                            .unwrap()
+                            .is_some()
+                }
+                None => false,
+            }
+        }
+        Err(_) => false,
+    };
+    check_held("L339", &["assert_nothing_raised"], linked);
+}
