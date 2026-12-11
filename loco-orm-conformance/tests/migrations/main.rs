@@ -77,7 +77,7 @@ mod schema_dumper;
 mod schema_loading {}
 /// Raw catalog reads shared by the ports (foreign-key actions, checks, views).
 mod catx;
-/// `tasks/database_tasks_test.rb`: 89 manifest rows, 0 `port`.
+/// `tasks/database_tasks_test.rb`.
 mod tasks__database_tasks;
 /// `view_test.rb`: 21 manifest rows, 8 `port`.
 mod view;
