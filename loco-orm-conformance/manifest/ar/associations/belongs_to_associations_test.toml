@@ -1419,8 +1419,8 @@ area = "associations"
 ruby = "test_polymorphic_with_false"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
+decision = "D2812"
 
 [[test]]
 id = "associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type"

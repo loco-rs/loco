@@ -560,3 +560,87 @@ pub struct XiShip {
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(XiShip);
+
+// ---- has_one_through_associations_test 432: a default scope that reads the current customer -------
+
+thread_local! {
+    static CURRENT_CUSTOMER: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+}
+
+/// `CustomerCarrier.current_customer = customer` (a `cattr_accessor`, so thread-local state).
+pub fn set_current_customer(customer: Option<i64>) {
+    CURRENT_CUSTOMER.with(|current| current.set(customer));
+}
+
+/// `Carrier`.
+#[model(table = "carriers")]
+pub struct XiCarrier {
+    pub id: Id<XiCarrier>,
+}
+crate::ser_model!(XiCarrier);
+
+/// `Customer`.
+#[model(table = "customers")]
+pub struct XiCustomer {
+    pub id: Id<XiCustomer>,
+}
+crate::ser_model!(XiCustomer);
+
+/// `CustomerCarrier`: `default_scope -> { current_customer ? where(customer: current_customer) : all }`.
+#[model(table = "customer_carriers", default_scope = customer_scope)]
+#[belongs_to(carrier: XiCarrier)]
+pub struct XiCustomerCarrier {
+    pub id: Id<XiCustomerCarrier>,
+    pub customer_id: Option<i64>,
+    pub carrier_id: Option<Id<XiCarrier>>,
+}
+crate::ser_model!(XiCustomerCarrier);
+
+fn customer_scope(q: Query<XiCustomerCarrier>) -> Query<XiCustomerCarrier> {
+    match CURRENT_CUSTOMER.with(std::cell::Cell::get) {
+        Some(customer) => q.filter(XiCustomerCarrier::customer_id.eq(customer)),
+        None => q,
+    }
+}
+
+/// `ShopAccount`: `has_one :carrier, through: :customer_carrier`.
+#[model(table = "shop_accounts")]
+#[belongs_to(customer_carrier: XiCustomerCarrier)]
+#[has_one(carrier: XiCarrier, through = customer_carrier, source = carrier)]
+pub struct XiShopAccount {
+    pub id: Id<XiShopAccount>,
+    pub customer_id: Option<i64>,
+    pub customer_carrier_id: Option<Id<XiCustomerCarrier>>,
+}
+crate::ser_model!(XiShopAccount);
+
+// ---- has_one_through_associations_test 96: the through record is built with the target -------------
+
+/// `Member`: `belongs_to :member_type`.
+#[model(table = "members")]
+#[belongs_to(member_type: XiMemberType)]
+pub struct XiMember {
+    pub id: Id<XiMember>,
+    pub name: Option<String>,
+    pub member_type_id: Option<Id<XiMemberType>>,
+}
+crate::ser_model!(XiMember);
+
+/// `MemberType`.
+#[model(table = "member_types")]
+pub struct XiMemberType {
+    pub id: Id<XiMemberType>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XiMemberType);
+
+/// `MemberDetail`: `belongs_to :member`, `has_one :member_type, through: :member`.
+#[model(table = "member_details")]
+#[belongs_to(member: XiMember)]
+#[has_one(member_type: XiMemberType, through = member, source = member_type)]
+pub struct XiMemberDetail {
+    pub id: Id<XiMemberDetail>,
+    pub member_id: Option<Id<XiMember>>,
+    pub extra_data: Option<String>,
+}
+crate::ser_model!(XiMemberDetail);
