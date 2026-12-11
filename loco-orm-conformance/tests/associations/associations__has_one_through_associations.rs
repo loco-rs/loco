@@ -979,12 +979,25 @@ async fn associations__has_one_through_associations__test_through_belongs_to_aft
     );
     detail.clone().delete(&tx).await.unwrap();
     let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
-    check("L329", &sql.statements.len());
-    assert!(reread.unwrap().is_some());
+    // `assert_not_nil` inside the block: a miss counts as a statement count that cannot match.
+    check(
+        "L329",
+        &if reread.unwrap().is_some() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
     member.clone().delete(&tx).await.unwrap();
     let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
-    check("L335", &sql.statements.len());
-    assert!(reread.unwrap().is_none());
+    check(
+        "L335",
+        &if reread.unwrap().is_none() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
 }
 
 /// `member.create_current_membership!`, then `member.build_club`: `member.club` is the club built through the join row (`:110`).
