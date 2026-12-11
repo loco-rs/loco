@@ -159,7 +159,7 @@ area = "adapters"
 ruby = "test_default_shard_is_chosen_by_first_key_or_default"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
