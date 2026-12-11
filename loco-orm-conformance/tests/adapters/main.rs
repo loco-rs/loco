@@ -55,6 +55,9 @@ mod sqlite3_collation;
 mod sqlite3_quoting;
 
 // unit XM (D3203..)
+mod adapter_explain;
+mod adapter_query_cache;
+mod pg_connection_logs;
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
 mod xm_pg_composite;
