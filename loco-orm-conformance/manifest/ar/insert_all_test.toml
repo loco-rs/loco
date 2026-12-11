@@ -68,6 +68,7 @@ ruby = "test_insert_all_returns_ActiveRecord_Result"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_primary_key_if_returning_is_supported"

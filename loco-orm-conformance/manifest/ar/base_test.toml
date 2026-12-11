@@ -1606,7 +1606,7 @@ ruby = "test_connection_handler_can_be_overridden"
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_new_threads_get_default_the_default_connection_handler"
@@ -1616,7 +1616,7 @@ ruby = "test_new_threads_get_default_the_default_connection_handler"
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
@@ -1626,7 +1626,7 @@ ruby = "test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_records_without_an_id_have_unique_hashes"
@@ -1838,7 +1838,7 @@ ruby = "test_cannot_call_connects_to_on_non-abstract_or_non-ActiveRecord::Base_c
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_cannot_call_connected_to_with_role_and_shard_on_non_abstract_classes"
@@ -1848,7 +1848,7 @@ ruby = "test_cannot_call_connected_to_with_role_and_shard_on_non-abstract_classe
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_can_call_connected_to_with_role_and_shard_on_abstract_classes"
@@ -1857,8 +1857,8 @@ area = "misc"
 ruby = "test_can_call_connected_to_with_role_and_shard_on_abstract_classes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection"
@@ -1868,7 +1868,7 @@ ruby = "test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establi
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connecting_to_with_role"
@@ -1877,8 +1877,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_role"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connecting_to_with_role_and_shard"
@@ -1887,8 +1887,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_role_and_shard"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connecting_to_with_prevent_writes"
@@ -1897,8 +1897,8 @@ area = "misc"
 ruby = "test_#connecting_to_with_prevent_writes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connected_to_many_cannot_be_called_on_anything_but_activerecord_base"
@@ -1908,7 +1908,7 @@ ruby = "test_#connected_to_many_cannot_be_called_on_anything_but_ActiveRecord::B
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base"
@@ -1918,7 +1918,7 @@ ruby = "test_#connected_to_many_cannot_be_called_with_classes_that_include_Activ
 class = "BasicsTest"
 kind = "test"
 status = "na(R07)"
-decision = "D255"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connected_to_many_sets_prevent_writes_if_role_is_reading"
@@ -1927,8 +1927,8 @@ area = "misc"
 ruby = "test_#connected_to_many_sets_prevent_writes_if_role_is_reading"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connected_to_many_with_a_single_argument_for_classes"
@@ -1937,8 +1937,8 @@ area = "misc"
 ruby = "test_#connected_to_many_with_a_single_argument_for_classes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"
 
 [[test]]
 id = "base__test_connected_to_many_with_a_multiple_classes_without_brackets_works"
@@ -1947,5 +1947,5 @@ area = "misc"
 ruby = "test_#connected_to_many_with_a_multiple_classes_without_brackets_works"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2938"

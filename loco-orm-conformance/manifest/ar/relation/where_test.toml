@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_type_casting_nested_joins"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -320,6 +320,7 @@ ruby = "test_decorated_polymorphic_where"
 class = "ActiveRecord::WhereTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__where__test_aliased_attribute"

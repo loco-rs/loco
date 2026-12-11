@@ -445,6 +445,8 @@ ruby = "test_table_name_set"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+decision = "D3611"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "migration__change_table__test_check_constraint_creates_check_constraint"

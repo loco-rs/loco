@@ -3761,6 +3761,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
 - D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
 - D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
+- D2222 (XC): `Query::references` records, `references_values()` / `is_eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3786,3 +3787,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
 - D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
 - D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.
+- D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
+- D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).

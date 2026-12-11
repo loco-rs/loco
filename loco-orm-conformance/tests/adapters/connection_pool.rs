@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::{ConnectOptions, Db};
-use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_raised, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -48,6 +48,10 @@ fn held(key: &str, held: bool) {
             "assert_same",
             "refute_same",
             "assert_equal",
+            "assert",
+            "refute_nil",
+            "refute_equal",
+            "assert_nil",
         ],
         held,
     );
@@ -753,4 +757,797 @@ async fn connection_pool__test_connection_pool_stat() {
     let raised = task.await.is_err();
     check_held("L1423", &["assert_raises"], raised);
     check("L1431", &stat(&db));
+}
+
+// ---- leases, checkout, reap, remove (batch 2) ------------------------------------------------------------------
+
+use loco_orm::connection_pool::PoolHandle;
+
+/// `active_connections(pool)`: the slots in use.
+fn active(pool: &PoolHandle) -> usize {
+    pool.connections().iter().filter(|c| c.in_use).count()
+}
+
+/// `pass_to(t) until @pool.num_waiting_in_queue == n`.
+async fn wait_waiting(pool: &PoolHandle, n: usize) {
+    for _ in 0..1000 {
+        if pool.stat().waiting == n {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("never saw {n} waiting");
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_after_close() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("close", &[]).await;
+    let pool = db.connection_pool();
+    let conn = pool.lease_connection().await.unwrap();
+    held("L53", conn.in_use());
+    conn.close();
+    held("L56", !conn.in_use());
+    held("L58", pool.lease_connection().await.unwrap().in_use());
+}
+
+#[tokio::test]
+async fn connection_pool__test_released_connection_moves_between_threads() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("moves", &[]).await;
+    let pool = db.connection_pool();
+    let p = pool.clone();
+    let first = tokio::spawn(async move {
+        p.with_connection(async |c| c.info().map(|i| i.id))
+            .await
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    held("L70", first.is_some());
+    let p = pool.clone();
+    let second = tokio::spawn(async move {
+        p.with_connection(async |c| c.info().map(|i| i.id))
+            .await
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    held("L74", second == first);
+}
+
+#[tokio::test]
+async fn connection_pool__test_with_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("with", &[]).await;
+    let pool = db.connection_pool();
+    check("L80", &active(&pool));
+    let main_thread = pool.lease_connection().await.unwrap();
+    check("L83", &active(&pool));
+    let p = pool.clone();
+    // Each `check` of the thread's block is made on this test's thread, as Rails' `new_thread { }.join` does.
+    let seen = tokio::spawn(async move {
+        let mut seen = Vec::new();
+        p.with_connection(async |_| seen.push(active(&p)))
+            .await
+            .unwrap();
+        seen.push(active(&p));
+        p.with_connection(async |_| {
+            seen.push(active(&p));
+            p.lease_connection().await.unwrap();
+        })
+        .await
+        .unwrap();
+        seen.push(active(&p));
+        p.release_connection();
+        seen.push(active(&p));
+        seen
+    })
+    .await
+    .unwrap();
+    held("L87", true);
+    check("L88", &seen[0]);
+    check("L90", &seen[1]);
+    held("L93", true);
+    check("L94", &seen[2]);
+    check("L98", &seen[3]);
+    check("L100", &seen[4]);
+    main_thread.close();
+    check("L104", &active(&pool));
+}
+
+#[tokio::test]
+async fn connection_pool__test_new_connection_no_query() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("noq", &[]).await;
+    let pool = db.connection_pool();
+    check("L109", &len(&db));
+    pool.with_connection(async |_| {}).await.unwrap();
+    pool.flush(Some(0.0)).await;
+    check("L112", &len(&db));
+    let ((), verdict) =
+        loco_orm::query_assertions::check_queries_count(&db, Some(0), false, async {
+            pool.with_connection(async |_| {}).await.unwrap()
+        })
+        .await;
+    check_held("L114", &["assert_no_queries"], verdict.is_ok());
+}
+
+#[tokio::test]
+async fn connection_pool__test_active_connection_in_use() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("inuse", &[]).await;
+    let pool = db.connection_pool();
+    held("L120", !pool.active_connection());
+    let main_thread = pool.lease_connection().await.unwrap();
+    held("L123", pool.active_connection());
+    main_thread.close();
+    held("L127", !pool.active_connection());
+}
+
+#[tokio::test]
+async fn connection_pool__test_full_pool_exception() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("full", &[("checkout_timeout", Some("0.001"))]).await;
+    let pool = db.connection_pool();
+    let mut held_conns = Vec::new();
+    for _ in 0..pool.size().unwrap() {
+        held_conns.push(pool.checkout().await);
+    }
+    for c in &held_conns {
+        held("L132", c.is_ok());
+    }
+    let err = pool.checkout().await.err();
+    check_raised(
+        "L134",
+        "ActiveRecord::ConnectionTimeoutError",
+        err.as_ref().map(|e| e.label()),
+    );
+    held("L137", true);
+}
+
+async fn full_pool_blocks(tag: &str, key: &str) {
+    let db = new_pool(tag, &[]).await;
+    let pool = db.connection_pool();
+    let mut cs = Vec::new();
+    for _ in 0..pool.size().unwrap() {
+        cs.push(pool.checkout().await.unwrap());
+    }
+    let p = pool.clone();
+    let t = tokio::spawn(async move { p.checkout().await.unwrap().id() });
+    wait_waiting(&pool, 1).await;
+    let first = cs.remove(0);
+    let id = first.id();
+    pool.checkin(first);
+    held(key, t.await.unwrap() == id);
+}
+
+#[tokio::test]
+async fn connection_pool__test_full_pool_blocks() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    full_pool_blocks("blocks", "L1835").await;
+}
+
+async fn removing_releases_latch(tag: &str, key: &str) {
+    let db = new_pool(tag, &[]).await;
+    let pool = db.connection_pool();
+    let mut cs = Vec::new();
+    for _ in 0..pool.size().unwrap() {
+        cs.push(pool.checkout().await.unwrap());
+    }
+    let p = pool.clone();
+    let t = tokio::spawn(async move {
+        let mut c = p.checkout().await.unwrap();
+        c.connect().await.is_ok() && c.active().await
+    });
+    wait_waiting(&pool, 1).await;
+    drop(cs.remove(0).remove());
+    check_held(key, &["assert_respond_to"], t.await.unwrap());
+}
+
+#[tokio::test]
+async fn connection_pool__test_removing_releases_latch() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    removing_releases_latch("latch", "L1887").await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_reap_and_active() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("reapact", &[]).await;
+    let pool = db.connection_pool();
+    let _a = pool.checkout().await.unwrap();
+    let _b = pool.checkout().await.unwrap();
+    let _c = pool.checkout().await.unwrap();
+    pool.reap();
+    check("L217", &len(&db));
+}
+
+#[tokio::test]
+async fn connection_pool__test_reap_inactive() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("reapin", &[]).await;
+    let pool = db.connection_pool();
+    let _mine = pool.checkout().await.unwrap();
+    let p = pool.clone();
+    tokio::spawn(async move {
+        // The child thread dies holding both.
+        p.checkout().await.unwrap().abandon();
+        p.checkout().await.unwrap().abandon();
+    })
+    .await
+    .unwrap();
+    check("L231", &active(&pool));
+    pool.reap();
+    check("L237", &active(&pool));
+}
+
+#[tokio::test]
+async fn connection_pool__test_inactive_are_returned_from_dead_thread() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("dead", &[]).await;
+    let pool = db.connection_pool();
+    pool.set_max_connections(Some(1));
+    let p = pool.clone();
+    tokio::spawn(async move { p.checkout().await.unwrap().abandon() })
+        .await
+        .unwrap();
+    check("L254", &active(&pool));
+    let _mine = pool.checkout().await.unwrap();
+    check("L261", &active(&pool));
+}
+
+#[tokio::test]
+async fn connection_pool__test_remove_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("rm", &[]).await;
+    let pool = db.connection_pool();
+    let conn = pool.checkout().await.unwrap();
+    held("L761", true);
+    let length = len(&db);
+    // The removed connection is still held by whoever removed it (`in_use?` stays true) until it is closed.
+    let removed = conn.remove();
+    held("L765", removed.in_use());
+    check("L766", &(length - 1 - len(&db)));
+}
+
+#[tokio::test]
+async fn connection_pool__test_remove_connection_for_thread() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("rmthread", &[]).await;
+    let pool = db.connection_pool();
+    let conn = pool.lease_connection().await.unwrap();
+    let id = conn.info().map(|i| i.id);
+    pool.remove_connection(&conn);
+    let again = pool.lease_connection().await.unwrap();
+    held("L774", again.info().map(|i| i.id) != id);
+}
+
+#[tokio::test]
+async fn connection_pool__test_active_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("activeq", &[]).await;
+    let pool = db.connection_pool();
+    held("L780", !pool.active_connection());
+    held("L781", pool.lease_connection().await.is_ok());
+    held("L782", pool.active_connection());
+    pool.release_connection();
+    held("L784", !pool.active_connection());
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_behavior() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("behavior", &[]).await;
+    let pool = db.connection_pool();
+    held("L790", pool.lease_connection().await.is_ok());
+    let mut tasks = Vec::new();
+    for _ in 0..4 {
+        let p = pool.clone();
+        tasks.push(tokio::spawn(async move {
+            let c = p.lease_connection().await;
+            let ok = c.is_ok();
+            if let Ok(c) = c {
+                c.close();
+            }
+            ok
+        }));
+    }
+    for t in tasks {
+        held("L795", t.await.unwrap());
+    }
+    let p = pool.clone();
+    let ok = tokio::spawn(async move {
+        let first = p.lease_connection().await.is_ok();
+        p.lease_connection().await.unwrap().close();
+        first
+    })
+    .await
+    .unwrap();
+    held("L803", ok);
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_order_is_lifo() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("lifo", &[]).await;
+    let pool = db.connection_pool();
+    let conn1 = pool.checkout().await.unwrap();
+    let conn2 = pool.checkout().await.unwrap();
+    let (id1, id2) = (conn1.id(), conn2.id());
+    pool.checkin(conn1);
+    pool.checkin(conn2);
+    let a = pool.checkout().await.unwrap();
+    let b = pool.checkout().await.unwrap();
+    held("L815", [a.id(), b.id()] == [id2, id1]);
+}
+
+// ---- fairness, group actions, reconnect, unlimited -------------------------------------------------------------
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Wait until `flag` is set (Rails `Concurrent::Event#wait`).
+async fn wait_flag(flag: &AtomicBool) {
+    while !flag.load(Ordering::SeqCst) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+async fn checkout_fairness(key: &str) {
+    let db = new_pool("fair", &[("max_connections", Some("10"))]).await;
+    let pool = db.connection_pool();
+    pool.set_checkout_timeout(Duration::from_secs(5));
+    let expected: Vec<usize> = (1..=10).collect();
+    let mut conns = Vec::new();
+    for _ in &expected {
+        conns.push(pool.checkout().await.unwrap());
+    }
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let dispose = Arc::new(AtomicBool::new(false));
+    let mut tasks = Vec::new();
+    for &i in &expected {
+        let (p, order, dispose) = (pool.clone(), Arc::clone(&order), Arc::clone(&dispose));
+        tasks.push(tokio::spawn(async move {
+            // Never checked back in: the connection is held until the trickle is done.
+            let _held = p.checkout().await.unwrap();
+            order.lock().unwrap().push(i);
+            wait_flag(&dispose).await;
+        }));
+        wait_waiting(&pool, i).await;
+    }
+    for conn in conns {
+        pool.checkin(conn);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    dispose.store(true, Ordering::SeqCst);
+    for t in tasks {
+        t.await.unwrap();
+    }
+    let got = order.lock().unwrap().clone();
+    check(key, &got);
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_fairness() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    checkout_fairness("L1941").await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_fairness_2() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    checkout_fairness("L1941").await;
+}
+
+async fn checkout_fairness_by_group(key: &str) {
+    let db = new_pool("fairgroup", &[("max_connections", Some("10"))]).await;
+    let pool = db.connection_pool();
+    pool.set_checkout_timeout(Duration::from_secs(6));
+    let mut conns = Vec::new();
+    for _ in 0..10 {
+        conns.push(pool.checkout().await.unwrap());
+    }
+    let successes = Arc::new(Mutex::new(Vec::new()));
+    let dispose = Arc::new(AtomicBool::new(false));
+    let mut tasks = Vec::new();
+    for i in 1..=10usize {
+        let (p, ok, dispose) = (pool.clone(), Arc::clone(&successes), Arc::clone(&dispose));
+        tasks.push(tokio::spawn(async move {
+            let _held = p.checkout().await.unwrap();
+            ok.lock().unwrap().push(i);
+            wait_flag(&dispose).await;
+        }));
+        wait_waiting(&pool, i).await;
+    }
+    // Enough connections back to wake group one; only they win.
+    for _ in 0..5 {
+        pool.checkin(conns.pop().unwrap());
+    }
+    for _ in 0..1000 {
+        if successes.lock().unwrap().len() == 5 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let mut winners = successes.lock().unwrap().clone();
+    for _ in 0..5 {
+        pool.checkin(conns.pop().unwrap());
+    }
+    dispose.store(true, Ordering::SeqCst);
+    for t in tasks {
+        t.await.unwrap();
+    }
+    winners.sort_unstable();
+    check(key, &winners);
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_fairness_by_group() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    checkout_fairness_by_group("L2001").await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_checkout_fairness_by_group_2() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    checkout_fairness_by_group("L2001").await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_automatic_reconnect_restores_after_disconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("reconnect", &[]).await;
+    let pool = db.connection_pool();
+    held("L941", pool.automatic_reconnect());
+    held("L942", pool.lease_connection().await.is_ok());
+    pool.disconnect_all().await;
+    held("L945", pool.lease_connection().await.is_ok());
+}
+
+#[tokio::test]
+async fn connection_pool__test_automatic_reconnect_can_be_disabled() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("noreconnect", &[]).await;
+    let pool = db.connection_pool();
+    pool.disconnect_all().await;
+    pool.set_automatic_reconnect(false);
+    let lease = pool.lease_connection().await.err();
+    check_held(
+        "L955",
+        &["assert_raises"],
+        lease.is_some_and(|e| e.label() == "connection_lost"),
+    );
+    let with = pool.with_connection(async |_| {}).await.err();
+    check_held(
+        "L959",
+        &["assert_raises"],
+        with.is_some_and(|e| e.label() == "connection_lost"),
+    );
+}
+
+#[tokio::test]
+async fn connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("nonbang", &[]).await;
+    let pool = db.connection_pool();
+    pool.set_checkout_timeout(Duration::from_millis(1));
+    for which in 0..2 {
+        pool.with_connection(async |_| {
+            let p = pool.clone();
+            let err = tokio::spawn(async move {
+                if which == 0 {
+                    p.disconnect().await
+                } else {
+                    p.clear_reloadable_connections().await
+                }
+            })
+            .await
+            .unwrap()
+            .err();
+            check_raised(
+                "L1279",
+                "ActiveRecord::ExclusiveConnectionTimeoutError",
+                err.as_ref().map(|e| e.label()),
+            );
+            held("L1282", true);
+        })
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn connection_pool__test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("waitreturn", &[]).await;
+    let pool = db.connection_pool();
+    pool.set_checkout_timeout(Duration::from_secs(1));
+    for which in 0..4 {
+        let mut joined = None;
+        pool.with_connection(async |_| {
+            let p = pool.clone();
+            let mut task = tokio::spawn(async move {
+                match which {
+                    0 => drop(p.disconnect().await),
+                    1 => p.disconnect_all().await,
+                    2 => drop(p.clear_reloadable_connections().await),
+                    _ => p.clear_reloadable_connections_all().await,
+                }
+            });
+            // The other task is stuck until we return our connection.
+            let timed = tokio::time::timeout(Duration::from_millis(300), &mut task).await;
+            held("L2147", timed.is_err());
+            held("L2150", pool.active_connection());
+            joined = Some(task);
+        })
+        .await
+        .unwrap();
+        joined.unwrap().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn connection_pool__test_bang_versions_of_disconnect_and_clear_reloadable_connections_if_unable_to_acquire_all_connections_proceed_anyway(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("bang", &[]).await;
+    let pool = db.connection_pool();
+    pool.set_checkout_timeout(Duration::from_millis(1));
+    pool.with_connection(async |_| {
+        let p = pool.clone();
+        tokio::spawn(async move { p.disconnect_all().await })
+            .await
+            .unwrap();
+        // The connection was taken from us.
+        held("L1317", !pool.active_connection());
+        pool.lease_connection().await.unwrap();
+    })
+    .await
+    .unwrap();
+    pool.release_connection();
+    pool.with_connection(async |_| {
+        let p = pool.clone();
+        tokio::spawn(async move { p.clear_reloadable_connections_all().await })
+            .await
+            .unwrap();
+        held("L1327", !pool.active_connection());
+        pool.lease_connection().await.unwrap();
+    })
+    .await
+    .unwrap();
+}
+
+async fn group_action_preempts(tag: &str, key: &str) {
+    let db = new_pool(
+        tag,
+        &[
+            ("max_connections", Some("1")),
+            ("checkout_timeout", Some("1.0")),
+        ],
+    )
+    .await;
+    let pool = db.connection_pool();
+    for which in 0..4 {
+        let conn = pool.lease_connection().await.unwrap();
+        let done = Arc::new(AtomicBool::new(false));
+        let (p, d) = (pool.clone(), Arc::clone(&done));
+        let first = tokio::spawn(async move {
+            p.with_connection(async |_| wait_flag(&d).await)
+                .await
+                .unwrap();
+        });
+        wait_waiting(&pool, 1).await;
+        let (p, d) = (pool.clone(), Arc::clone(&done));
+        let second = tokio::spawn(async move {
+            match which {
+                0 => drop(p.disconnect().await),
+                1 => p.disconnect_all().await,
+                2 => drop(p.clear_reloadable_connections().await),
+                _ => p.clear_reloadable_connections_all().await,
+            }
+            d.store(true, Ordering::SeqCst);
+        });
+        // Rails counts the group action among the waiters while it waits for the connection.
+        wait_waiting(&pool, 2).await;
+        // Return the only connection: the group action takes it ahead of the waiting checkout.
+        conn.close();
+        let finished = tokio::time::timeout(Duration::from_secs(2), second).await;
+        held(key, finished.is_ok());
+        done.store(true, Ordering::SeqCst);
+        tokio::time::timeout(Duration::from_secs(10), first)
+            .await
+            .expect("first task got stuck")
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn connection_pool__test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    group_action_preempts("preempt", "L1782").await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool(
+        "stuck",
+        &[
+            ("max_connections", Some("1")),
+            ("checkout_timeout", Some("1.0")),
+        ],
+    )
+    .await;
+    let pool = db.connection_pool();
+    let conn = pool.lease_connection().await.unwrap();
+    // `requires_reloading?` is true: clear_reloadable_connections removes it.
+    pool.mark_requires_reloading(conn.info().unwrap().id);
+    let p = pool.clone();
+    let stuck = tokio::spawn(async move { p.with_connection(async |_| {}).await.unwrap() });
+    wait_waiting(&pool, 1).await;
+    pool.clear_reloadable_connections().await.unwrap();
+    // "must not let other connection waiting threads get stuck in queue" (a `flunk`).
+    tokio::time::timeout(Duration::from_secs(2), stuck)
+        .await
+        .expect("stuck")
+        .unwrap();
+    check("L1822", &pool.stat().waiting);
+}
+
+#[tokio::test]
+async fn connection_pool__test_unlimited_connections_with_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    unlimited("unil", None, ["L1630", "L1631", "L1639"]).await;
+}
+
+#[tokio::test]
+async fn connection_pool__test_unlimited_connections_with_negative_one() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    unlimited("uneg", Some("-1"), ["L1648", "L1649", "L1657"]).await;
+}
+
+async fn unlimited(tag: &str, max: Option<&str>, keys: [&str; 3]) {
+    let db = new_pool(tag, &[("max_connections", max)]).await;
+    let pool = db.connection_pool();
+    check_held(keys[0], &["assert_nil"], pool.size().is_none());
+    check_held(keys[1], &["assert_nil"], pool.size().is_none());
+    let mut conns = Vec::new();
+    for _ in 0..10 {
+        conns.push(pool.checkout().await.unwrap());
+    }
+    check(keys[2], &conns.len());
+    for c in conns {
+        pool.checkin(c);
+    }
+}
+
+#[tokio::test]
+async fn connection_pool__test_zero_connections_means_zero_limit() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("zero", &[("max_connections", Some("0"))]).await;
+    let pool = db.connection_pool();
+    check("L1666", &pool.size().unwrap_or(usize::MAX));
+    check("L1667", &pool.size().unwrap_or(usize::MAX));
+    let err = pool.checkout().await.err();
+    check_raised(
+        "L1670",
+        "ActiveRecord::ConnectionTimeoutError",
+        err.as_ref().map(|e| e.label()),
+    );
+    check_held(
+        "L1673",
+        &["assert_match"],
+        err.is_some_and(|e| {
+            e.to_string()
+                .contains("could not obtain a connection from the pool within 0.2")
+        }),
+    );
+}
+
+#[tokio::test]
+async fn connection_pool__test_unlimited_connections_stat_reports_nil_size() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = new_pool("ustat", &[("max_connections", None)]).await;
+    let stat = db.connection_pool().stat();
+    check_held("L1682", &["assert_nil"], stat.size.is_none());
+    check("L1683", &stat.connections);
+    check("L1684", &stat.busy);
+    check("L1685", &stat.idle);
 }

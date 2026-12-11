@@ -332,3 +332,5 @@ adapters	test/cases/adapters/postgresql/money_test.rb
 adapters	test/cases/adapters/postgresql/interval_test.rb
 adapters	test/cases/adapters/postgresql/infinity_test.rb
 adapters	test/cases/adapters/postgresql/date_test.rb
+adapters	test/cases/adapters/sqlite3/dbconsole_test.rb
+adapters	test/cases/adapters/postgresql/dbconsole_test.rb

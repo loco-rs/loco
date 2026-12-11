@@ -12,6 +12,7 @@
 
 mod adapter;
 mod adapter_connection;
+mod adapter_reflection;
 mod connection_pool;
 mod database_statements;
 mod pg_adapter_exec;
@@ -28,6 +29,7 @@ mod pg_utils;
 mod pg_uuid;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
+mod postgresql_adapter_keys;
 mod postgresql_array;
 mod postgresql_array_zone;
 mod postgresql_change_schema;
@@ -54,11 +56,13 @@ mod postgresql_timestamp_zone;
 mod postgresql_transactions;
 mod postgresql_uuid;
 mod postgresql_virtual_column;
+mod schema_cache_lookups;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_collation;
 mod sqlite3_copy_table;
 mod sqlite3_quoting;
+mod type_lookup;
 
 // unit XM (D3203..)
 mod adapter_explain;
@@ -77,4 +81,5 @@ mod xm_pg_prepared;
 mod xm_pg_support;
 mod xm_pg_types;
 mod xq_adapter_inspect;
+mod xq_bytea_to_sql;
 mod xq_pg_array_inspect;

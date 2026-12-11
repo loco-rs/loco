@@ -139,3 +139,80 @@ async fn database_configurations__test_configs_for_with_include_hidden() {
     check("L183", &configs.configs_for(query(false)).len());
     check("L184", &configs.configs_for(query(true)).len());
 }
+
+// Rows that were `na(R14)` (unit XN, D3304): `register_db_config_handler` with a custom config class.
+use loco_orm::database_url::CustomConfig;
+use serde_json::json;
+
+/// `CustomHashConfig`: a configuration with a `custom_config` hash, `sharded?` reading it.
+struct CustomHashConfig {
+    sharded: bool,
+}
+
+/// The handler of both rows: a configuration with a `custom_config` key is a `CustomHashConfig`.
+fn custom_handler(config: &loco_orm::database_url::EnvConfig) -> Option<CustomConfig> {
+    let custom = config.extra.iter().find(|(k, _)| k == "custom_config")?;
+    let sharded = custom.1.get("sharded").is_some_and(|v| v != &json!(false));
+    Some(CustomConfig::new(CustomHashConfig { sharded }))
+}
+
+fn sharded() -> Vec<(String, serde_json::Value)> {
+    vec![("custom_config".to_owned(), json!({ "sharded": 1 }))]
+}
+
+#[tokio::test]
+async fn database_configurations__test_registering_a_custom_config_object() {
+    let _cx = Cx::new(&[]).await;
+    let configs = DatabaseConfigs::new()
+        .register_handler(custom_handler)
+        .named_with("test", "config_1", db("db"), false, sharded())
+        .named_with("test", "config_2", db("db"), false, Vec::new())
+        .configurations();
+    let (custom, plain) = (&configs[0], &configs[1]);
+    check(
+        "L140",
+        &custom
+            .custom
+            .as_ref()
+            .and_then(|c| c.get::<CustomHashConfig>())
+            .is_some(),
+    );
+    check("L141", &plain.custom.is_none());
+    check(
+        "L143",
+        &custom
+            .custom
+            .as_ref()
+            .and_then(|c| c.get::<CustomHashConfig>())
+            .map(|c| c.sharded),
+    );
+}
+
+#[tokio::test]
+async fn database_configurations__test_configs_for_with_custom_key() {
+    let _cx = Cx::new(&[]).await;
+    let configs = DatabaseConfigs::new()
+        .register_handler(custom_handler)
+        .named_with("default_env", "primary", db("primary"), false, sharded())
+        .named_with("default_env", "replica", db("hidden"), true, sharded())
+        .named_with(
+            "default_env",
+            "secondary",
+            db("secondary"),
+            false,
+            Vec::new(),
+        );
+    let count = |config_key, include_hidden| {
+        configs
+            .configs_for(ConfigsFor {
+                env_name: Some("default_env"),
+                config_key,
+                include_hidden,
+                ..ConfigsFor::default()
+            })
+            .len()
+    };
+    check("L165", &count(Some("custom_config"), false));
+    check("L166", &count(Some("custom_config"), true));
+    check("L167", &count(None, false));
+}

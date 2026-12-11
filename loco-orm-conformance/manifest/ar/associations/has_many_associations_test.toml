@@ -1988,6 +1988,7 @@ ruby = "test_adding_array_and_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_replace_with_less"
@@ -2051,7 +2052,7 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:na(R18)", "h3:was:deferred(callback-chain)", "was:port"]
 
@@ -2528,6 +2529,7 @@ ruby = "test_association_proxy_transaction_method_starts_transaction_in_associat
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_sending_new_to_association_proxy_should_have_same_effect_as_calling_new"
@@ -2537,6 +2539,7 @@ ruby = "test_sending_new_to_association_proxy_should_have_same_effect_as_calling
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_creating_using_primary_key"
@@ -2556,6 +2559,7 @@ ruby = "test_defining_has_many_association_with_delete_all_dependency_lazily_eva
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_defining_has_many_association_with_nullify_dependency_lazily_evaluates_target_class"
@@ -2565,6 +2569,7 @@ ruby = "test_defining_has_many_association_with_nullify_dependency_lazily_evalua
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_attributes_are_being_set_when_initialized_from_has_many_association_with_where_clause"
@@ -2618,6 +2623,7 @@ ruby = "test_to_a_should_dup_target"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_associations__test_merging_with_custom_attribute_writer"
@@ -2756,7 +2762,7 @@ ruby = "test_collection_association_with_private_kernel_method"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3611"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]

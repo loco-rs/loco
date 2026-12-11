@@ -202,7 +202,7 @@ ruby = "test_method_missing_delegates_to_connection"
 class = "MigrationTest"
 kind = "def"
 status = "na(R09)"
-decision = "Ruby `method_missing` on a Migration forwarding to its connection; a Change records into a typed Schema (D3105)"
+decision = "D3611"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -213,7 +213,7 @@ ruby = "test_respond_to_for_migration_method"
 class = "MigrationTest"
 kind = "def"
 status = "na(R09)"
-decision = "Ruby `respond_to?` of a method handled by `method_missing`; no dynamic dispatch exists (D3105)"
+decision = "D3611"
 tags = ["t1e:was:na(R02)"]
 
 [[test]]

@@ -256,21 +256,24 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
     let started = std::time::Instant::now();
     // The first connection opens now, so a bad URL or an unreadable file fails here.
-    match pool
-        .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
-        .await
-    {
-        Ok(mut first) => {
-            if config.lazy && !in_memory {
-                first.discard();
+    // A pool of size zero has nothing to open.
+    if config.max_connections > 0 {
+        match pool
+            .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
+            .await
+        {
+            Ok(mut first) => {
+                if config.lazy && !in_memory {
+                    first.discard();
+                }
             }
-        }
-        Err(e) => {
-            return Err(super::with_wait(
-                e,
-                config.acquire_timeout,
-                started.elapsed(),
-            ));
+            Err(e) => {
+                return Err(super::with_wait(
+                    e,
+                    config.acquire_timeout,
+                    started.elapsed(),
+                ));
+            }
         }
     }
     if config.lazy {
