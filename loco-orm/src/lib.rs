@@ -51,6 +51,7 @@ pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
+pub mod wire;
 /// PostgreSQL value types and their operators (D960).
 pub mod pg {
     pub use crate::coded::{CodedHstore, HstoreCodec};
