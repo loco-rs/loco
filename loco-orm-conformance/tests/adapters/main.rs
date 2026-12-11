@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod adapter_schema_ops;
 mod adapter_connection;
 mod adapter_reflection;
 mod connection_pool;
