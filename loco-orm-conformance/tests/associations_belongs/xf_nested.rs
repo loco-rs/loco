@@ -327,8 +327,5 @@ async fn nested_attributes__test_should_build_a_new_record_based_on_the_delegate
         &["refute_predicate"],
         built.as_ref().is_some_and(|m| m.is_new()),
     );
-    check(
-        "L1245",
-        &built.and_then(|m| m.get(Xf3Message::subject)).flatten(),
-    );
+    check("L1245", &built.and_then(|m| m.get(Xf3Message::subject)));
 }
