@@ -74,6 +74,23 @@
           "value": "( TRUE UNION FALSE )",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {
@@ -103,6 +120,23 @@
           "expected": 42,
           "value": 42,
           "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
         }
       ]
     }

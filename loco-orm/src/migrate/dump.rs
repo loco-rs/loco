@@ -128,6 +128,18 @@ pub struct DumpOptions {
     suffix: String,
     force_cascade: bool,
     datetime_type: Option<super::DatetimeType>,
+    schemas: Option<DumpSchemas>,
+}
+
+/// Which PostgreSQL schemas a dump covers (Rails `ActiveRecord.dump_schemas`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DumpSchemas {
+    /// Every schema except the system ones (`:all`).
+    All,
+    /// The schemas on the connection's search path (`:schema_search_path`).
+    SearchPath,
+    /// These schemas (`"test_schema,test_schema2"`).
+    Named(Vec<String>),
 }
 
 impl std::fmt::Debug for DumpOptions {
@@ -199,6 +211,15 @@ impl DumpOptions {
         self
     }
 
+    /// Dump these PostgreSQL schemas (Rails `dump_schemas`). A schema other than `public` is written as
+    /// `s.create_schema(..)`; with more than one schema every table, enum, view and key name carries its schema
+    /// (`test_schema.test_table`), with one the names stay as they are.
+    #[must_use]
+    pub fn schemas(mut self, schemas: DumpSchemas) -> Self {
+        self.schemas = Some(schemas);
+        self
+    }
+
     /// Do not dump foreign keys (Rails `foreign_keys: false`).
     #[must_use]
     pub const fn without_foreign_keys(mut self) -> Self {
@@ -243,6 +264,8 @@ pub struct SchemaDump {
     /// `datetime_type` the names below follow.
     pub datetime_type: super::DatetimeType,
     pub extensions: Vec<String>,
+    /// The PostgreSQL schemas a [`DumpOptions::schemas`] dump creates (not `public`).
+    pub schemas: Vec<String>,
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
     pub virtual_tables: Vec<DbVirtualTable>,
@@ -256,55 +279,66 @@ impl Db {
     /// Read the schema (`SchemaDump`): tables in name order, each with its columns in
     /// table order, indexes and constraints in name order.
     pub async fn dump_schema(&self, options: &DumpOptions) -> Result<SchemaDump> {
-        let schema = self.schema();
-        let mut dump = SchemaDump {
-            dialect: self.dialect(),
-            force_cascade: options.force_cascade,
-            datetime_type: options.datetime_type.unwrap_or_else(super::datetime_type),
-            extensions: schema.extensions().await?,
-            enums: schema.enums().await?,
-            virtual_tables: schema
-                .virtual_tables()
-                .await?
-                .into_iter()
-                .filter(|t| !options.ignored(&t.name))
-                .collect(),
-            tables: schema
-                .all_tables()
-                .await?
-                .into_iter()
-                .filter(|t| !options.ignored(&t.name))
-                .collect(),
-            views: schema.view_definitions().await?,
+        let Some(spec) = options
+            .schemas
+            .clone()
+            .filter(|_| self.dialect() == Dialect::Postgres)
+        else {
+            return dump_on(self, options).await;
         };
-        // Names are dumped without the prefix and suffix; tables sort by their dumped name.
-        for table in &mut dump.tables {
-            table.name = options.strip(&table.name).to_owned();
-            for i in &mut table.indexes {
-                i.table = options.strip(&i.table).to_owned();
+        let names: Vec<String> = match spec {
+            DumpSchemas::Named(names) => names,
+            DumpSchemas::All => crate::raw::query::<(String,)>(
+                "SELECT nspname::text FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY nspname",
+            )
+            .all(self)
+            .await?
+            .into_iter()
+            .map(|r| r.0)
+            .collect(),
+            DumpSchemas::SearchPath => crate::raw::query::<(String,)>(
+                "SELECT unnest(current_schemas(false))::text",
+            )
+            .all(self)
+            .await?
+            .into_iter()
+            .map(|r| r.0)
+            .collect(),
+        };
+        let qualify = names.len() > 1;
+        let mut merged: Option<SchemaDump> = None;
+        for name in &names {
+            let quoted = crate::render::ddl::quote(name);
+            let mut part: SchemaDump = self
+                .transaction(async |tx| {
+                    crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
+                        .run(tx)
+                        .await?;
+                    dump_on(tx, options).await
+                })
+                .await?;
+            if name != "public" {
+                part.schemas.push(name.clone());
             }
-            for c in &mut table.checks {
-                c.table = options.strip(&c.table).to_owned();
+            if qualify {
+                part.qualify(name);
             }
-            for u in &mut table.uniques {
-                u.table = options.strip(&u.table).to_owned();
-            }
-            for e in &mut table.exclusions {
-                e.table = options.strip(&e.table).to_owned();
-            }
-            for fk in &mut table.foreign_keys {
-                if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
-                    && unnamed(name)
-                {
-                    fk.name = None;
+            match &mut merged {
+                None => merged = Some(part),
+                Some(all) => {
+                    all.schemas.extend(part.schemas);
+                    all.enums.extend(part.enums);
+                    all.virtual_tables.extend(part.virtual_tables);
+                    all.tables.extend(part.tables);
+                    all.views.extend(part.views);
                 }
-                fk.from_table = options.strip(&fk.from_table).to_owned();
-                fk.to_table = options.strip(&fk.to_table).to_owned();
-            }
-            if options.no_foreign_keys {
-                table.foreign_keys.clear();
             }
         }
+        let mut dump = match merged {
+            Some(dump) => dump,
+            None => dump_on(self, options).await?,
+        };
+        dump.tables.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(dump)
     }
 
@@ -1147,7 +1181,98 @@ fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
     }
 }
 
+async fn dump_on<E: Executor>(exec: &E, options: &DumpOptions) -> Result<SchemaDump> {
+    let schema = exec.schema();
+    let mut dump = SchemaDump {
+        dialect: exec.dialect(),
+        force_cascade: options.force_cascade,
+        datetime_type: options.datetime_type.unwrap_or_else(super::datetime_type),
+        schemas: Vec::new(),
+        extensions: schema.extensions().await?,
+        enums: schema.enums().await?,
+        virtual_tables: schema
+            .virtual_tables()
+            .await?
+            .into_iter()
+            .filter(|t| !options.ignored(&t.name))
+            .collect(),
+        tables: schema
+            .all_tables()
+            .await?
+            .into_iter()
+            .filter(|t| !options.ignored(&t.name))
+            .collect(),
+        views: schema.view_definitions().await?,
+    };
+    // Names are dumped without the prefix and suffix; tables sort by their dumped name.
+    for table in &mut dump.tables {
+        table.name = options.strip(&table.name).to_owned();
+        for i in &mut table.indexes {
+            i.table = options.strip(&i.table).to_owned();
+        }
+        for c in &mut table.checks {
+            c.table = options.strip(&c.table).to_owned();
+        }
+        for u in &mut table.uniques {
+            u.table = options.strip(&u.table).to_owned();
+        }
+        for e in &mut table.exclusions {
+            e.table = options.strip(&e.table).to_owned();
+        }
+        for fk in &mut table.foreign_keys {
+            if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
+                && unnamed(name)
+            {
+                fk.name = None;
+            }
+            fk.from_table = options.strip(&fk.from_table).to_owned();
+            fk.to_table = options.strip(&fk.to_table).to_owned();
+        }
+        if options.no_foreign_keys {
+            table.foreign_keys.clear();
+        }
+    }
+    Ok(dump)
+}
+
 impl SchemaDump {
+    /// Write every name with `schema.` in front (a dump of several schemas).
+    fn qualify(&mut self, schema: &str) {
+        let q = |name: &mut String| {
+            if !name.contains('.') {
+                *name = format!("{schema}.{name}");
+            }
+        };
+        for e in &mut self.enums {
+            q(&mut e.name);
+        }
+        for v in &mut self.virtual_tables {
+            q(&mut v.name);
+        }
+        for v in &mut self.views {
+            q(&mut v.name);
+        }
+        for t in &mut self.tables {
+            q(&mut t.name);
+            for i in &mut t.indexes {
+                q(&mut i.table);
+            }
+            for c in &mut t.checks {
+                q(&mut c.table);
+            }
+            for u in &mut t.uniques {
+                q(&mut u.table);
+            }
+            for e in &mut t.exclusions {
+                q(&mut e.table);
+            }
+            for fk in &mut t.foreign_keys {
+                q(&mut fk.from_table);
+                q(&mut fk.to_table);
+            }
+        }
+    }
+
     /// The dump as migration source, ending in a newline.
     #[must_use]
     pub fn render(&self) -> String {
@@ -1159,6 +1284,12 @@ impl SchemaDump {
              use loco_orm::migrate::prelude::*;\n\n\
              pub fn schema(s: &mut Schema) {\n",
         );
+        for schema in &self.schemas {
+            let _ = writeln!(out, "    s.create_schema({});", rust_str(schema));
+        }
+        if !self.schemas.is_empty() {
+            out.push('\n');
+        }
         if !self.extensions.is_empty() {
             out.push_str("    // These are extensions that must be enabled in order to support this database\n");
             let mut names = self.extensions.clone();

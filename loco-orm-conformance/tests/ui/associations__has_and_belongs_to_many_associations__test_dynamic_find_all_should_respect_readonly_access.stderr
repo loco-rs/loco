@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `Readonly<loco_orm_conformance::ar::assoc::h1::Developer>`, but its trait bounds were not satisfied
+ --> tests/ui/associations__has_and_belongs_to_many_associations__test_dynamic_find_all_should_respect_readonly_access.rs:8:23
+  |
+8 |     let _ = developer.change().update(tx).await;
+  |                       ^^^^^^ method cannot be called due to unsatisfied trait bounds
+  |
+ ::: $WORKSPACE/loco-orm/src/query/readonly.rs
+  |
+  | pub struct Readonly<T>(T);
+  | ---------------------- doesn't satisfy `_: Keyed` or `_: Record`
+  |
+  = note: the following trait bounds were not satisfied:
+          `Readonly<loco_orm_conformance::ar::assoc::h1::Developer>: Keyed`
+          which is required by `Readonly<loco_orm_conformance::ar::assoc::h1::Developer>: loco_orm::Record`
