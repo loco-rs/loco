@@ -99,7 +99,10 @@ pub(super) async fn connect(
     };
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
     // The first connection opens now, so a bad URL or a refused login fails here.
-    match pool.checkout().await {
+    match pool
+        .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
+        .await
+    {
         Ok(mut first) => {
             if config.lazy && !false {
                 first.discard();
