@@ -24,7 +24,11 @@ fn same(a: &str, b: &str) -> bool {
 #[tokio::test]
 async fn type__type_map__test_default_type() {
     let _cx = Cx::new(&[]).await;
-    check_held("L11", &["assert_kind_of"], tm().lookup("undefined") == String::default());
+    check_held(
+        "L11",
+        &["assert_kind_of"],
+        tm().lookup("undefined") == String::default(),
+    );
     // The `HashLookupTypeMap` run of the shared test is the same lookup (the trace holds the first class's assertions only).
     let _ = hm().lookup("undefined", &[]);
 }
@@ -38,7 +42,10 @@ async fn type__type_map__test_fetch() {
     check("L27", &m.fetch("2", |_| "int".into()));
     let mut h = hm();
     h.register(1, "string".to_owned());
-    let _ = (h.fetch(1, &[], |_, _| "int".into()), h.fetch(2, &[], |_, _| "int".into()));
+    let _ = (
+        h.fetch(1, &[], |_, _| "int".into()),
+        h.fetch(2, &[], |_, _| "int".into()),
+    );
 }
 
 #[tokio::test]
@@ -64,7 +71,10 @@ async fn type__type_map__test_fetch_memoizes() {
         *flag = true;
         "string".into()
     });
-    let _ = (h.fetch(1, &[], |_, _| String::new()), h.fetch(1, &[], |_, _| String::new()));
+    let _ = (
+        h.fetch(1, &[], |_, _| String::new()),
+        h.fetch(1, &[], |_, _| String::new()),
+    );
 }
 
 #[tokio::test]
@@ -140,7 +150,13 @@ async fn type__type_map__test_fuzzy_lookup() {
 async fn type__type_map__test_register_proc() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
-    m.register_with(contains("varchar"), |t| if t.contains('(') { String::new() } else { "Binary".into() });
+    m.register_with(contains("varchar"), |t| {
+        if t.contains('(') {
+            String::new()
+        } else {
+            "Binary".into()
+        }
+    });
     check("L132", &m.lookup("varchar(20)"));
     check("L133", &same(&m.lookup("varchar"), "Binary"));
 }
@@ -158,14 +174,24 @@ async fn type__type_map__test_parent_fallback() {
 async fn type__type_map__test_parent_fallback_for_default_type() {
     let _cx = Cx::new(&[]).await;
     let m: TypeMap<String> = TypeMap::with_parent(Arc::new(tm()));
-    check_held("L150", &["assert_kind_of"], m.lookup("undefined") == String::default());
+    check_held(
+        "L150",
+        &["assert_kind_of"],
+        m.lookup("undefined") == String::default(),
+    );
 }
 
 #[tokio::test]
 async fn type__type_map__test_additional_lookup_args() {
     let _cx = Cx::new(&[]).await;
     let mut m = hm();
-    m.register_with("varchar", |_, args| if args[0] > 255 { "text".into() } else { "string".into() });
+    m.register_with("varchar", |_, args| {
+        if args[0] > 255 {
+            "text".into()
+        } else {
+            "string".into()
+        }
+    });
     m.alias("string", "varchar");
     check("L174", &m.lookup("varchar", &[200]));
     check("L175", &m.lookup("varchar", &[400]));
@@ -182,7 +208,11 @@ async fn type__type_map__test_lookup_non_strings() {
     check("L186", &m.lookup(1, &[]));
     check("L187", &m.lookup(2, &[]));
     check("L188", &m.lookup(3, &[]));
-    check_held("L189", &["assert_kind_of"], m.lookup(4, &[]) == String::default());
+    check_held(
+        "L189",
+        &["assert_kind_of"],
+        m.lookup(4, &[]) == String::default(),
+    );
 }
 
 fn joined(key: &Key, args: &[i64]) -> String {
@@ -190,7 +220,10 @@ fn joined(key: &Key, args: &[i64]) -> String {
         Key::Text(t) => t.clone(),
         Key::Int(n) => n.to_string(),
     };
-    std::iter::once(head).chain(args.iter().map(ToString::to_string)).collect::<Vec<_>>().join("-")
+    std::iter::once(head)
+        .chain(args.iter().map(ToString::to_string))
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 #[tokio::test]

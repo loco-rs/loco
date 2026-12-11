@@ -59,13 +59,20 @@ impl<T: Clone + Default> TypeMap<T> {
     /// An empty map.
     #[must_use]
     pub fn new() -> Self {
-        Self { mapping: Vec::new(), parent: None, cache: Mutex::new(HashMap::new()) }
+        Self {
+            mapping: Vec::new(),
+            parent: None,
+            cache: Mutex::new(HashMap::new()),
+        }
     }
 
     /// An empty map that asks `parent` for what it does not know.
     #[must_use]
     pub fn with_parent(parent: Arc<Self>) -> Self {
-        Self { parent: Some(parent), ..Self::new() }
+        Self {
+            parent: Some(parent),
+            ..Self::new()
+        }
     }
 
     /// `register_type(key, value)`.
@@ -77,16 +84,26 @@ impl<T: Clone + Default> TypeMap<T> {
     }
 
     /// `register_type(key) { |sql_type| .. }`.
-    pub fn register_with(&mut self, key: Matcher, build: impl Fn(&str) -> T + Send + Sync + 'static) {
+    pub fn register_with(
+        &mut self,
+        key: Matcher,
+        build: impl Fn(&str) -> T + Send + Sync + 'static,
+    ) {
         self.mapping.push((key, Entry::Build(Arc::new(build))));
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// `alias_type(key, target)`: a lookup that matches `key` is looked up as `target`, keeping the
     /// parenthesised metadata of the lookup key (`number(20)`'s `(20)`).
     pub fn alias(&mut self, key: Matcher, target: &str) {
         self.mapping.push((key, Entry::Alias(target.to_owned())));
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     fn perform(&self, key: &str) -> Option<T> {
@@ -95,7 +112,11 @@ impl<T: Clone + Default> TypeMap<T> {
             Some((_, Entry::Alias(target))) => {
                 let metadata = key
                     .find('(')
-                    .and_then(|open| key.rfind(')').filter(|close| *close > open).map(|close| &key[open..=close]))
+                    .and_then(|open| {
+                        key.rfind(')')
+                            .filter(|close| *close > open)
+                            .map(|close| &key[open..=close])
+                    })
                     .unwrap_or("");
                 self.perform(&format!("{target}{metadata}"))
             }
@@ -105,11 +126,19 @@ impl<T: Clone + Default> TypeMap<T> {
 
     /// `fetch(key) { default }`: the registration, memoised, else what `default` makes.
     pub fn fetch(&self, key: &str, default: impl FnOnce(&str) -> T) -> T {
-        if let Some(hit) = self.cache.lock().unwrap_or_else(PoisonError::into_inner).get(key) {
+        if let Some(hit) = self
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+        {
             return hit.clone();
         }
         let found = self.perform(key).unwrap_or_else(|| default(key));
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).insert(key.to_owned(), found.clone());
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key.to_owned(), found.clone());
         found
     }
 
@@ -163,7 +192,10 @@ impl<T: Clone + Default> HashLookupTypeMap<T> {
     /// An empty map.
     #[must_use]
     pub fn new() -> Self {
-        Self { mapping: HashMap::new(), cache: Mutex::new(HashMap::new()) }
+        Self {
+            mapping: HashMap::new(),
+            cache: Mutex::new(HashMap::new()),
+        }
     }
 
     /// `register_type(key, value)`.
@@ -175,21 +207,36 @@ impl<T: Clone + Default> HashLookupTypeMap<T> {
     }
 
     /// `register_type(key) { |key, *args| .. }`.
-    pub fn register_with(&mut self, key: impl Into<Key>, build: impl Fn(&Key, &[i64]) -> T + Send + Sync + 'static) {
-        self.mapping.insert(key.into(), HashEntry::Build(Arc::new(build)));
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    pub fn register_with(
+        &mut self,
+        key: impl Into<Key>,
+        build: impl Fn(&Key, &[i64]) -> T + Send + Sync + 'static,
+    ) {
+        self.mapping
+            .insert(key.into(), HashEntry::Build(Arc::new(build)));
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// `alias_type(type, alias_type)`: looking up `key` is looking up `target` with the same arguments.
     pub fn alias(&mut self, key: impl Into<Key>, target: impl Into<Key>) {
-        self.mapping.insert(key.into(), HashEntry::Alias(target.into()));
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        self.mapping
+            .insert(key.into(), HashEntry::Alias(target.into()));
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// `clear`.
     pub fn clear(&mut self) {
         self.mapping.clear();
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// `key?`.
@@ -207,14 +254,27 @@ impl<T: Clone + Default> HashLookupTypeMap<T> {
     }
 
     /// `fetch(key, *args) { default }`: memoised per key and arguments.
-    pub fn fetch(&self, key: impl Into<Key>, args: &[i64], default: impl FnOnce(&Key, &[i64]) -> T) -> T {
+    pub fn fetch(
+        &self,
+        key: impl Into<Key>,
+        args: &[i64],
+        default: impl FnOnce(&Key, &[i64]) -> T,
+    ) -> T {
         let key = key.into();
         let slot = (key.clone(), args.to_vec());
-        if let Some(hit) = self.cache.lock().unwrap_or_else(PoisonError::into_inner).get(&slot) {
+        if let Some(hit) = self
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&slot)
+        {
             return hit.clone();
         }
         let found = self.perform(&key, args, default);
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner).insert(slot, found.clone());
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(slot, found.clone());
         found
     }
 
@@ -223,4 +283,3 @@ impl<T: Clone + Default> HashLookupTypeMap<T> {
         self.fetch(key, args, |_, _| T::default())
     }
 }
-
