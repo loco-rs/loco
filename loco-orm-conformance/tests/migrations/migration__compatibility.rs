@@ -5,6 +5,7 @@
 //! for current behaviour. The helper's `testings` table is created first.
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
+use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::prelude::*;
@@ -564,4 +565,283 @@ async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_
         "L144",
         &null_is(&mut m, "testings", "updated_at", true).await,
     );
+}
+
+// ---- `Migration[5.2]` and older: no precision (D3104) -----------------------------------------
+
+/// `column_exists?(table, name, null: false, precision: nil)`: declared with no `(n)`.
+async fn implicit_precision(m: &mut Mig, table: &str, name: &str, null: bool) -> bool {
+    let Some(ty) = declared_type(m, table, name).await else {
+        return false;
+    };
+    !ty.contains('(') && null_is(m, table, name, null).await
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_create_table() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_2);
+        s.create_table("more_testings", |t| {
+            t.id();
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check(
+        "L158",
+        &implicit_precision(&mut m, "more_testings", "created_at", false).await,
+    );
+    check(
+        "L159",
+        &implicit_precision(&mut m, "more_testings", "updated_at", false).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_2);
+        s.change_table("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check(
+        "L175",
+        &implicit_precision(&mut m, "testings", "created_at", false).await,
+    );
+    check(
+        "L176",
+        &implicit_precision(&mut m, "testings", "updated_at", false).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table_with_bulk()
+{
+    // Rails guards the test with `supports_bulk_alter?`: PostgreSQL only.
+    if !pg_only() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_2);
+        s.change_table_bulk("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table_bulk: {e}"));
+    check(
+        "L191",
+        &implicit_precision(&mut m, "testings", "created_at", false).await,
+    );
+    check(
+        "L192",
+        &implicit_precision(&mut m, "testings", "updated_at", false).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_add_timestamps() {
+    let mut m = setup().await;
+    // `add_timestamps :testings, default: Time.now`.
+    m.apply(|s| {
+        s.compat(Compat::V5_2);
+        s.change_table("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
+    check(
+        "L205",
+        &implicit_precision(&mut m, "testings", "created_at", false).await,
+    );
+    check(
+        "L206",
+        &implicit_precision(&mut m, "testings", "updated_at", false).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_create_table_allows_duplicate_column_names() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_2);
+        s.create_table("tests", |t| {
+            t.id();
+            t.integer("some_id");
+            t.string("some_id");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let ty = m
+        .catalog()
+        .column("tests", "some_id")
+        .await
+        .map_or_else(String::new, |c| c.sql_type.to_lowercase());
+    let rails = if ty.starts_with("varchar") || ty.starts_with("character varying") || ty == "text"
+    {
+        "string"
+    } else {
+        "other"
+    };
+    check("L272", &loco_orm_conformance::mig::Sym::new(rails));
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_change_column_with_null_executes_update() {
+    // Rails runs the test inside `if current_adapter?(:PostgreSQLAdapter)`.
+    if !pg_only() {
+        return;
+    }
+    let mut m = setup().await;
+    m.execute("INSERT INTO testings (foo, bar) VALUES (NULL, NULL)")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m.apply(|s| {
+        s.compat(Compat::V5_1);
+        s.change_column("testings", "foo", |c| {
+            c.string().limit(10).default("foobar").not_null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    let rows: Vec<(Option<String>,)> = raw::query::<(Option<String>,)>("SELECT foo FROM testings")
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    let foos: Vec<Option<String>> = rows.into_iter().map(|r| r.0).collect();
+    check("L290", &foos);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_5_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.add_column("testings", "published_at", |c| {
+            c.datetime().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    check(
+        "L322",
+        &implicit_precision(&mut m, "testings", "published_at", true).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_6_1() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_1);
+        s.add_column("testings", "published_at", |c| {
+            c.datetime().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    check(
+        "L334",
+        &implicit_precision(&mut m, "testings", "published_at", true).await,
+    );
+}
+
+/// The levels `DefaultPrecisionImplicitTestCases` is included in: 4.2 to 6.1.
+const IMPLICIT: [Compat; 6] = [
+    Compat::V4_2,
+    Compat::V5_0,
+    Compat::V5_1,
+    Compat::V5_2,
+    Compat::V6_0,
+    Compat::V6_1,
+];
+
+#[tokio::test]
+async fn migration__compatibility__test_datetime_doesnt_set_precision_on_create_table() {
+    let mut m = setup().await;
+    let mut all = true;
+    for (at, level) in IMPLICIT.into_iter().enumerate() {
+        let table = format!("more_testings_{at}");
+        let name = table.clone();
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table(&name, |t| {
+                t.id();
+                t.datetime("published_at").null();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        all &= implicit_precision(&mut m, &table, "published_at", true).await;
+    }
+    check("L821", &all);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_table() {
+    let mut m = setup().await;
+    let mut all = true;
+    for (at, level) in IMPLICIT.into_iter().enumerate() {
+        let table = format!("more_testings_{at}");
+        let (name, again) = (table.clone(), table.clone());
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table(&name, |t| {
+                t.id();
+                t.datetime("published_at").null();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        m.apply(move |s| {
+            s.compat(level);
+            s.change_table(&again, |t| {
+                t.change("published_at", |c| {
+                    c.datetime().null();
+                });
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("change_table: {e}"));
+        all &= implicit_precision(&mut m, &table, "published_at", true).await;
+    }
+    check("L805", &all);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_column() {
+    let mut m = setup().await;
+    let mut all = true;
+    for (at, level) in IMPLICIT.into_iter().enumerate() {
+        let table = format!("more_testings_{at}");
+        let (name, again) = (table.clone(), table.clone());
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table(&name, |t| {
+                t.id();
+                t.date("published_at").null();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        m.apply(move |s| {
+            s.compat(level);
+            s.change_column(&again, "published_at", |c| {
+                c.datetime().null();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("change_column: {e}"));
+        all &= implicit_precision(&mut m, &table, "published_at", true).await;
+    }
+    check("L843", &all);
 }

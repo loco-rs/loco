@@ -1640,6 +1640,19 @@ fn datetime_col() -> ColType {
 }
 
 impl ColumnBuilder {
+    /// `Migration[6.1]` and older: a datetime column that names no precision has none (Rails'
+    /// `options[:precision] ||= nil`, `compatibility.rb`); later releases give it six digits.
+    pub(super) fn legacy_precision(&mut self, compat: Compat) {
+        if compat <= Compat::V6_1
+            && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
+            && self.def.precision == Precision::Default
+        {
+            self.def.precision = Precision::Unset;
+        }
+    }
+}
+
+impl ColumnBuilder {
     /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
     pub fn timestamp_naive(&mut self) -> &mut Self {
         self.set_type(ColType::DateTime)
@@ -1933,7 +1946,9 @@ impl TableBuilder {
 
     fn push_column(&mut self, name: &str, ty: ColType) -> &mut ColumnBuilder {
         let at = self.columns.len();
-        self.columns.push(ColumnBuilder::new(name, ty));
+        let mut column = ColumnBuilder::new(name, ty);
+        column.legacy_precision(self.compat);
+        self.columns.push(column);
         self.items.push(TableItem::Column(at));
         &mut self.columns[at]
     }
@@ -2324,7 +2339,7 @@ impl TableBuilder {
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
         self.changes
-            .push(ChangeColumnBuilder::new(&self.name, name, f));
+            .push(ChangeColumnBuilder::new(&self.name, name, self.compat, f));
         self.items.push(TableItem::Change(at));
         &mut self.changes[at]
     }
@@ -2436,6 +2451,18 @@ impl TableBuilder {
                     ));
                 }
             }
+        }
+        // `Migration[5.2]` and older do not raise for a column defined twice (`raise_on_duplicate_column`
+        // is a no-op there): the later definition replaces the earlier one in its place.
+        if self.compat <= Compat::V5_2 {
+            let mut unique: Vec<ColumnDef> = Vec::new();
+            for column in def.columns.drain(..) {
+                match unique.iter().position(|c| c.name == column.name) {
+                    Some(at) => unique[at] = column,
+                    None => unique.push(column),
+                }
+            }
+            def.columns = unique;
         }
         // Rails raises ArgumentError for a column defined twice, before any SQL.
         for (at, column) in def.columns.iter().enumerate() {
@@ -3241,6 +3268,7 @@ fn change_default_op(
 #[derive(Clone, Debug)]
 pub struct ChangeColumnBuilder {
     table: String,
+    compat: Compat,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
     using: Option<String>,
@@ -3248,10 +3276,12 @@ pub struct ChangeColumnBuilder {
 }
 
 impl ChangeColumnBuilder {
-    fn new(table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
+    fn new(table: &str, name: &str, compat: Compat, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
         let mut to = ColumnBuilder::untyped(name);
         f(&mut to);
+        to.legacy_precision(compat);
         Self {
+            compat,
             table: table.to_owned(),
             to,
             from: None,
@@ -3317,6 +3347,44 @@ impl ChangeColumnBuilder {
                 }],
             )
         });
+        let mut steps = Vec::new();
+        // `Migration[5.1]` and older: `change_column(.., null: false, default: x)` changes the
+        // type and default, sets the rows that are NULL to the default, then adds NOT NULL
+        // (Rails' `change_column_null(.., default)`, `compatibility.rb` V5_1).
+        let backfill = match &to.default {
+            Some(DefaultDef::Value(value))
+                if self.compat <= Compat::V5_1 && !to.null && self.to.null_given =>
+            {
+                Some(value.clone())
+            }
+            _ => None,
+        };
+        if let Some(value) = backfill {
+            let (table, column) = (self.table.clone(), to.name.clone());
+            let mut first = to;
+            first.keep_null = true;
+            steps.push(DdlOp::ChangeColumn {
+                table: table.clone(),
+                column: first,
+                using: self.using.clone(),
+            });
+            steps.push(DdlOp::Backfill {
+                table: table.clone(),
+                column: column.clone(),
+                value,
+            });
+            steps.push(DdlOp::ChangeNull {
+                table,
+                column,
+                null: false,
+            });
+        } else {
+            steps.push(DdlOp::ChangeColumn {
+                table: self.table.clone(),
+                column: to,
+                using: self.using.clone(),
+            });
+        }
         Op::new(
             RecordedOp::ChangeColumn {
                 table: self.table.clone(),
@@ -3324,11 +3392,7 @@ impl ChangeColumnBuilder {
                 from: from_spec,
             },
             target,
-            vec![DdlOp::ChangeColumn {
-                table: self.table.clone(),
-                column: to,
-                using: self.using.clone(),
-            }],
+            steps,
             inverse,
         )
     }
@@ -3880,6 +3944,7 @@ impl Schema {
     pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, false));
     }
@@ -3894,6 +3959,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, true));
     }
@@ -3918,6 +3984,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         let mut op = add_column_op(table, column, index, false);
         op = op.invert();
@@ -3943,7 +4010,8 @@ impl Schema {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes.push(ChangeColumnBuilder::new(table, name, f));
+        self.changes
+            .push(ChangeColumnBuilder::new(table, name, self.compat, f));
         self.items.push(Item::Change(at));
         &mut self.changes[at]
     }
