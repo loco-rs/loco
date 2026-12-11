@@ -33,20 +33,26 @@ pub const ALL: &[(&str, Step)] = &[
 macro_rules! titles {
     ($q:expr, $db:expr $(,)?) => {
         $q.order_by(Book::id)
-            .select(Book::title)
+            .select((Book::id, Book::title))
             .all($db)
             .await
             .unwrap()
+            .into_iter()
+            .map(|(_, v)| v)
+            .collect::<Vec<_>>()
     };
 }
 
 macro_rules! names {
     ($q:expr, $db:expr $(,)?) => {
         $q.order_by(Author::id)
-            .select(Author::name)
+            .select((Author::id, Author::name))
             .all($db)
             .await
             .unwrap()
+            .into_iter()
+            .map(|(_, v)| v)
+            .collect::<Vec<_>>()
     };
 }
 

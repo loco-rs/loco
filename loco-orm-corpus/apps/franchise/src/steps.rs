@@ -307,15 +307,19 @@ async fn f06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
+    // PostgreSQL wants the ordering columns in a `DISTINCT` select list, as Rails' `pluck` of them does.
     let deep: Vec<String> = by_key()
         .join(Store::sales)
         .join(Sale::items)
         .filter(SaleItem::sku.eq("soda"))
         .distinct()
-        .select(Store::name)
+        .select((Store::franchise_id, Store::number, Store::name))
         .all(db)
         .await
-        .unwrap();
+        .unwrap()
+        .into_iter()
+        .map(|(_, _, name)| name)
+        .collect();
     let items_store: Vec<(String, i64)> = SaleItem::query()
         .join(SaleItem::sale)
         .join(Sale::store)
@@ -357,10 +361,13 @@ async fn f07(db: &Db) -> Value {
         .distinct()
         .order_by(Store::franchise_id)
         .order_by(Store::number)
-        .select(Store::name)
+        .select((Store::franchise_id, Store::number, Store::name))
         .all(db)
         .await
-        .unwrap();
+        .unwrap()
+        .into_iter()
+        .map(|(_, _, name)| name)
+        .collect();
     let no_sales: Vec<String> = Store::filter(Store::sales.missing())
         .select(Store::name)
         .all(db)
@@ -400,10 +407,13 @@ async fn f08(db: &Db) -> Value {
     let joined: Vec<String> = by_key()
         .join(Store::sale_items)
         .distinct()
-        .select(Store::name)
+        .select((Store::franchise_id, Store::number, Store::name))
         .all(db)
         .await
-        .unwrap();
+        .unwrap()
+        .into_iter()
+        .map(|(_, _, name)| name)
+        .collect();
     let preload: Vec<Value> = by_key()
         .with(Store::sale_items)
         .all(db)
