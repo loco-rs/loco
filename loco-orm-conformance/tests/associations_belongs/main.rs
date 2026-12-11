@@ -39,8 +39,8 @@ mod dy;
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
 mod nested_attributes;
 mod xd_belongs;
-mod xf_autosave;
 mod xd_has_many;
+mod xf_autosave;
 mod xf_habtm;
 mod xf_nested;
 mod xq_autosave;
