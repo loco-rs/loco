@@ -218,7 +218,7 @@ async fn arel__nodes__equality__test_or_makes_an_or_node() {
         ),
     );
     check_node_sql(
-        "L36#1",
+        "L36",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -237,7 +237,7 @@ async fn arel__nodes__equality__test_and_makes_and_and_node() {
         ),
     );
     check_node_sql(
-        "L47#1",
+        "L47",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -256,18 +256,18 @@ async fn arel__nodes__or__test_or_makes_an_or_node() {
         &Sql::of(&User::filter(left()).select(User::id), pg()),
     );
     check_node_sql(
-        "L15#1",
+        "L15",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
     check_node_sql(
-        "L18#2",
+        "L18",
         &Sql::of(
             &User::filter(Cond::any_of([left(), right()])).select(User::id),
             pg(),
         ),
     );
     check_node_sql(
-        "L19#3",
+        "L19",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
 }
@@ -287,7 +287,7 @@ async fn arel__nodes__not__test_not_makes_a_not_node() {
             || negated.only().contains("<>"),
     );
     check_node_sql(
-        "L14#1",
+        "L14",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
@@ -305,7 +305,7 @@ async fn arel__nodes__infix_operation__test_operation_alias() {
     );
     check_holds("L18", aliased.only().contains(" AS "));
     check_node_sql(
-        "L19#1",
+        "L19",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -322,7 +322,7 @@ async fn arel__nodes__infix_operation__test_operation_ordering() {
     );
     check_holds("L26", ordered.only().ends_with("DESC"));
     check_node_sql(
-        "L27#1",
+        "L27",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -336,7 +336,7 @@ async fn arel__nodes__unary_operation__test_operation_alias() {
     );
     check_holds("L17", aliased.only().contains(" AS "));
     check_node_sql(
-        "L18#1",
+        "L18",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -352,7 +352,7 @@ async fn arel__nodes__unary_operation__test_operation_ordering() {
     );
     check_holds("L25", ordered.only().ends_with("DESC"));
     check_node_sql(
-        "L26#1",
+        "L26",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -500,8 +500,8 @@ async fn arel__nodes__infix_operation__test_construct() {
     let _cx = Cx::arel().await;
     let t = terms(&Sql::of(&select_raw("1 + 2"), pg()));
     check("L10", &Sym::new(&t[1]));
-    check("L11#1", &t[0].parse::<i64>().unwrap());
-    check("L12#2", &t[2].parse::<i64>().unwrap());
+    check("L11", &t[0].parse::<i64>().unwrap());
+    check("L12", &t[2].parse::<i64>().unwrap());
 }
 
 /// `UnaryOperation.new(:-, 1)`: the operator and its operand.
@@ -510,7 +510,7 @@ async fn arel__nodes__unary_operation__test_construct() {
     let _cx = Cx::arel().await;
     let t = terms(&Sql::of(&select_raw("- 1"), pg()));
     check("L10", &Sym::new(&t[0]));
-    check("L11#1", &t[1].parse::<i64>().unwrap());
+    check("L11", &t[1].parse::<i64>().unwrap());
 }
 
 /// `NamedFunction.new("omg", "zomg")`: the function name and its argument.
@@ -521,5 +521,5 @@ async fn arel__nodes__named_function__test_construct() {
     let text = terms(&sql).join(" ");
     let (name, rest) = text.split_once('(').unwrap();
     check("L10", &name);
-    check("L11#1", &rest.trim_end_matches(')'));
+    check("L11", &rest.trim_end_matches(')'));
 }
