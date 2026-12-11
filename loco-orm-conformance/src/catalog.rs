@@ -282,6 +282,12 @@ impl Catalog {
                     Some((schema, name)) => (Some(schema), name),
                     None => (None, table),
                 };
+                // PostgreSQL cuts an identifier at 63 bytes, a quoted one included: a name given
+                // longer (Rails' `table_exists?` compares it as the `name` type) is the cut one.
+                let name = &name[..(0..=63.min(name.len()))
+                    .rev()
+                    .find(|&i| name.is_char_boundary(i))
+                    .unwrap_or(0)];
                 sqlx::query_scalar(
                     "SELECT count(*) FROM information_schema.tables \
                  WHERE table_schema = COALESCE($2, current_schema()) AND table_name = $1",
