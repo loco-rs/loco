@@ -55,7 +55,9 @@ area = "arel"
 ruby = "test_backwards compatibility as makes an AS node by grouping the AST"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_converts_right_to_sqlliteral_if_a_string"
@@ -64,7 +66,9 @@ area = "arel"
 ruby = "test_backwards compatibility as converts right to SqlLiteral if a string"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
@@ -352,7 +356,9 @@ area = "arel"
 ruby = "test_orders returns order clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_order_generates_order_clauses"
@@ -421,7 +427,9 @@ area = "arel"
 ruby = "test_should hand back froms"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_should_create_and_nodes"
@@ -904,9 +912,9 @@ area = "arel"
 ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -915,9 +923,9 @@ area = "arel"
 ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"
@@ -1072,7 +1080,9 @@ area = "arel"
 ruby = "test_source returns the join source of the select core"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_distinct_sets_the_quantifier"
@@ -1081,7 +1091,9 @@ area = "arel"
 ruby = "test_distinct sets the quantifier"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_distinct_chains"

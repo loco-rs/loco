@@ -862,6 +862,30 @@ impl Tx {
         out
     }
 
+    /// The pool slot this transaction's connection is checked out of (0 when it has none).
+    pub(crate) fn slot_id(&self) -> u64 {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(tx) => tx.slot(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(tx, _) => tx.as_ref().map_or(0, |t| t.slot()),
+            Self::Pending(conn) => conn.slot_id(),
+            Self::Gone => 0,
+        }
+    }
+
+    /// Close this transaction's connection without a rollback: it leaves the pool (a test fault, Rails'
+    /// "connection removed from pool").
+    pub(crate) fn throw_away(&mut self) {
+        match std::mem::replace(self, Self::Gone) {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(tx) => tx.throw_away(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(Some(tx), _) => tx.throw_away(),
+            _ => {}
+        }
+    }
+
     /// A transaction whose connection was lost has nothing left to commit or roll back: drop
     /// it now, so the later rollback does not wait on a dead socket. The pool's release check
     /// closes the connection.
@@ -1445,6 +1469,26 @@ impl Row {
     /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         self.column_names().iter().position(|column| column == name)
+    }
+
+    /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).
+    #[doc(hidden)]
+    pub fn column_type_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _, TypeInfo as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
+        }
     }
 
     /// The column names, in order.

@@ -20,7 +20,9 @@ mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
+mod values;
 pub use scoping::Scoped;
+pub use values::QueryValues;
 
 pub use batches::{
     loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches,
@@ -3468,6 +3470,19 @@ impl<S, M> Grouped<S, M> {
     /// Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`).
     pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
         Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Rails `group_values`: the columns the query groups by, by name.
+    #[must_use]
+    pub fn group_values(&self) -> Vec<String> {
+        self.ast
+            .group_by
+            .iter()
+            .filter_map(|node| match node {
+                Node::Column { column, .. } => Some((*column).to_owned()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.

@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `table_name` found for struct `Base` in the current scope
+  --> tests/ui/misc_base__test_table_name_for_base_class.rs:13:21
+   |
+13 |     loco_orm::Base::table_name();
+   |                     ^^^^^^^^^^ associated function or constant not found in `Base`

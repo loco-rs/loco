@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `ancestors` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_no_anonymous_modules.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `ancestors` not found for this struct
+...
+13 |     Topic::ancestors();
+   |            ^^^^^^^^^ associated function or constant not found in `Topic`

@@ -325,7 +325,27 @@ fn hex_decode(text: &str) -> Option<Vec<u8>> {
 pub struct MessageVerifiers {
     signed_id: Option<Arc<MessageVerifier>>,
     token: Option<Arc<MessageVerifier>>,
-    per_model: Vec<(TypeId, Arc<MessageVerifier>)>,
+    per_model: Vec<PerModel>,
+}
+
+/// What a verifier registry needs to know about a model: its name, whether it is a base model, and
+/// the name of its family's base. Implemented for every model by the model layer.
+pub trait SignedFamily {
+    /// The model's own name.
+    fn name_of() -> &'static str;
+    /// The model is the root of its family.
+    fn is_base() -> bool;
+    /// The name of the root of the model's family.
+    fn base_name() -> &'static str;
+}
+
+/// `Model.signed_id_verifier = v`: Rails' class attribute, which a subclass inherits.
+#[derive(Clone, Debug)]
+struct PerModel {
+    model: TypeId,
+    /// The model's name when it is a base model, so its single-table subtypes inherit the verifier.
+    family: Option<&'static str>,
+    verifier: Arc<MessageVerifier>,
 }
 
 impl MessageVerifiers {
@@ -367,21 +387,41 @@ impl MessageVerifiers {
         self
     }
 
-    /// `Model.signed_id_verifier = v` for one model.
+    /// `Model.signed_id_verifier = v` for one model. Like Rails' class attribute, a base model's
+    /// verifier is inherited by the subtypes of its single-table family, and a subtype's own
+    /// applies to it alone.
     #[must_use]
-    pub fn for_model<M: 'static>(mut self, verifier: MessageVerifier) -> Self {
+    pub fn for_model<M: SignedFamily + 'static>(mut self, verifier: MessageVerifier) -> Self {
         let id = TypeId::of::<M>();
-        self.per_model.retain(|(model, _)| *model != id);
-        self.per_model.push((id, Arc::new(verifier)));
+        self.per_model.retain(|entry| entry.model != id);
+        self.per_model.push(PerModel {
+            model: id,
+            family: M::is_base().then(M::name_of),
+            verifier: Arc::new(verifier),
+        });
         self
     }
 
-    pub(crate) fn signed_id_for<M: 'static>(&self) -> Result<Arc<MessageVerifier>> {
+    /// `ActiveRecord::Base.signed_id_verifier`: the verifier every model without its own uses.
+    #[must_use]
+    pub fn default_signed_id_verifier(&self) -> Option<Arc<MessageVerifier>> {
+        self.signed_id.clone()
+    }
+
+    /// `Model.signed_id_verifier`: the model's own verifier, else its base model's, else the
+    /// default (`Error::Configuration` when none is set).
+    pub fn signed_id_for<M: SignedFamily + 'static>(&self) -> Result<Arc<MessageVerifier>> {
         let id = TypeId::of::<M>();
+        let base = M::base_name();
         self.per_model
             .iter()
-            .find(|(model, _)| *model == id)
-            .map(|(_, verifier)| verifier.clone())
+            .find(|entry| entry.model == id)
+            .or_else(|| {
+                self.per_model
+                    .iter()
+                    .find(|entry| entry.family == Some(base))
+            })
+            .map(|entry| entry.verifier.clone())
             .or_else(|| self.signed_id.clone())
             .ok_or_else(|| {
                 Error::Configuration("You must set message verifiers to use signed IDs".to_owned())

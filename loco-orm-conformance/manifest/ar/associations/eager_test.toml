@@ -39,9 +39,9 @@ area = "associations"
 ruby = "test_should_work_inverse_of_with_eager_load"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_loading_with_one_association"
@@ -255,9 +255,9 @@ area = "associations"
 ruby = "test_associations_loaded_for_all_records"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:12.6"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once"
@@ -339,9 +339,9 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_loading_with_no_associations"
@@ -359,9 +359,9 @@ area = "associations"
 ruby = "test_nested_loading_does_not_raise_exception_when_association_does_not_exist"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["d212:was:compile-fail", "spec:type-guaranteed:unknown-relation-is-a-name-error"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist"
@@ -893,9 +893,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_should_not_instantiate_same_records_multiple_times"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["hb:was:deferred(habtm)", "spec:type-guaranteed:record-identity"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers"
@@ -1576,9 +1576,9 @@ area = "associations"
 ruby = "test_belongs_to_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_has_many_association_ignores_the_scoping"
@@ -1587,9 +1587,9 @@ area = "associations"
 ruby = "test_has_many_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_deep_preload"
@@ -1779,9 +1779,9 @@ area = "associations"
 ruby = "test_eager-loading_non-readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:port", "spec:type-guaranteed:plain-rows-not-readonly"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_readonly_association"
