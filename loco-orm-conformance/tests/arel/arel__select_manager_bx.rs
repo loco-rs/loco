@@ -46,6 +46,8 @@ pub struct Omg {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub age: Option<i64>,
+    pub nickname: Option<String>,
+    pub active: Option<bool>,
 }
 
 #[tokio::test]
