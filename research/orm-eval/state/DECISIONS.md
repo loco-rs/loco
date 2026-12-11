@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3536 | XP | sprint: 7 manager-state rows on subject SQL | decisions/D3536.md |
 | D3535 | XP | sprint: the remaining arel rows named with their reasons | decisions/D3535.md |
 | D3534 | XP | sprint: infinite-endpoint ranges (empty range is 1=0 / 1=1); 4 attribute_test rows | decisions/D3534.md |
 | D3533 | XP | sprint: 5 more attribute_test rows (count, eq, contains, overlaps, caster) | decisions/D3533.md |

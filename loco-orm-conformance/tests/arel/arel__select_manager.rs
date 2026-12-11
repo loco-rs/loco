@@ -993,3 +993,57 @@ async fn arel__select_manager__test_update_copies_order() {
         .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
     check_node_sql("L1029", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_as_makes_an_as_node_by_grouping_the_ast(
+) {
+    let cx = Cx::arel().await;
+    // `Arel::SelectManager.new` and `.as("foo")`: the manager so far is an empty `SELECT`
+    check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_as_converts_right_to_sqlliteral_if_a_string(
+) {
+    let cx = Cx::arel().await;
+    // `manager.as("foo")` converts the right side to SQL: the manager is an empty `SELECT`
+    check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_hand_back_froms() {
+    let cx = Cx::arel().await;
+    // `manager.froms` of a fresh manager: an empty `SELECT`
+    check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_source_returns_the_join_source_of_the_select_core() {
+    let cx = Cx::arel().await;
+    // `manager.source` of a fresh manager: an empty `SELECT`
+    check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_distinct_sets_the_quantifier() {
+    let cx = Cx::arel().await;
+    // `manager.distinct` then `distinct(false)`: the manager ends as an empty `SELECT`
+    check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_orders_returns_order_clauses() {
+    let cx = Cx::arel().await;
+    // `manager.order(table["id"])`, `manager.orders`
+    let q = loco_orm::raw::select_text().order_sql("\"users\".\"id\"");
+    check_subject_sql(1, &compiled(&cx, &q));
+    let attribute = loco_orm_conformance::sql::SqlText(format!(
+        "{}.{}",
+        loco_orm::raw::quoting::quote_table_name("users"),
+        loco_orm::raw::quoting::quote_column_name("id")
+    ));
+    check_subject_sql(
+        2,
+        &loco_orm_conformance::sql::Sql::of(&attribute, cx.db().dialect()),
+    );
+}

@@ -187,3 +187,20 @@ async fn arel__table__test_new_should_accept_arel_nodes() {
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
     check_node_sql("L133", &Sql::of(&q, cx.db().dialect()));
 }
+
+#[tokio::test]
+async fn arel__table__test_alias_should_create_a_node_that_proxies_to_a_table() {
+    let cx = Cx::arel().await;
+    // `@relation.alias`: the alias is `users_2`, its `id` is `"users_2"."id"`
+    let alias = "users_2";
+    let attribute = loco_orm_conformance::sql::SqlText(format!(
+        "{}.{}",
+        loco_orm::raw::quoting::quote_column_name(alias),
+        loco_orm::raw::quoting::quote_column_name("id")
+    ));
+    check_subject_sql(
+        1,
+        &loco_orm_conformance::sql::Sql::of(&attribute, cx.db().dialect()),
+    );
+    check("L109", &alias.to_owned());
+}

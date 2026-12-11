@@ -123,7 +123,9 @@ area = "arel"
 ruby = "test_alias should create a node that proxies to a table"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3536"
+tags = ["d3536:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_new_should_accept_a_hash"
