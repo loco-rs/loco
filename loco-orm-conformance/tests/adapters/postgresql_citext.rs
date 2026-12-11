@@ -14,9 +14,55 @@ pub struct CitextRow {
     pub cival: Option<Citext>,
 }
 
+/// The extension is database-wide, so the tests of this file take turns with it.
+static EXTENSION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Whether the database had `citext` installed (in `public`, for the other tests) before the test.
+struct Table {
+    m: Mig,
+    was_installed: bool,
+    _turn: tokio::sync::MutexGuard<'static, ()>,
+}
+
+impl std::ops::Deref for Table {
+    type Target = Mig;
+    fn deref(&self) -> &Mig {
+        &self.m
+    }
+}
+
+impl Table {
+    /// The end of the test: put `citext` back where the other tests expect it.
+    async fn restore(self) {
+        let _ = self
+            .m
+            .execute("DROP EXTENSION IF EXISTS citext CASCADE")
+            .await;
+        if self.was_installed {
+            self.m
+                .execute("CREATE EXTENSION IF NOT EXISTS citext SCHEMA public")
+                .await
+                .unwrap_or_else(|e| panic!("restore citext: {e}"));
+        }
+    }
+}
+
 /// `setup`: `enable_extension!("citext")` and `create_table("citexts") { |t| t.citext "cival" }`.
-async fn with_table() -> Mig {
+///
+/// The scratch schema is the whole search path, so `citext` has to be installed in it: an
+/// installation in `public` is dropped first and put back by [`Table::restore`].
+async fn with_table() -> Table {
+    let turn = EXTENSION.lock().await;
     let mut m = Mig::new().await;
+    let was_installed = m
+        .db()
+        .schema()
+        .extension_enabled("citext")
+        .await
+        .unwrap_or(false);
+    m.execute("DROP EXTENSION IF EXISTS citext CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("setup: {e}"));
     m.apply(|s| {
         s.enable_extension("citext");
         s.create_table("citexts", |t| {
@@ -26,7 +72,11 @@ async fn with_table() -> Mig {
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
-    m
+    Table {
+        m,
+        was_installed,
+        _turn: turn,
+    }
 }
 
 /// `column.type`: the symbol Rails names a column's type by.
@@ -47,6 +97,7 @@ async fn adapters__postgresql__citext__test_citext_enabled() {
         "L28",
         &m.db().schema().extension_enabled("citext").await.unwrap(),
     );
+    m.restore().await;
 }
 
 #[tokio::test]
@@ -70,6 +121,7 @@ async fn adapters__postgresql__citext__test_column() {
         "L38",
         &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
     );
+    m.restore().await;
 }
 
 #[tokio::test]
@@ -78,7 +130,7 @@ async fn adapters__postgresql__citext__test_change_table_supports_json() {
         return;
     }
     let mut m = with_table().await;
-    m.apply(|s| {
+    m.m.apply(|s| {
         s.change_table("citexts", |t| {
             t.citext("username").null();
         });
@@ -93,6 +145,7 @@ async fn adapters__postgresql__citext__test_change_table_supports_json() {
         .unwrap()
         .unwrap();
     check("L48", &sym(&c));
+    m.restore().await;
 }
 
 #[tokio::test]
@@ -116,6 +169,7 @@ async fn adapters__postgresql__citext__test_write() {
         .unwrap();
     let again = CitextRow::find(updated.id, m.db()).await.unwrap();
     check("L65", &again.cival.as_ref().map(Citext::as_str));
+    m.restore().await;
 }
 
 #[tokio::test]
@@ -134,6 +188,7 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
         .unwrap()
         .unwrap();
     check("L71", &x.cival.as_ref().map(Citext::as_str));
+    m.restore().await;
 }
 
 #[tokio::test]
@@ -141,11 +196,12 @@ async fn adapters__postgresql__citext__test_case_insensitiveness() {
     if rails_skipped() {
         return;
     }
-    let _m = with_table().await;
+    let m = with_table().await;
     // `case_insensitive_comparison(attr, nil).to_sql`: a citext column compares as it is, no `lower(..)`.
     let sql = CitextRow::filter(CitextRow::cival.is_null())
         .to_sql_inline(loco_orm::Dialect::Postgres)
         .unwrap();
     let cond = sql.split(" WHERE ").nth(1).unwrap_or_default().to_owned();
     check("L77", &cond);
+    m.restore().await;
 }
