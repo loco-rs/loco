@@ -2447,20 +2447,24 @@ fn hex_text(h: &str) -> Option<String> {
 /// back as the bytes' text.
 fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     let mut s = raw.trim();
-    while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        if !balanced(inner) {
+    // PostgreSQL wraps a literal in parentheses and casts (`('some text'::pg_catalog.text)::text`): peel both until
+    // neither is left.
+    loop {
+        while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+            if !balanced(inner) {
+                break;
+            }
+            s = inner.trim();
+        }
+        let Some(at) = s.rfind("::") else { break };
+        let head = s[..at].trim();
+        let wrapped = head.starts_with('\'') || (head.starts_with('(') && head.ends_with(')'));
+        if s[at..].contains('\'') || !(wrapped || !s.contains('(')) {
             break;
         }
-        s = inner.trim();
+        s = head;
     }
-    let mut cast_free = s;
-    if let Some(at) = s.rfind("::")
-        && !s[at..].contains('\'')
-        && (s.starts_with('\'') || !s.contains('('))
-    {
-        cast_free = &s[..at];
-    }
-    let s = cast_free.trim();
+    let s = s.trim();
     if s.eq_ignore_ascii_case("null") {
         return None;
     }

@@ -133,7 +133,7 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
 /// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
 /// and `delete_all` use for a joined query.
-fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+pub(crate) fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
     if scope.joins.is_empty() && scope.raw_joins.is_empty() {
         return scope.filter;
     }
@@ -2250,6 +2250,8 @@ pub struct Changes<M, T> {
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<crate::load::Hop>,
+    /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
+    scope: Option<Node>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -2267,12 +2269,24 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
+            scope: self.scope.clone(),
             _target: PhantomData,
         }
     }
 }
 
 impl<M: Model, T> Changes<M, T> {
+    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this write's `WHERE` (Rails `scoping(all_queries: true)`
+    /// reaches the record's own `UPDATE`).
+    #[must_use]
+    pub fn within<S, L>(mut self, scoped: &crate::query::Scoped<M, S, L>) -> Self
+    where
+        L: Clone,
+    {
+        self.scope = scoped.all_queries_condition();
+        self
+    }
+
     /// Leave every `#[timestamp(updated)]` column alone, and the parents a
     /// `#[belongs_to(.., touch)]` would touch (Rails `save(touch: false)`).
     #[doc(hidden)]
@@ -2460,6 +2474,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -2908,6 +2923,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             forced,
             expect_lock,
             cascades,
+            scope,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -3026,7 +3042,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: Some(record_filter_expecting(&record, expect_lock)),
+            filter: Some(match scope {
+                Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
+                None => record_filter_expecting(&record, expect_lock),
+            }),
             returning: column_names::<M>(),
         };
         let statement = crate::render::update(&ast, db.dialect())?
@@ -3182,6 +3201,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -3466,6 +3486,30 @@ pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result
         Ok(row) => delete_mode::<M, E>(&row, db, false, Some(false)).await,
         Err(Error::NotFound { .. }) => Ok(()),
         Err(other) => Err(other),
+    }
+}
+
+/// `delete` of one row inside a scope that applies to all queries: one `DELETE .. WHERE key AND scope`, no callbacks (Rails `delete`).
+pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
+    record: &M,
+    scope: Option<Node>,
+    db: &E,
+) -> Result<()> {
+    let mut filter = record_filter(record);
+    if let Some(scope) = scope {
+        filter = filter.and(scope);
+    }
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: M::TABLE,
+            filter: Some(filter),
+        },
+        db.dialect(),
+    )?
+    .labelled(M::NAME, crate::ast::StatementKind::Destroy);
+    match db.__execute(statement).await? {
+        0 => Err(Error::not_found(M::NAME)),
+        _ => Ok(()),
     }
 }
 
