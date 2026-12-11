@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2714 | XH | three PG index-opclass dump rows ported; nulls order not in the dump (gap) | decisions/D2714.md |
+| D3503 | XP | R03 audit: finder_test 10 rows ported (raw where/find_by/having with binds as raw::condition, find_by! as take_required); RawCond keeps extra positional values so too many binds is an error | decisions/D3503.md |
 | D1994 | coord | mappings: NoDatabaseError = Error::NoDatabase, DatabaseConnectionError = Error::ConnectionLost (XJ D2922) | decisions/D1994.md |
 | D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
 | D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
@@ -2761,6 +2763,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
 | D2214 | XC | loco_orm::multiparameter (multiparameter attribute assignment, Error::MultiparameterAssignment, Casted::assembled), migrate::type_to_sql | decisions/D2214.md |
 | D2216 | XC | OrderAst.bare: reverse_order of raw order text follows Rails reverse_sql_order; raw fragment in ORDER BY written bare | decisions/D2216.md |
+| D2218 | XC | unsafe_raw_sql string/Arel.sql rows: raw_expr in order/select, RawCond::expr | decisions/D2218.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2780,3 +2783,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3102 | XL: na(R15) audit, 422 rows: kept groups, one port (index length) | decisions/D3102.md |
 | D2136 | XB | DbConfig::from_url + QueryCacheSetting; url_config_test 6 rows port; resolver unknown_symbol_key port | decisions/D2136.md |
 | D3103 | XL: na(R16) audit, 67 rows: old commit-callback config built, 2 compile-fail probes, kept groups decided | decisions/D3103.md |
+| D2923 | XJ | R07 audit 2: reconnect on next statement; standalone/pooled rows ported; unconnected stays na(R07) | decisions/D2923.md |
+| D2924 | XJ | postgresql timestamp_test timestamp-with-zone rows (5) ported against the recorded value | decisions/D2924.md |

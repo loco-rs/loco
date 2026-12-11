@@ -12,6 +12,7 @@ ruby = "test_connection_no_longer_established"
 class = "TestUnconnectedAdapter"
 kind = "def"
 status = "na(R07)"
+decision = "D2923"
 
 [[test]]
 id = "unconnected__test_error_message_when_connection_not_established"
@@ -21,6 +22,7 @@ ruby = "test_error_message_when_connection_not_established"
 class = "TestUnconnectedAdapter"
 kind = "def"
 status = "na(R07)"
+decision = "D2923"
 
 [[test]]
 id = "unconnected__test_underlying_adapter_no_longer_active"
@@ -30,3 +32,4 @@ ruby = "test_underlying_adapter_no_longer_active"
 class = "TestUnconnectedAdapter"
 kind = "def"
 status = "na(R07)"
+decision = "D2923"

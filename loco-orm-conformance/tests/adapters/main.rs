@@ -47,6 +47,7 @@ mod postgresql_range;
 mod postgresql_schema;
 mod postgresql_serial;
 mod postgresql_timestamp;
+mod postgresql_timestamp_zone;
 mod postgresql_transactions;
 mod postgresql_uuid;
 mod postgresql_virtual_column;
