@@ -2126,7 +2126,7 @@ impl<const LIMIT: usize> AttributeType for StringAttr<LIMIT> {
     fn cast(input: AttributeInput) -> Result<Option<String>> {
         Ok(match input {
             AttributeInput::Nil => None,
-            AttributeInput::Bool(b) => Some(b.to_string()),
+            AttributeInput::Bool(b) => Some(if b { "t" } else { "f" }.to_owned()),
             AttributeInput::Int(n) => Some(n.to_string()),
             AttributeInput::Float(f) => Some(ruby_float_text(f)),
             AttributeInput::Text(t) => Some(t),
