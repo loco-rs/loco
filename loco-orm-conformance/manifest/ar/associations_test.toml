@@ -438,7 +438,8 @@ area = "associations"
 ruby = "test_using_query_constraints_warns_about_changing_behavior"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R16)"
+status = "compile-fail"
+tags = ["d3103:was:na(R16)", "d3103:compile-fail-probe"]
 
 [[test]]
 id = "associations__test_push_does_not_load_target"
