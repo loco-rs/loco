@@ -2589,7 +2589,11 @@ impl Db {
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
     /// `flush!`, which keeps `min_connections`). Returns how many it closed.
     pub async fn flush_idle(&self, keep: usize) -> usize {
-        self.inner.pool.flush(keep).await
+        let mut closed = self.inner.pool.flush(keep).await;
+        if let Some(replica) = &self.inner.replica {
+            closed += replica.flush(keep).await;
+        }
+        closed
     }
 
     /// Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
