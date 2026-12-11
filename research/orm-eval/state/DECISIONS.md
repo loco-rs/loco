@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3512 | XP | arel R03: sql_literal count/equality/any/all ported on raw_expr; 4 insert_manager SQL-literal values compile-fail | decisions/D3512.md |
 | D3511 | XP | arel R03: to_sql BoundSqlLiteral 6 rows ported on raw::condition (new RawCond::bind_items for value / bound-literal lists) | decisions/D3511.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
 | D2721 | XH | PG uuid_test column-default and dump rows (7) ported | decisions/D2721.md |
