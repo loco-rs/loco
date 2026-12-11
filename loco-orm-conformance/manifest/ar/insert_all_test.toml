@@ -261,9 +261,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:unique-by-columns"]
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
