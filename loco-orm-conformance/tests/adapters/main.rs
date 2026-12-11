@@ -79,6 +79,7 @@ mod pg_connection_logs;
 mod postgresql_range_schema;
 mod postgresql_range_zone;
 mod sqlite3_virtual_column;
+mod sqlite3_virtual_table;
 mod xg_pg_coders;
 mod xm_pg_bit_string;
 mod xm_pg_composite;
