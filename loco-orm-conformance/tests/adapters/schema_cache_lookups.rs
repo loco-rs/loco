@@ -438,12 +438,9 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
     // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog (at least one statement).
     let key = if postgres { "L187" } else { "L195" };
-    check(
+    loco_orm_conformance::oracle::check_held(
         key,
-        &if held {
-            queries_sent(0, &verdict)
-        } else {
-            usize::MAX
-        },
+        &["assert_no_queries", "assert_queries_count"],
+        held && verdict.is_ok(),
     );
 }
