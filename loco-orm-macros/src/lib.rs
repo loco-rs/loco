@@ -10297,6 +10297,22 @@ impl<'a> Generator<'a> {
                     #krate::Attribute::predicate(&self.attribute(column))
                 }
 
+                /// Every column's value as the draft holds it, in column order (Rails `attributes_for_database` of an
+                /// unsaved record): the one set, else the default `new()` holds, else NULL.
+                #[must_use]
+                pub fn attribute_binds(&self) -> ::std::vec::Vec<#p::Bind> {
+                    <#model as #p::Model>::COLUMNS
+                        .iter()
+                        .map(|__c| {
+                            self.values
+                                .iter()
+                                .rev()
+                                .find(|(__n, _)| *__n == __c.name)
+                                .map_or(#p::Bind::Null(__c.logical), |(_, __b)| __b.clone())
+                        })
+                        .collect()
+                }
+
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
                 /// record answers it; `None` when the column is unset or set to NULL.
                 #[must_use]

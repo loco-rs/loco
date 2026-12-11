@@ -187,3 +187,20 @@ async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attr
     let loaded = RailsYaml::load::<Topic>(&payload).unwrap();
     check_held("L901", &["assert_equal"], loaded == record);
 }
+
+#[tokio::test]
+async fn yaml_serialization__test_psych_roundtrip_new_object() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `Topic.new`: an unsaved record is its column values (it has no id yet).
+    let binds = Topic::new().attribute_binds();
+    check(
+        "L42",
+        &loco_orm_conformance::ser::record_of::<Topic>(binds.clone()),
+    );
+    let text = RailsYaml::dump_binds::<Topic>(&binds, true).unwrap();
+    let back = RailsYaml::load_binds::<Topic>(&text).unwrap();
+    check(
+        "L44",
+        &loco_orm_conformance::ser::record_of::<Topic>(back)["attributes"],
+    );
+}

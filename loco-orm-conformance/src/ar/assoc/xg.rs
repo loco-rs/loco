@@ -38,6 +38,16 @@ pub struct FieldPirate {
 pub mod round_trip {
     use loco_orm::prelude::*;
 
+    pub fn default_email() -> String {
+        "test@test.com".to_owned()
+    }
+    pub fn default_approved() -> bool {
+        true
+    }
+    pub fn default_replies_count() -> i32 {
+        0
+    }
+
     /// `Topic` with serde derives, for `yaml_serialization_test.rb`: a record dumped to YAML and loaded back.
     #[derive(serde::Serialize, serde::Deserialize)]
     #[model(table = "topics", wire)]
@@ -46,6 +56,7 @@ pub mod round_trip {
         #[column(max_len = 250)]
         pub title: Option<String>,
         pub author_name: Option<String>,
+        #[column(default, initial = default_email)]
         pub author_email_address: Option<String>,
         pub written_on: Option<NaiveDateTime>,
         pub bonus_time: Option<Time>,
@@ -53,11 +64,11 @@ pub mod round_trip {
         pub content: Coded<Yaml<String>>,
         pub important: Option<String>,
         pub binary_content: Option<Vec<u8>>,
-        #[column(default)]
+        #[column(default, initial = default_approved)]
         pub approved: Option<bool>,
-        #[column(default)]
+        #[column(default, initial = default_replies_count)]
         pub replies_count: Option<i32>,
-        #[column(default)]
+        #[column(default, initial = default_replies_count)]
         pub unique_replies_count: Option<i32>,
         pub parent_id: Option<i32>,
         pub parent_title: Option<String>,

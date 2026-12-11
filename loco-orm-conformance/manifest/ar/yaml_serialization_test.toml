@@ -51,7 +51,7 @@ area = "serialization"
 ruby = "test_psych_roundtrip_new_object"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
