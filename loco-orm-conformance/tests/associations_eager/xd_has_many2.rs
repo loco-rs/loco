@@ -546,3 +546,27 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
     }
     check("L57", &record);
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_reattach_to_new_objects_replaces_inverse_association_and_foreign_key(
+) {
+    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    // `Bulb.create!(car: Car.create!)`: the bulb holds its car's key.
+    let stored_car = XdCar::new().create(&tx).await.unwrap();
+    let bulb = stored_car
+        .assoc(XdCar::bulbs)
+        .create(XdBulb::new().name("defaulty"), &tx)
+        .await
+        .unwrap();
+    check("L3008", &bulb.car_id.map(|id| *id.get()));
+    // `car = Car.new; car.bulbs << bulb`: the new car holds a bulb that is not stored with it yet,
+    // so the new owner has nothing to write into the bulb's key until it is saved.
+    let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, XdBulb::new().name("defaulty"));
+    check_held(
+        "L3011",
+        &["assert_equal"],
+        graph.attached(XdCar::bulbs) == 1,
+    );
+}
