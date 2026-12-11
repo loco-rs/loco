@@ -175,8 +175,8 @@ area = "associations"
 ruby = "test_assignment_before_parent_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -186,8 +186,8 @@ area = "associations"
 ruby = "test_assignment_before_either_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -362,8 +362,8 @@ area = "associations"
 ruby = "test_assignment_before_parent_saved"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -373,8 +373,8 @@ area = "associations"
 ruby = "test_assignment_before_either_saved"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]

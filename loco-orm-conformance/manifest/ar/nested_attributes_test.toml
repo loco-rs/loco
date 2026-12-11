@@ -439,8 +439,8 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -461,8 +461,8 @@ area = "associations"
 ruby = "test_should_defer_updating_nested_associations_until_after_base_attributes_are_set"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -890,8 +890,8 @@ area = "associations"
 ruby = "test_should_not_overwrite_unsaved_updates_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -901,8 +901,8 @@ area = "associations"
 ruby = "test_should_preserve_order_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -912,8 +912,8 @@ area = "associations"
 ruby = "test_should_refresh_saved_records_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -923,8 +923,8 @@ area = "associations"
 ruby = "test_should_not_remove_scheduled_destroys_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2534"
 tags = ["was:na(R18)"]
 
 [[test]]
