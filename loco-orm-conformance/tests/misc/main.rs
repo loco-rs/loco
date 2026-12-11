@@ -63,6 +63,7 @@ mod sqlite_transaction;
 mod test_fixtures;
 mod url_config;
 mod xf_fixtures_bulk;
+mod xg_async;
 mod xg_base;
 mod xh_base;
 mod xj_connection_handler;

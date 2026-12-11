@@ -11,5 +11,6 @@ area = "arel"
 ruby = "test_#hash is equal when eql? returns true"
 class = "Arel::Nodes::CastedTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R09)"
+decision = "D2226"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]

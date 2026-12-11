@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_reset_counters_with_string_argument"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R17)"
-decision = "D165"
+status = "port"
+decision = "D2314"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_string_id"
@@ -131,8 +131,8 @@ area = "associations"
 ruby = "test_reset_counters_with_string_id"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R17)"
-decision = "D165"
+status = "port"
+decision = "D2314"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_modularized_and_camelized_classnames"
@@ -303,9 +303,9 @@ area = "associations"
 ruby = "test_reset_counter_works_with_select_declared_on_association"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R17)"
-decision = "D401"
-tags = ["was:port", "spec:type-guaranteed:select-ends-query"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create"

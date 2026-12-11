@@ -644,3 +644,69 @@ pub struct XiMemberDetail {
     pub extra_data: Option<String>,
 }
 crate::ser_model!(XiMemberDetail);
+
+// ---- belongs_to_associations_test 235 and 1471 ---------------------------------------------------
+
+thread_local! {
+    static SCOPE_COUNTER: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+/// The number of times the default scope of [`XiCntPost`] was evaluated (the test's `counter`).
+pub fn scope_counter() -> i64 {
+    SCOPE_COUNTER.with(std::cell::Cell::get)
+}
+
+/// Reset the counter (a new test's `counter = 0`).
+pub fn reset_scope_counter() {
+    SCOPE_COUNTER.with(|c| c.set(0));
+}
+
+/// `posts` with `default_scope -> { counter += 1; where("id = :inc", inc: counter) }`.
+#[model(table = "posts", default_scope = counted_post)]
+pub struct XiCntPost {
+    pub id: Id<XiCntPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiCntPost);
+
+fn counted_post(q: Query<XiCntPost>) -> Query<XiCntPost> {
+    let n = SCOPE_COUNTER.with(|c| {
+        c.set(c.get() + 1);
+        c.get()
+    });
+    q.filter(XiCntPost::id.eq(Id::<XiCntPost>::new(n)))
+}
+
+/// `comments`: `belongs_to :post, inverse_of: false`.
+#[model(table = "comments")]
+#[belongs_to(post: XiCntPost)]
+pub struct XiCntComment {
+    pub id: Id<XiCntComment>,
+    pub post_id: Id<XiCntPost>,
+    pub body: String,
+}
+crate::ser_model!(XiCntComment);
+
+/// `records`: the row `Attachment#record` points at, as a `Blob` (`polymorphic_name`).
+#[model(table = "records")]
+pub struct XiBlob {
+    pub id: Id<XiBlob>,
+}
+crate::ser_model!(XiBlob);
+
+/// `records` as a `Document`.
+#[model(table = "records")]
+pub struct XiDocument {
+    pub id: Id<XiDocument>,
+}
+crate::ser_model!(XiDocument);
+
+/// `Attachment`: `belongs_to :record, polymorphic: true`, over a `Blob` or a `Document`.
+#[model(table = "attachments")]
+pub struct XiAttachment {
+    pub id: Id<XiAttachment>,
+    #[morph_to(XiBlob = "Blob", XiDocument = "Document")]
+    pub record: XiAttachmentRecord,
+}
+crate::ser_model!(XiAttachment);

@@ -66,8 +66,7 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_should_find_inverse_automatically_for_sti"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "na(R05)"
-decision = "D110"
+status = "port"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -262,8 +261,7 @@ area = "associations"
 ruby = "test_polymorphic_associations_dont_attempt_to_find_inverse_of"
 class = "InverseAssociationTests"
 kind = "def"
-status = "na(R10)"
-decision = "D110"
+status = "port"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -390,8 +388,7 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_every_child_on_find_for_sti"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R05)"
-decision = "D110"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -613,8 +610,7 @@ area = "associations"
 ruby = "test_inverse_instance_should_be_set_before_find_callbacks_are_run"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -624,8 +620,7 @@ area = "associations"
 ruby = "test_inverse_instance_should_be_set_before_initialize_callbacks_are_run"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]

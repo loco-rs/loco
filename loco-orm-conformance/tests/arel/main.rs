@@ -116,7 +116,7 @@ mod arel__nodes__unary_operation {}
 /// `arel/nodes/update_statement_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__nodes__update_statement {}
 /// `arel/nodes/window_test.rb`: 6 manifest rows, 0 `port`.
-mod arel__nodes__window;
+mod arel__nodes__window {}
 /// `arel/select_manager_test.rb`: 113 manifest rows, 18 `port`.
 mod arel__select_manager;
 mod arel__select_manager_bx;
