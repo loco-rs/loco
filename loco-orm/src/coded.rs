@@ -86,6 +86,52 @@ where
     }
 }
 
+/// Rails' `ActiveRecord::Coders::JSON` over a `text` column: the document is compact JSON text and a blank text
+/// reads as nil (JSON `null`).
+pub struct JsonText;
+
+impl Codec for JsonText {
+    type Value = serde_json::Value;
+    const NULL_FOR_DEFAULT: bool = false;
+    fn dump(value: &serde_json::Value) -> Option<String> {
+        Some(value.to_string())
+    }
+    fn load(text: Option<&str>) -> std::result::Result<serde_json::Value, String> {
+        match text {
+            None => Ok(serde_json::Value::Null),
+            Some(t) if t.is_empty() => Ok(serde_json::Value::Null),
+            Some(t) => serde_json::from_str(t).map_err(|e| e.to_string()),
+        }
+    }
+}
+
+/// [`JsonText`] with `encode_options: { escape: true }`: `<`, `>`, `&` and the line separators are written as
+/// `\uXXXX` escapes, as ActiveSupport's JSON encoder does with `escape_html_entities_in_json`.
+pub struct JsonEscaped;
+
+impl Codec for JsonEscaped {
+    type Value = serde_json::Value;
+    const NULL_FOR_DEFAULT: bool = false;
+    fn dump(value: &serde_json::Value) -> Option<String> {
+        let text = value.to_string();
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            match c {
+                '<' => out.push_str("\\u003c"),
+                '>' => out.push_str("\\u003e"),
+                '&' => out.push_str("\\u0026"),
+                '\u{2028}' => out.push_str("\\u2028"),
+                '\u{2029}' => out.push_str("\\u2029"),
+                other => out.push(other),
+            }
+        }
+        Some(out)
+    }
+    fn load(text: Option<&str>) -> std::result::Result<serde_json::Value, String> {
+        JsonText::load(text)
+    }
+}
+
 /// A `text` column read and written through the [`Codec`] `C`.
 pub struct Coded<C: Codec>(pub C::Value);
 

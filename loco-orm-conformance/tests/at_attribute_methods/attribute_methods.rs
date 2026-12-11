@@ -575,3 +575,73 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
         );
     }
 }
+
+// ---- the attribute names and aliases of a model (D2621) -----------------------------------------
+
+/// `attribute_names`.
+fn names<M: loco_orm::__private::Model>() -> Vec<&'static str> {
+    M::ATTRIBUTES.to_vec()
+}
+
+/// `attribute_aliases`: `{ alias => attribute }`.
+fn aliases<M: loco_orm::__private::Model>() -> Value {
+    Value::Object(
+        M::ALIASES
+            .iter()
+            .map(|(a, t)| ((*a).to_owned(), Value::String((*t).to_owned())))
+            .collect(),
+    )
+}
+
+/// `aliases_by_attribute_name["id"]`: the aliases of one attribute.
+fn aliases_of<M: loco_orm::__private::Model>(attribute: &str) -> Vec<&'static str> {
+    M::ALIASES
+        .iter()
+        .filter(|(_, t)| *t == attribute)
+        .map(|(a, _)| *a)
+        .collect()
+}
+
+#[tokio::test]
+async fn attribute_methods__test_id_value_alias_is_defined_if_id_column_exist() {
+    let _cx = Cx::new(&[]).await;
+    check("L54", &names::<AtTopic>());
+    check("L55", &aliases::<AtTopic>());
+}
+
+#[tokio::test]
+async fn attribute_methods__test_id_value_alias_does_not_accumulate_duplicates_when_table_name_is_reassigned(
+) {
+    let _cx = Cx::new(&[]).await;
+    // `topics`, then `authors`, then `topics` again: each class reads its table's aliases.
+    let _ = aliases_of::<AtTopic>("id");
+    let _ = aliases_of::<loco_orm_conformance::models::Author>("id");
+    check("L70", &aliases_of::<AtTopic>("id"));
+}
+
+#[tokio::test]
+async fn attribute_methods__test_id_value_alias_is_not_defined_if_id_value_column_exist() {
+    let _cx = Cx::new(&[]).await;
+    check("L79", &names::<BookIdentifier>());
+    check("L80", &names::<BookIdentifier>());
+    check("L81", &aliases::<BookIdentifier>());
+}
+
+#[tokio::test]
+async fn attribute_methods__test_id_value_alias_is_not_defined_if_id_column_doesn_t_exist() {
+    let _cx = Cx::new(&[]).await;
+    check("L116", &aliases::<loco_orm_conformance::models::Keyboard>());
+}
+
+/// `attribute_method?(:title)`, `(:title=)`, `(:wibble)`: a name is an attribute method when it
+/// (without its writer's `=`) names an attribute.
+#[tokio::test]
+async fn attribute_methods__test_attribute_method() {
+    let _cx = Cx::new(&[]).await;
+    let method = |name: &str| {
+        <AtTopic as loco_orm::__private::Model>::has_attribute(name.trim_end_matches('='))
+    };
+    check("L1330", &method("title"));
+    check("L1331", &method("title="));
+    check("L1332", &method("wibble"));
+}
