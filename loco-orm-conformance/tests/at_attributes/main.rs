@@ -12,3 +12,4 @@
 
 mod aggregations;
 mod multiparameter;
+mod xq_value_equality;

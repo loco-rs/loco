@@ -564,6 +564,7 @@ ruby = "test_rollback_when_saving_a_frozen_record"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3605"
 
 [[test]]
 id = "transactions__test_rollback_when_thread_killed"
@@ -593,7 +594,7 @@ ruby = "test_restore_frozen_state_after_double_destroy"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
-decision = "D212"
+decision = "D3605"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
@@ -743,7 +744,7 @@ ruby = "test_rollback_of_frozen_records"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
-decision = "D212"
+decision = "D3605"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
