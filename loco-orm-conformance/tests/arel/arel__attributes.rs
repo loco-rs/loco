@@ -33,7 +33,7 @@ async fn arel__attributes__test_responds_to_lower() {
         .to_owned();
     check("L11", &name);
     // `node.expressions`: the attribute it wraps.
-    check_node_sql("L12", &Sql::of(&foo, cx.db().dialect()));
+    check_subject_sql(1, &Sql::of(&foo, cx.db().dialect()));
 }
 
 /// The number of distinct statements among `nodes` (Ruby `array.uniq.size`).

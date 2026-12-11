@@ -1,8 +1,0 @@
-error[E0599]: no associated function or constant named `reset_sequence_name` found for struct `Topic` in the current scope
-  --> tests/ui/misc_base__test_sequence_name_with_abstract_class.rs:13:12
-   |
- 7 | pub struct Topic {
-   | ---------------- associated function or constant `reset_sequence_name` not found for this struct
-...
-13 |     Topic::reset_sequence_name();
-   |            ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

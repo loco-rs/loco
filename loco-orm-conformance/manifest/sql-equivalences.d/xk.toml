@@ -1,0 +1,17 @@
+# XK unit: equivalences for rows ported against recorded Arel node SQL.
+
+[[equivalent]]
+test = "arel__crud__test_insert_should_call_insert_on_the_connection"
+key = "S3"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" ) VALUES ( 'foo' )"
+loco = "INSERT INTO \"users\" ( \"id\" ) VALUES ( ? )"
+
+[[equivalent]]
+test = "arel__crud__test_insert_should_call_insert_on_the_connection"
+key = "L41"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" ) VALUES ( 'foo' )"
+loco = "INSERT INTO \"users\" ( \"id\" ) VALUES ( ? )"

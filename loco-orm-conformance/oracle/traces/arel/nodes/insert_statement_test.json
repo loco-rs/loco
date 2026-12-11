@@ -33,7 +33,7 @@
         {
           "line": 14,
           "at": 14,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "x",
@@ -50,7 +50,7 @@
         {
           "line": 16,
           "at": 16,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": [
             "a",
@@ -67,7 +67,7 @@
         {
           "line": 17,
           "at": 17,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": [
             "x",

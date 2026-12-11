@@ -681,6 +681,21 @@ async fn table() -> Mig {
     m
 }
 
+/// `JsonAttributeTest#setup`: `json_data_type` with string `payload` / `settings`, on either database.
+async fn text_table() -> Mig {
+    let m = Mig::new().await;
+    let ddl = if Dialect::current() == Dialect::Sqlite {
+        "CREATE TABLE json_data_type (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, \
+         payload varchar, settings varchar)"
+    } else {
+        "CREATE TABLE json_data_type (id bigserial PRIMARY KEY, payload varchar, settings varchar)"
+    };
+    m.execute(ddl)
+        .await
+        .unwrap_or_else(|e| panic!("create table: {e}"));
+    m
+}
+
 /// `insert into json_data_type (payload) VALUES ('<text>')`.
 async fn insert_text(m: &Mig, text: &str) {
     m.execute(&format!(
@@ -1159,7 +1174,7 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 
 #[tokio::test]
 async fn json_attribute__test_invalid_json_can_be_updated() {
-    let m = table().await;
+    let m = text_table().await;
     let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
     m.execute("UPDATE json_data_type SET payload = '---'")
         .await

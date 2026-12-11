@@ -58,7 +58,7 @@
         {
           "line": 90,
           "at": 90,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_kind_of",
           "expected": {
             "__class": "Arel::Nodes::SqlLiteral"
@@ -120,7 +120,7 @@
         {
           "line": 35,
           "at": 35,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": {
             "__node": "Arel::Nodes::Quoted",
@@ -156,7 +156,7 @@
         {
           "line": 37,
           "at": 37,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             {
@@ -196,7 +196,7 @@
         {
           "line": 38,
           "at": 38,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": [
             {
@@ -236,7 +236,7 @@
         {
           "line": 40,
           "at": 40,
-          "occurrence": 4,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::Quoted",
@@ -272,7 +272,7 @@
         {
           "line": 41,
           "at": 41,
-          "occurrence": 5,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": {
             "__node": "Arel::Nodes::Quoted",

@@ -206,7 +206,7 @@
         {
           "line": 53,
           "at": 53,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_kind_of",
           "expected": {
             "__class": "Arel::Nodes::Group"
@@ -234,7 +234,7 @@
         {
           "line": 54,
           "at": 54,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "posts.id",
           "value": "posts.id",
@@ -243,7 +243,7 @@
         {
           "line": 55,
           "at": 55,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "count(posts.id) >= 2"
@@ -324,7 +324,7 @@
         {
           "line": 70,
           "at": 70,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_kind_of",
           "expected": {
             "__class": "Arel::Nodes::Group"
@@ -352,7 +352,7 @@
         {
           "line": 71,
           "at": 71,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "posts.id",
           "value": "posts.id",
@@ -361,7 +361,7 @@
         {
           "line": 72,
           "at": 72,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "count(posts.id) >= 2"

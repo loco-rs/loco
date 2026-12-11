@@ -89,7 +89,7 @@
         {
           "line": 25,
           "at": 25,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_kind_of",
           "expected": {
             "__class": "Arel::Nodes::SqlLiteral"

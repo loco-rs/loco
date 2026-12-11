@@ -183,7 +183,7 @@
         {
           "line": 17,
           "at": 17,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "zomg",
           "value": "zomg",
