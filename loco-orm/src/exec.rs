@@ -4102,6 +4102,7 @@ impl TxCore {
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
+        if std::env::var_os("XF_TRACE").is_some() { eprintln!("XFTRACE2 {}", statement.sql); }
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
@@ -4127,6 +4128,7 @@ impl TxCore {
     async fn execute(&self, mut statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
+        if std::env::var_os("XF_TRACE").is_some() { eprintln!("XFTRACE2 {}", statement.sql); }
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
