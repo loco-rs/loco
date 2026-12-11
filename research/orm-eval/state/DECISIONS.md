@@ -58,6 +58,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3114 | XL | postgresql schema_test: `DumpOptions::schemas`, search-path index reads, parenthesised defaults; 17 rows ported on PG | decisions/D3114.md |
 | D3115 | XL | relation_scoping_test: `Query::scoping_all_queries`, `Scoped::{reload, delete, apply, scoping_with}`, `Changes::within`; 10 rows ported, ambient rows stay na | decisions/D3115.md |
 | D3116 | XL | sprint batch: `Query::values`/`is_empty_scope`/`scope_opt`, enum reserved names, `Unsaved::attributes`, `Reflect::sequence_name`, `Saved::dup`, `Collection::write` with `Deprecation`; many ports and probes (compile-checked only) | decisions/D3116.md |
+| D3117 | XL | inverse_associations: `klass_of`, polymorphic `inverse_of`, `after_find_with`/`after_initialize_with`, five ports (compile-checked only) | decisions/D3117.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
