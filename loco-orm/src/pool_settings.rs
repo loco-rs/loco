@@ -32,6 +32,8 @@ pub struct PoolSettings {
     pub threads: Option<u32>,
     /// Least threads (`min_threads`). Default 0.
     pub min_threads: u32,
+    /// `max_threads: 0`: the pool runs no asynchronous queries on a multi-thread executor.
+    pub threads_disabled: bool,
     /// Open `min_connections` while connecting (`preconnect: true`). Default false.
     pub preconnect: bool,
     /// Rails `pool_jitter`: each slot's durations (`max_age`, `keepalive`) are shortened by a share of up to this
@@ -138,6 +140,12 @@ impl PoolSettings {
                 .ok()
                 .filter(|n| *n > 0),
         };
+        let threads_disabled = matches!(
+            get("max_threads")
+                .flatten()
+                .map(|t| count("max_threads", t)),
+            Some(Ok(0))
+        );
         let min_threads = match get("min_threads").flatten() {
             None => 0,
             Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
@@ -152,6 +160,7 @@ impl PoolSettings {
             pool_jitter,
             threads,
             min_threads,
+            threads_disabled,
             max_connections,
             min_connections,
             max_age,
@@ -195,5 +204,102 @@ impl PoolSettings {
             .max_age_jitter(self.pool_jitter)
             .unlimited_connections(self.max_connections.is_none());
         options
+    }
+}
+
+/// Rails `ActiveRecord.async_query_executor`: what runs a pool's asynchronous queries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AsyncQueryExecutor {
+    /// `nil`: no executor; an asynchronous query runs in the foreground.
+    Null,
+    /// `:global_thread_pool`: one executor shared by every pool.
+    GlobalThreadPool,
+    /// `:multi_thread_pool`: an executor for each pool that enables it (`max_threads > 0`).
+    MultiThreadPool,
+}
+
+/// What an executor does with a query it has no room for (Rails `fallback_policy`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FallbackPolicy {
+    /// The caller runs the query itself.
+    CallerRuns,
+}
+
+/// A thread pool executor's configuration (Rails `Concurrent::ThreadPoolExecutor`): two executors are the same
+/// executor when [`id`](Self::id) is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadPool {
+    pub min_length: u32,
+    pub max_length: u32,
+    pub max_queue: u32,
+    pub fallback_policy: FallbackPolicy,
+    /// The executor's identity.
+    pub id: u64,
+}
+
+/// The async query executor setting and the global executor, as one value (Rails keeps them on `ActiveRecord`).
+#[derive(Clone, Debug)]
+pub struct AsyncExecutors {
+    kind: AsyncQueryExecutor,
+    concurrency: Option<u32>,
+    global_id: u64,
+    next: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl AsyncExecutors {
+    /// The setting `kind`, with the default global concurrency (4).
+    #[must_use]
+    pub fn new(kind: AsyncQueryExecutor) -> Self {
+        static IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let base = IDS.fetch_add(1 << 20, std::sync::atomic::Ordering::Relaxed);
+        Self {
+            kind,
+            concurrency: None,
+            global_id: base,
+            next: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(base + 1)),
+        }
+    }
+
+    /// Rails `ActiveRecord.global_executor_concurrency = n`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` (Rails `ArgumentError`) unless the executor is the global thread pool.
+    pub fn set_global_concurrency(&mut self, n: u32) -> Result<()> {
+        if self.kind != AsyncQueryExecutor::GlobalThreadPool {
+            return Err(bad("`global_executor_concurrency` cannot be set when the executor is nil or set to `:multi_thread_pool`. For multiple thread pools, please set the concurrency in your database configuration.".to_owned()));
+        }
+        self.concurrency = Some(n);
+        Ok(())
+    }
+
+    /// The executor a pool with these settings gets (Rails `ConnectionPool#build_async_executor`): `None` under the
+    /// null executor and for a multi-thread pool whose configuration does not enable it.
+    #[must_use]
+    pub fn executor_for(&self, settings: &PoolSettings) -> Option<ThreadPool> {
+        match self.kind {
+            AsyncQueryExecutor::Null => None,
+            AsyncQueryExecutor::GlobalThreadPool => {
+                let n = self.concurrency.unwrap_or(4);
+                Some(ThreadPool {
+                    min_length: 0,
+                    max_length: n,
+                    max_queue: n * 4,
+                    fallback_policy: FallbackPolicy::CallerRuns,
+                    id: self.global_id,
+                })
+            }
+            AsyncQueryExecutor::MultiThreadPool => {
+                if settings.threads_disabled {
+                    return None;
+                }
+                Some(ThreadPool {
+                    min_length: settings.min_threads,
+                    max_length: settings.max_threads(),
+                    max_queue: settings.max_queue(),
+                    fallback_policy: FallbackPolicy::CallerRuns,
+                    id: self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                })
+            }
+        }
     }
 }

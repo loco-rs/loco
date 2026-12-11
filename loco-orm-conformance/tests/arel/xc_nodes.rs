@@ -3,8 +3,24 @@
 
 use loco_orm::sql::{extract, raw_expr, DatePart};
 use loco_orm_conformance::arel::{Named, User, UserClock};
-use loco_orm_conformance::oracle::{check_holds, check_node_sql};
+use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
+
+/// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
+fn check_holds(key: &str, held: bool) {
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &[
+            "assert",
+            "assert_kind_of",
+            "assert_equal",
+            "assert_match",
+            "assert_predicate",
+            "assert_nothing_raised",
+        ],
+        held,
+    );
+}
 
 fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres

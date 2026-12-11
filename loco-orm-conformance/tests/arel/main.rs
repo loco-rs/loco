@@ -20,6 +20,7 @@ mod arel__attributes {}
 mod arel__attributes__attribute;
 /// `arel/attributes/math_test.rb`: 10 manifest rows, 10 `port`.
 mod arel__attributes__math;
+mod arel__collectors;
 /// `arel/collectors/bind_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__collectors__bind {}
 /// `arel/collectors/composite_test.rb`: 2 manifest rows, 0 `port`.
@@ -29,11 +30,11 @@ mod arel__collectors__sql_string {}
 /// `arel/collectors/substitute_bind_collector_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__collectors__substitute_bind_collector {}
 /// `arel/crud_test.rb`: 3 manifest rows, 0 `port`.
-mod arel__crud {}
+mod arel__crud;
 /// `arel/delete_manager_test.rb`: 5 manifest rows, 3 `port`.
 mod arel__delete_manager;
 /// `arel/factory_methods_test.rb`: 11 manifest rows, 0 `port`.
-mod arel__factory_methods {}
+mod arel__factory_methods;
 /// `arel/insert_manager_test.rb`: 19 manifest rows, 8 `port`.
 mod arel__insert_manager;
 /// `arel/nodes_test.rb`: 1 manifest rows, 0 `port`.
@@ -126,7 +127,7 @@ mod arel__update_manager;
 /// `arel/visitors/dispatch_contamination_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__visitors__dispatch_contamination {}
 /// `arel/visitors/dot_test.rb`: 20 manifest rows, 0 `port`.
-mod arel__visitors__dot {}
+mod arel__visitors__dot;
 /// `arel/visitors/mysql_test.rb`: 22 manifest rows, 0 `port`.
 mod arel__visitors__mysql {}
 /// `arel/visitors/postgres_test.rb`: 38 manifest rows, 14 `port`.
