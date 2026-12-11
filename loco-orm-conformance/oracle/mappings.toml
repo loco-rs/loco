@@ -51,6 +51,8 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::MultiparameterAssignmentErrors" = "Error::MultiparameterAssignment"
 "ActiveRecord::PreparedStatementInvalid" = "Error::Configuration"
 "ActiveRecord::AdapterNotSpecified" = "Error::Configuration"
+# D3692: columns_hash on an abstract class (base_test.rb L1806); variant from XH D2736.
+"ActiveRecord::TableNotSpecified" = "Error::TableNotSpecified"
 "ActiveRecord::TypeConflictError" = "Error::Configuration"
 "ActiveModel::MissingAttributeError" = "Error::MissingAttribute"
 "ActiveRecord::NoDatabaseError" = "Error::NoDatabase"
