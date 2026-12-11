@@ -2414,6 +2414,8 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 
 **Bulk-write statement names (XK, D3021).** `StatementEvent::name()` also answers `Book Insert` (`InsertMany::single()`, Rails `insert`), `Book Bulk Insert` (`insert_many`, `insert_all`), `Book Upsert` (`Model::upsert`) and `Book Bulk Upsert` (`upsert_many`): `StatementKind::{Insert, BulkInsert, Upsert, BulkUpsert}`, the model's `NAME` as the prefix, as Rails' `payload[:name]` in `Book Bulk Insert (0.1ms) INSERT ...`. `run_asts`/`fetch_asts` take the label.
 
+**Quoting under `default_timezone` (XK, D3024).** `raw::quoting::quote_with_timezone(&Bind, Dialect, DefaultTimezone)` is `quote` with Rails' `quoted_date` zone: `Local` writes a `Timestamp` as the wall time of the process zone, `Utc` as UTC.
+
 **Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
 (`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
