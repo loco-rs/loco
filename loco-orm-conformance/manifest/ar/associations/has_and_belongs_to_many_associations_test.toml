@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_new_with_values_in_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]

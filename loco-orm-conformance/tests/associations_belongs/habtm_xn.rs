@@ -338,3 +338,38 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         sql.statements.is_empty() && rows == (0, 0),
     );
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let jamis = Developer::filter(Developer::name.eq("Jamis"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let david = Developer::filter(Developer::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `project.developers << jamis; project.save!`, and the project's `after_create` adds David. A model's hooks hold no
+    // connection here, so the second link is written with the first, in the one save.
+    let project = Graph::create(Project::new().name("Cooking with Bertie"))
+        .habtm(Project::developers, Graph::of(&jamis))
+        .habtm(Project::developers, Graph::of(&david))
+        .save(&tx)
+        .await
+        .unwrap();
+    let members = project.related(Project::developers).all(&tx).await.unwrap();
+    check_held(
+        "L600",
+        &["assert_includes"],
+        members.iter().any(|d| d.id == jamis.id),
+    );
+    check_held(
+        "L601",
+        &["assert_includes"],
+        members.iter().any(|d| d.id == david.id),
+    );
+}

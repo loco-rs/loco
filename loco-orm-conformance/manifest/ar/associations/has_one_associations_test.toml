@@ -769,7 +769,7 @@ area = "associations"
 ruby = "test_has_one_assignment_dont_trigger_save_on_change_of_same_object"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D60"
 tags = ["was:na(R18)", "spec:12.8", "g2:was:port"]
 
@@ -853,7 +853,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D433"
 tags = ["t1e:was:port", "au:was:deferred(autosave)"]
 
@@ -864,7 +864,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["t1e:was:port", "t1f:was:deferred(autosave)", "was:port"]
 
