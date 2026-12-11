@@ -2779,3 +2779,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3102 | XL: na(R15) audit, 422 rows: kept groups, one port (index length) | decisions/D3102.md |
 | D2136 | XB | DbConfig::from_url + QueryCacheSetting; url_config_test 6 rows port; resolver unknown_symbol_key port | decisions/D2136.md |
 | D3103 | XL: na(R16) audit, 67 rows: old commit-callback config built, 2 compile-fail probes, kept groups decided | decisions/D3103.md |
+| D2923 | XJ | R07 audit 2: reconnect on next statement; standalone/pooled rows ported; unconnected stays na(R07) | decisions/D2923.md |

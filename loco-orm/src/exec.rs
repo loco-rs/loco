@@ -2770,6 +2770,26 @@ impl Connection {
         Ok(())
     }
 
+    /// A statement after [`disconnect`](Self::disconnect) opens a new connection first (Rails reconnects
+    /// to execute statements when disconnected).
+    async fn revive(&self, conn: &mut driver::Conn) -> Result<()> {
+        if !self
+            .disconnected
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            return Ok(());
+        }
+        if self.dialect == Dialect::Sqlite {
+            return Ok(());
+        }
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        Ok(())
+    }
+
     /// Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
     /// from the same pool in its place.
     ///
@@ -2836,6 +2856,7 @@ impl Executor for Connection {
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.revive(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
@@ -2845,6 +2866,7 @@ impl Executor for Connection {
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.revive(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
