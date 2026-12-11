@@ -1194,3 +1194,68 @@ async fn query_cache__test_cache_is_available_when_using_a_not_connected_connect
     let (_, sql) = capture(Task::query().find(1, &cache)).await;
     check("L566", &queries(&sql));
 }
+
+// ---- connection identity across tasks (query_cache_test.rb:274, :1136) ----------------------------
+
+/// The pool a Rails thread test runs on: a file for SQLite (separate connections to `:memory:` are separate
+/// databases), the run's database for PostgreSQL.
+async fn thread_pool(tag: &str) -> Db {
+    let url = match OracleDialect::current() {
+        OracleDialect::Sqlite => {
+            let dir = std::env::temp_dir().join(format!("loco_qc_{}_{tag}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            format!("sqlite://{}?mode=rwc", dir.join("db.sqlite3").display())
+        }
+        OracleDialect::Postgres => std::env::var("ORM_PG_URL").expect("ORM_PG_URL"),
+    };
+    Db::connect_with(ConnectOptions::new(url).lazy_pool(true))
+        .await
+        .unwrap()
+}
+
+/// A Rails identity comparison (`assert_equal` / `refute_equal` of connection objects).
+fn same_conn(key: &str, kind: &str, held: bool) {
+    loco_orm_conformance::oracle::check_held(key, &[kind], held);
+}
+
+/// Two tasks asking for a connection while the first has let its lease go get the one idle slot; while the first
+/// holds another lease, a second task's slot is a different one.
+#[tokio::test]
+async fn query_cache__test_query_cache_across_threads() {
+    let _cx = Cx::new(&[]).await;
+    let db = thread_pool("across").await;
+    let pool = db.connection_pool();
+    let thread_1 = pool.lease_connection().await.unwrap().id();
+    pool.release_connection();
+    let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+    let (checked_tx, checked_rx) = tokio::sync::oneshot::channel::<()>();
+    let p = pool.clone();
+    let worker = tokio::spawn(async move {
+        let id = p.lease_connection().await.unwrap().id();
+        started_tx.send(id).unwrap();
+        checked_rx.await.unwrap();
+        p.release_connection();
+        id
+    });
+    let thread_2 = started_rx.await.unwrap();
+    same_conn("L312", "assert_equal", thread_2 == thread_1);
+    let thread_1_again = pool.lease_connection().await.unwrap().id();
+    same_conn("L331", "refute_equal", thread_1_again != thread_2);
+    checked_tx.send(()).unwrap();
+    worker.await.unwrap();
+}
+
+/// A pinned pool (the transactional test's) hands every task the same connection.
+#[tokio::test]
+async fn query_cache__test_threads_use_the_same_connection() {
+    let _cx = Cx::new(&[]).await;
+    let db = thread_pool("sameconn").await;
+    let pool = db.connection_pool();
+    pool.pin_connection(true).await.unwrap();
+    let connection_1 = pool.lease_connection().await.unwrap().id();
+    let p = pool.clone();
+    let connection_2 = tokio::spawn(async move { p.lease_connection().await.unwrap().id() })
+        .await
+        .unwrap();
+    same_conn("L1145", "assert_equal", connection_1 == connection_2);
+}

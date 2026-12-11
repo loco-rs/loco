@@ -21,7 +21,7 @@ module Oracle
   }.freeze
 
   class << self
-    attr_reader :compiles
+    attr_reader :compiles, :raises
 
     def deep_copy(node)
       Marshal.load(Marshal.dump(node))
@@ -31,11 +31,14 @@ module Oracle
 
     def on_test_start(_test)
       @compiles = []
+      @raises = []
     end
 
     def on_test_end(_test, entry)
       entry["compiles"] = @compiles || []
+      entry["raises"] = @raises unless @raises.nil? || @raises.empty?
       @compiles = nil
+      @raises = nil
     end
 
     # The MySQL and SQLite visitors mutate the node they render (they add a
@@ -85,6 +88,29 @@ module Oracle
   end
 end
 
+# `assert_raises` blocks (Nodes::BoundSqlLiteral.new refusing its binds raises
+# before any visitor runs): record the exception class and message Rails raised.
+module Oracle
+  module RaisesHook
+    def assert_raises(*exp, **kw, &blk)
+      line, at = Oracle.call_site
+      err = nil
+      begin
+        err = super
+      ensure
+        list = Oracle.raises
+        if list && err.is_a?(Exception)
+          list << { "occurrence" => list.size, "line" => line, "at" => at,
+                    "expected" => exp.map { |e| e.respond_to?(:name) ? e.name : e.to_s },
+                    "error" => err.class.name, "message" => err.message.to_s[0, 300] }
+        end
+      end
+      err
+    end
+  end
+end
+
 Arel::Visitors::Visitor.prepend(Oracle::AcceptHook)
+Minitest::Test.prepend(Oracle::RaisesHook)
 Minitest::Test.prepend(Oracle::TestTracking)
 Minitest.after_run { Oracle.write!("kind" => "arel") }

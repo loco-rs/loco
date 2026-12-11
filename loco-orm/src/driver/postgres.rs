@@ -148,7 +148,7 @@ pub(super) async fn connect(
         ),
     };
     if let Some(every) = every {
-        pool.start_reaper(every.max(Duration::from_millis(10)));
+        pool.start_reaper(every);
     }
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
