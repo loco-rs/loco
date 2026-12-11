@@ -10,3 +10,4 @@ fn main() {
         t.string("name").bogus(true);
     });
 }
+// probe-expects: E0599
