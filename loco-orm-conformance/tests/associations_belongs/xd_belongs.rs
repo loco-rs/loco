@@ -2,6 +2,7 @@
 //! loaded row is a snapshot (`reload_firm` is a new read), `build_*` is the shape of the new row.
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Client, Company, Invoice, LineItem};
 use loco_orm_conformance::ar::ds::DsClient;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -202,4 +203,46 @@ async fn associations__belongs_to_associations__test_reloading_association_with_
         .unwrap();
     let target = client.related(Client::firm).take(&tx).await.unwrap();
     check("L1385", &target.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_building_the_belonging_object_with_primary_key(
+) {
+    use loco_orm_conformance::ar::assoc::e3::PkClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new()
+        .type_("Client")
+        .name("Primary key client")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `client.build_firm_with_primary_key("name" => "Apple"); client.save`: the client's key
+    // column (`firm_name`) holds the firm's `name`, the target's `primary_key`.
+    let (client, _apple) = client
+        .assoc(PkClient::firm_with_primary_key)
+        .create(Company::new().name("Apple"), &tx)
+        .await
+        .unwrap();
+    check("L469", &client.firm_name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
+) {
+    use loco_orm_conformance::ar::assoc::f1::{Tag, Tagging};
+    let cx = Cx::new(&["tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let before = Tagging::query().count(&tx).await.unwrap();
+    // `tagging = Tagging.new; tag = tagging.create_tag`: the tag is stored, the tagging is not.
+    let tag = Tag::new().create(&tx).await.unwrap();
+    let tagging = Tagging::new().set(Tagging::tag, &tag);
+    let after = Tagging::query().count(&tx).await.unwrap();
+    check_held("L1545", &["refute_predicate"], after == before);
+    check_held(
+        "L1546",
+        &["assert_predicate"],
+        Tag::find(tag.id, &tx).await.is_ok(),
+    );
+    check("L1547", &tagging.get(Tagging::tag_id).map(|id| *id.get()));
 }

@@ -828,6 +828,13 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
+    /// The `(table, key)` rows deleted in this transaction (a rolled-back savepoint forgets its
+    /// own): a `belongs_to .. touch` of a child finds the parent destroyed and sends nothing, as
+    /// Rails' loaded, destroyed parent is not `persisted?`. `None` outside a transaction.
+    #[doc(hidden)]
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        None
+    }
     /// Queue a statement for the transaction's commit (`touch_later`). Repeated touches of one
     /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
     /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
@@ -2351,6 +2358,7 @@ impl Db {
                 uuid: std::sync::OnceLock::new(),
                 callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
+                destroyed: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
@@ -3576,6 +3584,8 @@ pub(crate) struct TxCore {
     callback_error: StdMutex<Option<Error>>,
     /// The `(table, key)` rows a delete is working on (see [`Executor::__deleting`]).
     deleting: DeletingRows,
+    /// The rows deleted so far (see [`Executor::__destroyed`]).
+    destroyed: DeletingRows,
     events: TxEvents,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
@@ -3966,6 +3976,7 @@ impl TxCore {
             releasing: false,
             mark: lock(&self.deferred).len(),
             later_mark: self.later_seq.load(Ordering::Relaxed),
+            destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
             rollback_only: AtomicBool::new(false),
@@ -4680,6 +4691,9 @@ impl Executor for Transaction<'_> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
     }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        Some(&self.core.destroyed)
+    }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.core.queue_later(key, columns, statement);
         true
@@ -4706,6 +4720,8 @@ pub struct Savepoint<'a> {
     mark: usize,
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
+    /// How many rows were destroyed when this opened.
+    destroyed_mark: usize,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
     pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
@@ -4881,6 +4897,7 @@ impl Savepoint<'_> {
         self.core.close_block(&self.name, false);
         self.discard_callbacks();
         self.core.drop_later(self.later_mark);
+        lock(&self.core.destroyed).truncate(self.destroyed_mark);
         self.open = false;
         self.core
             .events
@@ -5040,6 +5057,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
+    }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        Some(&self.core.destroyed)
     }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.core.queue_later(key, columns, statement);

@@ -442,9 +442,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_create"
@@ -1337,9 +1337,9 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
-tags = ["was:na(R18)", "was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_should_set_foreign_key_on_save"

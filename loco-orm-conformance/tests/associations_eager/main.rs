@@ -44,3 +44,4 @@ mod common;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod ea;
 mod strict_loading;
+mod xd_has_many2;

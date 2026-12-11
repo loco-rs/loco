@@ -870,6 +870,9 @@ impl Executor for Routed {
     fn __deleting(&self) -> Option<&DeletingRows> {
         self.db.__deleting()
     }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        self.db.__destroyed()
+    }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.db.__later(key, columns, statement)
     }

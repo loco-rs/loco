@@ -321,9 +321,9 @@ area = "associations"
 ruby = "test_build_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_new_the_association_with_an_array"
@@ -332,9 +332,9 @@ area = "associations"
 ruby = "test_new_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_the_association_with_an_array"
@@ -1273,9 +1273,9 @@ area = "associations"
 ruby = "test_deleting_before_save"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_deleting_models_with_composite_keys"

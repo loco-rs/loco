@@ -62,6 +62,9 @@ macro_rules! guard {
             fn __deleting(&self) -> Option<&DeletingRows> {
                 self.inner.__deleting()
             }
+            fn __destroyed(&self) -> Option<&DeletingRows> {
+                self.inner.__destroyed()
+            }
             fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
                 self.inner.__later(key, columns, statement)
             }
@@ -178,6 +181,9 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         self.inner.__deleting()
     }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        self.inner.__destroyed()
+    }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.inner.__later(key, columns, statement)
     }
@@ -269,6 +275,9 @@ impl<E: Executor> Executor for AsPrimary<'_, E> {
     }
     fn __deleting(&self) -> Option<&DeletingRows> {
         self.inner.__deleting()
+    }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        self.inner.__destroyed()
     }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.inner.__later(key, columns, statement)
@@ -438,6 +447,9 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
     }
     fn __deleting(&self) -> Option<&DeletingRows> {
         self.inner.__deleting()
+    }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        self.inner.__destroyed()
     }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.inner.__later(key, columns, statement)
