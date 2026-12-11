@@ -3333,7 +3333,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 17 | `update_all`/`insert_all` skip validations | bulk inserts validate; `update_all` does not | values are in hand for inserts; expressions are not values |
 | 18 | `insert_all` fails past the bind limit | chunked, in a required transaction | size must not change behaviour |
 | 19 | `where(id: [])` renders `1=0` | same, and sends nothing when the whole filter is false | — (same result, one less round trip) |
-| 20 | time zone conversion on read (`Time.zone`) | always UTC | presentation is not persistence |
+| 20 | ~~time zone conversion on read (`Time.zone`)~~ **reopened (XK, D3024)**: `loco_orm::zone` has `TimeZone` (Rails friendly names, `TimeZone[n]` lookup), `TimeWithZone`, the ambient `zone::current()` set by `with_zone`, and zone-aware columns `Attr<ZonedAttr>` / `Attr<ZonedTimeAttr>`; a plain `Timestamp` field stays the unaware UTC attribute | the database holds UTC; a zone-aware column shows it in `Time.zone` | a column opts in by its type, not by a global switch |
 | 21 | `decimal` on SQLite silently floats | documented policy §9.2 | same engine limits, stated |
 | 22 | `char(n)` read as the driver returns it | trimmed on both dialects (§9.3) | a value must not depend on the dialect |
 | 23 | columns nullable by default in migrations | NOT NULL by default | matches `T` vs `Option<T>` |

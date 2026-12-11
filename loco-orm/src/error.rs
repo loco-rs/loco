@@ -988,6 +988,11 @@ pub enum Error {
     RolledBack,
     /// The connection was lost.
     ConnectionLost { phase: Phase },
+    /// The database the URL names does not exist (Rails `NoDatabaseError`; PostgreSQL `3D000`).
+    NoDatabase {
+        /// The database name.
+        name: String,
+    },
     /// No connection became free in time (Rails `ConnectionTimeoutError`).
     PoolTimeout {
         /// The acquire timeout of the pool.
@@ -1249,6 +1254,7 @@ impl Error {
             Self::IrreversibleOrder { .. } => "irreversible_order",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
+            Self::NoDatabase { .. } => "no_database",
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Warning(_) => "warning",
@@ -1393,6 +1399,10 @@ impl fmt::Display for Error {
             ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
+            Self::NoDatabase { name } => write!(
+                f,
+                "Database not found: {name}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"
+            ),
             Self::PoolTimeout { timeout, waited } => write!(
                 f,
                 "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",

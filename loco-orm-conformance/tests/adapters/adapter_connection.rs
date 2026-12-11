@@ -174,3 +174,27 @@ async fn adapters__postgresql__postgresql_adapter__test_translate_no_connection_
     let r = raw::execute("SELECT 1").run(&conn).await;
     loco_orm_conformance::oracle::check_err("L599", &r);
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_connection_error() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    // `PostgreSQLAdapter.new(host: File::NULL).connect!`: a host that is not a server.
+    let r = loco_orm::Db::connect("postgres://orm:orm@%2Fdev%2Fnull/x").await;
+    loco_orm_conformance::oracle::check_err("L22", &r.map(|_| ()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_bad_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::isolated(&[]).await;
+    // The configured database with its name replaced by one that does not exist.
+    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+    let (base, _) = url.rsplit_once('/').unwrap();
+    let r = loco_orm::Db::connect(&format!("{base}/should_not_exist-cinco-dog-db")).await;
+    loco_orm_conformance::oracle::check_err("L75", &r.map(|_| ()));
+}
