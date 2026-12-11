@@ -31,3 +31,21 @@ expected NOTICE output, that is why.
 - A conformance test must call `check(...)` (oracle) at least once; `assert!`/`assert_eq!`/`assert_ne!` are banned by oracle_lint. In-block Rails assertions (`assert_no_queries { .. }`) are recorded as one `L<line>` with expected count: fold with `queries_sent(n, &verdict)` as in `tests/adapters/schema_cache_lookups.rs`.
 - PG tests: `pg_isready || pg_ctlcluster 16 main start`; one cargo job at a time, `CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0`; builds of `loco-orm-conformance` take 8-10 min, run them in the background.
 - rustfmt: `RUSTUP_TOOLCHAIN=stable cargo fmt --all` (the 1.98 toolchain has no rustfmt); run it as the last step before each push.
+
+
+## Sprint stretch (D2726-D2744), second XH session
+Landed: DbIndex::valid, DbColumn::default_function/rails_type, table `options` (PARTITION BY/INHERITS), 13 PG type schema-dump rows, valid_type?/native types,
+remove_index name+column check (Rails message), SQLite type-lookup limit/decimal cast, Migration[5.0] uuid default, PG type map by OID, enums across schemas
+(Rails-guarded create_enum, qualified enum columns in a multi-schema dump), Rails YAML schema-cache dumps (5.1/8.0) + fetch_cast_type, schema cache
+cached?/gzip identical/sorted members/lazy load at connect, `stored(..Parent, ..)`, `Base::attribute_names/columns_hash` + `Error::TableNotSpecified`,
+range nil bounds + valid literals, compile-fail probe for `execute(nil)`.
+
+Left, each with its reason (Rust-forced, nothing for Loco to observe):
+- `postgresql_adapter_test` 604 `reload_type_map_for_newly_defined_types`, 621 `only_reload_type_map_once_for_every_unrecognized_type`: Rails' type-map cache
+  and the `from pg_type` statements that refill it. Loco has no type-map cache (`SchemaReader::pg_type` reads the catalog per lookup), so there is no
+  reload to count. A port would have to send a pg_type statement only to be counted.
+- `schema_loading_test` x4, base `test_incomplete_schema_loading`: Rails loads a model's schema lazily, counts `load_schema!` calls, stubs the pool's
+  `schema_cache`. A Loco model carries its columns at compile time (`Model::new` reads nothing); `locking_column=` at runtime is a const here.
+- `schema_cache_test`: `test_marshal_dump_and_load`, `#init_with skips deduplication` (object identity), Deduplicable/coders: Ruby-only.
+- `postgresql/schema_test` rows: moved to XL.
+Open question for the coordinator: keep the five lazy-schema rows as na(R10) with the reasons above, or give them a different R code.
