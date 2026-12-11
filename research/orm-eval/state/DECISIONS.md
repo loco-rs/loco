@@ -2945,6 +2945,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2624 | XG | serialization sprint: yaml_serialization_test 7 port, 3 compile-fail; Coded<C> serde impls |
 | D2625 | XG | R11 sprint: 17 run-time attribute/serialization rows become compile-fail probes |
 | D2626 | XG | record wire formats (Rails YAML, MessagePack) and the two oracle mappings they need |
+| D2627 | XG | check_coded_columns: serialize over a json/array column is refused (ColumnNotSerializableError), 3 rows |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2152 | XB | `ActiveRecordError` also maps to `Error::Unsupported` in oracle/mappings.toml (own commit) | decisions/D2152.md |
 | D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |

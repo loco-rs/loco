@@ -132,3 +132,6 @@ Hash = "serde_json::Value | Json<T>"
 # D2626: ActiveSupport::MessagePack raises MissingClassError for a record whose class is gone (message_pack_test.rb). (The base had
 # `Exception` twice, D3624 and D3110, a TOML parse error: the broader D3110 entry stays. `RuntimeError` is already Error::Configuration.)
 "ActiveSupport::MessagePack::MissingClassError" = "Error::Configuration"
+
+# D2627: `serialize` over a json or array column (json_shared_test_cases.rb, adapters/postgresql/array_test.rb): `Schema::check_coded_columns` refuses it.
+"ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError" = "Error::Configuration"
