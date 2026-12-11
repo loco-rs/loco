@@ -98,3 +98,37 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
         .await;
     check_holds("L57", last.is_ok_and(|p| p.is_some()));
 }
+
+/// `Comment.select("*").from(relation)` (and `"subquery.*"`, `from(relation, :a)`) over
+/// `Comment.includes(:post).where("posts.type": "Post").order(:id)`: the derived table is the relation
+/// without its eager columns, read as `Comment`.
+#[tokio::test]
+async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
+    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let relation = || {
+        RComment::query()
+            .eager_load(RComment::post)
+            .filter(RPost::type_.eq("Post"))
+            .order_by(RComment::id.asc())
+    };
+    let want: Vec<RComment> = relation()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|c| (**c).clone())
+        .collect();
+    for key in ["L257", "L258", "L259"] {
+        let derived = RComment::query()
+            .from_query(relation())
+            .all(&tx)
+            .await
+            .unwrap();
+        let key = format!("{key}#0");
+        check_held(&key, &["assert_equal"], derived == want);
+        check(&key, &derived);
+    }
+}
