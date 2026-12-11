@@ -569,8 +569,8 @@ ruby = "test_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D2314"
-tags = ["was:na(R17)", "t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
+decision = "D2812"
+tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_custom_attribute_with_select"
@@ -1132,8 +1132,8 @@ ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D2314"
-tags = ["was:na(R17)", "was:na(R01)"]
+decision = "D2812"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_clearing_an_association_clears_the_associations_inverse"
