@@ -2104,8 +2104,7 @@ area = "querying"
 ruby = "test_having_with_strong_parameters"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R14)", "r17:strong-parameters"]
 
 [[test]]
