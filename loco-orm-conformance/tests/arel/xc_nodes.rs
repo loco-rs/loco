@@ -51,7 +51,8 @@ async fn arel__nodes__as__test_as_makes_an_as_node() {
 async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string() {
     let _cx = Cx::arel().await;
     let sql = Sql::of(&User::query().select(User::id.raw().as_(Named::foo)), pg());
-    check_holds("L19",
+    check_holds(
+        "L19",
         sql.only().contains(" AS foo") || sql.only().contains(" AS \"foo\""),
     );
 }
@@ -61,7 +62,8 @@ async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string() {
 async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol() {
     let _cx = Cx::arel().await;
     let sql = Sql::of(&User::query().select(User::id.raw().as_(Named::foo)), pg());
-    check_holds("L25",
+    check_holds(
+        "L25",
         sql.only().contains(" AS foo") || sql.only().contains(" AS \"foo\""),
     );
 }
@@ -88,7 +90,8 @@ async fn arel__nodes__descending__test_reverse() {
         .select(User::id)
         .reverse_order();
     let sql = Sql::of(&q, pg());
-    check_holds("L16",
+    check_holds(
+        "L16",
         !sql.only().contains("DESC") && sql.only().contains("zomg"),
     );
     check_holds("L17#1", sql.only().contains("zomg"));
@@ -160,7 +163,8 @@ async fn arel__nodes__extract__test_equality_is_equal_with_equal_ivars() {
         &UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
         pg(),
     );
-    check("L34",
+    check(
+        "L34",
         &distinct(&[a.only().to_owned(), b.only().to_owned()]),
     );
 }
@@ -176,7 +180,8 @@ async fn arel__nodes__extract__test_equality_is_not_equal_with_different_ivars()
         &UserClock::query().select(extract(DatePart::Year, UserClock::timestamp)),
         pg(),
     );
-    check("L40",
+    check(
+        "L40",
         &distinct(&[a.only().to_owned(), b.only().to_owned()]),
     );
 }

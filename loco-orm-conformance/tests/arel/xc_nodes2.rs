@@ -210,13 +210,15 @@ uniq_rows! {
 #[tokio::test]
 async fn arel__nodes__equality__test_or_makes_an_or_node() {
     let _cx = Cx::arel().await;
-    check_node_sql("L35",
+    check_node_sql(
+        "L35",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
         ),
     );
-    check_node_sql("L36#1",
+    check_node_sql(
+        "L36#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -227,13 +229,15 @@ async fn arel__nodes__equality__test_or_makes_an_or_node() {
 #[tokio::test]
 async fn arel__nodes__equality__test_and_makes_and_and_node() {
     let _cx = Cx::arel().await;
-    check_node_sql("L46",
+    check_node_sql(
+        "L46",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
         ),
     );
-    check_node_sql("L47#1",
+    check_node_sql(
+        "L47#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -247,19 +251,23 @@ async fn arel__nodes__or__test_or_makes_an_or_node() {
     let _cx = Cx::arel().await;
     let left = || User::id.eq(Id::new(10));
     let right = || User::id.eq(Id::new(11));
-    check_node_sql("L14",
+    check_node_sql(
+        "L14",
         &Sql::of(&User::filter(left()).select(User::id), pg()),
     );
-    check_node_sql("L15#1",
+    check_node_sql(
+        "L15#1",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
-    check_node_sql("L18#2",
+    check_node_sql(
+        "L18#2",
         &Sql::of(
             &User::filter(Cond::any_of([left(), right()])).select(User::id),
             pg(),
         ),
     );
-    check_node_sql("L19#3",
+    check_node_sql(
+        "L19#3",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
 }
@@ -272,12 +280,14 @@ async fn arel__nodes__not__test_not_makes_a_not_node() {
         &User::filter(!User::id.eq(Id::new(10))).select(User::id),
         pg(),
     );
-    check_holds("L13",
+    check_holds(
+        "L13",
         negated.only().contains("NOT")
             || negated.only().contains("!=")
             || negated.only().contains("<>"),
     );
-    check_node_sql("L14#1",
+    check_node_sql(
+        "L14#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
@@ -294,7 +304,8 @@ async fn arel__nodes__infix_operation__test_operation_alias() {
         pg(),
     );
     check_holds("L18", aliased.only().contains(" AS "));
-    check_node_sql("L19#1",
+    check_node_sql(
+        "L19#1",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -310,7 +321,8 @@ async fn arel__nodes__infix_operation__test_operation_ordering() {
         pg(),
     );
     check_holds("L26", ordered.only().ends_with("DESC"));
-    check_node_sql("L27#1",
+    check_node_sql(
+        "L27#1",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -323,7 +335,8 @@ async fn arel__nodes__unary_operation__test_operation_alias() {
         pg(),
     );
     check_holds("L17", aliased.only().contains(" AS "));
-    check_node_sql("L18#1",
+    check_node_sql(
+        "L18#1",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -338,7 +351,8 @@ async fn arel__nodes__unary_operation__test_operation_ordering() {
         pg(),
     );
     check_holds("L25", ordered.only().ends_with("DESC"));
-    check_node_sql("L26#1",
+    check_node_sql(
+        "L26#1",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -442,18 +456,34 @@ async fn arel__nodes__bound_sql_literal__test_equality_is_not_equal_with_differe
 #[tokio::test]
 async fn arel__nodes__grouping__test_should_create_equality_nodes() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(&User::filter(raw_expr::<String>("('foo')").eq("foo")).select(User::id), pg());
-    check_holds("L10", sql.only().contains("('foo')") && sql.only().ends_with("= $1") && sql.binds_of(0).len() == 1);
+    let sql = Sql::of(
+        &User::filter(raw_expr::<String>("('foo')").eq("foo")).select(User::id),
+        pg(),
+    );
+    check_holds(
+        "L10",
+        sql.only().contains("('foo')")
+            && sql.only().ends_with("= $1")
+            && sql.binds_of(0).len() == 1,
+    );
 }
 
 /// A custom attribute node: `COALESCE("users"."nickname", "users"."name") IN (?, ?)`.
 #[tokio::test]
 async fn arel__nodes__homogeneous_in__test_custom_attribute_node() {
     let _cx = Cx::arel().await;
-    let q = UserNick::filter(raw_expr::<String>("COALESCE(\"users\".\"nickname\", \"users\".\"name\")").in_list(["Bobby", "Robert"]))
-        .select(UserNick::id);
+    let q = UserNick::filter(
+        raw_expr::<String>("COALESCE(\"users\".\"nickname\", \"users\".\"name\")")
+            .in_list(["Bobby", "Robert"]),
+    )
+    .select(UserNick::id);
     let sql = Sql::of(&q, pg());
-    check_holds("L26", sql.only().contains("COALESCE(\"users\".\"nickname\", \"users\".\"name\")") && sql.only().ends_with("IN ($1, $2)"));
+    check_holds(
+        "L26",
+        sql.only()
+            .contains("COALESCE(\"users\".\"nickname\", \"users\".\"name\")")
+            && sql.only().ends_with("IN ($1, $2)"),
+    );
 }
 
 /// The middle token of a rendered `a <op> b` select term.
