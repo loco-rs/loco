@@ -11,17 +11,19 @@ pub struct Post {
     pub views: i32,
 }
 
+fn sql<S, L: loco_orm::load::LoadSet<Post>>(q: &Query<Post, S, L>) -> String {
+    q.to_sql(loco_orm::Dialect::Sqlite).unwrap()
+}
+
 #[test]
 fn the_direction_of_each_comma_part_is_swapped_or_appended() {
     let q = Post::query()
         .order_by(raw_expr::<String>("title, views DESC, id asc"))
         .reverse_order();
     assert!(
-        q.to_sql(loco_orm::Dialect::Sqlite)
-            .unwrap()
-            .ends_with("ORDER BY title DESC, views ASC, id DESC"),
+        sql(&q).ends_with("ORDER BY title DESC, views ASC, id DESC"),
         "{}",
-        q.to_sql(loco_orm::Dialect::Sqlite).unwrap()
+        sql(&q)
     );
 }
 
@@ -43,10 +45,8 @@ fn a_sorted_expression_only_flips_its_direction() {
         .order_by(raw_expr::<String>("REPLACE(title, '', '')").asc())
         .reverse_order();
     assert!(
-        q.to_sql(loco_orm::Dialect::Sqlite)
-            .unwrap()
-            .ends_with("ORDER BY REPLACE(title, '', '') DESC"),
+        sql(&q).ends_with("ORDER BY REPLACE(title, '', '') DESC"),
         "{}",
-        q.to_sql(loco_orm::Dialect::Sqlite).unwrap()
+        sql(&q)
     );
 }

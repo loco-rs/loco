@@ -19,6 +19,7 @@ mod fcp;
 mod hb_gaps;
 mod insert_all_names;
 mod p3b;
+mod persistence_xp;
 mod r04;
 mod rr;
 mod sg;
@@ -69,3 +70,4 @@ mod token_for {}
 mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_dup_readonly;

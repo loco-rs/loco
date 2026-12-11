@@ -1,0 +1,29 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 474 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.55s
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.45s
+test result: ok. 1707 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 196.39s
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.29s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.91s
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.43s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.60s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.00s
+test result: ok. 186 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 71.23s
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+thread 'migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type' (23836) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:741:9:
+oracle: `migration__change_schema__test_add_column_with_postgresql_datetime_type`: nothing recorded for key L299 (occurrence 0) in /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/migration/change_schema_test.json; recorded lines: []
+test result: FAILED. 749 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 104.22s
+test result: ok. 696 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.21s
+test result: ok. 529 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 82.83s
+test result: ok. 1467 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 196.79s
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.23s
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.24s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 532.55s
+test result: ok. 111 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.95s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

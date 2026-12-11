@@ -221,7 +221,7 @@ area = "migrations"
 ruby = "test_references_on_create_table_on_6_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_add_index_errors_on_too_long_name_7_0"
@@ -230,7 +230,7 @@ area = "migrations"
 ruby = "test_add_index_errors_on_too_long_name_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_create_table_add_index_errors_on_too_long_name_7_0"
@@ -239,7 +239,7 @@ area = "migrations"
 ruby = "test_create_table_add_index_errors_on_too_long_name_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_rename_table_errors_on_too_long_index_name_7_0"
@@ -248,7 +248,7 @@ area = "migrations"
 ruby = "test_rename_table_errors_on_too_long_index_name_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_change_table_collation_not_unset_7_0"
@@ -266,7 +266,7 @@ area = "migrations"
 ruby = "test_add_reference_on_6_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_create_table_on_7_0"
@@ -275,7 +275,7 @@ area = "migrations"
 ruby = "test_create_table_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_rename_table_on_7_0"
@@ -284,7 +284,7 @@ area = "migrations"
 ruby = "test_rename_table_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_invert_rename_table_on_7_0"
@@ -313,7 +313,7 @@ area = "migrations"
 ruby = "test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old_rails_versions"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_change_column_null_with_boolean_arguments_does_not_raise_in_old_rails_versions"
@@ -343,7 +343,8 @@ area = "migrations"
 ruby = "test_legacy_add_foreign_key_with_deferrable_true"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_change_column_on_7_0"
@@ -380,7 +381,7 @@ area = "migrations"
 ruby = "test_remove_foreign_key_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_options_are_not_validated"
@@ -455,7 +456,7 @@ area = "migrations"
 ruby = "test_create_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 tags = ["g2:was:na(R16)", "g2a:was:port"]
 
 [[test]]
@@ -495,7 +496,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_should_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_integer_primary_key_should_not_be_auto_incremented"
@@ -504,7 +505,8 @@ area = "migrations"
 ruby = "test_legacy_integer_primary_key_should_not_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_legacy_primary_key_in_create_table_should_be_integer"
@@ -513,7 +515,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_in_create_table_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_primary_key_in_change_table_should_be_integer"
@@ -522,7 +524,7 @@ area = "migrations"
 ruby = "test_legacy_primary_key_in_change_table_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_add_column_with_legacy_primary_key_should_be_integer"
@@ -531,7 +533,7 @@ area = "migrations"
 ruby = "test_add_column_with_legacy_primary_key_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_join_table_foreign_keys_should_be_integer"
@@ -540,7 +542,7 @@ area = "migrations"
 ruby = "test_legacy_join_table_foreign_keys_should_be_integer"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_join_table_column_options_should_be_overwritten"
@@ -549,7 +551,7 @@ area = "migrations"
 ruby = "test_legacy_join_table_column_options_should_be_overwritten"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_bigint_primary_key_should_be_auto_incremented"

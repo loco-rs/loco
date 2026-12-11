@@ -697,7 +697,7 @@ area = "adapters"
 ruby = "test_date_decoding_enabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_date_decoding_disabled"
@@ -706,7 +706,7 @@ area = "adapters"
 ruby = "test_date_decoding_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_disable_extension_with_schema"

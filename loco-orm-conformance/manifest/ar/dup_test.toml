@@ -33,7 +33,9 @@ area = "persistence"
 ruby = "test_is_readonly"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3605"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_not_persisted"

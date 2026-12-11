@@ -312,3 +312,14 @@ async fn active_record_schema__test_schema_subclass() {
     .await;
     check("L99", &select_all(&m, "fruits").await);
 }
+
+// A row that was `na(R04)` (unit XN, D3302): the version text is read as a number first.
+#[tokio::test]
+async fn active_record_schema__test_normalize_version() {
+    use loco_orm::migrate::normalize_migration_number as normalize;
+    let _cx = Cx::new(&[]).await;
+    check("L103", &normalize("0000118"));
+    check("L104", &normalize("2"));
+    check("L105", &normalize("0017"));
+    check("L106", &normalize("20131219224947"));
+}

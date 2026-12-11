@@ -1326,6 +1326,21 @@ fn sqlite_file(url: &str) -> Option<&str> {
 }
 
 /// Split a PostgreSQL URL into the admin URL (database `postgres`) and the database name.
+static DISABLE_PREPARED_STATEMENTS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared
+/// statements, whatever its own `prepared_statements` option says.
+pub fn set_disable_prepared_statements(on: bool) {
+    DISABLE_PREPARED_STATEMENTS.store(on, std::sync::atomic::Ordering::Release);
+}
+
+/// The `disable_prepared_statements` setting.
+#[must_use]
+pub fn disable_prepared_statements() -> bool {
+    DISABLE_PREPARED_STATEMENTS.load(std::sync::atomic::Ordering::Acquire)
+}
+
 /// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
 /// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
 /// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
@@ -1667,7 +1682,11 @@ impl Db {
                 .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
-            statement_cache_capacity: options.statement_cache_capacity,
+            statement_cache_capacity: if disable_prepared_statements() {
+                0
+            } else {
+                options.statement_cache_capacity
+            },
             local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1711,7 +1730,7 @@ impl Db {
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
-        hooks.set_prepared_capacity(options.statement_cache_capacity);
+        hooks.set_prepared_capacity(config.statement_cache_capacity);
         hooks.set_dialect(dialect);
         hooks.set_local(options.default_timezone == DefaultTimezone::Local);
         for hook in options.hooks {
@@ -2035,6 +2054,7 @@ impl Db {
             context: self.query_context.clone(),
             home: self.clone(),
             disconnected: std::sync::atomic::AtomicBool::new(false),
+            tx: StdMutex::new(ConnTx::default()),
         })
     }
 
@@ -2705,6 +2725,16 @@ pub struct Connection {
     home: Db,
     /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
     disconnected: std::sync::atomic::AtomicBool,
+    /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
+    tx: StdMutex<ConnTx>,
+}
+
+/// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
+#[derive(Clone, Copy, Debug, Default)]
+struct ConnTx {
+    open: bool,
+    materialized: bool,
+    dirty: bool,
 }
 
 impl Connection {
@@ -2719,12 +2749,30 @@ impl Connection {
         if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
             return Ok(());
         }
+        let was = *lock(&self.tx);
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
             self.home.inner.pool.acquire().await?
         };
         *conn = fresh;
+        if was.open {
+            if was.dirty {
+                // The writes went with the old connection: the transaction cannot be restored.
+                *lock(&self.tx) = ConnTx::default();
+                return Err(Error::ConnectionLost {
+                    phase: crate::error::Phase::InTransaction,
+                });
+            }
+            *lock(&self.tx) = ConnTx {
+                open: true,
+                materialized: false,
+                dirty: false,
+            };
+            if was.materialized {
+                self.materialize(&mut conn).await?;
+            }
+        }
         Ok(())
     }
 
@@ -2747,6 +2795,7 @@ impl Connection {
     /// stays so until [`reconnect`](Self::reconnect).
     pub async fn disconnect(&self) {
         self.conn.lock().await.discard();
+        *lock(&self.tx) = ConnTx::default();
         self.disconnected
             .store(true, std::sync::atomic::Ordering::Release);
     }
@@ -2768,6 +2817,144 @@ impl Connection {
             conn.fetch(plain(format!("SET {name} TO {rhs}"))).await?;
         }
         Ok(())
+    }
+
+    /// Rails `connection.begin_transaction`: a transaction is begun, its `BEGIN` goes out with the first statement
+    /// (or [`materialize_transactions`](Self::materialize_transactions)). One level; use savepoints on a
+    /// [`Transaction`] for nesting.
+    pub fn begin_transaction(&self) {
+        *lock(&self.tx) = ConnTx {
+            open: true,
+            materialized: false,
+            dirty: false,
+        };
+    }
+
+    /// Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not.
+    #[must_use]
+    pub fn transaction_open(&self) -> bool {
+        lock(&self.tx).open
+    }
+
+    /// Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet.
+    ///
+    /// # Errors
+    /// The connection is dead (`ConnectionLost`).
+    pub async fn materialize_transactions(&self) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        self.materialize(&mut conn).await
+    }
+
+    async fn materialize(&self, conn: &mut driver::Conn) -> Result<()> {
+        let pending = {
+            let t = lock(&self.tx);
+            t.open && !t.materialized
+        };
+        if pending {
+            conn.execute(plain("BEGIN".to_owned())).await?;
+            lock(&self.tx).materialized = true;
+        }
+        Ok(())
+    }
+
+    /// Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
+    /// connection thinks.
+    pub async fn raw_transaction_open(&self) -> bool {
+        let mut conn = self.conn.lock().await;
+        match self.dialect {
+            // `SAVEPOINT` is only allowed inside a transaction block; the server says which it is.
+            Dialect::Postgres => {
+                if conn
+                    .execute(plain("SAVEPOINT loco_raw_tx_probe".to_owned()))
+                    .await
+                    .is_ok()
+                {
+                    conn.execute(plain("RELEASE SAVEPOINT loco_raw_tx_probe".to_owned()))
+                        .await
+                        .ok();
+                    true
+                } else {
+                    false
+                }
+            }
+            Dialect::Sqlite => {
+                // `BEGIN` inside a transaction fails: that is how SQLite says one is open.
+                match conn.execute(plain("BEGIN".to_owned())).await {
+                    Ok(_) => {
+                        conn.execute(plain("ROLLBACK".to_owned())).await.ok();
+                        false
+                    }
+                    Err(_) => true,
+                }
+            }
+        }
+    }
+
+    /// Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized).
+    ///
+    /// # Errors
+    /// The `COMMIT` failed.
+    pub async fn commit_transaction(&self) -> Result<()> {
+        self.end_transaction("COMMIT").await
+    }
+
+    /// Rails `rollback_transaction`.
+    ///
+    /// # Errors
+    /// The `ROLLBACK` failed.
+    pub async fn rollback_transaction(&self) -> Result<()> {
+        self.end_transaction("ROLLBACK").await
+    }
+
+    async fn end_transaction(&self, verb: &str) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        let t = std::mem::take(&mut *lock(&self.tx));
+        if t.materialized {
+            conn.execute(plain(verb.to_owned())).await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `connection.transaction { .. }` on a held connection. The block runs in a transaction that commits on
+    /// `Ok` and rolls back on `Err`. A connection the server closed before the block wrote anything is replaced
+    /// and the block runs again; one closed after a write fails the block (`ConnectionLost`), is not retried, and
+    /// reconnects on its next use.
+    ///
+    /// # Errors
+    /// What the block returns, or `ConnectionLost`.
+    pub async fn transaction<T, F>(&self, mut f: F) -> Result<T>
+    where
+        F: AsyncFnMut(&Self) -> Result<T>,
+    {
+        let mut retried = false;
+        loop {
+            self.begin_transaction();
+            let out = f(self).await;
+            match out {
+                Err(Error::ConnectionLost { .. }) => {
+                    let dirty = lock(&self.tx).dirty;
+                    if !dirty && !retried {
+                        retried = true;
+                        self.reconnect().await?;
+                        continue;
+                    }
+                    *lock(&self.tx) = ConnTx::default();
+                    self.disconnected
+                        .store(true, std::sync::atomic::Ordering::Release);
+                    return Err(Error::ConnectionLost {
+                        phase: crate::error::Phase::InTransaction,
+                    });
+                }
+                Err(e) => {
+                    self.rollback_transaction().await.ok();
+                    return Err(e);
+                }
+                Ok(v) => {
+                    self.commit_transaction().await?;
+                    return Ok(v);
+                }
+            }
+        }
     }
 
     /// A statement after [`disconnect`](Self::disconnect) opens a new connection first (Rails reconnects
@@ -2814,14 +3001,33 @@ impl Connection {
     /// # Errors
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     pub async fn reconnect(&self) -> Result<()> {
+        self.reconnect_with(false).await
+    }
+
+    /// Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it
+    /// (sent at once when it had been sent, still lazy when it had not).
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn reconnect_restoring_transactions(&self) -> Result<()> {
+        self.reconnect_with(true).await
+    }
+
+    async fn reconnect_with(&self, restore: bool) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        let was = std::mem::take(&mut *lock(&self.tx));
         if self.dialect == Dialect::Sqlite {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
-            // may hold only this one, so there is no second one to swap in.
+            // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
+            if was.materialized && !restore {
+                conn.execute(plain("ROLLBACK".to_owned())).await.ok();
+            } else if restore {
+                *lock(&self.tx) = was;
+            }
             self.disconnected
                 .store(false, std::sync::atomic::Ordering::Release);
             return Ok(());
         }
-        let mut conn = self.conn.lock().await;
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
@@ -2830,6 +3036,16 @@ impl Connection {
         *conn = fresh;
         self.disconnected
             .store(false, std::sync::atomic::Ordering::Release);
+        if restore && was.open {
+            *lock(&self.tx) = ConnTx {
+                open: true,
+                materialized: false,
+                dirty: false,
+            };
+            if was.materialized {
+                self.materialize(&mut conn).await?;
+            }
+        }
         Ok(())
     }
 
@@ -2875,6 +3091,7 @@ impl Executor for Connection {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.materialize(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
@@ -2885,6 +3102,11 @@ impl Executor for Connection {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.materialize(&mut conn).await?;
+            {
+                let mut t = lock(&self.tx);
+                t.dirty = t.dirty || t.open;
+            }
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);

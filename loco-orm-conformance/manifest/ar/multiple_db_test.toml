@@ -12,6 +12,7 @@ ruby = "test_connected"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_proper_connection"
@@ -21,6 +22,7 @@ ruby = "test_proper_connection"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_swapping_the_connection"
@@ -30,6 +32,7 @@ ruby = "test_swapping_the_connection"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_find"
@@ -59,6 +62,7 @@ ruby = "test_course_connection_should_survive_reloads"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_transactions_across_databases"
@@ -78,6 +82,7 @@ ruby = "test_connection"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_count_on_custom_connection"
@@ -107,6 +112,7 @@ ruby = "test_exception_contains_connection_pool"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"
 
 [[test]]
 id = "multiple_db__test_exception_contains_correct_pool"
@@ -116,3 +122,4 @@ ruby = "test_exception_contains_correct_pool"
 class = "MultipleDbTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2927"

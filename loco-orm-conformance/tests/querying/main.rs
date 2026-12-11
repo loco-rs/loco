@@ -39,6 +39,7 @@ mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
 mod calculations_tz;
+mod calculations_xp;
 mod finder_ep;
 mod finder_fc;
 mod finder_qr;
@@ -102,6 +103,7 @@ mod relation__update_all;
 mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
 mod relation__where_chain;
+mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
 mod joins_xc;
@@ -148,4 +150,5 @@ mod relation_ds;
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_batches;
 mod xq_relation_inspect;

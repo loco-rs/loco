@@ -730,7 +730,8 @@ area = "adapters"
 ruby = "test_statement_closed"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2928"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_false"

@@ -74,6 +74,7 @@ impl Schema {
             steps: up.iter().flat_map(|op| op.steps.clone()).collect(),
             inverse,
             irreversible: false,
+            long_names: false,
             only: None,
             data: up
                 .iter()

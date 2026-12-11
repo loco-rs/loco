@@ -325,3 +325,59 @@ async fn date_time_precision__test_writing_a_date_attribute() {
         .unwrap();
     check("L190", &made.happened_at.map(|t| t.date().to_string()));
 }
+
+async fn foos_happened_at_tz() -> Option<Mig> {
+    // `if current_adapter?(:PostgreSQLAdapter)`: no other dialect has a `timestamptz`.
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return None;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("foos", |t| {
+            t.id();
+            t.timestamp("happened_at").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    Some(m)
+}
+
+#[tokio::test]
+async fn date_time_precision__test_writing_a_blank_attribute_timestamptz() {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::assoc::xn::XnFooTz;
+    let Some(m) = foos_happened_at_tz().await else {
+        return;
+    };
+    let nil = XnFooTz::new()
+        .happened_at(None)
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L200", &nil.happened_at);
+    let blank = XnFooTz::new()
+        .happened_at(cast::datetime(""))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L201", &blank.happened_at);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
+    use loco_orm_conformance::ar::assoc::xn::XnFooTz;
+    let Some(m) = foos_happened_at_tz().await else {
+        return;
+    };
+    let date = NaiveDate::from_ymd_opt(2001, 2, 3).unwrap();
+    let made = XnFooTz::new()
+        .happened_at(date.and_hms_opt(0, 0, 0).unwrap().and_utc())
+        .create(m.db())
+        .await
+        .unwrap();
+    check(
+        "L212",
+        &made.happened_at.map(|t| t.date_naive().to_string()),
+    );
+}
