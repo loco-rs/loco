@@ -674,7 +674,9 @@ async fn postgres_private(id: &str) -> (Db, String) {
         std::process::id(),
         fnv(&[id]) & 0xffff_ffff
     );
-    let admin_url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    // The `postgres` maintenance database: advisory locks are per database, and every test binary runs on its own
+    // isolated database (pg_isolate.sh), so the lock is only shared when every builder takes it in the same one.
+    let admin_url = pg_url("postgres", "");
     let made = async {
         let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
         admin
@@ -741,7 +743,9 @@ async fn build_pg() -> Result<String, sqlx::Error> {
         fnv(&[&schema, AREL_SCHEMA, "v1"]) & 0xffff_ffff_ffff
     );
     let clone = format!("orm_conf_p{}", std::process::id());
-    let admin_url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    // The `postgres` maintenance database: advisory locks are per database, and every test binary runs on its own
+    // isolated database (pg_isolate.sh), so the lock is only shared when every builder takes it in the same one.
+    let admin_url = pg_url("postgres", "");
     let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
     admin.execute("SELECT pg_advisory_lock(7310071)").await?;
     let result = async {
