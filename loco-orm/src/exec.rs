@@ -2175,7 +2175,11 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
-        let id = crate::query_logs::ConnectionId::next();
+        let id = crate::query_logs::ConnectionId::of(
+            Arc::as_ptr(&self.inner) as usize,
+            replica,
+            conn.slot_id(),
+        );
         Ok(Connection {
             replica,
             id,
