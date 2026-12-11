@@ -321,3 +321,154 @@ async fn associations__test_getting_a_scope_from_an_association() {
         &crate::common::relation("Project", &scope.all(&tx).await),
     );
 }
+
+/// Rails' `using_limitable_reflections?`: no reflection in the list is a collection.
+fn limitable(reflections: &[loco_orm::RelationInfo]) -> bool {
+    reflections.iter().all(|r| !r.collection)
+}
+
+/// `belongs_to` reflections are limitable; a `has_many` or `habtm` among them is not (`:136`).
+#[tokio::test]
+async fn associations__test_using_limitable_reflections_helper() {
+    use loco_orm::RelationInfo;
+    use loco_orm_conformance::ar::assoc::t3::{Developer, Tag, Tagging};
+    let _cx = Cx::new(&[]).await;
+    let belongs_to = [
+        RelationInfo::describe(Tagging::tag),
+        RelationInfo::describe(Tagging::super_tag),
+    ];
+    let has_many = [
+        RelationInfo::describe(Tag::taggings),
+        RelationInfo::describe(Developer::projects),
+    ];
+    let mut mixed: Vec<RelationInfo> = Vec::new();
+    for info in belongs_to.iter().chain(has_many.iter()) {
+        if !mixed.contains(info) {
+            mixed.push(*info);
+        }
+    }
+    check_held("L141", &["assert"], limitable(&belongs_to));
+    check_held("L142", &["refute"], !limitable(&has_many));
+    check_held("L143", &["refute"], !limitable(&mixed));
+}
+
+/// A relation scope's `references(:foo)` is the relation's `references_values` (`:146`).
+#[tokio::test]
+async fn associations__test_association_with_references() {
+    use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
+    use loco_orm_conformance::mig::Sym;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = XiClientsFirm::find(1, &tx).await.unwrap();
+    let values: Vec<Sym> = firm
+        .related(XiClientsFirm::association_with_references)
+        .references_values()
+        .iter()
+        .map(|n| Sym::new(n))
+        .collect();
+    check("L148", &values);
+}
+
+/// A redeclared `has_and_belongs_to_many` keeps its own `before_add` list: the subclass's is empty (`:751`).
+#[tokio::test]
+async fn associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited(
+) {
+    use loco_orm::before_add_count;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L754",
+        &(before_add_count(XiPeopleList::has_and_belongs_to_many) as i64),
+    );
+    check(
+        "L756",
+        &vec![0i64; before_add_count(XiDifferentPeopleList::has_and_belongs_to_many)],
+    );
+}
+
+/// A redeclared `has_many` keeps its own `before_add` list: the subclass's is empty (`:759`).
+#[tokio::test]
+async fn associations__test_has_many_association_redefinition_callbacks_should_differ_and_not_inherited(
+) {
+    use loco_orm::before_add_count;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check("L762", &(before_add_count(XiPeopleList::has_many) as i64));
+    check(
+        "L764",
+        &vec![0i64; before_add_count(XiDifferentPeopleList::has_many)],
+    );
+}
+
+/// Two reflections of the same name and kind on two models are not equal: they differ in owner and target.
+fn reflections_differ(a: loco_orm::RelationInfo, b: loco_orm::RelationInfo) -> bool {
+    a.name == b.name && a.kind == b.kind && a != b && a.model != b.model && a.target != b.target
+}
+
+/// A redeclared `has_and_belongs_to_many` is its own reflection (`:767`).
+#[tokio::test]
+async fn associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited(
+) {
+    use loco_orm::RelationInfo;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L768",
+        &["refute_equal"],
+        reflections_differ(
+            RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
+            RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
+        ),
+    );
+}
+
+/// A redeclared `has_many` is its own reflection (`:774`).
+#[tokio::test]
+async fn associations__test_has_many_association_redefinition_reflections_should_differ_and_not_inherited(
+) {
+    use loco_orm::RelationInfo;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L775",
+        &["refute_equal"],
+        reflections_differ(
+            RelationInfo::describe(XiPeopleList::has_many),
+            RelationInfo::describe(XiDifferentPeopleList::has_many),
+        ),
+    );
+}
+
+/// A redeclared `belongs_to` is its own reflection (`:781`).
+#[tokio::test]
+async fn associations__test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited(
+) {
+    use loco_orm::RelationInfo;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L782",
+        &["refute_equal"],
+        reflections_differ(
+            RelationInfo::describe(XiPeopleList::belongs_to),
+            RelationInfo::describe(XiDifferentPeopleList::belongs_to),
+        ),
+    );
+}
+
+/// A redeclared `has_one` is its own reflection (`:788`).
+#[tokio::test]
+async fn associations__test_has_one_association_redefinition_reflections_should_differ_and_not_inherited(
+) {
+    use loco_orm::RelationInfo;
+    use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L789",
+        &["refute_equal"],
+        reflections_differ(
+            RelationInfo::describe(XiPeopleList::has_one),
+            RelationInfo::describe(XiDifferentPeopleList::has_one),
+        ),
+    );
+}

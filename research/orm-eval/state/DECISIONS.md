@@ -2943,6 +2943,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2811 | XI | has_one_through 383/398 stale_target ported as FK change + re-read | decisions/D2811.md |
 | D2812 | XI | belongs_to_associations_test 465/1541/1622/1631 ported | decisions/D2812.md |
 | D2813 | XI | inverse_associations 519/527/706/971/983/993 and inheritance 60/64/161/180 ported; compute_type, AbstractModel/Base, Instantiable (310/317 compile-fail) | decisions/D2813.md |
+| D2814 | XI | associations 136/146/751/759/767/774/781/788 and has_many 137/155/307/894/905/917/2662 ported; HopScope references, before_add_count, polymorphic inverse_loaded | decisions/D2814.md |
 | D2811 | XI | has_one_through stale_target/through rows ported, Graph::through_parent | decisions/D2811.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |

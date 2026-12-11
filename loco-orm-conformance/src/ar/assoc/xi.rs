@@ -853,3 +853,210 @@ pub struct TightDescendant {
     pub type_: WhichTightPerson,
 }
 crate::ser_model!(TightDescendant);
+
+// ---- associations_test 146 and has_many_associations_test 894/905/917 (D2814) --------------------
+
+/// `Firm`: `has_many :clients, -> { order "id" }`, `has_many :association_with_references, -> { references(:foo) }`.
+#[model(table = "companies")]
+#[has_many(clients: XiFirmClient, foreign_key = firm_id, scope = |q| q.filter(XiFirmClient::type_.eq("Client")).order_by(XiFirmClient::id.asc()))]
+#[has_many(rel_foo: XiFoo, foreign_key = firm_id)]
+#[has_many(association_with_references: XiFirmClient, foreign_key = firm_id, scope = |q| q.references(XiClientsFirm::rel_foo))]
+pub struct XiClientsFirm {
+    pub id: Id<XiClientsFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XiClientsFirm);
+
+/// `Client` of an [`XiClientsFirm`].
+#[model(table = "companies")]
+pub struct XiFirmClient {
+    pub id: Id<XiFirmClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<XiClientsFirm>>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<crate::int_enums::CompanyStatus>,
+}
+/// The Rails `Client` record carries a `metadata` attribute no column backs (`nil` here).
+impl crate::ser::Ser for XiFirmClient {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["metadata"] = serde_json::Value::Null;
+        v
+    }
+}
+
+/// The table `foo` a scope names with `references(:foo)`; nothing reads it.
+#[model(table = "foo")]
+pub struct XiFoo {
+    pub id: Id<XiFoo>,
+    pub firm_id: Option<Id<XiClientsFirm>>,
+}
+crate::ser_model!(XiFoo);
+
+// ---- associations_test 751-788: `OverridingAssociationsTest` (D2814) -----------------------------
+
+fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
+    Ok(())
+}
+
+/// `PeopleList`: `has_and_belongs_to_many :has_and_belongs_to_many, before_add: :enlist`,
+/// `has_many :has_many, before_add: :enlist`, `belongs_to :belongs_to`, `has_one :has_one`.
+#[model(table = "people_lists")]
+#[has_and_belongs_to_many(has_and_belongs_to_many: XiPerson, join_table = "people_lists_people", foreign_key = "people_list_id", association_foreign_key = "person_id", before_add = enlist)]
+#[has_many(has_many: XiPerson, foreign_key = people_list_id, before_add = enlist)]
+#[belongs_to(belongs_to: XiPerson, foreign_key = belongs_to_id)]
+#[has_one(has_one: XiPerson, foreign_key = people_list_id)]
+pub struct XiPeopleList {
+    pub id: Id<XiPeopleList>,
+    pub belongs_to_id: Option<Id<XiPerson>>,
+}
+crate::ser_model!(XiPeopleList);
+
+/// The `Person` a [`XiPeopleList`] reaches.
+#[model(table = "people")]
+pub struct XiPerson {
+    pub id: Id<XiPerson>,
+    pub people_list_id: Option<Id<XiPeopleList>>,
+}
+crate::ser_model!(XiPerson);
+
+/// `DifferentPeopleList < PeopleList`: the four associations declared again with `class_name: "DifferentPerson"`
+/// and no callbacks.
+#[model(table = "people_lists")]
+#[has_and_belongs_to_many(has_and_belongs_to_many: XiDifferentPerson, join_table = "people_lists_people", foreign_key = "people_list_id", association_foreign_key = "person_id")]
+#[has_many(has_many: XiDifferentPerson, foreign_key = people_list_id)]
+#[belongs_to(belongs_to: XiDifferentPerson, foreign_key = belongs_to_id)]
+#[has_one(has_one: XiDifferentPerson, foreign_key = people_list_id)]
+pub struct XiDifferentPeopleList {
+    pub id: Id<XiDifferentPeopleList>,
+    pub belongs_to_id: Option<Id<XiDifferentPerson>>,
+}
+crate::ser_model!(XiDifferentPeopleList);
+
+/// `DifferentPerson`.
+#[model(table = "different_people")]
+pub struct XiDifferentPerson {
+    pub id: Id<XiDifferentPerson>,
+    pub people_list_id: Option<Id<XiDifferentPeopleList>>,
+}
+crate::ser_model!(XiDifferentPerson);
+
+// ---- has_many_associations_test 155: a default scope on the target is not cached (D2814) ---------
+
+/// How many times the default scope of [`XiCountedComment`] ran (the test's `counter`).
+pub static COMMENT_SCOPE_CALLS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+fn counted_comment(q: Query<XiCountedComment>) -> Query<XiCountedComment> {
+    let n = COMMENT_SCOPE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    q.filter(XiCountedComment::id.eq(Id::<XiCountedComment>::new(n)))
+}
+
+/// `comments` with `default_scope -> { counter += 1; where("id = :inc", inc: counter) }`.
+#[model(table = "comments", default_scope = counted_comment)]
+pub struct XiCountedComment {
+    pub id: Id<XiCountedComment>,
+    pub post_id: Id<XiCountedPost>,
+    pub body: String,
+}
+crate::ser_model!(XiCountedComment);
+
+/// `posts`: `has_many :comments` over [`XiCountedComment`].
+#[model(table = "posts")]
+#[has_many(comments: XiCountedComment, foreign_key = post_id)]
+pub struct XiCountedPost {
+    pub id: Id<XiCountedPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiCountedPost);
+
+// ---- has_many_associations_test 307 and 2662: a build sets the inverse (D2814) -------------------
+
+/// `Car`: `has_many :bulbs` (its inverse is `Bulb#car`).
+#[model(table = "cars")]
+#[has_many(bulbs: XiCarBulb, foreign_key = car_id, inverse_of = car)]
+pub struct XiBulbCar {
+    pub id: Id<XiBulbCar>,
+    pub person_id: Option<i64>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    pub wheels_owned_at: Option<NaiveDateTime>,
+    pub bulbs_count: Option<i32>,
+    pub custom_tires_count: Option<i32>,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(XiBulbCar);
+
+/// `Bulb`: `belongs_to :car`.
+#[model(table = "bulbs")]
+#[belongs_to(car: XiBulbCar, inverse_of = bulbs)]
+pub struct XiCarBulb {
+    #[column(name = "ID")]
+    pub id: Id<XiCarBulb>,
+    pub car_id: Option<Id<XiBulbCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(XiCarBulb);
+
+/// `Post`: `has_many :taggings, as: :taggable`.
+#[model(table = "posts")]
+#[has_many(taggings: XiInvTagging, as = taggable)]
+pub struct XiInvPost {
+    pub id: Id<XiInvPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(XiInvPost);
+
+/// `Tagging`: `belongs_to :taggable, polymorphic: true`.
+#[model(table = "taggings")]
+pub struct XiInvTagging {
+    pub id: Id<XiInvTagging>,
+    pub tag_id: Option<i32>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(XiInvPost = "Post")]
+    pub taggable: XiInvTaggingTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XiInvTagging);

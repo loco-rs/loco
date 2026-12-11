@@ -3163,3 +3163,181 @@ async fn associations__has_many_associations__test_associations_replace_in_memor
     bulbs.replace_in_memory(vec![new_bulb]);
     check("L2957", &bulbs.first().and_then(|b| b.name.clone()));
 }
+
+// ---- unit XI (D2814) ----------------------------------------------------------------------
+
+/// A `has_many` over a join model declared on its own (Rails' anonymous classes): it counts and reads the
+/// rows the named `Developer#projects` reaches (`:137`).
+#[tokio::test]
+async fn associations__has_many_associations__test_anonymous_has_many() {
+    use loco_orm_conformance::ar::assoc::c1::CDeveloper;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = CDeveloper::query()
+        .order_by(CDeveloper::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let named = CDeveloper::find(dev.id, &tx).await.unwrap();
+    check(
+        "L150",
+        &dev.related(CDeveloper::developers_projects)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    let mut projects: Vec<i64> = named
+        .related(CDeveloper::projects)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| *p.id.get())
+        .collect();
+    projects.sort_unstable();
+    let mut linked: Vec<i64> = dev
+        .related(CDeveloper::developers_projects)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|dp| *dp.project_id.get())
+        .collect();
+    linked.sort_unstable();
+    check("L151", &Some(linked).filter(|l| *l == projects));
+}
+
+/// The target's default scope runs for each read of the association, not once (`:155`).
+#[tokio::test]
+async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
+    use loco_orm_conformance::ar::assoc::xi::{XiCountedPost, COMMENT_SCOPE_CALLS};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let base = COMMENT_SCOPE_CALLS.load(Ordering::SeqCst);
+    check("L173", &(COMMENT_SCOPE_CALLS.load(Ordering::SeqCst) - base));
+    let post = XiCountedPost::query()
+        .order_by(XiCountedPost::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L175", &(COMMENT_SCOPE_CALLS.load(Ordering::SeqCst) - base));
+    let (_, first) = capture(post.related(XiCountedPost::comments).all(&tx)).await;
+    let (_, second) = capture(post.related(XiCountedPost::comments).all(&tx)).await;
+    check_held(
+        "L178",
+        &["refute_equal"],
+        first.statements == second.statements && first.binds != second.binds,
+    );
+}
+
+/// `car.bulbs.build` sets the bulb's `car` to the car in hand (`:307`).
+#[tokio::test]
+async fn associations__has_many_associations__test_build_from_association_sets_inverse_instance() {
+    use loco_orm_conformance::ar::assoc::xi::{XiBulbCar, XiCarBulb};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let graph =
+        Graph::create(XiBulbCar::new().name("honda")).has_many(XiBulbCar::bulbs, XiCarBulb::new());
+    let car = XiBulbCar::new()
+        .name("honda")
+        .new_record(&tx)
+        .await
+        .unwrap();
+    check(
+        "L311",
+        &graph.inverse_loaded(XiBulbCar::bulbs).then_some(&car),
+    );
+}
+
+/// `post.taggings.build` sets the tagging's polymorphic `taggable` to the post in hand (`:2662`).
+#[tokio::test]
+async fn associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiInvPost, XiInvTagging};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let graph = Graph::create(XiInvPost::new()).has_many(XiInvPost::taggings, XiInvTagging::new());
+    let post = XiInvPost::new().new_record(&tx).await.unwrap();
+    check(
+        "L2666",
+        &graph.inverse_loaded(XiInvPost::taggings).then_some(&post),
+    );
+}
+
+/// `Firm.first` as the firm of `has_many :clients, -> { order "id" }`.
+async fn xi_first_firm(db: &impl Executor) -> loco_orm_conformance::ar::assoc::xi::XiClientsFirm {
+    use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
+    XiClientsFirm::query()
+        .filter(XiClientsFirm::type_.eq("Firm"))
+        .order_by(XiClientsFirm::id.asc())
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// `collection.first` twice answers the record in memory, with no read (`assert_same`).
+async fn xi_first_twice<R>(key: &str, collection: &mut loco_orm::Collection<R>, db: &impl Executor)
+where
+    R: loco_orm::Relation<Target = loco_orm_conformance::ar::assoc::xi::XiFirmClient>,
+{
+    collection.load(db).await.unwrap();
+    let original = collection.first().cloned();
+    let (again, sql) = capture(async { collection.first().cloned() }).await;
+    // `assert_same`: the same record, answered from memory.
+    let same = original == again && sql.statements.is_empty();
+    check(key, &again.filter(|_| same));
+}
+
+/// `firm.clients.first` on a new proxy reads the row again (`:894`).
+#[tokio::test]
+async fn associations__has_many_associations__test_find_first_after_reset_scope() {
+    use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = xi_first_firm(&tx).await;
+    let mut collection = firm.assoc(XiClientsFirm::clients).collection();
+    xi_first_twice("L899", &mut collection, &tx).await;
+    let (fresh, sql) = capture(firm.related(XiClientsFirm::clients).first(&tx)).await;
+    let fresh = fresh.unwrap();
+    // `refute_same`: a new record, from one read.
+    check("L902", &fresh.filter(|_| sql.statements.len() == 1));
+}
+
+/// `collection.first` after `reset` reads the row again (`:905`).
+#[tokio::test]
+async fn associations__has_many_associations__test_find_first_after_reset() {
+    use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = xi_first_firm(&tx).await;
+    let mut collection = firm.assoc(XiClientsFirm::clients).collection();
+    xi_first_twice("L910", &mut collection, &tx).await;
+    collection.reset();
+    let (fresh, sql) = capture(collection.nth(0, &tx)).await;
+    let fresh = match fresh.unwrap() {
+        Some(loco_orm::Entry::Stored(row)) => Some(row),
+        _ => None,
+    };
+    // `refute_same`: a new record, from one read.
+    check("L914", &fresh.filter(|_| sql.statements.len() == 1));
+}
+
+/// `collection.first` after `reload` answers the row the reload read (`:917`).
+#[tokio::test]
+async fn associations__has_many_associations__test_find_first_after_reload() {
+    use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = xi_first_firm(&tx).await;
+    let mut collection = firm.assoc(XiClientsFirm::clients).collection();
+    xi_first_twice("L922", &mut collection, &tx).await;
+    let (reloaded, sql) = capture(async { collection.reload(&tx).await.map(<[_]>::len) }).await;
+    reloaded.unwrap();
+    let fresh = collection.first().cloned();
+    // `refute_same`: a new record, from one read.
+    check("L926", &fresh.filter(|_| sql.statements.len() == 1));
+}

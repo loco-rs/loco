@@ -115,7 +115,8 @@ area = "associations"
 ruby = "test_using_limitable_reflections_helper"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2814"
 
 [[test]]
 id = "associations__test_association_with_references"
@@ -124,7 +125,8 @@ area = "associations"
 ruby = "test_association_with_references"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2814"
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_foreign_key_finds_associated_record"
@@ -738,8 +740,8 @@ area = "associations"
 ruby = "test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D185"
+status = "port"
+decision = "D2814"
 tags = ["h3:was:deferred(habtm)", "spec:12.15"]
 
 [[test]]
@@ -749,8 +751,8 @@ area = "associations"
 ruby = "test_has_many_association_redefinition_callbacks_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D2814"
 
 [[test]]
 id = "associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited"
@@ -759,8 +761,8 @@ area = "associations"
 ruby = "test_habtm_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D185"
+status = "port"
+decision = "D2814"
 tags = ["h3:was:deferred(habtm)", "spec:12.15"]
 
 [[test]]
@@ -770,8 +772,8 @@ area = "associations"
 ruby = "test_has_many_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D151"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(reflection-objects)"]
 
 [[test]]
@@ -781,8 +783,8 @@ area = "associations"
 ruby = "test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D151"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(reflection-objects)"]
 
 [[test]]
@@ -792,8 +794,8 @@ area = "associations"
 ruby = "test_has_one_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D151"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(reflection-objects)"]
 
 [[test]]
