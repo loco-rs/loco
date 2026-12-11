@@ -269,7 +269,7 @@ area = "querying"
 ruby = "test_exists_returns_false_with_false_arg"
 class = "FinderTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
