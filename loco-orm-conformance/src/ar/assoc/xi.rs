@@ -5,6 +5,7 @@
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
+use loco_orm::{Member, Owner};
 
 /// `Developer` with `self.strict_loading_by_default = true`.
 #[model(table = "developers", strict_loading_by_default)]
@@ -308,3 +309,87 @@ pub struct XCznAuthor {
     pub name: String,
 }
 crate::ser_model!(XCznAuthor);
+
+// ---- `book.subscribers.new` (`inverse_associations_test.rb:203`, the plural inverse Rails finds by itself) ------------
+
+/// `Book`: `has_many :subscriptions`, `has_many :subscribers, through: :subscriptions`.
+#[model(table = "books")]
+#[has_many(subscriptions: XSubscription, foreign_key = book_id, inverse_of = book)]
+#[has_many(subscribers: XSubscriber, through = subscriptions, source = subscriber)]
+pub struct XBook {
+    pub id: Id<XBook>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XBook);
+
+/// `Subscription`: `belongs_to :book` (the inverse of `Book#subscriptions`, declared), `belongs_to :subscriber`.
+#[model(table = "subscriptions")]
+#[belongs_to(book: XBook, inverse_of = subscriptions)]
+#[belongs_to(subscriber: XSubscriber, counter_cache = books_count)]
+pub struct XSubscription {
+    pub id: Id<XSubscription>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<Id<XBook>>,
+}
+crate::ser_model!(XSubscription);
+
+/// `Subscriber`, keyed on `nick`.
+#[model(table = "subscribers")]
+#[has_many(subscriptions: XSubscription, foreign_key = subscriber_id)]
+pub struct XSubscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+    #[column(default)]
+    pub books_count: i32,
+}
+impl crate::ser::Ser for XSubscriber {
+    fn ser(&self) -> serde_json::Value {
+        // Rails' `Subscriber` is keyed on `nick`: its `id` attribute is read as nil.
+        let mut v = crate::ser::record(self);
+        v["attributes"]["id"] = serde_json::Value::Null;
+        v["attributes"]["update_count"] = serde_json::json!(0);
+        v
+    }
+}
+
+// ---- association callbacks and the inverse (`inverse_associations_test.rb:812`) -------------------------------------------
+
+/// How many times `Human#add_called` ran in this process (`after_add: :add_called`).
+pub static ADD_CALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn add_called(_: Owner<'_, CbHuman>, _: Member<'_, CbInterest>) -> Result<()> {
+    ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// `Human`: `has_many :interests_with_callbacks, after_add: :add_called, inverse_of: :human_with_callbacks`.
+#[model(table = "humans")]
+#[has_many(interests_with_callbacks: CbInterest, foreign_key = human_id, inverse_of = human_with_callbacks, after_add = add_called)]
+pub struct CbHuman {
+    pub id: Id<CbHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbHuman);
+
+/// `Interest`: `belongs_to :human_with_callbacks, class_name: "Human", foreign_key: :human_id, inverse_of: :interests_with_callbacks`.
+#[model(table = "interests")]
+#[belongs_to(human_with_callbacks: CbHuman, foreign_key = human_id, inverse_of = interests_with_callbacks)]
+pub struct CbInterest {
+    pub id: Id<CbInterest>,
+    pub topic: Option<String>,
+    pub human_id: Option<Id<CbHuman>>,
+}
+crate::ser_model!(CbInterest);
+
+/// `Comment` of the self-referential rows: `belongs_to :parent`, `has_many :children`.
+#[model(table = "comments")]
+#[belongs_to(parent: SelfComment, foreign_key = parent_id, inverse_of = children)]
+#[has_many(children: SelfComment, foreign_key = parent_id, inverse_of = parent)]
+pub struct SelfComment {
+    pub id: Id<SelfComment>,
+    pub post_id: i64,
+    pub body: String,
+    pub parent_id: Option<Id<SelfComment>>,
+}
+crate::ser_model!(SelfComment);

@@ -21,7 +21,7 @@ pub enum Reflect {
     /// `Columns` for one column. Binds: the table, then the column.
     OneColumn,
     /// PostgreSQL: `(table, name, unique, method, predicate, parts[], options,
-    /// nulls_not_distinct, comment, has_expression)`.
+    /// nulls_not_distinct, comment, has_expression, .., valid)`.
     /// SQLite: `(table, name, unique, partial, origin, column, desc, index_sql)` with one row
     /// per key column in key order; `column` is `NULL` for an expression.
     /// Bind: the optional table filter.
@@ -179,7 +179,8 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                           FROM generate_series(ix.indnkeyatts, ix.indnatts - 1) k ORDER BY k), \
                     array(SELECT CASE WHEN oc.opcdefault THEN '' ELSE oc.opcname::text END \
                           FROM generate_series(0, ix.indnkeyatts - 1) k \
-                          JOIN pg_opclass oc ON oc.oid = ix.indclass[k] ORDER BY k) \
+                          JOIN pg_opclass oc ON oc.oid = ix.indclass[k] ORDER BY k), \
+                    ix.indisvalid::int::int8 \
              FROM pg_index ix \
              JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \

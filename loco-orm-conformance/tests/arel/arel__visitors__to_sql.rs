@@ -815,3 +815,17 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_s
     let sql = bound(&cx, condition("id IN (?)").bind_items(items));
     check_sql("L18", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`: a table that is SQL text is `from_raw`;
+    // the statement is compiled, not run, and the fragment matched inside it (D3513).
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

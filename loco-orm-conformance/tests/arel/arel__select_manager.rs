@@ -630,3 +630,124 @@ async fn arel__select_manager__test_from_chains() {
     rows.expect("query");
     check_sql("L1165", &sql);
 }
+
+// ---- SQL-literal arguments (unit XP, D3513): a symbol or string Arel turns into an
+// `SqlLiteral` is `sql::raw_expr` / `raw::condition` / `from_raw`. The statements are compiled,
+// not run (`foo`, `bar` name nothing in `users`). ----
+
+fn compiled(
+    cx: &Cx,
+    q: &impl loco_orm_conformance::sql::Renders,
+) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(q, cx.db().dialect())
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_project_accepts_symbols_as_sql_literals(
+) {
+    let cx = Cx::arel().await;
+    // `manager.project :id; manager.from table`
+    let q = User::query().select(loco_orm::sql::raw_expr::<i64>("id"));
+    check_sql("L20", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_order_accepts_symbols() {
+    let cx = Cx::arel().await;
+    // `manager.project SqlLiteral.new("*"); manager.order :foo`
+    let q = User::query()
+        .order_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .select(loco_orm::sql::raw_expr::<i64>("*"));
+    check_sql("L33", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_group_takes_a_symbol() {
+    let cx = Cx::arel().await;
+    // `manager.group :foo` (Rails projects nothing; the port selects the id).
+    let q = User::query()
+        .group_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .select(User::id);
+    check_sql("L43", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_group_makes_strings_literals() {
+    let cx = Cx::arel().await;
+    // `manager.group "foo"`
+    let q = User::query()
+        .group_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .select(User::id);
+    check_sql("L724", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists(
+) {
+    let cx = Cx::arel().await;
+    // `manager.from table; manager.from "users"; manager.project table["id"]`: the text wins.
+    let q = User::query().from_raw("users").select(User::id);
+    check_sql("L83", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals()
+{
+    let cx = Cx::arel().await;
+    // `table.from.having Arel.sql("foo")`
+    let q = User::query()
+        .having(loco_orm::raw::condition("foo"))
+        .select(User::id);
+    check_sql("L109", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals() {
+    let cx = Cx::arel().await;
+    // `mgr.join(table.alias).on("omg")`
+    let q = User::query()
+        .join_as::<Users2, _, _>(loco_orm::raw::condition("omg").into())
+        .select(User::id);
+    check_sql("L134", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items(
+) {
+    let cx = Cx::arel().await;
+    // `mgr.join(table.alias).on("omg", "123")`: the items are `AND`ed.
+    let q = User::query()
+        .join_as::<Users2, _, _>(Cond::all_of([
+            loco_orm::raw::condition("omg").into(),
+            loco_orm::raw::condition("123").into(),
+        ]))
+        .select(User::id);
+    check_sql("L142", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_project_takes_sql_literals() {
+    let cx = Cx::arel().await;
+    // `SelectManager.new.project SqlLiteral.new("*")`: no `FROM`.
+    let q = loco_orm::sql::select(loco_orm::sql::raw_expr::<i64>("*"));
+    check_sql("L1065", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_project_takes_multiple_args() {
+    let cx = Cx::arel().await;
+    // `manager.project SqlLiteral.new("foo"), SqlLiteral.new("bar")`
+    let q = loco_orm::sql::select((
+        loco_orm::sql::raw_expr::<i64>("foo"),
+        loco_orm::sql::raw_expr::<i64>("bar"),
+    ));
+    check_sql("L1072", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_project_takes_strings() {
+    let cx = Cx::arel().await;
+    // `manager.project "*"`
+    let q = loco_orm::sql::select(loco_orm::sql::raw_expr::<i64>("*"));
+    check_sql("L1078", &compiled(&cx, &q));
+}

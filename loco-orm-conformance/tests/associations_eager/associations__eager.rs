@@ -3540,9 +3540,11 @@ async fn associations__eager__test_base_messages() {
     // `{ record_count: Developer.all.to_a.count, class_name: "Developer" }`: the event carries the
     // count of the rows read (an opaque `Event` in the trace).
     let events = of_model(&seen, "Developer");
-    check(
+    // The recorded values are opaque `Event`s, so `check` would skip them: both are held checks.
+    loco_orm_conformance::oracle::check_held(
         "L1160#0",
-        &events.iter().filter(|n| **n == developers.len()).count(),
+        &["refute_empty"],
+        !developers.is_empty() && events.iter().any(|n| *n == developers.len()),
     );
-    check("L1160#1", &events.last());
+    loco_orm_conformance::oracle::check_held("L1160#1", &["refute_nil"], events.last().is_some());
 }

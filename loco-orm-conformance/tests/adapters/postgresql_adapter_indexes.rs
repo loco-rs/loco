@@ -2,7 +2,7 @@
 //! `NULLS NOT DISTINCT` and commented indexes, read back through `Reflect::indexes`.
 use loco_orm::raw;
 use loco_orm::reflect::DbIndex;
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const DEFAULT_DEFINITION: &str =
@@ -241,4 +241,51 @@ async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_ta
         .next();
     run(db, "DROP SCHEMA second_schema CASCADE").await;
     check("L522", &index.and_then(|i| i.comment));
+}
+
+/// `index_exists?(:ex, :number, name: :invalid_index, valid: ..)`: the index by name and key, filtered on validity.
+async fn index_exists_valid(db: &Db, valid: Option<bool>) -> bool {
+    db.schema().indexes("ex").await.unwrap().iter().any(|i| {
+        i.name == "invalid_index" && i.columns == ["number"] && valid.is_none_or(|v| i.valid == v)
+    })
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    run(db, "DROP TABLE IF EXISTS ex").await;
+    run(db, &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
+    run(db, "INSERT INTO ex (number) VALUES (1), (1)").await;
+    let error =
+        raw::execute(r#"CREATE UNIQUE INDEX CONCURRENTLY "invalid_index" ON "ex" ("number")"#)
+            .run(db)
+            .await;
+    check_err("L474", &error);
+    // L478 compares `error.connection_pool` with the pool: a Rust error holds no pool.
+    let message = error
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    check_match("L477", &message, "could not create unique index");
+    check("L480", &index_exists_valid(db, None).await);
+    check("L481", &index_exists_valid(db, Some(true)).await);
+    check("L482", &index_exists_valid(db, Some(false)).await);
+    run(db, "DROP TABLE IF EXISTS ex").await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_table_alias_length() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    check(
+        "L348",
+        &cx.db().schema().table_alias_length().await.unwrap(),
+    );
 }
