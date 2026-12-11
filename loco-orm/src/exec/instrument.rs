@@ -545,7 +545,9 @@ impl Hooks {
             statement.sql = inline.into();
             statement.binds.clear();
         }
-        if crate::driver::is_cached_read(statement.sql.as_str()) {
+        if crate::driver::is_cached_read(statement.sql.as_str())
+            && !has_in_list_of_binds(statement.sql.as_str())
+        {
             self.note_prepared(statement.sql.as_str());
         }
     }
@@ -1623,3 +1625,21 @@ impl Drop for TxEvents {
 
 /// A table's `(column, text)` pairs.
 type ColumnTexts = Arc<Vec<(String, String)>>;
+
+/// Rails marks a statement with a homogeneous `IN` list (`WHERE id IN (?, ?)`) as not preparable: the list's length
+/// would make a statement of its own for every size, so it is not kept in the adapter's registry.
+fn has_in_list_of_binds(sql: &str) -> bool {
+    let mut rest = sql;
+    while let Some(at) = rest.find(" IN (") {
+        let after = &rest[at + 5..];
+        if after.starts_with('?') || after.starts_with('$') {
+            if let Some(close) = after.find(')') {
+                if after[..close].contains(", ") {
+                    return true;
+                }
+            }
+        }
+        rest = after;
+    }
+    false
+}

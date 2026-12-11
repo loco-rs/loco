@@ -9331,6 +9331,34 @@ impl<'a> Generator<'a> {
                     names.extend_from_slice(&[#(#transient_names),*]);
                     names
                 }
+
+                /// Rails `attribute_types`: every attribute (the columns, then the `#[transient]` ones) with its
+                /// logical type; a transient is typed by its own declaration, text here.
+                #[must_use]
+                pub fn attribute_types() -> ::std::vec::Vec<(&'static str, #p::LogicalType)> {
+                    let mut types: ::std::vec::Vec<(&'static str, #p::LogicalType)> =
+                        <#model as #p::Model>::COLUMNS.iter().map(|c| (c.name, c.logical)).collect();
+                    for name in [#(#transient_names),*] {
+                        types.push((name, #p::LogicalType::Text));
+                    }
+                    types
+                }
+
+                /// Rails `attribute_defaults`: every attribute with the value a new record starts with (NULL for
+                /// one nothing initializes).
+                #[must_use]
+                pub fn attribute_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    Self::attribute_types()
+                        .into_iter()
+                        .map(|(name, logical)| {
+                            let initial = Self::column_defaults()
+                                .into_iter()
+                                .find(|(n, _)| *n == name)
+                                .map(|(_, bind)| bind);
+                            (name, initial.unwrap_or(#p::Bind::Null(logical)))
+                        })
+                        .collect()
+                }
             }
         });
         let mut taken: ::std::collections::HashSet<String> = self

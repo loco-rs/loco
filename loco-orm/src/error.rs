@@ -308,6 +308,19 @@ impl Error {
 }
 
 impl ValidationErrors {
+    /// Rails `errors.attribute_names`: the attributes that have an error, each once, in the order they were first
+    /// found.
+    #[must_use]
+    pub fn attribute_names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::new();
+        for (name, _, _) in &self.errors {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
     pub fn mark_strict(&mut self, from: usize) {

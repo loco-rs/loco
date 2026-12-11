@@ -407,9 +407,9 @@ area = "persistence"
 ruby = "test_becomes_includes_errors"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
-tags = ["was:na(R05)", "t3:was:deferred(sti)"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "persistence__test_becomes_errors_base"

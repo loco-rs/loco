@@ -94,6 +94,19 @@ impl<M: Model + Clone> Tracked<M> {
             .collect()
     }
 
+    /// Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was
+    /// loaded (an in-place edit of a JSON document, say) is normalized again with its `normalize` function.
+    pub fn normalize_changed_in_place(&mut self) {
+        let sets: Vec<(&'static str, Bind)> = self
+            .changes()
+            .into_iter()
+            .map(|(name, _, now)| (name, M::__normalize(name, now)))
+            .collect();
+        if !sets.is_empty() {
+            self.record = self.record.__with_binds(&sets);
+        }
+    }
+
     /// Rails `changed?`.
     #[must_use]
     pub fn changed(&self) -> bool {

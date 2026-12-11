@@ -1672,3 +1672,25 @@ async fn base__test_resetting_column_information_doesn_t_remove_attribute_method
     cx.db().reset_column_information("topics");
     check("L1793", &first.change().changes().is_empty());
 }
+
+#[tokio::test]
+async fn type_caster__connection__test_type_for_attribute_is_not_aware_of_custom_types() {
+    use loco_orm::reflect::DbColumnType;
+    let cx = Cx::new(FIXTURES).await;
+    // `TypeCaster::Connection.new(AttributedDeveloper, "developers").type_for_attribute(:name)` reads the column's type
+    // from the database: the model's own `Coded<DeveloperName>` is not what it answers.
+    let column = cx
+        .db()
+        .schema()
+        .column("developers", "name")
+        .await
+        .unwrap()
+        .unwrap();
+    let class = match column.ty {
+        DbColumnType::Varchar | DbColumnType::LongText => "ActiveModel::Type::String",
+        _ => "ActiveModel::Type::Value",
+    };
+    let custom = std::any::type_name::<DeveloperName>();
+    loco_orm_conformance::oracle::check_held("L14", &["refute_equal"], !class.ends_with(custom));
+    check("L15", &serde_json::json!({ "__class": class }));
+}

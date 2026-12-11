@@ -31,6 +31,8 @@ pub struct Unsaved<M: Model> {
     /// The `#[transient]` attributes, after the columns (set by the create shape, else NULL).
     extra: Vec<(&'static str, Bind)>,
     instance: u64,
+    /// What `validate` found (Rails `errors`); shared by `becomes`.
+    errors: Option<crate::error::ValidationErrors>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -80,6 +82,7 @@ impl<M: Model> Unsaved<M> {
             base,
             extra,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            errors: None,
             model: PhantomData,
         })
     }
@@ -161,6 +164,32 @@ impl<M: Model> Unsaved<M> {
             .collect()
     }
 
+    /// Rails `valid?` of the new record: the model's rules over its values (those that need no query). What
+    /// it finds is [`errors`](Self::errors).
+    pub fn validate(&mut self) -> bool {
+        let given: Vec<(&'static str, Bind)> = M::COLUMNS
+            .iter()
+            .map(|c| c.name)
+            .zip(self.binds.iter().cloned())
+            .collect();
+        match super::validate_new::<M>(&given) {
+            Ok(()) => {
+                self.errors = Some(crate::error::ValidationErrors::new());
+                true
+            }
+            Err(errors) => {
+                self.errors = Some(errors);
+                false
+            }
+        }
+    }
+
+    /// Rails `errors`: what the last [`validate`](Self::validate) found, none before it.
+    #[must_use]
+    pub fn errors(&self) -> crate::error::ValidationErrors {
+        self.errors.clone().unwrap_or_default()
+    }
+
     /// Rails `becomes` of a new record: the same values read as another model over the same
     /// table. A column `T` has and `M` lacks is NULL; the discriminator is `T`'s own, not carried
     /// (`T::new` writes it), and `changed` still counts from the table's defaults.
@@ -184,6 +213,8 @@ impl<M: Model> Unsaved<M> {
             base: pick(&self.base),
             extra: Vec::new(),
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            // Rails `becomes` shares `@errors`: the new view starts with the errors found so far.
+            errors: self.errors.clone(),
             model: PhantomData,
         }
     }

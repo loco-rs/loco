@@ -128,3 +128,76 @@ impl loco_orm_conformance::ser::Ser for Class {
         serde_json::json!({ "__class": self.0 })
     }
 }
+
+/// `klass.attribute :wibble, Type::Value.new` on a child of `OverloadedType`: the same attributes and one more.
+#[model(table = "overloaded_types")]
+pub struct ViOverloadedWibble {
+    pub id: Id<ViOverloadedWibble>,
+    #[column(initial = five_hundred)]
+    pub overloaded_float: Option<Attr<loco_orm::types::IntegerAttr<f64>>>,
+    pub unoverloaded_float: Option<Attr<FloatAttr>>,
+    pub overloaded_string_with_limit: Option<Attr<loco_orm::types::StringAttr<50>>>,
+    #[column(initial = overloaded_default)]
+    pub string_with_default: Option<String>,
+    pub inferred_string: Option<String>,
+    pub overloaded_boolean: Option<bool>,
+    pub starts_at: Option<chrono::NaiveDateTime>,
+    pub ends_at: Option<chrono::NaiveDateTime>,
+    #[transient(decimal)]
+    pub non_existent_decimal: Option<loco_orm::Decimal>,
+    #[transient]
+    pub wibble: Option<String>,
+}
+
+#[tokio::test]
+async fn attributes__test_caches_are_cleared() {
+    let _cx = Cx::new(&[]).await;
+    // `klass = Class.new(OverloadedType)`: the attribute caches (types, defaults, names) all count the same attributes.
+    check("L190", &(ViOverloaded::attribute_types().len() as i64));
+    check("L191", &(ViOverloaded::attribute_defaults().len() as i64));
+    check("L192", &(ViOverloaded::attribute_names().len() as i64));
+    loco_orm_conformance::oracle::check_held(
+        "L193",
+        &["refute"],
+        !ViOverloaded::attribute_names().contains(&"wibble"),
+    );
+    // `klass.attribute :wibble, Type::Value.new`: one more of each.
+    check(
+        "L197",
+        &(ViOverloadedWibble::attribute_types().len() as i64),
+    );
+    check(
+        "L198",
+        &(ViOverloadedWibble::attribute_defaults().len() as i64),
+    );
+    check(
+        "L199",
+        &(ViOverloadedWibble::attribute_names().len() as i64),
+    );
+    loco_orm_conformance::oracle::check_held(
+        "L200",
+        &["assert_includes"],
+        ViOverloadedWibble::attribute_names().contains(&"wibble"),
+    );
+}
+
+/// `parent.attribute(:foo, Type::Value.new)` declared after the child loaded: the child has it too (a model is one
+/// struct, so the attribute is on the model that declares it).
+#[model(table = "topics")]
+pub struct ViTopicChild {
+    pub id: Id<ViTopicChild>,
+    #[transient]
+    pub foo: Option<String>,
+}
+
+#[tokio::test]
+async fn attributes__test_attributes_added_after_subclasses_load_are_inherited() {
+    let _cx = Cx::new(&[]).await;
+    let child = ViTopicChild::new().foo("bar");
+    check(
+        "L305",
+        &child
+            .attribute(ViTopicChild::foo)
+            .map(|v| loco_orm_conformance::mig::Sym::new(&v)),
+    );
+}

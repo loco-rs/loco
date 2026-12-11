@@ -51,8 +51,8 @@ area = "misc"
 ruby = "test_incomplete_schema_loading"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "na(R09)"
+decision = "D3631"
 
 [[test]]
 id = "base__test_column_names_are_escaped"

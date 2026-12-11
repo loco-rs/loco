@@ -44,3 +44,49 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     let saved = aircraft.change().name("0").update(&tx).await.unwrap();
     check("L79", &saved.name);
 }
+
+/// `normalizes :json_options, with: -> options { options.transform_keys(&:downcase) }`.
+fn downcase_keys(
+    options: loco_orm::types::Json<serde_json::Value>,
+) -> Option<loco_orm::types::Json<serde_json::Value>> {
+    let serde_json::Value::Object(map) = options.0 else {
+        return Some(options);
+    };
+    Some(loco_orm::types::Json(serde_json::Value::Object(
+        map.into_iter()
+            .map(|(k, v)| (k.to_lowercase(), v))
+            .collect(),
+    )))
+}
+
+#[model(table = "admin_users")]
+pub struct NormalizedAdminUser {
+    pub id: Id<NormalizedAdminUser>,
+    #[column(normalize = downcase_keys)]
+    pub json_options: Option<loco_orm::types::Json<serde_json::Value>>,
+}
+
+#[tokio::test]
+async fn normalized_attribute__test_normalizes_json_attribute_changed_in_place_after_loading_from_database(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let created = NormalizedAdminUser::new()
+        .json_options(Some(loco_orm::types::Json(
+            serde_json::json!({ "FOO": "bar" }),
+        )))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = NormalizedAdminUser::find(created.id, &tx).await.unwrap();
+    // `admin_user.json_options["BAZ"] = "qux"`: the loaded document changed in place.
+    let mut tracked = loco_orm::write::tracked::Tracked::new(found);
+    if let Some(loco_orm::types::Json(serde_json::Value::Object(map))) =
+        tracked.json_options.as_mut()
+    {
+        map.insert("BAZ".to_owned(), serde_json::json!("qux"));
+    }
+    // `admin_user.validate` normalizes what changed.
+    tracked.normalize_changed_in_place();
+    check("L60", &tracked.json_options.as_ref().map(|j| &j.0));
+}

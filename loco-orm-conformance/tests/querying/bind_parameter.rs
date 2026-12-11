@@ -264,3 +264,25 @@ async fn bind_parameter__test_too_many_binds_with_query_cache() {
     let cached = loco_orm::Cached::new(&tx);
     too_many_binds(&cached, 1000, ["L123", "L126"]).await;
 }
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache_with_in_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().clear_statement_cache().await;
+
+    // `Topic.where(id: [1, 3]).order(:id)`: a homogeneous `IN` list is not a prepared statement.
+    let (rows, sql) = capture(
+        Topic::filter(Topic::id.in_list([Id::new(1), Id::new(3)]))
+            .order_by(Topic::id)
+            .all(&tx),
+    )
+    .await;
+    let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
+    check("L96", &ids);
+    loco_orm_conformance::oracle::check_held(
+        "L97",
+        &["refute_includes"],
+        !registry(&cx).lines().any(|line| line == sql.only()),
+    );
+}

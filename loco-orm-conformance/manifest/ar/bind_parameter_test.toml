@@ -55,9 +55,9 @@ area = "querying"
 ruby = "test_statement_cache_with_in_clause"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
-tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry", "was:port", "spec:type-guaranteed:every-value-is-a-bind"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_sql_string_literal"
