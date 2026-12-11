@@ -262,3 +262,32 @@ async fn associations__has_many_associations__test_association_proxy_transaction
     .await;
     check("L2530", &(control / 2));
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_taking_with_inverse_of() {
+    use loco_orm_conformance::ar::assoc::xd::{XdInterest, XdZine};
+    use loco_orm_conformance::fixtures::interests::{SURVIVAL, WOODSMANSHIP};
+    use loco_orm_conformance::fixtures::zines::GOING_OUT;
+    let cx = Cx::new(&["zines", "interests"]).await;
+    let tx = cx.tx().await;
+    for id in [WOODSMANSHIP, SURVIVAL] {
+        XdInterest::find(Id::new(id), &tx)
+            .await
+            .unwrap()
+            .delete(&tx)
+            .await
+            .unwrap();
+    }
+    let zine = XdZine::find(Id::new(GOING_OUT), &tx).await.unwrap();
+    // `zine.interests.take`: the child read through the zine answers `interest.zine` with no read.
+    let interest = zine
+        .related(XdZine::interests)
+        .take(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // The seeded owner answers `interest.zine` with no read (D1104).
+    let zine_of = interest.zine().cloned();
+    check("L730", &crate::common::model_of(interest));
+    check("L731", &zine_of);
+}

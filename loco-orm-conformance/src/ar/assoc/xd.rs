@@ -282,3 +282,24 @@ pub struct XdClientWithSelect {
     pub firm_id: Option<Id<XdFirmOnlyId>>,
 }
 crate::ser_model!(XdClientWithSelect);
+
+// ---- `taking_with_inverse_of` (has_many_associations_test.rb:724) ---------------------------------
+
+/// `Zine`: `has_many :interests, inverse_of: :zine`.
+#[model(table = "zines")]
+#[has_many(interests: XdInterest, foreign_key = zine_id, inverse_of = zine)]
+pub struct XdZine {
+    pub id: Id<XdZine>,
+    pub title: Option<String>,
+}
+crate::ser_model!(XdZine);
+
+/// `Interest`: `belongs_to :zine, inverse_of: :interests`.
+#[model(table = "interests")]
+#[belongs_to(zine: XdZine, foreign_key = zine_id)]
+pub struct XdInterest {
+    pub id: Id<XdInterest>,
+    pub topic: Option<String>,
+    pub zine_id: Option<Id<XdZine>>,
+}
+crate::ser_model!(XdInterest);
