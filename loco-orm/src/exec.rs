@@ -1893,6 +1893,16 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Like [`Db::on_statement`], for a subscriber that can fail: the first `Err` a subscriber
+    /// returns is the result of the statement it saw, as it came (Rails does not translate an
+    /// exception raised inside a `sql.active_record` subscriber).
+    pub fn on_statement_fallible<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) -> Result<()> + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_fallible(Arc::new(hook));
+    }
+
     /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
     /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
     pub async fn subscribed<F, T>(
@@ -3378,7 +3388,7 @@ impl Drop for TxOpen {
         if self.open.load(Ordering::Relaxed)
             && let Some(p) = self.hooks.start_control("ROLLBACK", self.dialect)
         {
-            p.finished(&Ok(()));
+            let _ = p.finished(&Ok(()));
         }
     }
 }
