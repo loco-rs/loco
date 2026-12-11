@@ -1429,9 +1429,9 @@ area = "associations"
 ruby = "test_stale_tracking_doesn't_care_about_the_type"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R04)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "compile-fail"
+decision = "D2314"
+tags = ["was:na(R04)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reflect_the_most_recent_change"
