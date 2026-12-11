@@ -40,7 +40,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Error, Result};
+use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
@@ -1039,7 +1039,9 @@ impl<M: Model, S, L> Query<M, S, L> {
             .order
             .iter()
             .map(|term| match &term.expr {
-                Node::Fragment { text, binds, .. } => crate::render::sanitize_fragment(text, binds, dialect),
+                Node::Fragment { text, binds, .. } => {
+                    crate::render::sanitize_fragment(text, binds, dialect)
+                }
                 Node::Column { table, column } => Ok(format!(
                     "\"{table}\".\"{column}\"{}",
                     if term.desc { " DESC" } else { "" }
@@ -1158,7 +1160,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         V: IntoIterator,
         V::Item: crate::expr::NullSafe<X, W>,
     {
-        self.order_values(column, values, true)
+        self.in_order_values(column, values, true)
     }
 
     /// [`in_order_of`](Self::in_order_of) with no `WHERE`: a row whose value is not listed
@@ -1170,10 +1172,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         V: IntoIterator,
         V::Item: crate::expr::NullSafe<X, W>,
     {
-        self.order_values(column, values, false)
+        self.in_order_values(column, values, false)
     }
 
-    fn order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
+    fn in_order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
     where
         X: IntoExpr,
         V: IntoIterator,

@@ -8,31 +8,39 @@ use loco_orm_conformance::prelude::*;
 
 /// Rails `readonly?`.
 trait IsReadonly {
-    fn readonly(&self) -> bool;
+    fn is_readonly(&self) -> bool;
 }
 
 impl IsReadonly for Developer {
-    fn readonly(&self) -> bool {
+    fn is_readonly(&self) -> bool {
         false
     }
 }
 impl IsReadonly for Readonly<Developer> {
-    fn readonly(&self) -> bool {
+    fn is_readonly(&self) -> bool {
         true
     }
 }
 impl IsReadonly for Post {
-    fn readonly(&self) -> bool {
+    fn is_readonly(&self) -> bool {
         false
     }
 }
 impl IsReadonly for Readonly<Post> {
-    fn readonly(&self) -> bool {
+    fn is_readonly(&self) -> bool {
         true
     }
 }
 
-const FIXTURES: &[&str] = &["developers", "projects", "developers_projects", "authors", "author_addresses", "posts", "comments"];
+const FIXTURES: &[&str] = &[
+    "developers",
+    "projects",
+    "developers_projects",
+    "authors",
+    "author_addresses",
+    "posts",
+    "comments",
+];
 
 #[tokio::test]
 async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
@@ -40,11 +48,16 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let tx = cx.tx().await;
     for join in ["  ", ", projects"] {
         for d in Developer::query().join_sql(join).all(&tx).await.unwrap() {
-            check(if join == "  " { "L90" } else { "L93" }, &!d.readonly());
+            check(if join == "  " { "L90" } else { "L93" }, &d.is_readonly());
         }
-        let rows = Developer::query().join_sql(join).readonly().all(&tx).await.unwrap();
+        let rows = Developer::query()
+            .join_sql(join)
+            .readonly()
+            .all(&tx)
+            .await
+            .unwrap();
         for d in rows {
-            check(if join == "  " { "L91" } else { "L94" }, &d.readonly());
+            check(if join == "  " { "L91" } else { "L94" }, &d.is_readonly());
         }
     }
 }
@@ -61,17 +74,32 @@ async fn readonly__test_readonly_scoping() {
     ];
     for (key, scope) in scopes {
         let plain = scope.clone().find(1_i64, &tx).await.unwrap();
-        check(key, &!plain.readonly());
+        check(key, &!plain.is_readonly());
         let readonly = scope.clone().readonly().find(1_i64, &tx).await.unwrap();
-        check(&key.replace("L124", "L125").replace("L130", "L131").replace("L136", "L137"), &readonly.readonly());
+        check(
+            &key.replace("L124", "L125")
+                .replace("L130", "L131")
+                .replace("L136", "L137"),
+            &readonly.is_readonly(),
+        );
         let writable = scope.readonly().writable().find(1_i64, &tx).await.unwrap();
-        check(&key.replace("L124", "L126").replace("L130", "L132").replace("L136", "L138"), &!writable.readonly());
+        check(
+            &key.replace("L124", "L126")
+                .replace("L130", "L132")
+                .replace("L136", "L138"),
+            &!writable.is_readonly(),
+        );
     }
     // `Post.readonly(true).scoping`: the scope itself is readonly.
     let scope = Post::query().readonly();
-    check("L142", &scope.find(1_i64, &tx).await.unwrap().readonly());
+    check("L142", &scope.find(1_i64, &tx).await.unwrap().is_readonly());
     let again = Post::query().readonly().find(1_i64, &tx).await.unwrap();
-    check("L143", &again.readonly());
-    let writable = Post::query().readonly().writable().find(1_i64, &tx).await.unwrap();
-    check("L144", &!writable.readonly());
+    check("L143", &again.is_readonly());
+    let writable = Post::query()
+        .readonly()
+        .writable()
+        .find(1_i64, &tx)
+        .await
+        .unwrap();
+    check("L144", &!writable.is_readonly());
 }

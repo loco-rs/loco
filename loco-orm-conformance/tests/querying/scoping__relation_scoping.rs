@@ -845,11 +845,11 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
 /// `Developer.order("name DESC").reverse_order.reverse_order` is the query it started as: the same statement.
 #[tokio::test]
 async fn scoping__relation_scoping__test_double_reverse_order_produces_original_order() {
-    use loco_orm_conformance::oracle::check_sql;
+    use loco_orm_conformance::oracle::check_relation_sql;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (rows, sql) = capture(
-        Developer::query()
+        OrderedDeveloper::query()
             .order_by(raw_expr::<String>("name DESC"))
             .reverse_order()
             .reverse_order()
@@ -857,7 +857,7 @@ async fn scoping__relation_scoping__test_double_reverse_order_produces_original_
     )
     .await;
     rows.unwrap();
-    check_sql("L67", &sql);
+    check_relation_sql("L67", &sql);
 }
 
 /// `Developer.joins("JOIN developers_projects ON id = developer_id").scoping { Developer.where("developers_projects.project_id = 2").to_a }`.
@@ -870,7 +870,9 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
         .scoping();
     let found = scope
         .all()
-        .filter(loco_orm::raw::condition("developers_projects.project_id = 2"))
+        .filter(loco_orm::raw::condition(
+            "developers_projects.project_id = 2",
+        ))
         .all(&tx)
         .await
         .unwrap();
@@ -880,4 +882,19 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
     check("L211", &found.len());
     let first = found.first().map(|d| Dev(d).ser()["attributes"].clone());
     check("L212", &first);
+}
+
+// `Developer` as Rails reads it: `first_name` is an ignored column, so the statement does not select it.
+#[model(table = "developers")]
+pub struct OrderedDeveloper {
+    pub id: Id<OrderedDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
 }

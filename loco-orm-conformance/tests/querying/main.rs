@@ -110,6 +110,7 @@ mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
 mod joins_xc;
+mod readonly_xc;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
@@ -128,7 +129,6 @@ mod relations_r2_find;
 mod relations_r5;
 mod relations_rt;
 mod relations_sx;
-mod readonly_xc;
 mod relations_xc;
 mod relations_xp;
 mod relations_y1;

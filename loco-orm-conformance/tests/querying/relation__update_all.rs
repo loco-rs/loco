@@ -148,6 +148,11 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
         .unwrap()
         .unwrap();
     check("L205", &toyless.name);
-    let first = Pet::query().join(Pet::toys).first(&tx).await.unwrap().unwrap();
+    let first = Pet::query()
+        .join(Pet::toys)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L206", &first.name);
 }
