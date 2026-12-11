@@ -76,6 +76,7 @@ mod sqlite3_copy_table;
 mod sqlite3_quoting;
 mod type_lookup;
 mod xb_verify;
+mod xg_pg_adapter;
 
 // unit XM (D3203..)
 mod adapter_explain;
