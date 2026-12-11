@@ -1,0 +1,62 @@
+error[E0080]: index out of bounds: the length is 1 but the index is 1
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class.rs:12:1
+   |
+12 | #[model(table = "cpk_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<broken_book_with_non_cpk_order::order as loco_orm::Relation>::hops::REST` failed here
+   |
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `loco_orm::Id<NonCpkOrder>: loco_orm::load::KeyComponent<0>` is not satisfied
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class.rs:13:49
+   |
+13 | #[belongs_to(order: NonCpkOrder, foreign_key = (shop_id, order_id))]
+   |                                                 ^^^^^^^ the trait `loco_orm::load::KeyComponent<0>` is not implemented for `loco_orm::Id<NonCpkOrder>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyComponent<I>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | impl<A, B> KeyComponent<0> for CompositeKey<(A, B)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B)>`
+...
+   | impl<A, B, C> KeyComponent<0> for CompositeKey<(A, B, C)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C)>`
+...
+   | impl<A, B, C, D> KeyComponent<0> for CompositeKey<(A, B, C, D)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C, D)>`
+
+error[E0277]: the trait bound `loco_orm::Id<NonCpkOrder>: loco_orm::load::KeyComponent<1>` is not satisfied
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class.rs:13:58
+   |
+13 | #[belongs_to(order: NonCpkOrder, foreign_key = (shop_id, order_id))]
+   |                                                          ^^^^^^^^ the trait `loco_orm::load::KeyComponent<1>` is not implemented for `loco_orm::Id<NonCpkOrder>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyComponent<I>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | impl<A, B> KeyComponent<1> for CompositeKey<(A, B)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B)>`
+...
+   | impl<A, B, C> KeyComponent<1> for CompositeKey<(A, B, C)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C)>`
+...
+   | impl<A, B, C, D> KeyComponent<1> for CompositeKey<(A, B, C, D)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C, D)>`
+
+error[E0308]: mismatched types
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class.rs:12:1
+   |
+12 | #[model(table = "cpk_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | expected `Option<Id<NonCpkOrder>>`, found `Option<CompositeKey<(_, _)>>`
+   | expected `Option<loco_orm::Id<NonCpkOrder>>` because of return type
+   |
+   = note: expected enum `Option<loco_orm::Id<NonCpkOrder>>`
+              found enum `Option<CompositeKey<(_, _)>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: `order`: the foreign key names 2 fields, but the target has a different number of key columns
+  --> tests/ui/associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class.rs:12:1
+   |
+12 | #[model(table = "cpk_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `broken_book_with_non_cpk_order::__check_relations::_` failed here
