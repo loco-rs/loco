@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3517 | XP | na(R14) re-audit outside XN/XB files: no buildable observable, all stay na with reasons | decisions/D3517.md |
 | D3516 | XP | Arel::BindError and Arel::EmptyJoinError mapped to Error::Configuration | decisions/D3516.md |
 | D3515 | XP | raw insert values, raw SET, string joins, text-named CTEs, arel raises loader: 13 arel rows ported | decisions/D3515.md |
 | D3514 | XP | relations_test outside 1894-1981: find_on_hash_conditions and blank having ported (a blank having adds no HAVING) | decisions/D3514.md |
