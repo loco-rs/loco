@@ -107,8 +107,8 @@ area = "querying"
 ruby = "test_disallow_raw_sql_with_unknown_attribute_string"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
-decision = "D212"
+status = "compile-fail"
+decision = "D2219"
 tags = ["d212:was:compile-fail"]
 
 [[test]]
@@ -118,7 +118,8 @@ area = "querying"
 ruby = "test_disallow_raw_sql_with_unknown_attribute_sql_literal"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2219"
 
 [[test]]
 id = "sanitize__test_bind_arity"
