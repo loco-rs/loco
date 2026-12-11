@@ -4,12 +4,13 @@ error[E0277]: `belongs_to(order: ..)`: foreign key column `order_id` is `std::st
 11 | #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
    |                                                    ^^^^^^^^ `order_id` cannot hold `i64`
    |
-   = help: the trait `loco_orm::load::KeyField<i64>` is not implemented for `std::string::String`
-help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+help: the trait `KeyField<i64>` is not implemented for `std::string::String`
+      but trait `KeyField<loco_orm::Id<_>>` is implemented for it
   --> src/load.rs
    |
-   | impl<K: Clone> KeyField<K> for Option<K> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | impl<M> KeyField<crate::types::Id<M>> for String {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `loco_orm::Id<_>`, found `i64`
 note: required for `std::string::String` to implement `<item::order as Relation>::source_key::{closure#0}::__Component<i64>`
   --> tests/ui/cr_component.rs:10:1
    |
