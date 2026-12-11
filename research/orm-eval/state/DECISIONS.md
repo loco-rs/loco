@@ -2965,6 +2965,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2156 | XB | sprint: reflection_test and inheritance_test: 12 na rows become compile-fail probes; Ruby-constant, autoload and abstract-class rows stay na with reasons | decisions/D2156.md |
 | D2157 | XB | sprint: associations_test: 4 target-merging rows port; 13 rows in all: Graph::load_target keeps built and marked records through a load | decisions/D2157.md |
 | D2158 | XB | sprint (compile-checked only): cache_key over a raw select, birds_with_add_load rows, touch_later without before_committed | decisions/D2158.md |
+| D2159 | XB | arel/visitors/to_sql_test na rows classified (Ruby collector, Ruby text, generic visitor, untyped nodes); decision ids set | decisions/D2159.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3307 | XN | fixtures leftovers: most already ported; logger_level_invariant ported; pool rows stay na(R14); database_env row waits on a trace | decisions/D3307.md |
 | D3308 | XN | oracle mappings: NameError = Error::Configuration; sqlite collation stays na (NoMethodError) | decisions/D3308.md |

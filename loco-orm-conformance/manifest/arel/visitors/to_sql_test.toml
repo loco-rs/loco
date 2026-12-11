@@ -34,6 +34,7 @@ ruby = "test_the to_sql visitor can define a dispatch method"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals"
@@ -87,6 +88,7 @@ ruby = "test_the to_sql visitor should mark collector as non-retryable when visi
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -119,6 +121,7 @@ ruby = "test_the to_sql visitor should mark collector as non-retryable if SQL li
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -129,6 +132,7 @@ ruby = "test_the to_sql visitor should mark collector as non-retryable when visi
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -139,6 +143,7 @@ ruby = "test_the to_sql visitor should mark collector as non-retryable when visi
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -149,6 +154,7 @@ ruby = "test_the to_sql visitor should mark collector as non-retryable when visi
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -212,6 +218,7 @@ ruby = "test_the to_sql visitor Nodes::Equality should handle false"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil"
@@ -231,6 +238,7 @@ ruby = "test_the to_sql visitor Nodes::Grouping wraps nested groupings in bracke
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false"
@@ -240,6 +248,7 @@ ruby = "test_the to_sql visitor Nodes::NotEqual should handle false"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil"
@@ -308,6 +317,7 @@ ruby = "test_the to_sql visitor should visit string subclass"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["recon:was:na(R09)"]
 
 [[test]]
@@ -318,6 +328,7 @@ ruby = "test_the to_sql visitor should visit_Class"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["recon:was:na(R09)"]
 
 [[test]]
@@ -338,6 +349,7 @@ ruby = "test_the to_sql visitor should contain a single space before ORDER BY"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -348,6 +360,7 @@ ruby = "test_the to_sql visitor should quote LIMIT without column type coercion"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -396,6 +409,7 @@ ruby = "test_the to_sql visitor should visit_As"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer"
@@ -416,6 +430,7 @@ ruby = "test_the to_sql visitor should visit_Hash"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["recon:was:na(R09)"]
 
 [[test]]
@@ -437,6 +452,7 @@ ruby = "test_the to_sql visitor should visit_BigDecimal"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -478,6 +494,7 @@ ruby = "test_the to_sql visitor should visit_Arel_SelectManager, which is a subq
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and"
@@ -505,6 +522,7 @@ ruby = "test_the to_sql visitor should visit_Arel_Nodes_Assignment"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
@@ -815,6 +833,7 @@ ruby = "test_the to_sql visitor Nodes::InfixOperation should handle arbitrary op
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot"
@@ -834,6 +853,7 @@ ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle arbitrary op
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions"
@@ -843,6 +863,7 @@ ruby = "test_the to_sql visitor Nodes::Union squashes parenthesis on multiple un
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses"
@@ -863,6 +884,7 @@ ruby = "test_the to_sql visitor Nodes::UnionAll squashes parenthesis on multiple
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
@@ -1115,6 +1137,7 @@ ruby = "test_the to_sql visitor Table should compile nodes with bind params"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_tablealias_should_use_the_underlying_table_for_checking_columns"
@@ -1134,6 +1157,7 @@ ruby = "test_the to_sql visitor distinct on raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_regexp_raises_not_implemented_error"
@@ -1143,6 +1167,7 @@ ruby = "test_the to_sql visitor Nodes::Regexp raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notregexp_raises_not_implemented_error"
@@ -1152,6 +1177,7 @@ ruby = "test_the to_sql visitor Nodes::NotRegexp raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2159"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_simple_case_expressions"
