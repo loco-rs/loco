@@ -721,9 +721,9 @@ area = "persistence"
 ruby = "test_sti_with_custom_type"
 class = "InheritanceAttributeMappingTest"
 kind = "def"
-status = "na(R05)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R05)", "was:port"]
 
 [[test]]
 id = "inheritance__test_polymorphic_associations_custom_type"
@@ -732,6 +732,6 @@ area = "persistence"
 ruby = "test_polymorphic_associations_custom_type"
 class = "InheritanceAttributeMappingTest"
 kind = "def"
-status = "na(R05)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R05)", "was:port"]

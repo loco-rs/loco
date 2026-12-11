@@ -1,0 +1,5 @@
+error[E0599]: no method named `with_values` found for struct `Query<M, S, L>` in the current scope
+  --> tests/ui/relation__test_relations_can_be_created_with_a_values_hash.rs:12:27
+   |
+12 |     let _ = Post::query().with_values("select", ["foo"]);
+   |                           ^^^^^^^^^^^ method not found in `Query<Post>`
