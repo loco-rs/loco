@@ -418,6 +418,36 @@ impl TimeWithZone {
         self.time_zone().offset_at(self.instant).local_minus_utc() / 3600
     }
 
+    /// `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, isdst, zone]` as Ruby gives it
+    /// (`wday` counts from Sunday = 0, `yday` from 1).
+    #[must_use]
+    pub fn to_a(&self) -> (u32, u32, u32, u32, u32, i32, u32, u32, bool, String) {
+        use chrono::{Datelike, Timelike};
+        let w = self.time();
+        let dst = match self.zone.0 {
+            Kind::Tz(tz) => {
+                use chrono_tz::OffsetComponents;
+                tz.offset_from_utc_datetime(&self.instant.naive_utc())
+                    .dst_offset()
+                    .num_seconds()
+                    != 0
+            }
+            Kind::Fixed(_) => false,
+        };
+        (
+            w.second(),
+            w.minute(),
+            w.hour(),
+            w.day(),
+            w.month(),
+            w.year(),
+            w.weekday().num_days_from_sunday(),
+            w.ordinal(),
+            dst,
+            self.zone(),
+        )
+    }
+
     /// `zone`: the zone's abbreviation at this instant (`PST`, `PDT`, `UTC`), as Rails' `Time#zone`.
     #[must_use]
     pub fn zone(&self) -> String {
