@@ -11,7 +11,7 @@ pub struct Post {
     pub views: i32,
 }
 
-fn sql<S, L>(q: &Query<Post, S, L>) -> String {
+fn sql<S, L: loco_orm::load::LoadSet<Post>>(q: &Query<Post, S, L>) -> String {
     q.to_sql(loco_orm::Dialect::Sqlite).unwrap()
 }
 
