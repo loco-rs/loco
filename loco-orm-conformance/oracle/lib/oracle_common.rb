@@ -202,6 +202,9 @@ module Oracle
   # how it ended in Rails itself.
   module TestTracking
     def run
+      # A test run from inside another test (fixtures_test's nested test case):
+      # its assertions belong to the test being recorded, which stays current.
+      return super if Oracle.current
       Oracle.current = self
       Oracle.on_test_start(self) if Oracle.respond_to?(:on_test_start)
       result = super
