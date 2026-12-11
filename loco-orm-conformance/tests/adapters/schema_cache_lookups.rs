@@ -29,7 +29,10 @@ async fn connection_adapters__schema_cache__test_primary_key_for_non_existent_ta
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_columns_for_existent_table() {
     let cx = Cx::new(&[]).await;
-    check("L214", &cx.db().columns_hash("courses").await.unwrap().len());
+    check(
+        "L214",
+        &cx.db().columns_hash("courses").await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
@@ -41,7 +44,10 @@ async fn connection_adapters__schema_cache__test_columns_for_non_existent_table(
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_columns_hash_for_existent_table() {
     let cx = Cx::new(&[]).await;
-    check("L224", &cx.db().columns_hash("courses").await.unwrap().len());
+    check(
+        "L224",
+        &cx.db().columns_hash("courses").await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
@@ -53,7 +59,14 @@ async fn connection_adapters__schema_cache__test_columns_hash_for_non_existent_t
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_indexes_for_existent_table() {
     let cx = Cx::new(&[]).await;
-    check("L234", &Reflect::schema(cx.db()).indexes("courses").await.unwrap().len());
+    check(
+        "L234",
+        &Reflect::schema(cx.db())
+            .indexes("courses")
+            .await
+            .unwrap()
+            .len(),
+    );
 }
 
 #[tokio::test]
@@ -86,9 +99,13 @@ async fn connection_adapters__schema_cache__test_columns_hash_is_populated_by_co
 }
 
 #[tokio::test]
-async fn connection_adapters__schema_cache__test_columns_hash_is_not_populated_by_data_source_exists() {
+async fn connection_adapters__schema_cache__test_columns_hash_is_not_populated_by_data_source_exists(
+) {
     let cx = Cx::new(&[]).await;
     check("L410", &cx.db().columns_hash_cached("courses"));
-    Reflect::schema(cx.db()).data_source_exists("courses").await.unwrap();
+    Reflect::schema(cx.db())
+        .data_source_exists("courses")
+        .await
+        .unwrap();
     check("L414", &cx.db().columns_hash_cached("courses"));
 }
