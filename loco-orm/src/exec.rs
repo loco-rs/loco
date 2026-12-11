@@ -4239,7 +4239,9 @@ impl TxCore {
             });
         }
         let savepoint = Savepoint {
-            frame: self.events.open_savepoint(!self.fixture.load(Ordering::Relaxed)),
+            frame: self
+                .events
+                .open_savepoint(!self.fixture.load(Ordering::Relaxed)),
             core: self,
             name,
             open: true,
