@@ -3057,9 +3057,9 @@ area = "associations"
 ruby = "test_in_memory_replacements_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)"]
 
 [[test]]
 id = "associations__has_many_associations__test_reattach_to_new_objects_replaces_inverse_association_and_foreign_key"
