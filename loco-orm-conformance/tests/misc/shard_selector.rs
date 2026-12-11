@@ -108,7 +108,7 @@ async fn shard_selector__test_middleware_can_do_granular_database_connection_swi
         check_held(
             "L67",
             &["refute"],
-            connected(&reg, PRIMARY, scope, SHARD_ONE),
+            !connected(&reg, PRIMARY, scope, SHARD_ONE),
         );
         check_held("L68", &["assert"], connected(&reg, model, scope, SHARD_ONE));
         shard = reg.route(model, scope).ok().map(|r| r.shard());
