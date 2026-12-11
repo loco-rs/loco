@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
 | D3610 | XQ | `Unsaved::primary_key_values_present`, `Executor::transaction_isolation`; primary_keys 3, default_scoping 1, isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows stay na(R09) | decisions/D3610.md |
 | D1997 | coordinator | oracle mapping: ExclusiveConnectionTimeoutError = Error::ExclusiveConnectionTimeout (pool exclusive actions) | decisions/D1997.md |
