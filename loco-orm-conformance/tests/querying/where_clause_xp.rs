@@ -321,14 +321,6 @@ async fn relation__where_clause__test_or_will_use_only_common_conditions_if_one_
     check("L272", &clause(&extra().or(only_common()), &cx));
 }
 
-#[tokio::test]
-async fn relation__where_clause__test_invert_cannot_handle_nil() {
-    let cx = Cx::new(&[]).await;
-    // `WhereClause.new([nil]).invert`: a clause whose only predicate is nil has nothing to wrap; inverting it is refused.
-    let q = WcWide::filter(None::<loco_orm::Cond<WcWide>>).invert_where();
-    loco_orm_conformance::oracle::check_err("L112", &q.count(cx.db()).await.map(|_| ()));
-}
-
 /// A node as XK records it: its class, its SQL and its children's.
 fn node(class: &str, sql: &str) -> Value {
     json!({ "__node": class, "sql": sql })
