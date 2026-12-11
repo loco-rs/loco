@@ -12,6 +12,7 @@ ruby = "test_implements_enumerable"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -63,7 +64,7 @@ ruby = "test_method_missing_priority_when_delegating"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3607"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -83,6 +84,7 @@ ruby = "test_scope_should_respond_to_own_methods_and_methods_of_the_proxy"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_with_options_limit_finds_to_those_matching_the_criteria_specified"
@@ -128,6 +130,7 @@ ruby = "test_procedural_scopes_returning_nil"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -294,7 +297,7 @@ ruby = "test_any_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3607"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -336,7 +339,7 @@ ruby = "test_many_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3607"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -461,6 +464,7 @@ ruby = "test_find_all_should_behave_like_select"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "scoping__named_scoping__test_rand_should_select_a_random_object_from_proxy"
@@ -470,6 +474,7 @@ ruby = "test_rand_should_select_a_random_object_from_proxy"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "scoping__named_scoping__test_should_use_where_in_query_for_scope"

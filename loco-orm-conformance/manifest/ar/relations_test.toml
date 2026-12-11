@@ -209,7 +209,9 @@ area = "querying"
 ruby = "test_select_with_from_includes_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_pluck_with_from_includes_original_table_name"
@@ -218,7 +220,9 @@ area = "querying"
 ruby = "test_pluck_with_from_includes_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_select_with_from_includes_quoted_original_table_name"
@@ -227,7 +231,9 @@ area = "querying"
 ruby = "test_select_with_from_includes_quoted_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_pluck_with_from_includes_quoted_original_table_name"
@@ -236,7 +242,9 @@ area = "querying"
 ruby = "test_pluck_with_from_includes_quoted_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_select_with_subquery_in_from_uses_original_table_name"
@@ -283,7 +291,9 @@ area = "querying"
 ruby = "test_select_with_subquery_string_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_group_with_subquery_string_in_from_does_not_use_original_table_name"
@@ -428,7 +438,9 @@ area = "querying"
 ruby = "test_reverse_order_with_multiargument_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2216"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_reverse_arel_assoc_order_with_multiargument_function"
@@ -437,7 +449,9 @@ area = "querying"
 ruby = "test_reverse_arel_assoc_order_with_multiargument_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2216"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_reverse_order_with_nulls_first_or_last"
@@ -446,7 +460,10 @@ area = "querying"
 ruby = "test_reverse_order_with_nulls_first_or_last"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D2216"
+dialects = ["postgres"]
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "relations__test_default_reverse_order_on_table_without_primary_key"
@@ -709,8 +726,9 @@ area = "querying"
 ruby = "test_find_all_with_join"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_find_on_hash_conditions"
@@ -728,8 +746,9 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_no_arguments_to_method_raise_errors"

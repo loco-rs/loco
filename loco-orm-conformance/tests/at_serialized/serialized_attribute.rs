@@ -934,3 +934,92 @@ async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() 
     let topics = scenario!(BinaryArrayHashTopic);
     check("L443", &topics);
 }
+
+// ---- `serialize :insures, coder: Insure` over an integer column ---------------------------------
+
+/// `Insure` (`models/person.rb:131`): `load(mask)` is the names whose bit is set, `dump(names)` the
+/// sum of their bits.
+pub struct Insure;
+
+impl Insure {
+    const INSURES: [&'static str; 2] = ["life", "annuality"];
+}
+
+impl loco_orm::types::AttributeType for Insure {
+    type Value = Vec<String>;
+    type Db = i32;
+    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<Vec<String>>> {
+        Ok(match input {
+            loco_orm::types::AttributeInput::Json(Value::Array(names)) => Some(
+                names
+                    .iter()
+                    .filter_map(|n| n.as_str().map(str::to_owned))
+                    .collect(),
+            ),
+            _ => None,
+        })
+    }
+    fn deserialize(mask: i32) -> Vec<String> {
+        Self::INSURES
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| (1 << i) & mask > 0)
+            .map(|(_, n)| (*n).to_owned())
+            .collect()
+    }
+    fn serialize(names: &Vec<String>) -> i32 {
+        names
+            .iter()
+            .filter_map(|n| Self::INSURES.iter().position(|i| i == n))
+            .map(|i| 1 << i)
+            .sum()
+    }
+}
+
+/// `SerializedPerson`: `people` with `serialize :insures, coder: Insure`.
+#[model(table = "people")]
+pub struct SerializedPerson {
+    pub id: Id<SerializedPerson>,
+    pub first_name: String,
+    pub primary_contact_id: Option<i64>,
+    #[column(max_len = 1)]
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
+    #[column(default)]
+    pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
+    #[column(default)]
+    pub insures: loco_orm::types::Attr<Insure>,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(none)]
+    pub updated_at: NaiveDateTime,
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_integer_column() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let insures = vec!["life".to_owned()];
+    let person = SerializedPerson::new()
+        .first_name("David")
+        .insures(loco_orm::types::Attr(insures.clone()))
+        .created_at(NaiveDateTime::default())
+        .updated_at(NaiveDateTime::default())
+        .create(&tx)
+        .await;
+    check("L333", &person.is_ok());
+    let person = SerializedPerson::find(person.unwrap().id, &tx)
+        .await
+        .unwrap();
+    check("L335", &person.insures.0);
+}

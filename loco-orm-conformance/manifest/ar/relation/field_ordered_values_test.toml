@@ -84,8 +84,9 @@ area = "querying"
 ruby = "test_in_order_of_with_associations"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_filter_false"
