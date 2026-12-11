@@ -76,9 +76,9 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         ["early"]
     );
     if sqlite {
-        // The stored text is Rails' spelling.
+        // The stored text is Rails' spelling: the fraction only when the microseconds are not zero (recorded traces).
         let stored = Stored::query().order_by(Stored::id).all(db).await?;
-        assert_eq!(stored[0].at.as_deref(), Some("2000-01-01 23:59:59.000000"));
+        assert_eq!(stored[0].at.as_deref(), Some("2000-01-01 23:59:59"));
         // A row Rails wrote, and a bare time written by hand, read and sort with ours.
         raw::execute(
             "INSERT INTO xf_times (name, at) VALUES ('rails', '2000-01-01 09:15:00.500000')",

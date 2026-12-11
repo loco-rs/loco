@@ -107,8 +107,7 @@ area = "querying"
 ruby = "test_out_of_range_bind_value_returns_an_empty_result_when_async"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "spec:type-guaranteed:i64-key"]
 
 [[test]]

@@ -40,8 +40,7 @@ area = "querying"
 ruby = "test_order:_allows_upcase_symbol_direction"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:order-direction"]
 
 [[test]]
@@ -51,8 +50,7 @@ area = "querying"
 ruby = "test_order:_allows_string_direction"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:order-direction"]
 
 [[test]]
