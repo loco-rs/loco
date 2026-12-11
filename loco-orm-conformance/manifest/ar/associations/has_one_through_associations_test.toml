@@ -86,8 +86,8 @@ area = "associations"
 ruby = "test_building_multiple_associations_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -97,8 +97,8 @@ area = "associations"
 ruby = "test_building_works_with_has_one_through_belongs_to"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
@@ -350,8 +350,8 @@ area = "associations"
 ruby = "test_through_belongs_to_after_destroy"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.7"]
 
 [[test]]
@@ -472,8 +472,8 @@ area = "associations"
 ruby = "test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R01)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
@@ -494,8 +494,8 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.6"]
 
 [[test]]

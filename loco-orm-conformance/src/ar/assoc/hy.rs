@@ -264,6 +264,22 @@ pub struct ReqChild {
 }
 crate::ser_model!(ReqChild);
 
+/// `subclass_of(Parent) { has_one :child, required: true, inverse_of: false }`.
+#[model(table = "parents")]
+#[has_one(child: ReqOneChild, foreign_key = parent_id, required)]
+pub struct ReqOneParent {
+    pub id: Id<ReqOneParent>,
+}
+crate::ser_model!(ReqOneParent);
+
+/// Its child: `children (parent_id)`.
+#[model(table = "children")]
+pub struct ReqOneChild {
+    pub id: Id<ReqOneChild>,
+    pub parent_id: Option<Id<ReqOneParent>>,
+}
+crate::ser_model!(ReqOneChild);
+
 // ---- `touch_later_test.rb`: `Node` and `Tree` with their touching `belongs_to` ------------------
 
 /// `Tree` (`tree.rb`): `updated_at` is stamped by a touch.

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `generated_relation_methods` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_generated_relation_methods_module_name.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `generated_relation_methods` not found for this struct
+...
+13 |     Topic::generated_relation_methods();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

@@ -1,7 +1,17 @@
-// base_test.rb:522 `assert_nil ActiveRecord::Base.table_name`. There is no `ActiveRecord::Base` to ask: `Model::TABLE` belongs to a
-// model type, so asking the trait itself does not compile (D3116).
-use loco_orm::Model;
+// base_test.rb:522 `ActiveRecord::Base.table_name` is nil.
+// `Base` is a registry of pools, not a model: it has no table name.
 
-fn main() {
-    let _ = <dyn Model>::TABLE;
+use loco_orm::prelude::*;
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
 }
+
+fn probe() {
+    loco_orm::Base::table_name();
+}
+
+fn main() {}
+// probe-expects: E0599

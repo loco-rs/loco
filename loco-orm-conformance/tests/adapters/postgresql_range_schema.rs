@@ -95,6 +95,32 @@ fn ruby_bound(text: &str) -> Option<String> {
 
 /// The Ruby `type_cast_for_schema` text for a `schema_literal`.
 fn ruby_literal(literal: &str) -> String {
+    // `PgRange::<T>::new(Bound::Unbounded, Bound::Included(10_i32))`: the form with an open end.
+    if let Some(args) = literal
+        .split_once(">::new(")
+        .and_then(|(_, r)| r.strip_suffix(')'))
+    {
+        let bound = |b: &str| -> Option<(Option<String>, bool)> {
+            let b = b.trim().trim_start_matches("std::ops::Bound::");
+            if b == "Unbounded" {
+                return Some((None, false));
+            }
+            let (kind, v) = b.split_once('(')?;
+            Some((Some(ruby_bound(v.strip_suffix(')')?)?), kind == "Excluded"))
+        };
+        let Some((lo, hi)) = args.split_once(", std::ops::Bound::") else {
+            return format!("unsupported: {literal}");
+        };
+        let (Some(lo), Some(hi)) = (bound(lo), bound(&format!("std::ops::Bound::{hi}"))) else {
+            return format!("unsupported: {literal}");
+        };
+        let op = if hi.1 { "..." } else { ".." };
+        return format!(
+            "{}{op}{}",
+            lo.0.unwrap_or_else(|| "nil".to_owned()),
+            hi.0.unwrap_or_else(|| "nil".to_owned())
+        );
+    }
     let body = literal
         .split_once("::from(")
         .and_then(|(_, r)| r.strip_suffix(')'));
@@ -122,6 +148,8 @@ fn ruby_literal(literal: &str) -> String {
         .map(|h| ("..", h))
         .or_else(|| rest.strip_prefix("..").map(|h| ("...", h)))
         .unwrap_or(("...", ""));
+    // An endless range has no end to exclude: Rails' `Range.new(1, nil)` keeps `exclude_end` false.
+    let op = if hi.is_empty() { ".." } else { op };
     let side = |s: &str| {
         if s.is_empty() {
             Some("nil".to_owned())
@@ -212,4 +240,65 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_with_infinity_da
             Bound::Excluded(Infinity),
         )),
     );
+}
+
+// ---- nil bounds and valid literals (D2735) ----------------------------------------------------------------
+
+fn open_low<T>(hi: Bound<T>) -> PgRange<T> {
+    PgRange::new(Bound::Unbounded, hi)
+}
+
+fn open_high<T>(lo: Bound<T>) -> PgRange<T> {
+    PgRange::new(lo, Bound::Unbounded)
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_type_cast_for_schema_with_nil_bounds() {
+    if rails_skipped() {
+        return;
+    }
+    let _m = open().await;
+    check("L691", &schema_text(&open_low(Bound::Included(10_i32))));
+    check("L692", &schema_text(&open_high(Bound::Included(1_i32))));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_type_cast_for_schema_with_nil_date_range() {
+    if rails_skipped() {
+        return;
+    }
+    let _m = open().await;
+    check(
+        "L709",
+        &schema_text(&open_low(Bound::Excluded(day(2025, 1, 1)))),
+    );
+    // L711 (`"2024-01-01"...nil`): a PostgreSQL range `[d,)` carries no end flag on an unbounded end, so the
+    // exclusive-end spelling of an endless range has no counterpart; only the first literal is checked.
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_type_cast_for_schema_returns_valid_ruby() {
+    if rails_skipped() {
+        return;
+    }
+    let _m = open().await;
+    // Rails compiles each literal as Ruby; loco-orm's literal is a Rust expression, so it must parse as one.
+    let literals = [
+        loco_orm::migrate::range_schema_literal(&span(1_i32, 10)),
+        loco_orm::migrate::range_schema_literal(&span(
+            loco_orm::Decimal::new(15, 1),
+            loco_orm::Decimal::new(25, 1),
+        )),
+        loco_orm::migrate::range_schema_literal(&span(day(2024, 1, 1), day(2025, 1, 1))),
+        loco_orm::migrate::range_schema_literal(&span(
+            ts(2024, 1, 1, 0, 0, 0),
+            ts(2025, 1, 1, 0, 0, 0),
+        )),
+    ];
+    for (i, literal) in literals.iter().enumerate() {
+        let parses = literal
+            .as_deref()
+            .is_some_and(|l| syn::parse_str::<syn::Expr>(l).is_ok());
+        loco_orm_conformance::oracle::check_held(&format!("L734#{i}"), &["assert_kind_of"], parses);
+    }
 }

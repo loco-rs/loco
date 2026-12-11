@@ -84,6 +84,15 @@ pub struct Built<M: Model> {
     _model: PhantomData<fn() -> M>,
 }
 
+impl<M: Model> Clone for Built<M> {
+    fn clone(&self) -> Self {
+        Self {
+            values: self.values.clone(),
+            _model: PhantomData,
+        }
+    }
+}
+
 impl<M: Model> Built<M> {
     pub(crate) fn new(values: Vec<(&'static str, Bind)>) -> Self {
         Self {
@@ -691,9 +700,78 @@ fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind)
 
 // ---- has_many ---------------------------------------------------------------------------------
 
+/// A member of a collection's target: a stored row, or a new record built into it.
+pub enum TargetMember<'a, M: Model> {
+    /// A row the database has.
+    Stored(&'a M),
+    /// A record built into the target and not saved.
+    Built(&'a Built<M>),
+}
+
 /// What `record.assoc(Rel)` answers for a `has_many` over one link.
 pub struct HasManyOf<'a, R: Relation> {
     owner: &'a R::Source,
+}
+
+impl<R: Relation> Clone for HasManyOf<'_, R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Relation> Copy for HasManyOf<'_, R> {}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for HasManyOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
+/// A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the
+/// association it came from (`proxy_association`).
+pub struct ScopedMany<'a, R: Relation> {
+    proxy: HasManyOf<'a, R>,
+    query: Query<R::Target>,
+}
+
+impl<'a, R: Relation> ScopedMany<'a, R> {
+    /// The narrowed query.
+    #[must_use]
+    pub fn into_query(self) -> Query<R::Target> {
+        self.query
+    }
+
+    /// Rails `proxy_association`: the association this scope came from.
+    #[must_use]
+    pub const fn proxy_association(&self) -> HasManyOf<'a, R> {
+        self.proxy
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R>
+where
+    R::Target: Keyed,
+{
+    /// `post.comments.where(..)`: the collection narrowed by `narrow`; it keeps its association.
+    pub fn scoped(
+        self,
+        narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
+    ) -> ScopedMany<'a, R> {
+        let key = R::source_key(self.owner).expect("an owner has a key");
+        ScopedMany {
+            proxy: self,
+            query: narrow(related_query::<R>(&key)),
+        }
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R> {
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub const fn proxy_association(&self) -> Self {
+        *self
+    }
 }
 
 impl<'a, R: Relation> HasManyOf<'a, R> {
@@ -2641,6 +2719,32 @@ where
 
 // ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
 
+/// One member of a collection's target: a stored row, or a new record built with
+/// [`Collection::build`] and not saved (Rails' target holds both).
+pub enum Entry<T: Model> {
+    /// A row the database holds.
+    Stored(T),
+    /// A shape that was built and not saved.
+    Built(Built<T>),
+}
+
+impl<T: Model> Entry<T> {
+    /// Whether this is a new record.
+    #[must_use]
+    pub const fn is_built(&self) -> bool {
+        matches!(self, Self::Built(_))
+    }
+
+    /// The stored row, if this is one.
+    #[must_use]
+    pub fn stored(&self) -> Option<&T> {
+        match self {
+            Self::Stored(row) => Some(row),
+            Self::Built(_) => None,
+        }
+    }
+}
+
 /// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
@@ -2786,6 +2890,49 @@ where
         Ok(self.as_slice())
     }
 
+    /// Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
+    /// or holds new records (see [`Collection::build`]) the target is loaded (one read, the collection
+    /// becomes loaded) and indexed, stored rows first and the new records after them; otherwise one
+    /// read answers and the collection stays unloaded. `n` counts from 0.
+    pub async fn nth<E: Executor>(&mut self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.into_iter().nth(n))
+    }
+
+    /// The last member of the target (Rails `last`); see [`Collection::nth`].
+    pub async fn last_entry<E: Executor>(&mut self, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.pop())
+    }
+
+    /// The first `n` members of the target (Rails `take(n)`); see [`Collection::nth`].
+    pub async fn take<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let mut all = self.entries(db).await?;
+        all.truncate(n);
+        Ok(all)
+    }
+
+    async fn entries<E: Executor>(&mut self, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
+            self.load(db).await?.to_vec()
+        } else {
+            related_query::<R>(&self.key).all(db).await?
+        };
+        let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
+        out.extend(self.built.iter().cloned().map(Entry::Built));
+        Ok(out)
+    }
+
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
     /// `COUNT`.
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
@@ -2809,6 +2956,15 @@ where
     #[must_use]
     pub fn built(&self) -> &[Built<R::Target>] {
         &self.built
+    }
+
+    /// Every member of the target, stored rows first and then the new records (Rails walks the
+    /// loaded target and the in-memory new records together, `detect { .. }` over the proxy).
+    pub fn target(&self) -> impl Iterator<Item = TargetMember<'_, R::Target>> {
+        self.as_slice()
+            .iter()
+            .map(TargetMember::Stored)
+            .chain(self.built.iter().map(TargetMember::Built))
     }
 
     /// Rails `ids_reader` of a collection with new records: a stored child's key, and `None`

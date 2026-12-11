@@ -1,14 +1,17 @@
-// base_test.rb:1358 `def k.table_name; super + "ks"; end` overrides the inherited table name. A `#[model]` fixes `TABLE`; writing a
-// second `impl Model` for the same type to change it is a conflicting implementation (D3116).
+// base_test.rb:1358 `def k.table_name; super + "ks"; end` overrides a class method and calls `super`.
+// The table name is the `TABLE` constant of the struct: there is nothing to override or call `super` on.
+
 use loco_orm::prelude::*;
 
-#[model(table = "foo")]
-pub struct Foo {
-    pub id: Id<Foo>,
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
 }
 
-impl loco_orm::Model for Foo {
-    const TABLE: &'static str = "foosks";
+fn probe() {
+    Topic::table_name_with_super();
 }
 
 fn main() {}
+// probe-expects: E0599

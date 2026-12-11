@@ -36,7 +36,7 @@ pub use log::{
     verbose_query_logs, SqlLogEntry,
 };
 mod signing;
-pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
+pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, SignedFamily, Signing};
 mod tx_options;
 pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
@@ -828,6 +828,13 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
+    /// The `(table, key)` rows deleted in this transaction (a rolled-back savepoint forgets its
+    /// own): a `belongs_to .. touch` of a child finds the parent destroyed and sends nothing, as
+    /// Rails' loaded, destroyed parent is not `persisted?`. `None` outside a transaction.
+    #[doc(hidden)]
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        None
+    }
     /// Queue a statement for the transaction's commit (`touch_later`). Repeated touches of one
     /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
     /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
@@ -1252,7 +1259,42 @@ fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     }
 }
 
+/// The statement of a transaction a test makes fail.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TxStep {
+    /// `BEGIN`, failing after it went out: the connection is discarded.
+    Begin,
+    /// `COMMIT`: the transaction is rolled back and the error raised.
+    Commit,
+    /// `ROLLBACK`: the connection is discarded.
+    Rollback,
+}
+
+/// Armed failures and the pool slots they fired on.
+#[derive(Default)]
+struct TxFaults {
+    armed: StdMutex<Vec<(TxStep, String)>>,
+    fired: StdMutex<Vec<(TxStep, u64)>>,
+    notify: tokio::sync::Notify,
+}
+
+impl TxFaults {
+    fn take(&self, step: TxStep) -> Option<String> {
+        let mut armed = lock(&self.armed);
+        let at = armed.iter().position(|(s, _)| *s == step)?;
+        Some(armed.remove(at).1)
+    }
+
+    fn fire(&self, step: TxStep, slot: u64) {
+        lock(&self.fired).push((step, slot));
+        self.notify.notify_waiters();
+    }
+}
+
 struct DbInner {
+    /// One-shot failures armed by `Db::fail_next_tx` (Rails stubs `begin_db_transaction` and friends).
+    tx_faults: TxFaults,
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
@@ -1859,6 +1901,7 @@ impl Db {
             query_context: None,
             guards: None,
             inner: Arc::new(DbInner {
+                tx_faults: TxFaults::default(),
                 pool,
                 replica,
                 async_destroyer: options.async_destroyer,
@@ -1879,6 +1922,29 @@ impl Db {
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         Ok(db)
+    }
+
+    /// Make the next `step` of a transaction on this pool fail with `message`, once (Rails stubs the
+    /// connection's `begin_db_transaction`, `commit_db_transaction` or `rollback_db_transaction` to
+    /// raise). Armed faults that never fire stay for the next transaction.
+    #[doc(hidden)]
+    pub fn fail_next_tx(&self, step: TxStep, message: &str) {
+        lock(&self.inner.tx_faults.armed).push((step, message.to_owned()));
+    }
+
+    /// The pool slot the fault of `step` fired on (waits until it has).
+    #[doc(hidden)]
+    pub async fn tx_fault_fired(&self, step: TxStep) -> u64 {
+        loop {
+            let waiting = self.inner.tx_faults.notify.notified();
+            if let Some((_, slot)) = lock(&self.inner.tx_faults.fired)
+                .iter()
+                .find(|(s, _)| *s == step)
+            {
+                return *slot;
+            }
+            waiting.await;
+        }
     }
 
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the
@@ -2388,6 +2454,7 @@ impl Db {
                 uuid: std::sync::OnceLock::new(),
                 callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
+                destroyed: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
@@ -3613,6 +3680,8 @@ pub(crate) struct TxCore {
     callback_error: StdMutex<Option<Error>>,
     /// The `(table, key)` rows a delete is working on (see [`Executor::__deleting`]).
     deleting: DeletingRows,
+    /// The rows deleted so far (see [`Executor::__destroyed`]).
+    destroyed: DeletingRows,
     events: TxEvents,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
@@ -3940,6 +4009,11 @@ impl TxCore {
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
             instrument::opened(traced, tx.materialize(begin).await)?;
+            if let Some(message) = self.pool.inner.tx_faults.take(TxStep::Begin) {
+                self.pool.inner.tx_faults.fire(TxStep::Begin, tx.slot_id());
+                tx.throw_away();
+                return Err(Error::Configuration(message));
+            }
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -4003,6 +4077,7 @@ impl TxCore {
             releasing: false,
             mark: lock(&self.deferred).len(),
             later_mark: self.later_seq.load(Ordering::Relaxed),
+            destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
             rollback_only: AtomicBool::new(false),
@@ -4509,7 +4584,20 @@ impl Transaction<'_> {
                 let text = open.control_text("COMMIT");
                 let rollback = open.control_text("ROLLBACK");
                 let (hooks, dialect) = (open.hooks.clone(), open.dialect);
-                let committed = open.close(&text.clone(), tx.commit_with(text)).await;
+                let faults = &pool.inner.tx_faults;
+                let committed = if let Some(message) = faults.take(TxStep::Commit) {
+                    // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
+                    if let Some(rolled) = faults.take(TxStep::Rollback) {
+                        faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                        Err(Error::Configuration(rolled))
+                    } else {
+                        tx.rollback().await.ok();
+                        Err(Error::Configuration(message))
+                    }
+                } else {
+                    open.close(&text.clone(), tx.commit_with(text)).await
+                };
                 if committed.is_err()
                     && let Some(p) = hooks.start_control(&rollback, dialect)
                 {
@@ -4523,7 +4611,12 @@ impl Transaction<'_> {
             Err(e) => {
                 if begun {
                     let text = open.control_text("ROLLBACK");
-                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    if pool.inner.tx_faults.take(TxStep::Rollback).is_some() {
+                        pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                    } else {
+                        open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    }
                 }
                 Err(e)
             }
@@ -4582,6 +4675,7 @@ impl Transaction<'_> {
             deferred,
             callback_error,
             events,
+            pool,
             state,
             plan,
             ..
@@ -4597,7 +4691,13 @@ impl Transaction<'_> {
             tx.rollback().await
         } else {
             let text = open.control_text("ROLLBACK");
-            open.close(&text.clone(), tx.rollback_with(text)).await
+            if let Some(message) = pool.inner.tx_faults.take(TxStep::Rollback) {
+                pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                tx.throw_away();
+                Err(Error::Configuration(message))
+            } else {
+                open.close(&text.clone(), tx.rollback_with(text)).await
+            }
         };
         events.close(
             0,
@@ -4717,6 +4817,9 @@ impl Executor for Transaction<'_> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
     }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        Some(&self.core.destroyed)
+    }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.core.queue_later(key, columns, statement);
         true
@@ -4743,6 +4846,8 @@ pub struct Savepoint<'a> {
     mark: usize,
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
+    /// How many rows were destroyed when this opened.
+    destroyed_mark: usize,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
     pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
@@ -4918,6 +5023,7 @@ impl Savepoint<'_> {
         self.core.close_block(&self.name, false);
         self.discard_callbacks();
         self.core.drop_later(self.later_mark);
+        lock(&self.core.destroyed).truncate(self.destroyed_mark);
         self.open = false;
         self.core
             .events
@@ -5077,6 +5183,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
+    }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        Some(&self.core.destroyed)
     }
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.core.queue_later(key, columns, statement);

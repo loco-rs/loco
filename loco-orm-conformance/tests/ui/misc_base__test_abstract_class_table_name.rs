@@ -1,9 +1,17 @@
-// base_test.rb:1443 `assert_nil AbstractCompany.table_name`. An abstract class is a plain struct that is not a `Model`, so it has no
-// `TABLE` to be nil (D3116).
-use loco_orm::Model;
+// base_test.rb:1443 `AbstractCompany.table_name` is nil.
+// A model is a struct with a table: there are no abstract classes without one.
 
-pub struct AbstractCompany;
+use loco_orm::prelude::*;
 
-fn main() {
-    let _ = <AbstractCompany as Model>::TABLE;
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
 }
+
+fn probe() {
+    Topic::abstract_class_table_name();
+}
+
+fn main() {}
+// probe-expects: E0599

@@ -1169,6 +1169,7 @@ pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
     rows: Vec<Vec<InsertValue>>,
+    select: Option<String>,
 }
 
 /// Start a raw `INSERT .. VALUES` into `table`:
@@ -1179,6 +1180,7 @@ pub fn insert_values(table: &str) -> RawInsertValues {
         table: table.into(),
         columns: Vec::new(),
         rows: Vec::new(),
+        select: None,
     }
 }
 
@@ -1187,6 +1189,14 @@ impl RawInsertValues {
     #[must_use]
     pub fn columns<'a>(mut self, names: impl IntoIterator<Item = &'a str>) -> Self {
         self.columns = names.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// Take the rows from a `SELECT` written as SQL text, in place of `VALUES` (Arel `InsertManager#select`):
+    /// `INSERT INTO t (cols) (SELECT ..)`.
+    #[must_use]
+    pub fn select_sql(mut self, text: &str) -> Self {
+        self.select = Some(text.to_owned());
         self
     }
 
@@ -1229,7 +1239,9 @@ impl RawInsertValues {
                 format!("({})", items.join(", "))
             })
             .collect();
-        if !rows.is_empty() {
+        if let Some(select) = &self.select {
+            sql.push_str(&format!(" ({select})"));
+        } else if !rows.is_empty() {
             sql.push_str(" VALUES ");
             sql.push_str(&rows.join(", "));
         }

@@ -176,6 +176,7 @@ use crate::ar::assoc::t2::WhichCompany;
 /// `Firm`: `has_one :readonly_account, -> { readonly }` and `has_many :accounts`.
 #[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_one(readonly_account: crate::ar::assoc::Account, foreign_key = firm_id, readonly)]
+#[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
 #[has_many(accounts: crate::ar::assoc::Account, foreign_key = firm_id)]
 pub struct RrFirm {
     pub id: Id<RrFirm>,
@@ -223,6 +224,11 @@ pub struct RrClient {
     foreign_key = "project_id",
     readonly
 )]
+#[has_and_belongs_to_many(
+    developers: crate::ar::assoc::h1::Developer,
+    join_table = "developers_projects",
+    foreign_key = "project_id"
+)]
 pub struct RrProject {
     pub id: Id<RrProject>,
     pub name: Option<String>,
@@ -232,6 +238,7 @@ pub struct RrProject {
 #[model(table = "authors")]
 #[has_many(posts: crate::ar::ij::Post, foreign_key = author_id)]
 #[has_many(readonly_comments: crate::ar::ij::Comment, through = posts, source = comments, readonly)]
+#[has_many(comments: crate::ar::ij::Comment, through = posts, source = comments)]
 pub struct RrAuthor {
     pub id: Id<RrAuthor>,
     pub name: String,
@@ -240,6 +247,7 @@ pub struct RrAuthor {
 /// `Post`: `belongs_to :readonly_author, -> { readonly }, class_name: "Author", foreign_key: :author_id`.
 #[model(table = "posts")]
 #[belongs_to(readonly_author: crate::ar::ij::Author, foreign_key = author_id, readonly)]
+#[belongs_to(author: crate::ar::ij::Author, foreign_key = author_id)]
 pub struct RrPost {
     pub id: Id<RrPost>,
     pub author_id: Option<Id<crate::ar::ij::Author>>,

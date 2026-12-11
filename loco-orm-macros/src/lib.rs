@@ -1085,6 +1085,9 @@ struct RelationDecl {
     validate: Option<bool>,
     /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
     presence: bool,
+    /// `required` on a `has_one` (Rails `has_one :x, required: true`): a new owner with none attached
+    /// is `must exist`.
+    required_one: bool,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
@@ -1134,7 +1137,7 @@ struct NestedDecl {
     limit_fn: Option<Expr>,
     /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
     limit_of: Option<Expr>,
-    /// `reject_if_of = path`: a `fn(&Owner, &Params) -> bool` (Rails' `reject_if: :method`).
+    /// `reject_if_of = path`: a `fn(Option<&Owner>, &Params) -> bool` (`None`: the owner is a new record) (Rails' `reject_if: :method`).
     reject_of: Option<Expr>,
     /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
     reject: Option<NestedReject>,
@@ -1232,6 +1235,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         presence: false,
+        required_one: false,
         required: None,
         optional: false,
         default: None,
@@ -1293,6 +1297,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }) => decl.optional = flag.value,
                 other => {
                     return Err(Error::new(other.span(), "`optional` is a flag: write `optional`"))
+                }
+            },
+            "required" if kind == RelationKind::HasOne => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required_one = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`required` is a flag: write `required`"))
                 }
             },
             "required" if kind == RelationKind::BelongsTo => match value {
@@ -4221,7 +4234,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence)
+                .any(|r| r.required.is_some() || r.presence || r.required_one)
             || self
                 .fields
                 .iter()
@@ -5661,9 +5674,16 @@ impl<'a> Generator<'a> {
                 .filter(|r| r.presence)
                 .map(|r| r.name.to_string())
                 .collect();
+            let required_one: Vec<String> = self
+                .relations
+                .iter()
+                .filter(|r| r.required_one)
+                .map(|r| r.name.to_string())
+                .collect();
             quote! {
                 const VALIDATED: bool = true;
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
+                const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
@@ -7677,7 +7697,7 @@ impl<'a> Generator<'a> {
                 };
                 let reject_of = match &nested.reject_of {
                     Some(f) => {
-                        quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);)
+                        quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);)
                     }
                     None => quote!(),
                 };
@@ -9343,6 +9363,15 @@ impl<'a> Generator<'a> {
                 let keys = &f.stored;
                 quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
             });
+        let store_checks = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let ty = &f.ty;
+                quote! { needs_store::<#ty>(); }
+            })
+            .collect::<Vec<_>>();
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -9807,6 +9836,10 @@ impl<'a> Generator<'a> {
                 /// The keys of every store column, by column field in declaration order (Rails
                 /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
                 pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
+                    // Rails raises `ConfigurationError` for `store_accessor` on a column that is neither
+                    // serialized nor a structured type: here the column's type must be a store document.
+                    fn needs_store<T: #krate::serialized::Stored>() {}
+                    #(#store_checks)*
                     ::std::vec![#(#stored_attrs),*]
                 }
 
@@ -10305,6 +10338,22 @@ impl<'a> Generator<'a> {
                     #krate::Attribute::predicate(&self.attribute(column))
                 }
 
+                /// Every column's value as the draft holds it, in column order (Rails `attributes_for_database` of an
+                /// unsaved record): the one set, else the default `new()` holds, else NULL.
+                #[must_use]
+                pub fn attribute_binds(&self) -> ::std::vec::Vec<#p::Bind> {
+                    <#model as #p::Model>::COLUMNS
+                        .iter()
+                        .map(|__c| {
+                            self.values
+                                .iter()
+                                .rev()
+                                .find(|(__n, _)| *__n == __c.name)
+                                .map_or(#p::Bind::Null(__c.logical), |(_, __b)| __b.clone())
+                        })
+                        .collect()
+                }
+
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
                 /// record answers it; `None` when the column is unset or set to NULL.
                 #[must_use]
@@ -10508,14 +10557,23 @@ impl<'a> Generator<'a> {
         // (`key = (author_id, id)`) is that field, not a second one.
         let key_id =
             |f: &FieldInfo| f.ident == "id" && self.composite.iter().any(|k| k.ident == f.ident);
-        for field in self.fields.iter().filter(|f| {
-            !f.key
-                && !key_id(f)
-                && !f.managed
-                && !f.generated
-                && !f.lock_version
-                && matches!(f.kind, FieldKind::Plain)
-        }) {
+        // `#[transient]` attributes ride along in the params (Rails `attr_accessor` assigned from the
+        // hash) and are handed to the record, never written.
+        let mut assigns = Vec::new();
+        for (field, transient) in self
+            .fields
+            .iter()
+            .filter(|f| {
+                !f.key
+                    && !key_id(f)
+                    && !f.managed
+                    && !f.generated
+                    && !f.lock_version
+                    && matches!(f.kind, FieldKind::Plain)
+            })
+            .map(|f| (f, false))
+            .chain(self.transients.iter().map(|f| (f, true)))
+        {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
@@ -10531,17 +10589,25 @@ impl<'a> Generator<'a> {
                         self
                     }
                 });
-                values.push(quote! {
-                    match &self.#ident {
-                        ::core::option::Option::Some(::core::option::Option::Some(v)) => {
-                            out.push((#column, #p::SqlType::to_bind(v)));
+                if transient {
+                    assigns.push(quote! {
+                        if let ::core::option::Option::Some(v) = &params.#ident {
+                            record.#ident = v.clone();
                         }
-                        ::core::option::Option::Some(::core::option::Option::None) => {
-                            out.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                    });
+                } else {
+                    values.push(quote! {
+                        match &self.#ident {
+                            ::core::option::Option::Some(::core::option::Option::Some(v)) => {
+                                out.push((#column, #p::SqlType::to_bind(v)));
+                            }
+                            ::core::option::Option::Some(::core::option::Option::None) => {
+                                out.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                            }
+                            ::core::option::Option::None => {}
                         }
-                        ::core::option::Option::None => {}
-                    }
-                });
+                    });
+                }
             } else {
                 fields.push(quote! {
                     #[serde(default)]
@@ -10554,11 +10620,19 @@ impl<'a> Generator<'a> {
                         self
                     }
                 });
-                values.push(quote! {
-                    if let ::core::option::Option::Some(v) = &self.#ident {
-                        out.push((#column, #p::SqlType::to_bind(v)));
-                    }
-                });
+                if transient {
+                    assigns.push(quote! {
+                        if let ::core::option::Option::Some(v) = &params.#ident {
+                            record.#ident = v.clone();
+                        }
+                    });
+                } else {
+                    values.push(quote! {
+                        if let ::core::option::Option::Some(v) = &self.#ident {
+                            out.push((#column, #p::SqlType::to_bind(v)));
+                        }
+                    });
+                }
             }
         }
         // The record's own nested relations: `<relation>_attributes`, saved right after the record
@@ -10682,6 +10756,11 @@ impl<'a> Generator<'a> {
             impl #p::NestedModel for #model {
                 type Params = #name;
                 #children_fn
+
+                fn __assign_transients(params: &Self::Params, record: &mut Self) {
+                    let _ = (&params, &record);
+                    #(#assigns)*
+                }
             }
         }
     }

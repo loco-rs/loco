@@ -4,62 +4,126 @@
   "activerecord": "8.1.4.1",
   "tests": [
     {
-      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@116",
-      "class": null,
-      "name": "test_run_successfully",
-      "line": 116,
-      "outcome": "pass",
-      "assertions": [],
-      "trailing_statements": 15,
-      "schema_queries": 0
-    },
-    {
-      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@148",
-      "class": null,
-      "name": "test_run_successfully",
-      "line": 148,
-      "outcome": "pass",
-      "assertions": [],
-      "trailing_statements": 19,
-      "schema_queries": 5
-    },
-    {
-      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@180",
-      "class": null,
-      "name": "test_run_successfully",
-      "line": 180,
-      "outcome": "pass",
-      "assertions": [],
-      "trailing_statements": 19,
-      "schema_queries": 0
-    },
-    {
-      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@212",
-      "class": null,
-      "name": "test_run_successfully",
-      "line": 212,
-      "outcome": "pass",
-      "assertions": [],
-      "trailing_statements": 15,
-      "schema_queries": 0
-    },
-    {
-      "id": "test/cases/test_fixtures_test.rb::#test_run_successfully@53",
-      "class": null,
-      "name": "test_run_successfully",
-      "line": 53,
-      "outcome": "pass",
-      "assertions": [],
-      "trailing_statements": 13,
-      "schema_queries": 4
-    },
-    {
       "id": "test/cases/test_fixtures_test.rb::TestFixturesTest#test_doesnt_rely_on_active_support_test_case_specific_methods",
       "class": "TestFixturesTest",
       "name": "test_doesnt_rely_on_active_support_test_case_specific_methods",
       "line": 38,
       "outcome": "pass",
-      "assertions": [],
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 66,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"zines\";\nINSERT INTO \"zines\" (\"id\", \"title\") VALUES (96939498, 'Hello')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 66,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" WHERE \"zines\".\"id\" = ? LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                96939498,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "passed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 4
     },
@@ -185,7 +249,159 @@
       "name": "test_transactional_tests_per_db_default_disabled",
       "line": 196,
       "outcome": "pass",
-      "assertions": [],
+      "assertions": [
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"zines\";\nINSERT INTO \"zines\" (\"id\", \"title\") VALUES (96939498, 'Hello')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" WHERE \"zines\".\"id\" = ? LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                96939498,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "passed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"zines\" SET \"title\" = ? WHERE \"zines\".\"id\" = ?",
+              "name": "Zine Update",
+              "binds": [
+                "Goodbye",
+                96939498
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Goodbye",
+          "value": "Goodbye",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -195,7 +411,175 @@
       "name": "test_transactional_tests_per_db_default_enabled",
       "line": 164,
       "outcome": "pass",
-      "assertions": [],
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"zines\";\nINSERT INTO \"zines\" (\"id\", \"title\") VALUES (96939498, 'Hello')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" WHERE \"zines\".\"id\" = ? LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                96939498,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "passed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"zines\" SET \"title\" = ? WHERE \"zines\".\"id\" = ?",
+              "name": "Zine Update",
+              "binds": [
+                "Goodbye",
+                96939498
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -205,7 +589,159 @@
       "name": "test_transactional_tests_per_db_explicitly_disabled",
       "line": 100,
       "outcome": "pass",
-      "assertions": [],
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 124,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"zines\";\nINSERT INTO \"zines\" (\"id\", \"title\") VALUES (96939498, 'Hello')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 124,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" WHERE \"zines\".\"id\" = ? LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                96939498,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "passed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"zines\" SET \"title\" = ? WHERE \"zines\".\"id\" = ?",
+              "name": "Zine Update",
+              "binds": [
+                "Goodbye",
+                96939498
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Goodbye",
+          "value": "Goodbye",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -215,7 +751,175 @@
       "name": "test_transactional_tests_per_db_explicitly_enabled",
       "line": 132,
       "outcome": "pass",
-      "assertions": [],
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 156,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"zines\";\nINSERT INTO \"zines\" (\"id\", \"title\") VALUES (96939498, 'Hello')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 156,
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" WHERE \"zines\".\"id\" = ? LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                96939498,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "passed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"zines\" SET \"title\" = ? WHERE \"zines\".\"id\" = ?",
+              "name": "Zine Update",
+              "binds": [
+                "Goodbye",
+                96939498
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Hello",
+          "value": "Hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"zines\".* FROM \"zines\" ORDER BY \"zines\".\"id\" ASC LIMIT ?",
+              "name": "Zine Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 5
     },

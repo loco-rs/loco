@@ -1,9 +1,17 @@
-// base_test.rb:1646 `assert_equal [], AbstractCompany.attribute_names`. An abstract class is a plain struct that is not a `Model`: it has
-// no attributes to list (D3116).
-use loco_orm::Model;
+// base_test.rb:1646 `AbstractCompany.attribute_names` is empty.
+// A model is a struct with its columns: there are no abstract classes.
 
-pub struct AbstractCompany;
+use loco_orm::prelude::*;
 
-fn main() {
-    let _ = <AbstractCompany as Model>::ATTRIBUTES;
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
 }
+
+fn probe() {
+    Topic::attribute_names_of_abstract();
+}
+
+fn main() {}
+// probe-expects: E0599
