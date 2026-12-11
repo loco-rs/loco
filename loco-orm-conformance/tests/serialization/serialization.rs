@@ -1350,5 +1350,5 @@ async fn coders__yaml_column__test_load_doesnt_swallow_yaml_exceptions() {
         .run(&tx)
         .await
         .unwrap();
-    check("L63", &YamlTopic::find(1, &tx).await.map(|_| ()));
+    check("L63", &YamlTopic::find(1, &tx).await.map(|_| true));
 }
