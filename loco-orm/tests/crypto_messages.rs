@@ -178,12 +178,18 @@ fn serializer_detects_random_json_data() {
         "true",
         "null",
         "[1,2,3]",
-        "not json at all",
-        "",
     ] {
         assert_eq!(
             kind(JsonSerializer::load(text)),
             ErrorKind::Decryption,
+            "{text:?}"
+        );
+    }
+    // `JSON::ParserError` is `Errors::Encoding` in Rails' `MessageSerializer#load`.
+    for text in ["not json at all", ""] {
+        assert_eq!(
+            kind(JsonSerializer::load(text)),
+            ErrorKind::Encoding,
             "{text:?}"
         );
     }
@@ -205,11 +211,12 @@ fn serializer_detects_random_json_hashes() {
 fn serializer_detects_a_payload_that_is_not_base64() {
     assert_eq!(
         kind(JsonSerializer::load(r#"{"p":"not base64!","h":{}}"#)),
-        ErrorKind::Decryption
+        // `decode_if_needed` rescues `ArgumentError` into `Errors::Encoding`.
+        ErrorKind::Encoding
     );
     assert_eq!(
         kind(JsonSerializer::load(r#"{"p":"YQ==","h":{"iv":"***"}}"#)),
-        ErrorKind::Decryption
+        ErrorKind::Encoding
     );
 }
 
