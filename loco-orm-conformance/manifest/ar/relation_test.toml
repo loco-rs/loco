@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_construction"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__test_responds_to_model_and_returns_klass"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_responds_to_model_and_returns_klass"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__test_initialize_single_values"
@@ -152,7 +152,7 @@ area = "querying"
 ruby = "test_empty_scope"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__test_bad_constants_raise_errors"
@@ -193,7 +193,7 @@ area = "querying"
 ruby = "test_references_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "compile-fail"
 
 [[test]]
 id = "relation__test_references_values_dont_duplicate"
@@ -202,7 +202,7 @@ area = "querying"
 ruby = "test_references_values_dont_duplicate"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "compile-fail"
 
 [[test]]
 id = "relation__test_merging_a_hash_into_a_relation"
@@ -265,7 +265,7 @@ area = "querying"
 ruby = "test_relations_can_be_created_with_a_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "compile-fail"
 
 [[test]]
 id = "relation__test_merging_a_hash_interpolates_conditions"
@@ -530,7 +530,7 @@ area = "querying"
 ruby = "test_skip_preloading_after_arel_has_been_generated"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_in"

@@ -339,8 +339,7 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
@@ -359,8 +358,7 @@ area = "associations"
 ruby = "test_nested_loading_does_not_raise_exception_when_association_does_not_exist"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["d212:was:compile-fail", "spec:type-guaranteed:unknown-relation-is-a-name-error"]
 
 [[test]]
@@ -1576,8 +1574,7 @@ area = "associations"
 ruby = "test_belongs_to_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
@@ -1587,8 +1584,7 @@ area = "associations"
 ruby = "test_has_many_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
