@@ -453,8 +453,8 @@ area = "persistence"
 ruby = "test_becomes_includes_changed_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2530"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]

@@ -25,6 +25,9 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 #[derive(Clone, Debug)]
 pub struct Unsaved<M: Model> {
     binds: Vec<Bind>,
+    /// What each column held before the shape's values: the table's default, else NULL. A column
+    /// that differs from this is `changed` (Rails `changed` of a new record).
+    base: Vec<Bind>,
     /// The `#[transient]` attributes, after the columns (set by the create shape, else NULL).
     extra: Vec<(&'static str, Bind)>,
     instance: u64,
@@ -37,18 +40,25 @@ impl<M: Model> Unsaved<M> {
         db: &E,
     ) -> Result<Self> {
         let defaults = defaults::<M, E>(db).await?;
-        let binds = M::COLUMNS
+        let base: Vec<Bind> = M::COLUMNS
             .iter()
             .map(|column| {
-                if let Some((_, bind)) = values.iter().rev().find(|(name, _)| *name == column.name)
-                {
-                    return bind.clone();
-                }
                 defaults
                     .iter()
                     .find(|(name, _)| name == column.name)
                     .and_then(|(_, text)| parse(column.logical, text))
                     .unwrap_or(Bind::Null(column.logical))
+            })
+            .collect();
+        let binds = M::COLUMNS
+            .iter()
+            .zip(&base)
+            .map(|(column, base)| {
+                values
+                    .iter()
+                    .rev()
+                    .find(|(name, _)| *name == column.name)
+                    .map_or_else(|| base.clone(), |(_, bind)| bind.clone())
             })
             .collect();
         let extra = M::ATTRIBUTES
@@ -67,6 +77,7 @@ impl<M: Model> Unsaved<M> {
             .collect();
         Ok(Self {
             binds,
+            base,
             extra,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             model: PhantomData,
@@ -128,6 +139,45 @@ impl<M: Model> Unsaved<M> {
 }
 
 impl<M: Model> Unsaved<M> {
+    /// The columns that hold a value other than the table's default (Rails `changed` of a new
+    /// record).
+    #[must_use]
+    pub fn changed(&self) -> Vec<super::dirty::ColumnRef<M>> {
+        M::COLUMNS
+            .iter()
+            .zip(self.binds.iter().zip(&self.base))
+            .filter(|(_, (now, was))| now != was)
+            .map(|(c, _)| super::dirty::ColumnRef::named(c.name))
+            .collect()
+    }
+
+    /// Rails `becomes` of a new record: the same values read as another model over the same
+    /// table. A column `T` has and `M` lacks is NULL; the discriminator is `T`'s own, not carried
+    /// (`T::new` writes it), and `changed` still counts from the table's defaults.
+    #[must_use]
+    pub fn becomes<T: Model>(&self) -> Unsaved<T> {
+        let sti = T::__sti_default().map(|(column, _)| column);
+        let pick = |from: &[Bind]| -> Vec<Bind> {
+            T::COLUMNS
+                .iter()
+                .map(|column| {
+                    M::COLUMNS
+                        .iter()
+                        .position(|c| c.name == column.name && sti != Some(column.name))
+                        .and_then(|at| from.get(at).cloned())
+                        .unwrap_or(Bind::Null(column.logical))
+                })
+                .collect()
+        };
+        Unsaved {
+            binds: pick(&self.binds),
+            base: pick(&self.base),
+            extra: Vec::new(),
+            instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            model: PhantomData,
+        }
+    }
+
     /// The value the new record holds for `column` (Rails `record.attribute` on a new record):
     /// what the shape set, else the table's default, else `None`.
     #[must_use]

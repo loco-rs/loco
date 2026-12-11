@@ -86,3 +86,38 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
         "(?i)lower",
     );
 }
+
+#[model(table = "ex")]
+pub struct ExDomain {
+    pub id: Id<ExDomain>,
+    pub number: Option<i32>,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_only_check_for_insensitive_comparison_capability_once(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    for s in [
+        "CREATE DOMAIN example_type AS integer",
+        "CREATE TABLE ex(id SERIAL PRIMARY KEY, number example_type)",
+    ] {
+        raw::execute(s).run(cx.db()).await.unwrap();
+    }
+    // `case_insensitive_comparison(attribute, "foo")` twice: Rails asks the database once
+    // whether the domain's base type is text, then remembers. A comparison here is typed
+    // (`lower(..)` is written where wanted, an integer column compares as it is), so building
+    // and rendering one never asks the database anything.
+    let (_, sql) = loco_orm_conformance::sql::capture(async {
+        for _ in 0..2 {
+            let _ = ExDomain::filter(ExDomain::number.eq(1))
+                .to_sql_inline(Dialect::Postgres)
+                .unwrap();
+        }
+    })
+    .await;
+    // `assert_no_queries`: the number of statements the block sent.
+    check("L683", &sql.statements.len());
+}
