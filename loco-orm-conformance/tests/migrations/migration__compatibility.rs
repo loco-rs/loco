@@ -290,6 +290,12 @@ async fn migration__compatibility__test_disable_extension_on_7_0() {
         return;
     }
     let mut m = setup().await;
+    // The scratch schema is the whole search path, so a `citext` installed in `public` (for
+    // the other tests) is out of sight: drop it and put it back at the end.
+    let was_installed = crate::catx::extension_enabled(&mut m, "citext").await;
+    m.execute("DROP EXTENSION IF EXISTS citext CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("setup: {e}"));
     // `enable_extension!(:hstore, connection)`. citext stands in for hstore: the extension
     // is database-wide, and the invertible-migration test toggles hstore in another process.
     m.apply(|s| s.enable_extension("citext"))
@@ -304,6 +310,11 @@ async fn migration__compatibility__test_disable_extension_on_7_0() {
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
     let enabled = crate::catx::extension_enabled(&mut m, "citext").await;
+    if was_installed {
+        m.execute("CREATE EXTENSION IF NOT EXISTS citext SCHEMA public")
+            .await
+            .unwrap_or_else(|e| panic!("restore citext: {e}"));
+    }
     check("L626", &enabled);
 }
 
