@@ -1325,7 +1325,9 @@ async fn coders__yaml_column__test_nil_is_ok() {
     let _cx = Cx::new(&[]).await;
     check(
         "L40",
-        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- ")).ok().flatten(),
+        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "))
+            .ok()
+            .flatten(),
     );
 }
 
