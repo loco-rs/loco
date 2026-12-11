@@ -2606,6 +2606,24 @@ where
         }
     }
 
+    /// Rails' in-memory `replace` (`car.bulbs = [..]` on a loaded target whose rows are the
+    /// same records): no statement is sent. A row whose key is in `incoming` stays where it was
+    /// but becomes the incoming object; a row not in `incoming` leaves; an incoming row not in
+    /// the target is appended.
+    pub fn replace_in_memory(&mut self, incoming: Vec<R::Target>) {
+        let current = self.rows.take().unwrap_or_default();
+        let mut rest = incoming;
+        let mut out = Vec::with_capacity(current.len());
+        for old in current {
+            let key = old.key();
+            if let Some(at) = rest.iter().position(|n| n.key() == key) {
+                out.push(rest.remove(at));
+            }
+        }
+        out.extend(rest);
+        self.rows = Some(out);
+    }
+
     /// Whether the rows are in memory (`loaded?`).
     #[must_use]
     pub const fn is_loaded(&self) -> bool {

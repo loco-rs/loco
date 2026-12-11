@@ -3083,3 +3083,83 @@ async fn associations__has_many_associations__test_build_followed_by_save_does_n
     check("L1201", &saved);
     check("L1202", &!clients.is_loaded());
 }
+
+// ---- XA / sprint: in-memory replacement of a loaded target (Collection::replace_in_memory) -------
+
+async fn honda_with(
+    bulbs: &[&loco_orm_conformance::ar::hm::HmBulb],
+    tx: &loco_orm::Transaction<'_>,
+) -> loco_orm::Saved<loco_orm_conformance::ar::au::AuCar> {
+    use loco_orm_conformance::ar::au::AuCar;
+    let car = Graph::create(AuCar::new().name("honda"));
+    match bulbs {
+        [a] => car
+            .has_many(AuCar::bulbs, Graph::of(*a))
+            .save_saved(tx)
+            .await
+            .expect("ok"),
+        [a, b] => car
+            .has_many(AuCar::bulbs, Graph::of(*a))
+            .has_many(AuCar::bulbs, Graph::of(*b))
+            .save_saved(tx)
+            .await
+            .expect("ok"),
+        _ => unreachable!(),
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_in_memory_replacement_executes_no_queries() {
+    use loco_orm_conformance::ar::au::AuCar;
+    use loco_orm_conformance::ar::hm::HmBulb;
+    let cx = Cx::new(&[FIXTURES, &["cars"]].concat()).await;
+    let tx = cx.tx().await;
+    let bulb = HmBulb::new().create(&tx).await.unwrap();
+    let car = honda_with(&[&bulb], &tx).await;
+    check("L2964", &car.saved_change_to(AuCar::name));
+    let new_bulb = HmBulb::find(bulb.id, &tx).await.unwrap();
+    let mut bulbs = car.assoc(AuCar::bulbs).collection();
+    bulbs.load(&tx).await.unwrap();
+    let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
+    check("L2968", &(sql.statements.len() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_in_memory_replacement_maintains_order() {
+    use loco_orm_conformance::ar::au::AuCar;
+    use loco_orm_conformance::ar::hm::HmBulb;
+    let cx = Cx::new(&[FIXTURES, &["cars"]].concat()).await;
+    let tx = cx.tx().await;
+    let first = HmBulb::new().create(&tx).await.unwrap();
+    let second = HmBulb::new().create(&tx).await.unwrap();
+    let car = honda_with(&[&first, &second], &tx).await;
+    check("L3020", &car.saved_change_to(AuCar::name));
+    let same = HmBulb::find(first.id, &tx).await.unwrap();
+    // Rails' `second_bulb` is linked in memory by the assignment; read it back to see that.
+    let second = HmBulb::find(second.id, &tx).await.unwrap();
+    let mut bulbs = car.assoc(AuCar::bulbs).collection();
+    bulbs.load(&tx).await.unwrap();
+    bulbs.replace_in_memory(vec![second, same]);
+    check(
+        "L3025",
+        &crate::common::relation("Bulb", &Ok(bulbs.into_vec())),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_associations_replace_in_memory_when_records_have_the_same_id(
+) {
+    use loco_orm_conformance::ar::au::AuCar;
+    use loco_orm_conformance::ar::hm::HmBulb;
+    let cx = Cx::new(&[FIXTURES, &["cars"]].concat()).await;
+    let tx = cx.tx().await;
+    let bulb = HmBulb::new().create(&tx).await.unwrap();
+    let car = honda_with(&[&bulb], &tx).await;
+    check("L2951", &car.saved_change_to(AuCar::name));
+    let mut new_bulb = HmBulb::find(bulb.id, &tx).await.unwrap();
+    new_bulb.name = Some("foo".to_owned());
+    let mut bulbs = car.assoc(AuCar::bulbs).collection();
+    bulbs.load(&tx).await.unwrap();
+    bulbs.replace_in_memory(vec![new_bulb]);
+    check("L2957", &bulbs.first().and_then(|b| b.name.clone()));
+}
