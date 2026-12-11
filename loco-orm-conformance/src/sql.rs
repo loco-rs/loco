@@ -705,6 +705,14 @@ pub fn reason_holds(
                 loco = l;
                 owned_binds = b;
             }
+            // PostgreSQL spells exclusive or `#` (`^` is power there).
+            None if loco.contains(&Tok::Op("#".into())) => {
+                for t in &mut loco {
+                    if *t == Tok::Op("#".into()) {
+                        *t = Tok::Op("^".into());
+                    }
+                }
+            }
             None => return Some(false),
         }
     }
@@ -1355,31 +1363,35 @@ fn fold_unbounded_limit(
 }
 
 fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
-    if !(rails.first().is_some_and(|t| word(t, "SELECT"))
-        && rails.get(1).is_some_and(|t| word(t, "FROM")))
-        || !loco.first().is_some_and(|t| word(t, "SELECT"))
-    {
-        return None;
-    }
-    let source = match rails.get(2) {
-        Some(Tok::Ident(t)) => t,
-        _ => return None,
-    };
-    let from = loco.iter().position(|t| word(t, "FROM"))?;
-    let list = &loco[1..from];
-    if list.is_empty() {
-        return None;
-    }
-    // `"t"."a" , "t"."b"`: every entry a column of the source.
-    for entry in list.split(|t| op(t, ",")) {
-        match entry {
-            [Tok::Ident(t), Tok::Op(dot), Tok::Ident(_)] if dot == "." && t == source => {}
-            _ => return None,
+    // The table of Rails' first projection-less select (`SELECT FROM "users"`), also inside the parentheses
+    // Arel puts around a set operation (D2163).
+    let source = rails.windows(3).find_map(|w| match w {
+        [Tok::Word(s), Tok::Word(f), Tok::Ident(t)] if s == "SELECT" && f == "FROM" => Some(t),
+        _ => None,
+    })?;
+    let mut out = Vec::with_capacity(loco.len());
+    let mut dropped = 0;
+    let mut i = 0;
+    while i < loco.len() {
+        out.push(loco[i].clone());
+        if word(&loco[i], "SELECT")
+            && let Some(rel) = loco[i + 1..].iter().position(|t| word(t, "FROM"))
+        {
+            let list = &loco[i + 1..i + 1 + rel];
+            // `"t"."a" , "t"."b"`: every entry a column of the source.
+            let columns = !list.is_empty()
+                && list.split(|t| op(t, ",")).all(|entry| {
+                    matches!(entry, [Tok::Ident(t), Tok::Op(dot), Tok::Ident(_)] if dot == "." && t == source)
+                });
+            if columns {
+                dropped += 1;
+                i += rel + 1;
+                continue;
+            }
         }
+        i += 1;
     }
-    let mut out = vec![loco[0].clone()];
-    out.extend_from_slice(&loco[from..]);
-    Some(out)
+    (dropped > 0).then_some(out)
 }
 
 /// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
