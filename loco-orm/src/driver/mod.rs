@@ -729,9 +729,9 @@ impl Conn {
     pub(crate) fn slot_id(&self) -> u64 {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.id(),
+            Self::Sqlite(conn) => slots::LeaseOps::id(conn),
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| c.id()),
+            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| slots::LeaseOps::id(c)),
         }
     }
 
