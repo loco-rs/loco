@@ -792,8 +792,7 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
@@ -813,8 +812,7 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]

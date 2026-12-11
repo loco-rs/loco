@@ -11,8 +11,7 @@ area = "persistence"
 ruby = "test_touch_later_raise_if_non_persisted"
 class = "TouchLaterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:touch-later-persisted"]
 
 [[test]]

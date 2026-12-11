@@ -690,8 +690,7 @@ area = "querying"
 ruby = "test_joins_with_nil_argument"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["d212:was:compile-fail", "spec:type-guaranteed:nil-is-not-an-argument"]
 
 [[test]]
