@@ -1364,7 +1364,7 @@ area = "misc"
 ruby = "test_benchmark_with_log_level"
 class = "BasicsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1374,7 +1374,7 @@ area = "misc"
 ruby = "test_benchmark_with_use_silence"
 class = "BasicsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D255"
 
 [[test]]

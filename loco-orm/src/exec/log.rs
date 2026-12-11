@@ -530,6 +530,30 @@ pub fn sql_log_lines_here(entry: &SqlLogEntry<'_>, colorize: bool) -> Vec<String
     )
 }
 
+/// `ActiveRecord::Base.benchmark(message, level:) { .. }`: run `body`, then write
+/// `message (12.3ms)` to the SQL log at `level` (so a log set above that level never shows it).
+/// Returns what `body` returned. The block is never silenced (Rails' `silence: false`).
+pub async fn benchmark<T>(
+    message: &str,
+    level: tracing::Level,
+    body: impl std::future::Future<Output = T>,
+) -> T {
+    let started = std::time::Instant::now();
+    let out = body.await;
+    let line = format!(
+        "{message} ({:.1}ms)",
+        started.elapsed().as_secs_f64() * 1000.0
+    );
+    match level {
+        tracing::Level::ERROR => tracing::error!(target: "loco_orm::sql", "{line}"),
+        tracing::Level::WARN => tracing::warn!(target: "loco_orm::sql", "{line}"),
+        tracing::Level::INFO => tracing::info!(target: "loco_orm::sql", "{line}"),
+        tracing::Level::DEBUG => tracing::debug!(target: "loco_orm::sql", "{line}"),
+        tracing::Level::TRACE => tracing::trace!(target: "loco_orm::sql", "{line}"),
+    }
+    out
+}
+
 /// The hook behind `Db::log_statements`: one `tracing` debug event per statement.
 pub(crate) fn log_event(event: &StatementEvent<'_>) {
     if !tracing::enabled!(target: LOG_TARGET, tracing::Level::DEBUG) {
