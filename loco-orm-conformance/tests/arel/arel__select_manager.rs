@@ -872,3 +872,96 @@ async fn arel__select_manager__test_comment_chains() {
     let q = loco_orm::raw::select_text().comment("selecting");
     check_node_sql("L1218", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_having_can_have_multiple_items_specified_separately(
+) {
+    let cx = Cx::arel().await;
+    // `mgr.having Arel.sql("foo"); mgr.having Arel.sql("bar")`
+    let q = loco_orm::raw::select_text()
+        .from_sql("\"users\"")
+        .having_sql("foo")
+        .having_sql("bar");
+    check_sql("L117", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_backwards_compatibility_having_can_receive_any_node() {
+    let cx = Cx::arel().await;
+    // `mgr.having And.new([Arel.sql("foo"), Arel.sql("bar")])`
+    let q = loco_orm::raw::select_text()
+        .from_sql("\"users\"")
+        .having_sql("foo AND bar");
+    check_sql("L124", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_clone_creates_new_cores() {
+    let cx = Cx::arel().await;
+    // `mgr = table.from; m2 = mgr.clone; m2.project "foo"`: the clone is a copy
+    let mgr = loco_orm::raw::select_text().from_sql("\"users\" \"foo\"");
+    let m2 = mgr.clone().project("foo");
+    check_sql("L153", &compiled(&cx, &mgr));
+    check_sql("L153", &compiled(&cx, &m2));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_clone_makes_updates_to_the_correct_copy() {
+    let cx = Cx::arel().await;
+    // `m2 = mgr.clone; m3 = m2.clone; m2.project "foo"`
+    let mgr = loco_orm::raw::select_text().from_sql("\"users\" \"foo\"");
+    let m2 = mgr.clone();
+    let m3 = m2.clone();
+    let m2 = m2.project("foo");
+    check_sql("L162", &compiled(&cx, &mgr));
+    check_sql("L162", &compiled(&cx, &m2));
+    check_sql("L163", &compiled(&cx, &m3));
+    check_sql("L163", &compiled(&cx, &mgr));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_initialize_uses_alias_in_sql() {
+    let cx = Cx::arel().await;
+    // `Table.new(:users, as: "foo").from; mgr.skip 10`
+    let q = loco_orm::raw::select_text()
+        .from_sql("\"users\" \"foo\"")
+        .offset(10);
+    check_sql("L172", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_lock_adds_a_lock_node() {
+    let cx = Cx::arel().await;
+    // `mgr.lock.to_sql`: `FOR UPDATE` on PostgreSQL, nothing on SQLite
+    let q = loco_orm::raw::select_text().from_sql("\"users\"").lock();
+    check_sql("L387", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_projections_overwrites_projections() {
+    let cx = Cx::arel().await;
+    // `manager.project foo; manager.projections = [bar]`
+    let q = loco_orm::raw::select_text()
+        .project("foo")
+        .set_projections(["bar"]);
+    check_sql("L1095", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_take_removes_limit_when_nil_is_passed() {
+    let cx = Cx::arel().await;
+    // `manager.limit = 10`, then `manager.limit = nil`
+    check_sql(
+        "L1123",
+        &compiled(&cx, &loco_orm::raw::select_text().limit(10)),
+    );
+    check_sql("L1126", &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_chains() {
+    let cx = Cx::arel().await;
+    // `manager.where(table["id"].eq(1))` returns the manager
+    let q = User::filter(User::id.eq(Id::new(1))).select(User::id);
+    check_node_sql("L1147", &compiled(&cx, &q));
+}
