@@ -1389,3 +1389,34 @@ async fn secure_password__test_authenticate_by_authenticates_using_multiple_pass
         .await;
     check("L70", &tx_err("authenticate_by", found));
 }
+
+#[tokio::test]
+async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let user = secure_user(&tx).await;
+    // A record that is found and one that is not both pay for a password digest, so the time taken is the same
+    // (the missing record is checked against a dummy digest). Each side is timed over several runs.
+    let time = |token: String| {
+        let tx = &tx;
+        async move {
+            let started = std::time::Instant::now();
+            for _ in 0..8 {
+                let _ = User::query()
+                    .authenticate_by(
+                        User::token.eq(token.clone()),
+                        password(User::password_digest, "wrong"),
+                        tx,
+                    )
+                    .await;
+            }
+            started.elapsed().as_secs_f64() * 1000.0
+        }
+    };
+    let _warm = time(user.token.clone()).await;
+    let found = time(user.token.clone()).await;
+    let missing = time("no such token".to_owned()).await;
+    let close = (found - missing).abs() <= 0.5 * found.max(missing).max(1.0);
+    loco_orm_conformance::oracle::check_held("L47", &["assert_in_delta"], close);
+}

@@ -185,3 +185,34 @@ async fn adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_in
     cx.db().clear_statement_cache().await;
     loco_orm_conformance::oracle::check_holds("L46", true);
 }
+
+// `pg_connection.stub(:get_last_result, -> { raise "random error" })`: a query that is interrupted before its result is
+// read (here: its future is dropped after the first poll, as a timeout does) must not leave a prepared statement behind
+// that the next run of the same query collides with (`PG::DuplicatePstatement`).
+#[tokio::test]
+async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_get_stuck_on_query_interruption(
+) {
+    use loco_orm_conformance::schema::d::Developer;
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["developers"]).await;
+    let interrupted = || async {
+        tokio::time::timeout(
+            std::time::Duration::ZERO,
+            Developer::filter(Developer::name.eq("David"))
+                .order_by(Developer::id.desc())
+                .first(cx.db()),
+        )
+        .await
+        .is_err()
+    };
+    loco_orm_conformance::oracle::check_held("L52", &["assert_raises"], interrupted().await);
+    let second = interrupted().await;
+    // without the fix the next run raises `prepared statement already exists`
+    let again = Developer::filter(Developer::name.eq("David"))
+        .order_by(Developer::id.desc())
+        .first(cx.db())
+        .await;
+    loco_orm_conformance::oracle::check_held("L57", &["assert_raises"], second && again.is_ok());
+}
