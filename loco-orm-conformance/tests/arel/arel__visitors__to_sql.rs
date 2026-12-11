@@ -1039,3 +1039,37 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_q
     let pair: [ListItem; 2] = [1_i64.into(), vec![2_i64, 3].into()];
     check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(pair)));
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_arel_nodes() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_joins_subexpressions() {
+    let cx = Cx::arel().await;
+    // `Fragments.new(["SELECT foo", ", bar", " FROM customers"])`
+    let q = loco_orm::raw::select_text()
+        .project("foo")
+        .project("bar")
+        .from_sql("customers");
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_can_be_built_by_adding_sql_fragments_one_at_a_time(
+) {
+    let cx = Cx::arel().await;
+    // `Fragments` built one piece at a time: `SELECT foo, bar FROM customers GROUP BY foo`
+    let q = loco_orm::raw::select_text()
+        .project("foo")
+        .project("bar")
+        .from_sql("customers")
+        .group_sql("foo");
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
