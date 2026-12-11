@@ -2872,3 +2872,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
 | D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
+| D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |

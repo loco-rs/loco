@@ -2807,6 +2807,9 @@ pub enum Role {
     Writing,
     /// The replica: reads only.
     Reading,
+    /// A role the application names (Rails `connected_to(role: :secondary)`): it is registered with a database of its own
+    /// ([`Registry::connect_named`]), writes like the primary, and prevents writes only when asked to.
+    Named(&'static str),
 }
 
 /// An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
@@ -2852,7 +2855,7 @@ impl Executor for RoleDb {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__fetch(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__fetch(statement).await,
                 Role::Reading => self.db.replica().__fetch(statement).await,
             }
         }
@@ -2860,7 +2863,7 @@ impl Executor for RoleDb {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             match self.role {
-                Role::Writing => self.db.__execute(statement).await,
+                Role::Writing | Role::Named(_) => self.db.__execute(statement).await,
                 Role::Reading => Err(Error::read_only(statement.sql.as_str())),
             }
         }
