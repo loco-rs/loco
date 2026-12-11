@@ -28,11 +28,11 @@ mod arel__collectors__sql_string {}
 /// `arel/collectors/substitute_bind_collector_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__collectors__substitute_bind_collector {}
 /// `arel/crud_test.rb`: 3 manifest rows, 0 `port`.
-mod arel__crud {}
+mod arel__crud;
 /// `arel/delete_manager_test.rb`: 5 manifest rows, 3 `port`.
 mod arel__delete_manager;
 /// `arel/factory_methods_test.rb`: 11 manifest rows, 0 `port`.
-mod arel__factory_methods {}
+mod arel__factory_methods;
 /// `arel/insert_manager_test.rb`: 19 manifest rows, 8 `port`.
 mod arel__insert_manager;
 /// `arel/nodes_test.rb`: 1 manifest rows, 0 `port`.
