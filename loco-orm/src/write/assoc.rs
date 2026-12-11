@@ -2785,15 +2785,19 @@ where
 
 impl<R> Collection<R>
 where
-    R: Owns,
+    R: Relation,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     /// `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
-    /// target and not written. No query runs and the collection does not become loaded.
+    /// target and not written. No query runs and the collection does not become loaded. A
+    /// `has_and_belongs_to_many` target has no key of the owner's to start with: the join row
+    /// is written when the record is saved.
     pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
         let mut values = new.__partial();
-        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        if R::hops().len() == 1 {
+            values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        }
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
         self.built.push(Built::new(values));
@@ -2815,8 +2819,16 @@ where
     {
         let built = std::mem::take(&mut self.built);
         let count = built.len();
+        let hops = if R::hops().len() == 1 {
+            None
+        } else {
+            Some(through_hops::<R>(db.dialect())?)
+        };
         for shape in built {
             let row = shape.create(db).await?;
+            if let Some(hops) = &hops {
+                habtm_link(hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
+            }
             self.append(row);
         }
         Ok(count)

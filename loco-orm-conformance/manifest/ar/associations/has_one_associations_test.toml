@@ -975,7 +975,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 

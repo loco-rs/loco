@@ -123,7 +123,7 @@ area = "associations"
 ruby = "test_habtm_saving_multiple_relationships"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -143,7 +143,7 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -414,7 +414,7 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:readonly-association-write"]
 
@@ -759,7 +759,7 @@ area = "associations"
 ruby = "test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -779,7 +779,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_associations_on_new_records_use_null_relations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]

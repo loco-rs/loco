@@ -246,3 +246,95 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
             .last(),
     );
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_build()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let devel = Developer::new().name("Fred Wu").create(&tx).await.unwrap();
+    let grimetime = Project::new().name("Grimetime").create(&tx).await.unwrap();
+    devel
+        .assoc(Developer::projects)
+        .push(&grimetime, &tx)
+        .await
+        .unwrap();
+    // `devel.projects.build`: a new record in the target, counted with the stored one.
+    let mut projects = devel.assoc(Developer::projects).collection();
+    projects.build(Project::new());
+    check("L290", &(projects.size(&tx).await.unwrap() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_multiple_relationships(
+) {
+    use crate::common::relation;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Four developers, created last to first; two of them go through `developer_ids=`, two through the second relation's ids.
+    let mut developers = Vec::new();
+    for i in (0..4).rev() {
+        developers.push(
+            Developer::new()
+                .name(format!("JME {i}"))
+                .create(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+    let new_project = Graph::create(Project::new().name("Grimetime"))
+        .set_ids(Project::developers, [developers[0].id, developers[1].id])
+        .habtm(Project::non_unique_developers, Graph::of(&developers[2]))
+        .habtm(Project::non_unique_developers, Graph::of(&developers[3]));
+    let saved = new_project.save(&tx).await;
+    check_held("L273", &["assert"], saved.is_ok());
+    let project = saved.unwrap();
+    check(
+        "L276",
+        &project
+            .related(Project::developers)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    let listed = project.related(Project::developers).all(&tx).await.unwrap();
+    check("L277", &relation("Developer", &Ok(listed)));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `project = Project.new; developer = project.developers.build; project.developers.include?(developer)`
+    let graph = Graph::create(Project::new()).habtm(Project::developers, Developer::new());
+    check_held(
+        "L842",
+        &["assert_includes"],
+        graph.targets(Project::developers).len() == 1,
+    );
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_associations_on_new_records_use_null_relations(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.new.projects`: a relation of a record that is not stored reads nothing and sends no query.
+    let (rows, sql) = capture(async {
+        let projects = Developer::new().related(Developer::projects);
+        let all = projects.all(&tx).await.unwrap();
+        let count = Developer::new()
+            .related(Developer::projects)
+            .count(&tx)
+            .await
+            .unwrap();
+        (all.len(), count)
+    })
+    .await;
+    check_held(
+        "L857",
+        &["assert_queries_count"],
+        sql.statements.is_empty() && rows == (0, 0),
+    );
+}
