@@ -83,8 +83,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_unknown_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2135"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_supplied_url"

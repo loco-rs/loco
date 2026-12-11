@@ -506,7 +506,7 @@ area = "callbacks"
 ruby = "test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
@@ -526,7 +526,7 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance"
@@ -544,7 +544,7 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 decision = "D163"
 tags = ["t1f:was:na(R16)", "d2:was:deferred(after-commit-dedupe)"]
 
@@ -564,7 +564,7 @@ area = "callbacks"
 ruby = "test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_set_callback_with_on"
