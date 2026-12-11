@@ -219,7 +219,7 @@ async fn arel__insert_manager__test_insert_inserts_false() {
     // `im.insert [[table[:bool], false]]`
     let q = loco_orm::raw::insert_values("users")
         .columns(["bool"])
-        .row([loco_orm::raw::InsertValue::bound(false)]);
+        .row([loco_orm::raw::InsertValue::abstract_bool(false)]);
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L84", &Sql::of(&q, cx.db().dialect()));
+    check("L84", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }

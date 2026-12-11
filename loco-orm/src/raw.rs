@@ -1225,6 +1225,12 @@ impl InsertValue {
         Self::Bound(value.into_bind())
     }
 
+    /// A boolean written as Rails' abstract `Quoting` writes it, in place: `'t'` or `'f'` (`quoted_true` / `quoted_false`).
+    #[must_use]
+    pub fn abstract_bool(value: bool) -> Self {
+        Self::Literal(if value { "'t'" } else { "'f'" }.to_owned())
+    }
+
     /// SQL text written as is: `InsertValue::literal("DEFAULT")`.
     #[must_use]
     pub fn literal(sql: impl Into<String>) -> Self {
@@ -1803,7 +1809,14 @@ pub struct ListItem(String, Vec<Bind>);
 
 impl<T: SqlType> From<T> for ListItem {
     fn from(value: T) -> Self {
-        Self("?".into(), vec![value.to_bind()])
+        // A nested array is one placeholder, as Rails writes it (`id IN (?, ?)` for `[1, [2, 3]]`): bound as
+        // its PostgreSQL text form, so no array type is needed to write the statement on either database.
+        let bind = match value.to_bind() {
+            Bind::Array(element, items) => crate::render::sql::array_literal(&items)
+                .map_or_else(|_| Bind::Array(element, items), Bind::Text),
+            other => other,
+        };
+        Self("?".into(), vec![bind])
     }
 }
 
@@ -2363,4 +2376,80 @@ pub fn extract_table_ref_from_insert_sql(sql: &str) -> Option<String> {
         .find(|c: char| c.is_whitespace() || c == '(')
         .unwrap_or(after_into.len());
     (end > 0).then(|| after_into[..end].to_owned())
+}
+
+/// Rails `Arel::Nodes::Union` / `UnionAll` over SQL texts: `( left UNION right UNION topright )`. A union of unions of
+/// the same kind is one list, not nested parentheses (`visit_Arel_Nodes_Union` squashes them); built by [`compound`].
+#[derive(Clone, Debug)]
+pub struct RawCompound {
+    op: &'static str,
+    parts: Vec<RawCompound>,
+    text: Option<String>,
+}
+
+/// A statement written as text, to be joined with `union` / `union_all`.
+#[must_use]
+pub fn compound(text: &str) -> RawCompound {
+    RawCompound {
+        op: "",
+        parts: Vec::new(),
+        text: Some(text.to_owned()),
+    }
+}
+
+impl RawCompound {
+    fn join(self, other: Self, op: &'static str) -> Self {
+        let mut parts = Vec::new();
+        for side in [self, other] {
+            if side.op == op {
+                parts.extend(side.parts);
+            } else {
+                parts.push(side);
+            }
+        }
+        Self {
+            op,
+            parts,
+            text: None,
+        }
+    }
+
+    /// `self UNION other`.
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        self.join(other, "UNION")
+    }
+
+    /// `self UNION ALL other`.
+    #[must_use]
+    pub fn union_all(self, other: Self) -> Self {
+        self.join(other, "UNION ALL")
+    }
+
+    fn body(&self) -> String {
+        match &self.text {
+            Some(text) => text.clone(),
+            None => self
+                .parts
+                .iter()
+                .map(|p| {
+                    if p.text.is_some() {
+                        p.body()
+                    } else {
+                        format!("( {} )", p.body())
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(&format!(" {} ", self.op)),
+        }
+    }
+
+    /// The SQL text: a set operation is enclosed in parentheses.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        match &self.text {
+            Some(text) => text.clone(),
+            None => format!("( {} )", self.body()),
+        }
+    }
 }
