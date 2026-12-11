@@ -202,16 +202,19 @@ fn clauses_keys_aliases_limits() {
             expr: col("posts", "id"),
             desc: false,
             nulls: None,
+            bare: false,
         },
         OrderAst {
             expr: Node::AliasRef("n"),
             desc: true,
             nulls: Some(Nulls::Last),
+            bare: false,
         },
         OrderAst {
             expr: Node::Key(0),
             desc: false,
             nulls: Some(Nulls::First),
+            bare: false,
         },
     ];
     ast.limit = Some(5);
@@ -296,6 +299,7 @@ fn ordered() -> SelectAst {
         expr: col("posts", "id"),
         desc: true,
         nulls: None,
+        bare: false,
     });
     ast
 }
@@ -662,6 +666,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
                 1 => Some(Nulls::First),
                 _ => Some(Nulls::Last),
             },
+            bare: false,
         });
     }
     let limits = [0u64, 1, 25, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX];
@@ -741,6 +746,7 @@ fn annotations_are_written_on_every_select() {
         expr: col("posts", "id"),
         desc: false,
         nulls: None,
+        bare: false,
     });
     assert_eq!(
         ours(&outer, Dialect::Sqlite).unwrap().sql,
@@ -755,6 +761,7 @@ fn annotations_on_compound_cte_and_derived_selects_write_one_note() {
             expr: col("posts", "id"),
             desc: false,
             nulls: None,
+            bare: false,
         });
         q
     };
@@ -896,6 +903,7 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
             expr: col("posts", "id"),
             desc: false,
             nulls: None,
+            bare: false,
         });
         q
     };

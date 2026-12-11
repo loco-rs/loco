@@ -1004,6 +1004,8 @@ pub struct RawCond {
 enum Piece {
     One(Bind),
     List(Vec<Bind>),
+    /// SQL written as it is (a relation's `to_sql`, an `Arel.sql`).
+    Sql(String),
 }
 
 /// Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`.
@@ -1049,6 +1051,22 @@ impl RawCond {
         self.pieces.push(Piece::List(
             values.into_iter().map(|v| v.to_bind()).collect(),
         ));
+        self
+    }
+
+    /// Fill the next `?` with SQL written as it is, not quoted: Rails passing a relation
+    /// (`sanitize_sql_array(["id in (?)", posts])` writes `posts.to_sql`) or an `Arel.sql` as a
+    /// value. Give a typed query as `query.to_sql_inline(dialect)?`.
+    #[must_use]
+    pub fn bind_sql(mut self, sql: impl Into<String>) -> Self {
+        self.pieces.push(Piece::Sql(sql.into()));
+        self
+    }
+
+    /// [`bind_sql`](Self::bind_sql) for the marker `:name`.
+    #[must_use]
+    pub fn bind_named_sql(mut self, name: &str, sql: impl Into<String>) -> Self {
+        self.named.push((name.to_owned(), Piece::Sql(sql.into())));
         self
     }
 
@@ -1107,6 +1125,7 @@ impl RawCond {
                 binds.push(bind);
             }
             Piece::List(list) if list.is_empty() => out.push_str("NULL"),
+            Piece::Sql(sql) => out.push_str(&sql),
             Piece::List(list) => {
                 for (n, bind) in list.into_iter().enumerate() {
                     if n > 0 {
@@ -1174,13 +1193,172 @@ impl RawCond {
     /// Rails `sanitize_sql_array`: the text with every value written in place as a literal, in
     /// the dialect's quoting, no parentheses. For logs, tests and `order` fragments; never to run.
     ///
+    /// As Rails picks the form: with named values, [`bound`](Self::bound) by name; else a text
+    /// with a `?`, [`bound`](Self::bound) by position; else a blank text as it is; else Ruby's
+    /// `statement % values`, each `%s` taking the next value's text with its quotes escaped and
+    /// no quotes around it (`"name='%s'"`).
+    ///
     /// # Errors
-    /// `Error::Configuration` for too few or too many values.
+    /// `Error::Configuration` (Rails' `PreparedStatementInvalid`) for a value count that does not
+    /// match the text, or a `:name` with no value.
     pub fn sanitized(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
-        // `sanitize_sql_array` joins a list with `,`; a `where` fragment (Rails' bound SQL literal)
-        // joins it with `, `.
-        let (text, binds) = self.expand(",");
-        crate::render::sanitize_fragment(&text, &binds, dialect)
+        if self.named.is_empty() && !self.text.contains('?') {
+            if self.text.trim().is_empty() {
+                return Ok(self.text);
+            }
+            if !self.pieces.is_empty() {
+                return self.interpolated(dialect);
+            }
+        }
+        self.bound(dialect)
+    }
+
+    /// Rails `replace_bind_variables` / `replace_named_bind_variables`, what a condition with
+    /// values goes through: by name when any named value is given, else by position.
+    ///
+    /// By position every `?` takes the next value, and the count must match: else
+    /// "wrong number of bind variables (given for wanted) in: text". By name every `:name`
+    /// takes its value, a `::cast` stays, `\:name` is the literal `:name`, and a `:name` with no
+    /// value is "missing value for :name in text". A list is its values joined with `,` (an
+    /// empty one `NULL`). Values are written as literals in the dialect's quoting.
+    ///
+    /// # Errors
+    /// `Error::Configuration` (Rails' `PreparedStatementInvalid`) as above.
+    pub fn bound(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        let quote = |piece: &Piece| -> crate::error::Result<String> {
+            match piece {
+                Piece::One(bind) => {
+                    crate::render::sanitize_fragment("?", std::slice::from_ref(bind), dialect)
+                }
+                Piece::Sql(sql) => Ok(sql.clone()),
+                Piece::List(list) if list.is_empty() => Ok("NULL".into()),
+                Piece::List(list) => list
+                    .iter()
+                    .map(|b| {
+                        crate::render::sanitize_fragment("?", std::slice::from_ref(b), dialect)
+                    })
+                    .collect::<crate::error::Result<Vec<_>>>()
+                    .map(|v| v.join(",")),
+            }
+        };
+        let text = &self.text;
+        let mut out = String::with_capacity(text.len());
+        if self.named.is_empty() {
+            let wanted = text.matches('?').count();
+            if wanted != self.pieces.len() {
+                return Err(crate::error::Error::Configuration(format!(
+                    "wrong number of bind variables ({} for {wanted}) in: {text}",
+                    self.pieces.len()
+                )));
+            }
+            let mut pieces = self.pieces.iter();
+            for c in text.chars() {
+                // The count was checked: every `?` has its value.
+                match (c, c == '?' && pieces.len() > 0) {
+                    ('?', true) => {
+                        if let Some(piece) = pieces.next() {
+                            out.push_str(&quote(piece)?);
+                        }
+                    }
+                    (c, _) => out.push(c),
+                }
+            }
+            return Ok(out);
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            let starts_name = |at: usize| {
+                chars.get(at) == Some(&':')
+                    && chars.get(at + 1).is_some_and(char::is_ascii_alphabetic)
+            };
+            if (c == ':' || c == '\\') && starts_name(i + 1) {
+                // `::cast` stays as written; `\:name` is the literal `:name`.
+                if c == ':' {
+                    out.push(':');
+                }
+                out.push(':');
+                i += 2;
+                while let Some(n) = chars
+                    .get(i)
+                    .filter(|n| n.is_ascii_alphanumeric() || **n == '_')
+                {
+                    out.push(*n);
+                    i += 1;
+                }
+                continue;
+            }
+            if starts_name(i) {
+                let start = i + 1;
+                let mut end = start;
+                while chars
+                    .get(end)
+                    .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+                {
+                    end += 1;
+                }
+                let name: String = chars[start..end].iter().collect();
+                let piece = self
+                    .named
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, p)| p)
+                    .ok_or_else(|| {
+                        crate::error::Error::Configuration(format!(
+                            "missing value for :{name} in {text}"
+                        ))
+                    })?;
+                out.push_str(&quote(piece)?);
+                i = end;
+                continue;
+            }
+            out.push(c);
+            i += 1;
+        }
+        Ok(out)
+    }
+
+    /// Ruby's `statement % values` with each value's text quote-escaped (Rails
+    /// `connection.quote_string(value.to_s)`).
+    fn interpolated(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        let mut values = self.pieces.iter();
+        let mut out = String::with_capacity(self.text.len());
+        let mut chars = self.text.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '%' && chars.peek() == Some(&'s') {
+                chars.next();
+                let piece = values.next().ok_or_else(|| {
+                    crate::error::Error::Configuration(format!(
+                        "too few arguments for `{}`",
+                        self.text
+                    ))
+                })?;
+                let bind = match piece {
+                    Piece::One(bind) => bind,
+                    Piece::Sql(sql) => {
+                        out.push_str(sql);
+                        continue;
+                    }
+                    Piece::List(_) => {
+                        return Err(crate::error::Error::Configuration(
+                            "`%s` takes one value, not a list".into(),
+                        ));
+                    }
+                };
+                let literal =
+                    crate::render::sanitize_fragment("?", std::slice::from_ref(bind), dialect)?;
+                // The quoted text without its quotes: `quote_string`, which only escapes.
+                let inner = literal
+                    .strip_prefix('\'')
+                    .and_then(|l| l.strip_suffix('\''))
+                    .map_or(literal.clone(), str::to_owned);
+                out.push_str(&inner);
+            } else {
+                out.push(c);
+            }
+        }
+        Ok(out)
     }
 
     pub(crate) fn into_node(self) -> crate::ast::Node {

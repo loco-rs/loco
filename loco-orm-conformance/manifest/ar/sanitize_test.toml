@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_sanitize_sql_array_handles_string_interpolation"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_array_handles_bind_variables"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_sanitize_sql_array_handles_bind_variables"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_array_handles_named_bind_variables"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_sanitize_sql_array_handles_named_bind_variables"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_array_handles_relations"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_sanitize_sql_array_handles_relations"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_array_handles_empty_statement"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_sanitize_sql_array_handles_empty_statement"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_like"
@@ -117,7 +127,9 @@ area = "querying"
 ruby = "test_bind_arity"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_named_bind_variables"
@@ -126,7 +138,9 @@ area = "querying"
 ruby = "test_named_bind_variables"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_named_bind_arity"
@@ -135,7 +149,9 @@ area = "querying"
 ruby = "test_named_bind_arity"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_enumerable"
@@ -144,7 +160,9 @@ area = "querying"
 ruby = "test_bind_enumerable"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_empty_enumerable"
@@ -153,7 +171,9 @@ area = "querying"
 ruby = "test_bind_empty_enumerable"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_range"
@@ -162,7 +182,9 @@ area = "querying"
 ruby = "test_bind_range"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_empty_range"
@@ -171,7 +193,9 @@ area = "querying"
 ruby = "test_bind_empty_range"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_empty_string"
@@ -180,7 +204,9 @@ area = "querying"
 ruby = "test_bind_empty_string"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_bind_chars"
@@ -189,7 +215,9 @@ area = "querying"
 ruby = "test_bind_chars"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_named_bind_with_postgresql_type_casts"
@@ -198,7 +226,9 @@ area = "querying"
 ruby = "test_named_bind_with_postgresql_type_casts"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
 
 [[test]]
 id = "sanitize__test_named_bind_with_literal_colons"
@@ -207,4 +237,6 @@ area = "querying"
 ruby = "test_named_bind_with_literal_colons"
 class = "SanitizeTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3501"
+tags = ["d3501:was:na(R03)"]
