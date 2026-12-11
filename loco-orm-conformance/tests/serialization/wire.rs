@@ -152,3 +152,38 @@ async fn message_pack__test_raises_activesupport_messagepack_missingclasserror_i
         &MessagePackRecord::load::<Topic>(&dumped).map(|_| true),
     );
 }
+
+#[tokio::test]
+async fn attribute_methods__test_should_unserialize_attributes_for_frozen_records() {
+    use loco_orm_conformance::ar::assoc::xg::RoundTripContentTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let myobj = serde_json::json!({ "value1": "value2" });
+    // A record is a value that is never changed in place, so it is always "frozen".
+    let topic = RoundTripContentTopic::new()
+        .content(Coded(myobj.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L737", &topic.content.0);
+}
+
+#[tokio::test]
+async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let record = Topic::new()
+        .content(Coded(String::new()))
+        .written_on(
+            chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap(),
+        )
+        .create(&tx)
+        .await
+        .unwrap();
+    let payload = RailsYaml::dump(&record).unwrap();
+    let loaded = RailsYaml::load::<Topic>(&payload).unwrap();
+    check_held("L901", &["assert_equal"], loaded == record);
+}

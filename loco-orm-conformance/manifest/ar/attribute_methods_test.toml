@@ -176,7 +176,7 @@ area = "attributes"
 ruby = "test_caching_a_nil_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -307,7 +307,7 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast_on_a_boolean"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R15)"
+status = "compile-fail"
 decision = "D254"
 tags = ["spec:mysql-only"]
 
@@ -538,7 +538,7 @@ area = "attributes"
 ruby = "test_overridden_write_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -548,7 +548,7 @@ area = "attributes"
 ruby = "test_overridden_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -558,7 +558,7 @@ area = "attributes"
 ruby = "test_read_overridden_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -568,7 +568,7 @@ area = "attributes"
 ruby = "test_read_overridden_attribute_with_predicate_respects_override"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -718,7 +718,7 @@ area = "attributes"
 ruby = "test_should_unserialize_attributes_for_frozen_records"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D3605"
 
 [[test]]
@@ -748,7 +748,7 @@ area = "attributes"
 ruby = "test_raises_ActiveRecord::DangerousAttributeError_when_defining_an_AR_method_or_dangerous_Object_method_in_a_model"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -886,7 +886,7 @@ area = "attributes"
 ruby = "test_YAML_dumping_a_record_with_time_zone-aware_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
 decision = "D3609"
 
 [[test]]
@@ -938,7 +938,7 @@ area = "attributes"
 ruby = "test_time_zone-aware_attributes_do_not_recurse_infinitely_on_invalid_values"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.20"]
 
@@ -959,7 +959,7 @@ area = "attributes"
 ruby = "test_setting_a_time_zone_conversion_for_attributes_should_write_the_value_on_a_class_variable"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.20"]
 
@@ -970,7 +970,7 @@ area = "attributes"
 ruby = "test_attribute_readers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -980,7 +980,7 @@ area = "attributes"
 ruby = "test_attribute_writers_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -990,7 +990,7 @@ area = "attributes"
 ruby = "test_attribute_predicates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1000,7 +1000,7 @@ area = "attributes"
 ruby = "test_bulk_updates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1020,7 +1020,7 @@ area = "attributes"
 ruby = "test_method_overrides_in_multi-level_subclasses"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1041,7 +1041,7 @@ area = "attributes"
 ruby = "test_global_methods_are_overwritten_when_subclassing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1102,7 +1102,7 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
@@ -1113,7 +1113,7 @@ area = "attributes"
 ruby = "test_#method_missing_define_methods_on_the_fly_in_a_thread_safe_way,_even_when_decorated"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 tags = ["was:na(R02)", "spec:D724"]
 
@@ -1134,7 +1134,7 @@ area = "attributes"
 ruby = "test_inherited_custom_accessors"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1145,7 +1145,7 @@ area = "attributes"
 ruby = "test_inherited_custom_accessors_with_reserved_names"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1156,7 +1156,7 @@ area = "attributes"
 ruby = "test_on_the_fly_super_invokable_generated_attribute_methods_via_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1167,7 +1167,7 @@ area = "attributes"
 ruby = "test_on-the-fly_super-invokable_generated_attribute_predicates_via_method_missing"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1178,7 +1178,7 @@ area = "attributes"
 ruby = "test_calling_super_when_the_parent_does_not_define_method_raises_NoMethodError"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1258,7 +1258,7 @@ area = "attributes"
 ruby = "test_generated_attribute_methods_ancestors_have_correct_module"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1278,7 +1278,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_override_methods_defined_in_parent_models"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:12.32"]
 
@@ -1299,7 +1299,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_does_not_use_the_overridden_original_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1309,7 +1309,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_from_a_module_does_not_use_the_overridden_original_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1319,7 +1319,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_uses_the_overridden_alias_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1329,7 +1329,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_in_a_parent_class_uses_the_overridden_alias_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1339,7 +1339,7 @@ area = "attributes"
 ruby = "test_#alias_attribute_with_the_same_alias_as_parent_doesn't_issue_a_deprecation"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R16)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
