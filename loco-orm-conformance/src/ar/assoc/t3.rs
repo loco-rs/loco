@@ -92,6 +92,7 @@ topic! {
     /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
     #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+    #[belongs_to(regexp_topic: Topic, foreign_key = parent_id, scope = |q| q.filter(Topic::title.regexp("rails")))]
     Reply, WhichTopic
 }
 

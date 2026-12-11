@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3539 | XP | sprint: scoping / predicate builder / serialized attribute / quoting / attributes / arel attributes + postgres rows (compile-checked) | decisions/D3539.md |
 | D3538 | XP | sprint: arel nodes case_test equality x2 on compiled SQL (window_test left to XC) | decisions/D3538.md |
 | D3537 | XP | sprint: 8 factory/crud rows on subject SQL, 3 joins-without-ON compile-fail probes | decisions/D3537.md |
 | D3536 | XP | sprint: 7 manager-state rows on subject SQL | decisions/D3536.md |

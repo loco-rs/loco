@@ -952,3 +952,20 @@ async fn quoting__test_quoted_time_dst_local() {
         .with_timezone(&chrono::Utc);
     check("L116", &time_of_day(&quoted_local(cx.db(), t)));
 }
+
+#[tokio::test]
+async fn quoting__test_quote_string() {
+    let _cx = Cx::new(&[]).await;
+    // `quote_string(..)`: the text with the delimiter doubled, no surrounding quotes.
+    check("L48", &loco_orm::raw::quoting::quote_string("'"));
+    check("L49", &loco_orm::raw::quoting::quote_string("\\"));
+    check("L50", &loco_orm::raw::quoting::quote_string("hi'i"));
+    check("L51", &loco_orm::raw::quoting::quote_string("hi\\i"));
+}
+
+#[tokio::test]
+async fn quoting__test_quote_string_no_column() {
+    let cx = Cx::new(&[]).await;
+    // `quote('lo\\l')`: a string literal.
+    check("L189", &quoted(cx.db(), "lo\\l".to_owned()));
+}
