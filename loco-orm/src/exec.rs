@@ -1736,6 +1736,20 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
+        if dialect == Dialect::Sqlite {
+            // Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
+            let rest = options.url.trim_start_matches("sqlite:");
+            let path = rest
+                .trim_start_matches("//")
+                .split('?')
+                .next()
+                .unwrap_or("");
+            if path.is_empty() {
+                return Err(Error::Configuration(
+                    "No database file specified. Missing argument: database".to_string(),
+                ));
+            }
+        }
         let read_uncommitted = options
             .pragmas
             .iter()

@@ -1,0 +1,20 @@
+error[E0277]: column `postgresql_range::int8_range` is `loco_orm::pg::PgRange<i64>`; it cannot be compared with `std::ops::Range<&str>`
+  --> tests/ui/adapters__postgresql__range__test_ranges_correctly_escape_input.rs:15:5
+   |
+15 | /     PostgresqlRange::query()
+16 | |         .change()
+17 | |         .int8_range("-1,2]'; DROP TABLE postgresql_ranges; --".."a")
+   | |____________________________________________________________________^ expected `loco_orm::pg::PgRange<i64>` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<postgresql_range::int8_range, loco_orm::pg::PgRange<i64>>` is not implemented for `std::ops::Range<&str>`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+             `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
+             `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+             `&std::string::String` implements `loco_orm::expr::Operand<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Operand<X, std::string::String>`
+             `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
+             `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
+           and $N others
