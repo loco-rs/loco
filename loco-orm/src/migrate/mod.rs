@@ -66,8 +66,8 @@ pub use schema::{
 };
 pub use schema_migration::SchemaMigration;
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome, QueryCacheSetting, SchemaFile,
-    SchemaFormat, TaskMessage,
+    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome,
+    QueryCacheSetting, SchemaFile, SchemaFormat, TaskMessage,
 };
 
 use probe::{Probe, TableState};

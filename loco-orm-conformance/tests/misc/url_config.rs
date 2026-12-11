@@ -5,7 +5,11 @@ use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
 fn config(query: &str) -> DbConfig {
-    let url = if query.is_empty() { "postgres://localhost/foo".to_owned() } else { format!("postgres://localhost/foo?{query}") };
+    let url = if query.is_empty() {
+        "postgres://localhost/foo".to_owned()
+    } else {
+        format!("postgres://localhost/foo?{query}")
+    };
     DbConfig::from_url("primary", &url)
 }
 
@@ -22,12 +26,22 @@ fn query_cache(c: &DbConfig) -> Value {
 async fn database_configurations__url_config__test_schema_dump_parsing() {
     let _cx = Cx::new(&[]).await;
     // `schema_dump=false` is nil; a name is that file; none is the default (`schema.rb` in Rails, `schema.rs` here).
-    check("L10", &(config("schema_dump=false").schema_dump != SchemaFile::Disabled).then_some("schema"));
-    check("L13", &match config("schema_dump=db/foo_schema.rb").schema_dump {
-        SchemaFile::Named(file) => file,
-        other => format!("{other:?}"),
-    });
-    check_held("L16", &["assert_equal"], config("").schema_dump == SchemaFile::Default);
+    check(
+        "L10",
+        &(config("schema_dump=false").schema_dump != SchemaFile::Disabled).then_some("schema"),
+    );
+    check(
+        "L13",
+        &match config("schema_dump=db/foo_schema.rb").schema_dump {
+            SchemaFile::Named(file) => file,
+            other => format!("{other:?}"),
+        },
+    );
+    check_held(
+        "L16",
+        &["assert_equal"],
+        config("").schema_dump == SchemaFile::Default,
+    );
 }
 
 #[tokio::test]
@@ -64,5 +78,8 @@ async fn database_configurations__url_config__test_seeds_parsing() {
 #[tokio::test]
 async fn database_configurations__url_config__test_use_metadata_table_parsing() {
     let _cx = Cx::new(&[]).await;
-    check("L62", &config("use_metadata_table=false").use_metadata_table);
+    check(
+        "L62",
+        &config("use_metadata_table=false").use_metadata_table,
+    );
 }

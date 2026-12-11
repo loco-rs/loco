@@ -143,9 +143,10 @@ impl DbConfig {
                 "query_cache" => {
                     config.query_cache = Some(match value {
                         "false" => QueryCacheSetting::Off,
-                        other => other
-                            .parse::<u64>()
-                            .map_or_else(|_| QueryCacheSetting::Named(other.to_owned()), QueryCacheSetting::Size),
+                        other => other.parse::<u64>().map_or_else(
+                            |_| QueryCacheSetting::Named(other.to_owned()),
+                            QueryCacheSetting::Size,
+                        ),
                     });
                 }
                 "replica" => config.replica = Some(value != "false"),
