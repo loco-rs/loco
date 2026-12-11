@@ -6,8 +6,8 @@
 //! explicit form: what Rails decides from the string, the caller says, and the SQL Rails sends for it is checked.
 //! `EPost` / `EComment` are `posts` / `comments` with every column (`has_one :last_comment, -> { order("id desc") }`).
 use loco_orm_conformance::oracle::check_relation_sql;
-use loco_orm_conformance::sql::Sql;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::Sql;
 
 const FIXTURES: &[&str] = &["posts", "comments", "authors"];
 
