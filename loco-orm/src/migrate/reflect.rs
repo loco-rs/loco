@@ -516,6 +516,28 @@ pub trait Reflect: Executor + Sized {
 impl<E: Executor> Reflect for E {}
 
 impl<'e, E: Executor> SchemaReader<'e, E> {
+    /// Rails `serialize :attr` over a column the database already types as JSON or an array raises
+    /// `ColumnNotSerializableError` when the class is used. A `Coded<C>` field is a text column read through a
+    /// coder, so this checks every coded column of `M` against the table: one that is `json`, `jsonb` or an array
+    /// there is refused.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the column, and any error of reading the schema.
+    pub async fn check_coded_columns<M: crate::model::Model>(&self) -> Result<()> {
+        for column in M::COLUMNS.iter().filter(|c| c.inspect.is_some()) {
+            let Some(db) = self.column(M::TABLE, column.name).await? else {
+                continue;
+            };
+            if matches!(db.ty, DbColumnType::JsonPlain | DbColumnType::JsonBinary) || db.array {
+                return Err(Error::Configuration(format!(
+                    "ColumnNotSerializableError: Column `{}` of type {} does not support `serialize` feature. Usually it means that you are trying to use `serialize` on a column that already implements serialization natively.",
+                    column.name, db.sql_type
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
