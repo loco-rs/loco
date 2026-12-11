@@ -778,6 +778,123 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
     check("L1008", &take_history());
 }
 
+// ---- `run_commit_callbacks_on_first_saved_instances_in_transaction = true` (deprecated, still shipped) ----
+//
+// The commit callbacks of a row saved from several instances in one transaction run for the
+// first instance, with the operation it had (D3103).
+
+#[tokio::test]
+async fn transaction_callbacks__test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db()
+        .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
+    let _ = take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let topic = TopicWithTitleHistory::new().title("A").create(tx).await?;
+            let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
+            again.change().title("B").update(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L938", &take_history());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db()
+        .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
+    let topic = TopicWithTitleHistory::new()
+        .title("one")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let _ = take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let id = *topic.id.get();
+            TopicWithTitleHistory::find(id, tx)
+                .await?
+                .change()
+                .title("two")
+                .update(tx)
+                .await?;
+            TopicWithTitleHistory::find(id, tx)
+                .await?
+                .change()
+                .title("three")
+                .update(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L966", &take_history());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db()
+        .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
+    let topic = TopicWithTitleHistory::new()
+        .title("one")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let _ = take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let id = *topic.id.get();
+            TopicWithTitleHistory::find(id, tx)
+                .await?
+                .change()
+                .title("two")
+                .update(tx)
+                .await?;
+            TopicWithTitleHistory::find(id, tx)
+                .await?
+                .delete(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L994", &take_history());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db()
+        .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
+    let topic = TopicWithTitleHistory::new()
+        .title("one")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let _ = take_history();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            TopicWithTitleHistory::find(*topic.id.get(), tx)
+                .await?
+                .delete(tx)
+                .await?;
+            // the stale instance updates a row that is gone: no rows, and no error in Rails
+            topic.change().title("two").update(tx).await.ok();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1022", &take_history());
+}
+
 // ---- raising commit and rollback callbacks (unit TX, D192) -----------------------------------
 //
 // `Chain::try_before_commit` / `try_after_commit` / `try_after_rollback` register callbacks that

@@ -787,8 +787,8 @@ area = "attributes"
 ruby = "test_time_attributes_are_retrieved_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -798,8 +798,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_to_UTC"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -809,8 +809,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_in_other_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -820,8 +820,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -831,8 +831,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_with_a_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -863,8 +863,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_interprets_time_zone-unaware_string_in_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -874,8 +874,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_datetime_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -895,8 +895,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_time_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
