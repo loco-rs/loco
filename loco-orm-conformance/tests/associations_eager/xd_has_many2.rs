@@ -366,3 +366,61 @@ async fn associations__has_many_associations__test_taking_with_a_number() {
         check(key, &post_entries(&taken, &tx).await);
     }
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns(
+) {
+    use loco_orm_conformance::ar::assoc::xd::{XdOverlap, XdPostCount, XdUserCount};
+    let cx = Cx::new(&["user_comments_counts", "post_comments_counts"]).await;
+    let tx = cx.tx().await;
+    let user = XdUserCount::new().create(&tx).await.unwrap();
+    let post = XdPostCount::new().create(&tx).await.unwrap();
+    async fn counts(user: &XdUserCount, post: &XdPostCount, tx: &impl Primary) -> (i32, i32) {
+        (
+            XdUserCount::find(user.id, tx)
+                .await
+                .unwrap()
+                .comments_count
+                .unwrap_or(0),
+            XdPostCount::find(post.id, tx)
+                .await
+                .unwrap()
+                .comments_count
+                .unwrap_or(0),
+        )
+    }
+    // `post.comments << CommentOverlappingCounterCache.create!(user_comments_count: user)`
+    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let overlap = XdOverlap::new()
+        .user_comments_count_id(user.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    post.assoc(XdPostCount::comments)
+        .push(&overlap, &tx)
+        .await
+        .unwrap();
+    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    check_held(
+        "L1411",
+        &["assert_difference"],
+        user_after - user_before == 1 && post_after == post_before,
+    );
+    // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
+    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let overlap = XdOverlap::new()
+        .post_comments_count_id(post.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    user.assoc(XdUserCount::comments)
+        .push(&overlap, &tx)
+        .await
+        .unwrap();
+    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    check_held(
+        "L1417",
+        &["assert_difference"],
+        user_after - user_before == 1 && post_after == post_before,
+    );
+}

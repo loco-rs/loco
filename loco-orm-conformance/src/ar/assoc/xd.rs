@@ -304,3 +304,38 @@ pub struct XdInterest {
     pub zine_id: Option<Id<XdZine>>,
 }
 crate::ser_model!(XdInterest);
+
+// ---- `counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns` (has_many_associations_test.rb:1407)
+
+/// `UserCommentsCount`: `has_many :comments, as: :commentable, class_name: "CommentOverlappingCounterCache"`.
+#[model(table = "user_comments_counts")]
+#[has_many(comments: XdOverlap, as = commentable)]
+pub struct XdUserCount {
+    pub id: Id<XdUserCount>,
+    #[column(default)]
+    pub comments_count: Option<i32>,
+}
+crate::ser_model!(XdUserCount);
+
+/// `PostCommentsCount`: `has_many :comments, class_name: "CommentOverlappingCounterCache"`.
+#[model(table = "post_comments_counts")]
+#[has_many(comments: XdOverlap, foreign_key = post_comments_count_id)]
+pub struct XdPostCount {
+    pub id: Id<XdPostCount>,
+    #[column(default)]
+    pub comments_count: Option<i32>,
+}
+crate::ser_model!(XdPostCount);
+
+/// `CommentOverlappingCounterCache`: two belongs_to over one counter column name, one of them polymorphic.
+#[model(table = "comment_overlapping_counter_caches")]
+#[belongs_to(user_comments_count: XdUserCount, foreign_key = user_comments_count_id, counter_cache = comments_count)]
+#[belongs_to(post_comments_count: XdPostCount, foreign_key = post_comments_count_id)]
+pub struct XdOverlap {
+    pub id: Id<XdOverlap>,
+    pub user_comments_count_id: Option<Id<XdUserCount>>,
+    pub post_comments_count_id: Option<Id<XdPostCount>>,
+    #[morph_to(XdUserCount = "UserCommentsCount", counter_cache = comments_count)]
+    pub commentable: Option<XdCommentableOverlap>,
+}
+crate::ser_model!(XdOverlap);

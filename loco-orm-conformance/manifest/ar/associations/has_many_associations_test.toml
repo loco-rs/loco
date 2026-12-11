@@ -1370,9 +1370,9 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
