@@ -1,1 +1,2 @@
 autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many: the read-back birds differ from Rails' records (the second bird's name is the failing marker, not birds_1); needs the marker kept off the stored name
+relations__test_relation_with_private_kernel_method: result shape differs from Rails' recording (recorded rows are a relation of Account with the 64-char aaaa column; the port's Account model omits it and gives a Vec)
