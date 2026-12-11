@@ -96,9 +96,34 @@ pub struct Registry {
     /// The shard a base uses when none is named: the one set with `with_default_shard`, else the first one it was connected to
     /// (Rails `Base.default_shard`).
     default_shards: Arc<BTreeMap<Base, ShardKey>>,
+    /// Subscribers of `!connection.active_record`, called when a pool is registered.
+    connect_hooks: Arc<Vec<ConnectHook>>,
 }
 
+/// What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`, `connection_name`, `role`, `shard`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectEvent {
+    /// The database the pool was opened on (Rails `config`): its dialect.
+    pub config: crate::error::Dialect,
+    /// The base the pool was registered as (Rails `connection_name`).
+    pub connection_name: &'static str,
+    /// The role (`"writing"`: a registered `Db` carries both roles, the event is for its writing one).
+    pub role: &'static str,
+    /// The shard.
+    pub shard: ShardKey,
+}
+
+type ConnectHook = Arc<dyn Fn(&ConnectEvent) + Send + Sync>;
+
 impl Registry {
+    /// Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is
+    /// called for each [`connect`](Self::connect) after it.
+    #[must_use]
+    pub fn on_connect(mut self, hook: impl Fn(&ConnectEvent) + Send + Sync + 'static) -> Self {
+        Arc::make_mut(&mut self.connect_hooks).push(Arc::new(hook));
+        self
+    }
+
     /// An empty registry.
     #[must_use]
     pub fn new() -> Self {
@@ -109,8 +134,17 @@ impl Registry {
     /// .., reading: .. } }`; the `Db` carries both roles). Returns the registry, so calls chain.
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+        let event = ConnectEvent {
+            config: crate::exec::Executor::dialect(&db),
+            connection_name: base.0,
+            role: "writing",
+            shard,
+        };
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         self.note_shard(base, shard);
+        for hook in self.connect_hooks.iter() {
+            hook(&event);
+        }
         self
     }
 

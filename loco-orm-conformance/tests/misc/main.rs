@@ -60,6 +60,7 @@ mod sqlite_rake;
 mod sqlite_transaction;
 mod url_config;
 mod xf_fixtures_bulk;
+mod xg_async;
 mod xg_base;
 mod xm_inspect;
 mod xm_multiple_db;
