@@ -1223,8 +1223,9 @@ area = "misc"
 ruby = "test_count_with_join"
 class = "BasicsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D255"
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)"]
 
 [[test]]
 id = "base__test_no_limit_offset"
