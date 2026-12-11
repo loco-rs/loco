@@ -134,6 +134,37 @@ uniq_rows! {
         filter_raw("foo OR bar"), filter_raw("foo OR bar");
     arel__nodes__or__test_equality_is_not_equal_with_different_ivars, "L31", 2,
         filter_raw("foo OR bar"), filter_raw("foo OR baz");
+    arel__nodes__true__test_equality_is_equal_to_other_true_nodes, "L11", 1,
+        User::filter(Cond::<User>::always()).select(User::id), User::filter(Cond::<User>::always()).select(User::id);
+    arel__nodes__true__test_equality_is_not_equal_with_other_nodes, "L16", 2,
+        User::filter(Cond::<User>::always()).select(User::id), User::query().select(User::id).distinct();
+    arel__nodes__window__test_equality_is_equal_with_equal_ivars, "L19", 1,
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id)));
+    arel__nodes__window__test_equality_is_not_equal_with_different_ivars, "L32", 2,
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::name)));
+    arel__nodes__over__test_equality_is_equal_with_equal_ivars, "L58", 1,
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id)));
+    arel__nodes__over__test_equality_is_not_equal_with_different_ivars, "L66", 2,
+        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
+        User::query().select(sum(User::id.raw()).over(Window::new().partition_by(User::id)));
+    arel__nodes__bound_sql_literal__test_equality_is_equal_with_equal_components, "L16", 1,
+        User::filter(raw::condition("foo + ?").bind(2_i64)).select(User::id),
+        User::filter(raw::condition("foo + ?").bind(2_i64)).select(User::id);
+    arel__nodes__select_core__test_equality_with_same_ivars, "L50", 1,
+        User::query().select(User::id).annotate("comment").limit(2),
+        User::query().select(User::id).annotate("comment").limit(2);
+    arel__nodes__select_core__test_inequality_with_different_ivars, "L71", 2,
+        User::query().select(User::id).annotate("comment").limit(2),
+        User::query().select(User::id).annotate("other").limit(2);
+    arel__nodes__select_statement__test_equality_is_equal_with_equal_ivars, "L31", 1,
+        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc()),
+        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc());
+    arel__nodes__select_statement__test_equality_is_not_equal_with_different_ivars, "L48", 2,
+        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc()),
+        User::query().select(User::id).limit(2).offset(1).order_by(User::id.desc());
     arel__nodes__comment__test_equality_is_equal_with_equal_contents, "L12", 1,
         User::query().select(User::id).annotate("foo"), User::query().select(User::id).annotate("foo");
     arel__nodes__comment__test_equality_is_not_equal_with_different_contents, "L17", 2,

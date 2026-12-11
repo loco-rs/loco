@@ -2861,6 +2861,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2223 | XC | string joins: duplicate join text is one join, raw joins in UPDATE FROM, order_values, readonly and scoping rows | decisions/D2223.md |
 | D2224 | XC | Select::with_related (belongs_to preloaded under a projection), Keyed::find_present | decisions/D2224.md |
 | D2225 | XC | raw SQL beside an include: from text with eager_load, with+references+order text, tables_in_string for join text, blank order dropped | decisions/D2225.md |
+| D2226 | XC | Scope join text on every association read path (`HopScope.raw_joins`); string-join / from(relation) / arel node ports; Ruby-protocol arel node rows na(R09) | decisions/D2226.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
