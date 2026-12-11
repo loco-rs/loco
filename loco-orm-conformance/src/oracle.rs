@@ -2155,6 +2155,12 @@ pub fn check_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::All, false);
 }
 
+/// `sql` must match the whole compiled SQL Rails recorded for the Arel node (or manager) an assertion at `key`
+/// compares or inspects (`observed: node_sql`): a node-equality, `chains` or state-reader row of the Arel suite.
+pub fn check_node_sql(key: &str, sql: &Sql) {
+    check_sql_rec(key, sql, false, Part::All, false, true);
+}
+
 /// Like [`check_sql`], for a statement whose recorded text holds an instant Rails took
 /// from the wall clock (`Time.now`, `DateTime.now`). Such a trace is marked volatile and
 /// `check_sql` skips it. The pinned trace still records one definite instant, so the port
@@ -2197,11 +2203,38 @@ enum Part {
 }
 
 fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) {
+    check_sql_rec(key, sql, unloaded, part, pinned, false);
+}
+
+/// The whole compiled SQL of the node an Arel assertion recorded (`observed: node_sql`), as the
+/// `compiles` record `check_sql` reads.
+fn node_record(st: &mut State, key: &str) -> Value {
+    let a = lookup(st, key, false);
+    let node = if a["value"]["__node"].is_string() {
+        &a["value"]
+    } else {
+        &a["expected"]
+    };
+    assert!(
+        node["__node"].is_string(),
+        "oracle: `{}`: {key} recorded no Arel node (kind {}), so it has no node SQL",
+        st.id,
+        a["kind"]
+    );
+    let d = node["sql"][st.dialect.arel_key()].clone();
+    json!({ "dialects": { st.dialect.arel_key(): d } })
+}
+
+fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool, node: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
-    let a = lookup(st, key, true);
+    let a = if node {
+        node_record(st, key)
+    } else {
+        lookup(st, key, true)
+    };
     // Each Rails statement with the values it bound (Active Record only: Arel
     // traces inline their literals).
     let rails: Vec<(String, Option<Vec<Value>>)> = if st.arel {
