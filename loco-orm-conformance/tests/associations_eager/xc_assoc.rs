@@ -70,3 +70,21 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_gr
         .unwrap();
     check("L45", &person.as_deref());
 }
+
+/// `Author.joins({ comments_for_first_author: :post }, "inner join posts posts_alias on ..").eager_load(:categories).take`:
+/// a scoped through link, a string join and an eager load in one statement.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_accept_string_and_hash_join(
+) {
+    use loco_orm_conformance::ar::assoc::xc::XcAuthor;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = XcAuthor::query()
+        .join(XcAuthor::comments_for_first_author)
+        .join_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
+        .eager_load(XcAuthor::categories)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1518", &author.as_deref());
+}
