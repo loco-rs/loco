@@ -1,3 +1,15 @@
+{%- set_global needs_postgres = false -%}
+{%- if settings.db -%}
+    {%- if settings.db.kind == "pg" -%}
+        {%- set_global needs_postgres = true -%}
+    {%- endif -%}
+{%- endif -%}
+{%- set_global needs_redis = false -%}
+{%- if settings.background -%}
+    {%- if settings.background.queue_kind == "Redis" -%}
+        {%- set_global needs_redis = true -%}
+    {%- endif -%}
+{%- endif -%}
 name: CI
 on:
   push:
@@ -58,8 +70,10 @@ jobs:
 
     permissions:
       contents: read
-    
+    {%- if needs_redis or needs_postgres %}
+
     services:
+      {%- if needs_redis %}
       redis:
         image: redis
         options: >-
@@ -69,6 +83,8 @@ jobs:
           --health-retries 5
         ports:
           - "6379:6379"
+      {%- endif %}
+      {%- if needs_postgres %}
       postgres:
         image: postgres
         env:
@@ -82,6 +98,8 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      {%- endif %}
+    {%- endif %}
 
     steps:
       - name: Checkout the code
@@ -108,7 +126,12 @@ jobs:
         with:
           command: test
           args: --all-features --all
+        {%- if needs_redis or needs_postgres %}
         env:
+          {%- if needs_redis %}
           REDIS_URL: redis://localhost:${% raw %}{{job.services.redis.ports[6379]}}{% endraw %}
+          {%- endif %}
+          {%- if needs_postgres %}
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres_test
-          
+          {%- endif %}
+        {%- endif %}
