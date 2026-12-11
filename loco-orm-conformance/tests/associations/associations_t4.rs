@@ -843,3 +843,34 @@ mod no_pk {
         );
     }
 }
+
+/// `Category.create(name: "Fishing", authors: [Author.first])` while every `Categorization` is invalid does not raise
+/// (`has_many_through_associations_test.rb:1261`, unit XI, D2808): the save answers `Error::Validation`, the join record's
+/// own rules are checked before anything is written.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XCat, XCznAuthor};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = XCznAuthor::query()
+        .order_by(XCznAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = Graph::create(XCat::new().name("Fishing"))
+        .through(XCat::authors, Graph::update(author.change()))
+        .save(&tx)
+        .await;
+    let stored = XCat::query()
+        .filter(XCat::name.eq("Fishing"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L1264",
+        &["assert_nothing_raised"],
+        matches!(saved, Err(Error::Validation(_))) && stored == 0,
+    );
+}

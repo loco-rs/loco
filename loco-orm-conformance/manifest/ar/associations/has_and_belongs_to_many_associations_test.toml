@@ -939,8 +939,9 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D128"
+status = "port"
+decision = "D3614"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_2"
@@ -959,8 +960,9 @@ area = "associations"
 ruby = "test_<singular_association>_ids"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D128"
+status = "port"
+decision = "D3614"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_singular_association_ids_2"

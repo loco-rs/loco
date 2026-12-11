@@ -301,7 +301,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
         ),
     };
     if let Some(every) = every {
-        pool.start_reaper(every.max(Duration::from_millis(10)));
+        pool.start_reaper(every);
     }
     Ok(pool)
 }

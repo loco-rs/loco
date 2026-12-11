@@ -65,7 +65,8 @@ area = "adapters"
 ruby = "test_column_types"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert"
@@ -302,7 +303,7 @@ ruby = "test_insert_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
-decision = "D2619"
+decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned"
@@ -356,7 +357,7 @@ ruby = "test_select_rows_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
-decision = "D2619"
+decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_transaction"
@@ -388,7 +389,7 @@ ruby = "test_tables_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
-decision = "D2619"
+decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_table_exists_logs_name"
@@ -398,7 +399,7 @@ ruby = "test_table_exists_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
-decision = "D2619"
+decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns"
@@ -452,7 +453,7 @@ ruby = "test_indexes_logs"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
-decision = "D2619"
+decision = "the assertion compares the whole list of statements the adapter logged, with the text of the statements Rails' own introspection and RETURNING rewrite send (`PRAGMA table_xinfo`, `pragma_table_list ..`) and a caller-chosen log name (`name: foo`); loco-orm reads the schema with its own one-statement reads and a raw statement has no log name (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_no_indexes"
@@ -483,7 +484,7 @@ area = "adapters"
 ruby = "test_index_with_if_not_exists"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_non_unique_index"
@@ -514,7 +515,7 @@ area = "adapters"
 ruby = "test_partial_index_with_comment"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_partial_index_with_multiline_where"
@@ -523,7 +524,7 @@ area = "adapters"
 ruby = "test_partial_index_with_multiline_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index"
@@ -532,7 +533,7 @@ area = "adapters"
 ruby = "test_expression_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_newline"
@@ -541,7 +542,7 @@ area = "adapters"
 ruby = "test_expression_index_with_trailing_newline"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing_comment"
@@ -550,7 +551,7 @@ area = "adapters"
 ruby = "test_expression_index_with_trailing_comment"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_expression_index_with_where"
@@ -559,7 +560,7 @@ area = "adapters"
 ruby = "test_expression_index_with_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_multiline_expression_index_with_where"
@@ -568,7 +569,7 @@ area = "adapters"
 ruby = "test_multiline_expression_index_with_where"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_schema_dump_with_multiline_expression_index"
@@ -577,7 +578,7 @@ area = "adapters"
 ruby = "test_schema_dump_with_multiline_expression_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_complicated_expression"
@@ -586,7 +587,7 @@ area = "adapters"
 ruby = "test_complicated_expression"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_not_everything_an_expression"
@@ -595,7 +596,7 @@ area = "adapters"
 ruby = "test_not_everything_an_expression"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_primary_key"
@@ -703,7 +704,8 @@ area = "adapters"
 ruby = "test_supports_extensions"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_respond_to_enable_extension"
@@ -712,8 +714,8 @@ area = "adapters"
 ruby = "test_respond_to_enable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3610"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_respond_to_disable_extension"
@@ -722,8 +724,8 @@ area = "adapters"
 ruby = "test_respond_to_disable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3610"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_statement_closed"
@@ -733,7 +735,7 @@ ruby = "test_statement_closed"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2928"
+decision = "asserts that the driver closed a stubbed `SQLite3::Statement` once; statements are owned by the driver and not observable (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_false"
@@ -872,6 +874,7 @@ ruby = "test_rowid_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R10)"
+decision = "Rails records the two columns as opaque objects (`refute_equal` of two `SQLite3::Column`), which the oracle skips, so a port could not fail under perturbation (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality"
@@ -881,6 +884,7 @@ ruby = "test_generated_type_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R10)"
+decision = "Rails records the two columns as opaque objects (`refute_equal` of two `SQLite3::Column`), which the oracle skips, so a port could not fail under perturbation (D3612)"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_referenced_table_altered"
@@ -934,3 +938,4 @@ ruby = "test_sqlite_extensions_are_constantized_for_the_client_constructor"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R15)"
+decision = "a Ruby class name in `extensions:` is constantized into the client constructor; loco-orm loads extensions by path (D3612)"

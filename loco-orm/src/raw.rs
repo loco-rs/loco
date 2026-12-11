@@ -1013,6 +1013,26 @@ enum Piece {
     List(Vec<Bind>),
     /// SQL written as it is (a relation's `to_sql`, an `Arel.sql`).
     Sql(String),
+    /// A list whose items are values or bound fragments of their own (Rails
+    /// `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`), each fragment already expanded.
+    Items(Vec<(String, Vec<Bind>)>),
+}
+
+/// One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds.
+#[derive(Clone, Debug)]
+pub struct ListItem(String, Vec<Bind>);
+
+impl<T: SqlType> From<T> for ListItem {
+    fn from(value: T) -> Self {
+        Self("?".into(), vec![value.to_bind()])
+    }
+}
+
+impl From<RawCond> for ListItem {
+    fn from(fragment: RawCond) -> Self {
+        let (text, binds) = fragment.expand(", ");
+        Self(text, binds)
+    }
 }
 
 /// Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`.
@@ -1057,6 +1077,23 @@ impl RawCond {
     pub fn bind_list<T: SqlType>(mut self, values: impl IntoIterator<Item = T>) -> Self {
         self.pieces.push(Piece::List(
             values.into_iter().map(|v| v.to_bind()).collect(),
+        ));
+        self
+    }
+
+    /// Bind the next `?` to a list whose items are values or raw conditions with binds of their
+    /// own (Rails `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`, written `?, ?, ?`): each value is a
+    /// `?`, each condition its text, and the binds follow in order. An empty list is `NULL`.
+    #[must_use]
+    pub fn bind_items<I: Into<ListItem>>(mut self, items: impl IntoIterator<Item = I>) -> Self {
+        self.pieces.push(Piece::Items(
+            items
+                .into_iter()
+                .map(|item| {
+                    let ListItem(text, binds) = item.into();
+                    (text, binds)
+                })
+                .collect(),
         ));
         self
     }
@@ -1132,7 +1169,17 @@ impl RawCond {
                 binds.push(bind);
             }
             Piece::List(list) if list.is_empty() => out.push_str("NULL"),
+            Piece::Items(items) if items.is_empty() => out.push_str("NULL"),
             Piece::Sql(sql) => out.push_str(&sql),
+            Piece::Items(items) => {
+                for (n, (text, item_binds)) in items.into_iter().enumerate() {
+                    if n > 0 {
+                        out.push_str(list_sep);
+                    }
+                    out.push_str(&text);
+                    binds.extend(item_binds);
+                }
+            }
             Piece::List(list) => {
                 for (n, bind) in list.into_iter().enumerate() {
                     if n > 0 {
@@ -1201,6 +1248,7 @@ impl RawCond {
                 Piece::One(bind) => binds.push(bind),
                 Piece::List(list) => binds.extend(list),
                 Piece::Sql(_) => binds.push(Bind::Null(crate::types::LogicalType::Text)),
+                Piece::Items(items) => binds.extend(items.into_iter().flat_map(|(_, b)| b)),
             }
         }
         (out, binds)
@@ -1248,6 +1296,12 @@ impl RawCond {
                 }
                 Piece::Sql(sql) => Ok(sql.clone()),
                 Piece::List(list) if list.is_empty() => Ok("NULL".into()),
+                Piece::Items(items) if items.is_empty() => Ok("NULL".into()),
+                Piece::Items(items) => items
+                    .iter()
+                    .map(|(text, b)| crate::render::sanitize_fragment(text, b, dialect))
+                    .collect::<crate::error::Result<Vec<_>>>()
+                    .map(|v| v.join(",")),
                 Piece::List(list) => list
                     .iter()
                     .map(|b| {
@@ -1356,7 +1410,7 @@ impl RawCond {
                         out.push_str(sql);
                         continue;
                     }
-                    Piece::List(_) => {
+                    Piece::List(_) | Piece::Items(_) => {
                         return Err(crate::error::Error::Configuration(
                             "`%s` takes one value, not a list".into(),
                         ));

@@ -726,3 +726,106 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
     rows.expect("query");
     check_sql("L346", &sql);
 }
+
+// ---- Nodes::BoundSqlLiteral (unit XP, D3511): `Arel.sql(text, *binds, **named)` is
+// `raw::condition(text)` with `bind` / `bind_named` / `bind_list`; the fragment is compiled in
+// a query over `users` and matched inside its statement. ----
+
+/// The statement a raw condition compiles to in a query over `users` (not run: a placeholder
+/// Rails leaves as text is not a bind).
+fn bound(cx: &Cx, condition: loco_orm::raw::RawCond) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(
+        &User::query().filter(condition).select(User::id),
+        cx.db().dialect(),
+    )
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_positional_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = ?", [1], {})`
+    let sql = bound(&cx, loco_orm::raw::condition("id = ?").bind(1_i64));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_named_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { id: 1 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id").bind_named("id", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_will_only_consider_named_binds_starting_with_a_letter(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :0abc", [], { "0abc": 1 })`: `:0abc` is text, not a bind.
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :0abc").bind_named("0abc", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_array_values(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id IN (?)", [[1, 2, 3]], {})`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id IN (?)").bind_list([1_i64, 2, 3]),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_ignores_excess_named_parameters(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { foo: 2, id: 1, bar: 3 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id")
+            .bind_named("foo", 2_i64)
+            .bind_named("id", 1_i64)
+            .bind_named("bar", 3_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_supports_other_bound_literals_as_binds(
+) {
+    use loco_orm::raw::{condition, ListItem};
+    let cx = Cx::arel().await;
+    // `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`: a list whose last item is a bound literal of its
+    // own; compiled as `id IN (?, ?, ?)` so the fragment sits in a condition.
+    let items: [ListItem; 3] = [
+        1_i64.into(),
+        2_i64.into(),
+        condition("?").bind(3_i64).into(),
+    ];
+    let sql = bound(&cx, condition("id IN (?)").bind_items(items));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`: a table that is SQL text is `from_raw`;
+    // the statement is compiled, not run, and the fragment matched inside it (D3513).
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

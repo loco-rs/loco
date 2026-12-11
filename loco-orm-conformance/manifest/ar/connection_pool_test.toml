@@ -81,7 +81,8 @@ area = "adapters"
 ruby = "test_full_pool_blocking_shares_load_interlock"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "na(R14)"
+decision = "D2312"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -756,7 +757,8 @@ area = "adapters"
 ruby = "test_lock_thread_allow_fiber_reentrency"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "na(R17)"
+decision = "D2312"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -796,7 +798,8 @@ area = "adapters"
 ruby = "test_full_pool_blocking_shares_load_interlock"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "na(R14)"
+decision = "D2312"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]

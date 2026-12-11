@@ -174,8 +174,8 @@ pub use query::{
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
     BatchOrder, Clause, Correlated, Cursor, Extension, ExtensionSet, Grouped, InQuery, Loaded,
-    Loading, Lockable, Locked, OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery,
-    RowStream, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
+    Loading, Lockable, Locked, OrNew, Page, Partial, PrimaryKey, Query, ReadAs, ReadAsAttribute,
+    Readonly, ReadonlyQuery, RowStream, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
 };
 pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
@@ -246,6 +246,7 @@ pub mod prelude {
         TsvectorOps as _, VertexOps as _, XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
+    pub use crate::query::ReadAsAttribute as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;
     pub use crate::write::CounterCache as _;
