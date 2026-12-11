@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3506 | XP | R03 audit: where/select/persistence 5 rows ported; a blank raw condition adds nothing (Rails where("")) | decisions/D3506.md |
 | D3606 | XQ | batch enumerators 4 ported (`InBatches` lazy, `first_n`, `each_record`); enum frozen mapping compile-fail; 9 enum `respond_to?`/override rows, 6 calculations block/stub rows, 1 batches row stay na(R09) | decisions/D3606.md |
 | D3505 | XP | R03 audit: associations/eager_test 3 rows ported (raw::condition beside eager_load / with) | decisions/D3505.md |
 | D3504 | XP | R03 audit: calculations_test 5 rows ported (typed group, per-dialect long column model, raw_expr pluck/pick, count_values of a raw select); COUNT of a raw fragment renders bare as Arel does | decisions/D3504.md |
@@ -2802,3 +2803,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2927 | XJ | R07 audit: multiple_db stays na(R07); shard_keys and multi-connection fixtures rows deferred(multidb-typed) | decisions/D2927.md |
 | D2928 | XJ | R07 audit last 27 rows: 3 ported (disable_prepared_statements, synchronized), 10 deferred (conn-transactions, db-version), rest na with reasons | decisions/D2928.md |
 | D2929 | XJ | Connection-level transaction state (begin/materialize/restore/transaction); 9 adapter_test rows ported | decisions/D2929.md |
+| D2139 | XB | EncryptionContext::frozen_encryption; two frozen_encryption rows port; serializer tests follow Rails (Encoding) | decisions/D2139.md |
+| D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |

@@ -971,8 +971,9 @@ area = "persistence"
 ruby = "test_update_all_with_custom_sql_as_value"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3506"
+tags = ["d3506:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "persistence__test_delete_new_record"
@@ -1239,9 +1240,9 @@ area = "persistence"
 ruby = "test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R03)"
-decision = "D60"
-tags = ["spec:11:string-column"]
+status = "port"
+decision = "D3506"
+tags = ["d3506:was:na(R03)", "spec:11:string-column"]
 
 [[test]]
 id = "persistence__test_update_columns_touch_option_with_specific_time"
