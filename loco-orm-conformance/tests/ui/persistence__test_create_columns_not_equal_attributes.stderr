@@ -1,0 +1,8 @@
+error[E0599]: no method named `does_not_exist` found for struct `NewTopic<State>` in the current scope
+  --> tests/ui/persistence__test_create_columns_not_equal_attributes.rs:14:53
+   |
+ 7 | #[model(table = "topics")]
+   | -------------------------- method `does_not_exist` not found for this struct
+...
+14 |     let _ = Topic::new().title("Another New Topic").does_not_exist("test");
+   |                                                     ^^^^^^^^^^^^^^ method not found in `NewTopic<()>`
