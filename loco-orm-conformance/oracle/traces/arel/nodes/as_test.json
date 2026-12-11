@@ -11,6 +11,53 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +68,22 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "subject": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +94,22 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "subject": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +120,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 47,
+          "at": 47,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Cte"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Cte"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Cte",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "users",
+          "value": "users",
+          "passed": true
+        },
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +181,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +202,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

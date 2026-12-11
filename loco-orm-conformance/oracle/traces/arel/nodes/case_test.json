@@ -11,6 +11,64 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 89,
+          "at": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Case",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Case",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 90,
+          "at": 90,
+          "occurrence": 1,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "subject": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +79,232 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 34,
+          "at": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 1,
+          "kind": "refute_same",
+          "expected": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__node": "Arel::Nodes::When",
+              "sql": {
+                "postgresql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "mysql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "sqlite": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                }
+              }
+            }
+          ],
+          "value": [
+            {
+              "__node": "Arel::Nodes::When",
+              "sql": {
+                "postgresql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "mysql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "sqlite": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                }
+              }
+            }
+          ],
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 3,
+          "kind": "refute_same",
+          "expected": [
+            {
+              "__node": "Arel::Nodes::When",
+              "sql": {
+                "postgresql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "mysql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "sqlite": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                }
+              }
+            }
+          ],
+          "value": [
+            {
+              "__node": "Arel::Nodes::When",
+              "sql": {
+                "postgresql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "mysql": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                },
+                "sqlite": {
+                  "sql": "WHEN 'foo' THEN 'foo'"
+                }
+              }
+            }
+          ],
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 40,
+          "at": 40,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 41,
+          "at": 41,
+          "occurrence": 5,
+          "kind": "refute_same",
+          "expected": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Quoted",
+            "sql": {
+              "postgresql": {
+                "sql": "'foo'"
+              },
+              "mysql": {
+                "sql": "'foo'"
+              },
+              "sqlite": {
+                "sql": "'foo'"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +315,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +336,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +357,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 61,
+          "at": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +378,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 80,
+          "at": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

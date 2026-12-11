@@ -11,6 +11,100 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__node": "Arel::Nodes::SelectCore",
+              "sql": {
+                "postgresql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "mysql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "sqlite": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                }
+              }
+            }
+          ],
+          "value": [
+            {
+              "__node": "Arel::Nodes::SelectCore",
+              "sql": {
+                "postgresql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "mysql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "sqlite": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                }
+              }
+            }
+          ],
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 1,
+          "kind": "refute_same",
+          "expected": [
+            {
+              "__node": "Arel::Nodes::SelectCore",
+              "sql": {
+                "postgresql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "mysql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "sqlite": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                }
+              }
+            }
+          ],
+          "value": [
+            {
+              "__node": "Arel::Nodes::SelectCore",
+              "sql": {
+                "postgresql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "mysql": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                },
+                "sqlite": {
+                  "error": "Arel::Visitors::UnsupportedVisitError",
+                  "message": "Unsupported argument type: String. Construct an Arel node instead."
+                }
+              }
+            }
+          ],
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +115,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +136,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

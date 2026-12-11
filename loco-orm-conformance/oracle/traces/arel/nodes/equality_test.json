@@ -11,6 +11,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +32,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 58,
+          "at": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +53,80 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 46,
+          "at": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 10"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 10"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 47,
+          "at": 47,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 11"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 11"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +158,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "passed": true
+        }
       ]
     },
     {
@@ -72,6 +179,80 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 10"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 10"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 11"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" = 11"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" = 11"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],

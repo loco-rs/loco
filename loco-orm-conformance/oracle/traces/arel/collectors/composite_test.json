@@ -66,6 +66,56 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+          "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+          "passed": true
+        },
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            "hello",
+            "world"
+          ],
+          "value": [
+            "hello",
+            "world"
+          ],
+          "passed": true
+        },
+        {
+          "line": 42,
+          "at": 42,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+          "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+          "passed": true
+        },
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": [
+            "hello2",
+            "world3"
+          ],
+          "value": [
+            "hello2",
+            "world3"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -76,6 +126,24 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 52,
+          "at": 52,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     }
   ],

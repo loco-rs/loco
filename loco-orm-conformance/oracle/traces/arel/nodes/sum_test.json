@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SUM(\"users\".\"id\") AS foo",
+          "value": "SUM(\"users\".\"id\") AS foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -42,6 +53,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -52,6 +74,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 23,
+          "at": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -82,6 +115,17 @@
               "sql": "SUM(\"users\".\"id\") DESC"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 30,
+          "at": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SUM(\"users\".\"id\") DESC",
+          "value": "SUM(\"users\".\"id\") DESC",
+          "passed": true
         }
       ]
     }
