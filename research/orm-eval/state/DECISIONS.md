@@ -2866,3 +2866,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2148 | XB | encryptable_record R17 rows reviewed: 2 port (lossy bytes, cast type), 5 keep with reasons | decisions/D2148.md |
 | D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
 | D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
+| D2149 | XB | na(R17) batch 5: 6 runtime-table_name rows -> compile-fail; other reviewed keeps listed | decisions/D2149.md |
