@@ -1,0 +1,5 @@
+error[E0433]: cannot find `arel` in `loco_orm`
+ --> tests/ui/arel_arel__visitors__dispatch_contamination__test_is_threadsafe_when_implementing_superclass_fallback.rs:5:23
+  |
+5 |     let _ = loco_orm::arel::Visitor::dispatch_cache();
+  |                       ^^^^ could not find `arel` in `loco_orm`

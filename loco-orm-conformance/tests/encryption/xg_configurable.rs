@@ -32,3 +32,41 @@ async fn encryption__configurable__test_exclude_the_installation_of_autofiltered
         &auto_filtered_parameters::<NamedPirate>(&["catchphrase"]),
     );
 }
+
+/// `Class.new(Book) { encrypts :isbn }`.
+#[model(table = "books")]
+pub struct IsbnBook {
+    pub id: Id<IsbnBook>,
+    pub isbn: Option<Encrypted<Plain>>,
+}
+
+static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn remember(table: &'static str, attribute: &'static str) {
+    DECLARED.lock().unwrap().push((table, attribute));
+}
+
+#[tokio::test]
+async fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes(
+) {
+    let _cx = Cx::new(&[]).await;
+    loco_orm::encryption::on_encrypted_attribute_declared(remember);
+    loco_orm::encryption::declare_encrypted_attributes::<IsbnBook>();
+    let declared = DECLARED.lock().unwrap().clone();
+    // The listener hears of the model's table (Rails: the anonymous class, `nil`) and the attribute (`:isbn`).
+    check_held(
+        "L40",
+        &["assert_equal"],
+        declared.iter().any(|(table, _)| *table == "books"),
+    );
+    check(
+        "L41",
+        &loco_orm_conformance::mig::Sym::new(
+            declared
+                .iter()
+                .find(|(t, _)| *t == "books")
+                .map_or("", |(_, a)| *a),
+        ),
+    );
+}

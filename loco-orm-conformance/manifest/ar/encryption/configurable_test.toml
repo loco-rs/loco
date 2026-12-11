@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
 decision = "D1815"
 tags = ["d1815:was:deferred(encryption)"]
 
