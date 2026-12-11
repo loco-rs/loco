@@ -1359,7 +1359,10 @@ pub struct RawSelect {
     wheres: Vec<String>,
     groups: Vec<String>,
     orders: Vec<String>,
+    havings: Vec<String>,
     limit: Option<u64>,
+    offset: Option<u64>,
+    lock: bool,
     distinct: bool,
     comment: Option<String>,
 }
@@ -1413,6 +1416,34 @@ impl RawSelect {
         self
     }
 
+    /// A `HAVING` condition written as SQL text, `AND`ed with the others.
+    #[must_use]
+    pub fn having_sql(mut self, text: &str) -> Self {
+        self.havings.push(text.to_owned());
+        self
+    }
+
+    /// Replace the projections (Arel `projections=`).
+    #[must_use]
+    pub fn set_projections<'a>(mut self, texts: impl IntoIterator<Item = &'a str>) -> Self {
+        self.projections = texts.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// `OFFSET n`.
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
+        self.offset = Some(n);
+        self
+    }
+
+    /// `FOR UPDATE` (written on PostgreSQL only, as SQLite has no row locks).
+    #[must_use]
+    pub const fn lock(mut self) -> Self {
+        self.lock = true;
+        self
+    }
+
     /// `LIMIT n`.
     #[must_use]
     pub const fn limit(mut self, n: u64) -> Self {
@@ -1434,9 +1465,16 @@ impl RawSelect {
         self
     }
 
-    /// The statement, without running it.
+    /// The statement as SQLite writes it, without running it.
     #[must_use]
     pub fn to_sql(&self) -> String {
+        self.to_sql_for(crate::error::Dialect::Sqlite)
+    }
+
+    /// The statement on `dialect`, without running it: an `OFFSET` with no `LIMIT` is `LIMIT -1 OFFSET n` on SQLite;
+    /// `FOR UPDATE` is written on PostgreSQL only.
+    #[must_use]
+    pub fn to_sql_for(&self, dialect: crate::error::Dialect) -> String {
         let mut sql = "SELECT".to_owned();
         if let Some(comment) = &self.comment {
             sql.push_str(&format!(" /* {comment} */"));
@@ -1465,12 +1503,24 @@ impl RawSelect {
             sql.push_str(" GROUP BY ");
             sql.push_str(&self.groups.join(", "));
         }
+        if !self.havings.is_empty() {
+            sql.push_str(" HAVING ");
+            sql.push_str(&self.havings.join(" AND "));
+        }
         if !self.orders.is_empty() {
             sql.push_str(" ORDER BY ");
             sql.push_str(&self.orders.join(", "));
         }
         if let Some(n) = self.limit {
             sql.push_str(&format!(" LIMIT {n}"));
+        } else if self.offset.is_some() && dialect == crate::error::Dialect::Sqlite {
+            sql.push_str(" LIMIT -1");
+        }
+        if let Some(n) = self.offset {
+            sql.push_str(&format!(" OFFSET {n}"));
+        }
+        if self.lock && dialect == crate::error::Dialect::Postgres {
+            sql.push_str(" FOR UPDATE");
         }
         sql
     }
