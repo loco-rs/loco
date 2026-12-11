@@ -3548,3 +3548,70 @@ async fn associations__eager__test_base_messages() {
     );
     loco_orm_conformance::oracle::check_held("L1160#1", &["refute_nil"], events.last().is_some());
 }
+
+// ---- XA / sprint: an association read ignores the ambient scope ---------------------------------
+
+#[tokio::test]
+async fn associations__eager__test_belongs_to_association_ignores_the_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comment = Comment::find(1, &tx).await.unwrap();
+    // `Post.where("1=0").scoping { .. }`: the association does not read through it.
+    let scoped = Post::filter(Post::id.is_null()).scoping();
+    let post = comment.related(Comment::post).first(&tx).await.unwrap();
+    check("L1411", &post);
+    let preloaded = Comment::query()
+        .with(Comment::post)
+        .filter(Comment::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1412", preloaded.post());
+    let eager = Comment::query()
+        .eager_load(Comment::post)
+        .filter(Comment::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1413", eager.post());
+    drop(scoped);
+}
+
+#[tokio::test]
+async fn associations__eager__test_has_many_association_ignores_the_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::find(1, &tx).await.unwrap();
+    let scoped = Comment::filter(Comment::id.is_null()).scoping();
+    let comments = post
+        .related(Post::comments)
+        .order_by(Comment::id)
+        .all(&tx)
+        .await;
+    check("L1421", &relation("Comment", &comments));
+    let preloaded = Post::query()
+        .with(Post::comments)
+        .filter(Post::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1422",
+        &relation("Comment", &Ok(preloaded.comments().to_vec())),
+    );
+    let eager = Post::query()
+        .eager_load(Post::comments)
+        .filter(Post::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1423",
+        &relation("Comment", &Ok(eager.comments().to_vec())),
+    );
+    drop(scoped);
+}

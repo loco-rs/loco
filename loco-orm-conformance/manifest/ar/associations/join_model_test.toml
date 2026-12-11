@@ -702,9 +702,9 @@ area = "associations"
 ruby = "test_associating_unsaved_records_with_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)", "spec:12.7"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__join_model__test_create_associate_when_adding_to_has_many_through"

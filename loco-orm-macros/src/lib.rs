@@ -1085,6 +1085,9 @@ struct RelationDecl {
     validate: Option<bool>,
     /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
     presence: bool,
+    /// `required` on a `has_one` (Rails `has_one :x, required: true`): a new owner with none attached
+    /// is `must exist`.
+    required_one: bool,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
@@ -1232,6 +1235,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         presence: false,
+        required_one: false,
         required: None,
         optional: false,
         default: None,
@@ -1293,6 +1297,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }) => decl.optional = flag.value,
                 other => {
                     return Err(Error::new(other.span(), "`optional` is a flag: write `optional`"))
+                }
+            },
+            "required" if kind == RelationKind::HasOne => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required_one = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`required` is a flag: write `required`"))
                 }
             },
             "required" if kind == RelationKind::BelongsTo => match value {
@@ -4221,7 +4234,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence)
+                .any(|r| r.required.is_some() || r.presence || r.required_one)
             || self
                 .fields
                 .iter()
@@ -5661,9 +5674,16 @@ impl<'a> Generator<'a> {
                 .filter(|r| r.presence)
                 .map(|r| r.name.to_string())
                 .collect();
+            let required_one: Vec<String> = self
+                .relations
+                .iter()
+                .filter(|r| r.required_one)
+                .map(|r| r.name.to_string())
+                .collect();
             quote! {
                 const VALIDATED: bool = true;
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
+                const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,

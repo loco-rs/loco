@@ -709,6 +709,9 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         for name in M::PRESENT_RELATIONS {
             errors.push_named(name, crate::error::ErrorKind::Blank);
         }
+        for name in M::REQUIRED_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Required);
+        }
     }
     if errors.is_empty() {
         Ok(())

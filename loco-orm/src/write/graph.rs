@@ -747,6 +747,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     errors.push_named(name, ErrorKind::Blank);
                 }
             }
+            for name in M::REQUIRED_RELATIONS {
+                if self.kids.__count(name) == 0 {
+                    errors.push_named(name, ErrorKind::Required);
+                }
+            }
         }
         // `size(min, max)` over the records attached to a relation (D221).
         if sized {
