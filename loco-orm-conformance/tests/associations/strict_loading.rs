@@ -724,7 +724,7 @@ async fn strict_loading__test_strict_loading_violation_can_log_instead_of_raise(
         .related(StrictDeveloper::audit_logs)
         .all(&tx)
         .await;
-    assert!(read.is_ok(), "{read:?}");
+    read.unwrap();
     let log = logged.lock().unwrap().join("\n");
     check_match(
         "L766",

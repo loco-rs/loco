@@ -1418,9 +1418,9 @@ area = "associations"
 ruby = "test_has_many"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
 decision = "D131"
-tags = ["t1e:was:na(R16)"]
+tags = ["t1e:was:na(R16)", "xi:was:na(R18)"]
 
 [[test]]
 id = "nested_attributes__test_has_one"
@@ -1429,6 +1429,6 @@ area = "associations"
 ruby = "test_has_one"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
 decision = "D131"
-tags = ["t1e:was:na(R16)"]
+tags = ["t1e:was:na(R16)", "xi:was:na(R18)"]

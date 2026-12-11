@@ -3753,3 +3753,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+- D2807 (XI): `eager_load` of a `strict_loading` association marks the joined rows; `strict_loading = false` on an association; `is_strict_loading_all()` / `is_strict_loading_n_plus_one_only()`; `StrictLoadingEvent::message()`, `Db::action_on_strict_loading_violation()`; `MethodKind::NestedAttributes` (nested writes report deprecated associations).

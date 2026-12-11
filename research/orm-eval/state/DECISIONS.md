@@ -2761,3 +2761,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2132 | XB | scheme_test validates_config_options -> compile-fail (3 probes); try_with_compressor | decisions/D2132.md |
 | D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |
 | D3302 | XN | audit of na(R04): 47 rows ported (SQLite+PG), type.integer casting AR models compile-fail, cast::time and cast::datetime clock forms | decisions/D3302.md |
+| D2807 | XI | audit of na(R12)/(R01)/(R18)/(R05): strict_loading rows ported (eager_load marks strict associations, `strict_loading = false`, mode predicates, violation message), nested attributes report deprecated associations, 4 Arel compile-fail probes, 3 fixtures rows; kept groups written | decisions/D2807.md |

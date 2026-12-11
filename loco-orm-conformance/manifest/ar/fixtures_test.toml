@@ -944,7 +944,9 @@ area = "fixtures"
 ruby = "test_preserves_existing_fixture_data"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
+tags = ["xi:was:na(R05)"]
+decision = "D2807"
 
 [[test]]
 id = "fixtures__test_generates_unique_ids"
@@ -971,7 +973,9 @@ area = "fixtures"
 ruby = "test_preserves_existing_primary_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
+tags = ["xi:was:na(R05)"]
+decision = "D2807"
 
 [[test]]
 id = "fixtures__test_resolves_belongs_to_symbols"
@@ -1115,7 +1119,9 @@ area = "fixtures"
 ruby = "test_resolves_enums_in_sti_subclasses"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
+tags = ["xi:was:na(R05)"]
+decision = "D2807"
 
 [[test]]
 id = "fixtures__test_namespaced_models"

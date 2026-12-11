@@ -115,3 +115,51 @@ pub struct MentoredDeveloper {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(MentoredDeveloper);
+
+// ---- `accepts_nested_attributes_for` on deprecated associations (`nested_attributes_test.rb` `TestNestedAttributesDeprecated...`) --
+
+/// `DATS::Car` with `accepts_nested_attributes_for :tires, :deprecated_tires, :bulb, :deprecated_bulb`.
+#[model(table = "cars")]
+#[has_many(tires: NTire, foreign_key = car_id, nested)]
+#[has_many(deprecated_tires: NTire, foreign_key = car_id, deprecated, nested)]
+#[has_one(bulb: NBulb, foreign_key = car_id, nested)]
+#[has_one(deprecated_bulb: NBulb, foreign_key = car_id, deprecated, nested)]
+pub struct NCar {
+    pub id: Id<NCar>,
+    pub person_id: Option<i64>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    pub wheels_owned_at: Option<NaiveDateTime>,
+    pub bulbs_count: Option<i32>,
+    pub custom_tires_count: Option<i32>,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(NCar);
+
+/// `DATS::Tire`.
+#[model(table = "tires", params)]
+pub struct NTire {
+    pub id: Id<NTire>,
+    pub car_id: Option<Id<NCar>>,
+}
+crate::ser_model!(NTire);
+
+/// `DATS::Bulb`.
+#[model(table = "bulbs", params)]
+pub struct NBulb {
+    #[column(name = "ID")]
+    pub id: Id<NBulb>,
+    pub car_id: Option<Id<NCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(NBulb);

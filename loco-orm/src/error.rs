@@ -753,6 +753,8 @@ pub enum MethodKind {
     Ids,
     /// The ids writer (`tire_ids=`).
     SetIds,
+    /// The nested-attributes writer (`tires_attributes=`, D2807).
+    NestedAttributes,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -790,6 +792,7 @@ impl AssociationUse {
                     MethodKind::Build => format!("build_{name}"),
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
+                    MethodKind::NestedAttributes => format!("{name}_attributes="),
                 };
                 format!("the method {method} was invoked")
             }
