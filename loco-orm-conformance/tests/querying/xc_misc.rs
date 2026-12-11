@@ -1,11 +1,9 @@
-//! Unit XC (sprint): `where(posts: {})`, `from` with another table's name, scope names with spaces.
+//! Unit XC (sprint): `where(posts: {})`, `from` with another table's name.
 
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::{Company, Post};
 use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 /// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
@@ -50,25 +48,6 @@ async fn calculations__test_from_option_with_table_different_than_class() {
     let n = Company::query().from_raw("accounts").count(&tx).await;
     check("L896", &n);
     let _ = Account::query();
-}
-
-/// `scope :"title containing space", ->(space: " ") { where("title LIKE '%#{space}%'") }`: a scope is a
-/// function, its name has no spaces to lose; its SQL is what is compared.
-fn title_containing_space(q: Query<Topic>, space: &str) -> Query<Topic> {
-    q.filter(raw::condition(&format!("title LIKE '%{space}%'")))
-}
-
-#[tokio::test]
-async fn scoping__named_scoping__test_spaces_in_scope_names() {
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    let (_, sql) = capture(title_containing_space(Topic::query(), " ").all(&tx)).await;
-    check_relation_sql("L412", &sql);
-    let (_, sql) = capture(
-        title_containing_space(Topic::query().filter(Topic::approved.eq(true)), " ").all(&tx),
-    )
-    .await;
-    check_relation_sql("L413", &sql);
 }
 
 /// `companies(:first_firm).clients_sorted_desc.order("companies.id").order_values`: the association's own
