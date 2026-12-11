@@ -379,6 +379,26 @@ impl Cx {
         cx
     }
 
+    /// [`Cx::with_second`] over a primary database of its own, so rows the test commits or loads cannot meet those of
+    /// tests running beside it (on SQLite both databases are private already).
+    ///
+    /// # Panics
+    /// When a database cannot be set up or the test has no recorded trace.
+    pub async fn isolated_with_second(fixtures: &[&str]) -> Self {
+        let mut cx = Self::open_with(fixtures, false, true, false, ClockChoice::System).await;
+        match cx.dialect {
+            Dialect::Sqlite => {
+                cx.second = Some(sqlite(false, &[], &ClockChoice::System, None).await);
+            }
+            Dialect::Postgres => {
+                let (db, name) = postgres_private(&format!("{}#second", cx.id)).await;
+                cx.second = Some(db);
+                cx.second_private = Some(name);
+            }
+        }
+        cx
+    }
+
     /// The second database of a [`Cx::with_second`] test.
     ///
     /// # Panics
