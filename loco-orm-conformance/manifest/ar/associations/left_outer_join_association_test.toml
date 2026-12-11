@@ -166,8 +166,9 @@ area = "associations"
 ruby = "test_does_not_override_select"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"

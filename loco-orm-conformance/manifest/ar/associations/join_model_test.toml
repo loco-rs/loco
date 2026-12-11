@@ -856,9 +856,9 @@ area = "associations"
 ruby = "test_calculations_on_has_many_through_should_not_disambiguate_fields_unless_necessary"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-decision = "D841"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_with_sti"
@@ -959,9 +959,9 @@ area = "associations"
 ruby = "test_belongs_to_shared_parent"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_uses_array_include_after_loaded"
