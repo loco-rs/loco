@@ -385,3 +385,183 @@ async fn migration__compatibility__test_change_table_comment_can_be_reverted() {
         .and_then(|t| t.comment);
     check("L255", &comment);
 }
+
+// ---- `Migration[4.2]` (D3104): `compat(Compat::V4_2)` -----------------------------------------
+//
+// Rails' `Migration[x.y]` is a class; loco-orm's migration declares it with `Change::compat`, and a
+// recording with `s.compat(..)`. The level applies to what is recorded after it.
+use loco_orm::migrate::Compat;
+
+/// A test Rails guards with `supports_bulk_alter?`: recorded on PostgreSQL only.
+fn pg_only() -> bool {
+    std::env::var("ORM_DIALECT").is_ok_and(|d| d.starts_with("postg"))
+}
+
+/// `column_exists?(table, name, null: expected)`.
+async fn null_is(m: &mut Mig, table: &str, name: &str, expected: bool) -> bool {
+    m.catalog()
+        .column(table, name)
+        .await
+        .is_some_and(|c| c.null == expected)
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_migration_doesnt_remove_named_index() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "foo").name("custom_index_name");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let named = |ix: &[loco_orm_conformance::catalog::Index]| {
+        ix.iter()
+            .any(|i| i.name == "custom_index_name" && i.columns == ["foo"])
+    };
+    let before = m.catalog().indexes("testings").await;
+    check("L47", &named(&before));
+    // `remove_index :testings, :foo` by the default name `index_testings_on_foo`: no such index.
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V4_2);
+            s.remove_index("testings", "foo");
+        })
+        .await;
+    check_err("L48", &r);
+    let after = m.catalog().indexes("testings").await;
+    check("L49", &named(&after));
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_migration_does_remove_unnamed_index() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "bar");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    check("L62", &m.catalog().index_exists("testings", &["bar"]).await);
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.remove_index("testings", "bar");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    check("L64", &m.catalog().index_exists("testings", &["bar"]).await);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_references_does_not_add_index_by_default() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.create_table("more_testings", |t| {
+            t.id();
+            t.references("foo_id", "foos");
+            t.references("bar_id", "bars").index(false);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check(
+        "L79",
+        &m.catalog().index_exists("more_testings", &["foo_id"]).await,
+    );
+    check(
+        "L80",
+        &m.catalog().index_exists("more_testings", &["bar_id"]).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_create_table(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.create_table("more_testings", |t| {
+            t.id();
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check(
+        "L96",
+        &null_is(&mut m, "more_testings", "created_at", true).await,
+    );
+    check(
+        "L97",
+        &null_is(&mut m, "more_testings", "updated_at", true).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.change_table("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check(
+        "L113",
+        &null_is(&mut m, "testings", "created_at", true).await,
+    );
+    check(
+        "L114",
+        &null_is(&mut m, "testings", "updated_at", true).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table_with_bulk(
+) {
+    // Rails guards the test with `supports_bulk_alter?`: PostgreSQL only.
+    if !pg_only() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.change_table_bulk("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table_bulk: {e}"));
+    check(
+        "L129",
+        &null_is(&mut m, "testings", "created_at", true).await,
+    );
+    check(
+        "L130",
+        &null_is(&mut m, "testings", "updated_at", true).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_for_adding_timestamps_to_existing_table(
+) {
+    let mut m = setup().await;
+    // `add_timestamps :testings`.
+    m.apply(|s| {
+        s.compat(Compat::V4_2);
+        s.change_table("testings", |t| {
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
+    check(
+        "L143",
+        &null_is(&mut m, "testings", "created_at", true).await,
+    );
+    check(
+        "L144",
+        &null_is(&mut m, "testings", "updated_at", true).await,
+    );
+}
