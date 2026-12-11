@@ -28,8 +28,8 @@ RULINGS says "Rails internals is not a reason by itself: build the feature and p
 
 I sent this analysis to the coordinator; no ruling yet.
 
-## Rulings I am waiting on
-The one above (fragment rows). I will not port the other ~280 no-SQL rows without it, because there is nothing for Loco to observe.
+## Rulings
+Coordinator ruled (05:48): no fragment or prefix equivalence. The fragment rows and the no-SQL rows stay na(R12) per D2404. Nothing is waiting. The successor gets a new area.
 
 ## Things a successor must know
 - Run one cargo job at a time with `CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_MIN_STACK=33554432`. Free disk with `rm -rf target/debug/incremental target/tests/trybuild` when it fills.
