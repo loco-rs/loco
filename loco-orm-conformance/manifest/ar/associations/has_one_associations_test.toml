@@ -73,6 +73,7 @@ ruby = "test_can_marshal_has_one_association_with_nil_target"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_associations__test_proxy_assignment"
@@ -82,6 +83,7 @@ ruby = "test_proxy_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_associations__test_type_mismatch"
@@ -574,6 +576,7 @@ ruby = "test_has_one_proxy_should_not_respond_to_private_methods"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_proxy_should_respond_to_private_methods_via_send"
@@ -583,6 +586,7 @@ ruby = "test_has_one_proxy_should_respond_to_private_methods_via_send"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_associations__test_save_of_record_with_loaded_has_one"

@@ -405,6 +405,42 @@ async fn query_logs__test_sqlcommenter_format_value_string_coercible() {
     matched("L260", &sql, r"custom_proc='1234'\*/");
 }
 
+const SAME_CONNECTION: TagName = TagName::new("same_connection");
+const FAKE_CONNECTION: TagName = TagName::new("fake_connection");
+
+#[tokio::test]
+async fn query_logs__test_connection_is_passed_to_tagging_proc() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let connection = cx.db().acquire().await.unwrap();
+    let id = connection.id();
+    cx.db().set_query_logs(
+        logs().tag(Tag::from_context(SAME_CONNECTION, move |context| {
+            Some(TagValue::Bool(context.connection() == Some(id)))
+        })),
+    );
+    let (_, sql) = capture(raw::execute("SELECT 1").run(&connection)).await;
+    matched("L164", &sql, r"SELECT 1 /\*same_connection:true\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_connection_does_not_override_already_existing_connection_in_context() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let fake = cx.db().acquire().await.unwrap().id();
+    let connection = cx
+        .db()
+        .with_query_context(QueryContext::new().with_connection(fake))
+        .acquire()
+        .await
+        .unwrap();
+    cx.db().set_query_logs(
+        logs().tag(Tag::from_context(FAKE_CONNECTION, move |context| {
+            Some(TagValue::Bool(context.connection() == Some(fake)))
+        })),
+    );
+    let (_, sql) = capture(raw::execute("SELECT 1").run(&connection)).await;
+    matched("L174", &sql, r"SELECT 1 /\*fake_connection:true\*/");
+}
+
 #[tokio::test]
 async fn query_logs__test_custom_proc_context_tags() {
     let cx = Cx::isolated(FIXTURES).await;

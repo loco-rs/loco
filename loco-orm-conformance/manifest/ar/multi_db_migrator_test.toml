@@ -12,6 +12,7 @@ ruby = "test_schema_migration_is_different_for_different_connections"
 class = "MultiDbMigratorTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]

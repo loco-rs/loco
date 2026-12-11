@@ -396,7 +396,7 @@ area = "querying"
 ruby = "test_cache_is_available_when_using_a_not_connected_connection"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D119"
 tags = ["t1f:was:na(R07)"]
 

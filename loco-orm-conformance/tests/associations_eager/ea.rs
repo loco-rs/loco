@@ -62,6 +62,16 @@ async fn associations__inner_join_association__test_construct_finder_sql_ignores
     check_relation_sql("L111", &Sql::of(&Author::query().join(()), dialect));
 }
 
+/// `Author.joins({}).to_sql` has no `JOIN`: an empty hash, like an empty array, is the empty
+/// join list `()` (D3510).
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_hash()
+{
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let dialect = cx.db().dialect();
+    check_relation_sql("L106", &Sql::of(&Author::query().join(()), dialect));
+}
+
 /// `Author.includes(nil)`, `includes([:posts, nil])`, `includes(posts: nil)`: `()` loads
 /// nothing, so the first is one statement and the others load only the posts.
 #[tokio::test]

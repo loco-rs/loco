@@ -1179,3 +1179,18 @@ async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
     let again = Topic::query().first(&reading).await.unwrap();
     check("L714", &again.map(|t| t.title));
 }
+
+/// A cache over the pool handle itself (no transaction, no leased connection): the first read sends one
+/// statement, the second none.
+#[tokio::test]
+async fn query_cache__test_cache_is_available_when_using_a_not_connected_connection() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    // `assert_not_predicate Task, :connected?`: no connection is leased.
+    check("L562", &(db.pool_status().busy() == 0));
+    let cache = Cached::new(db);
+    let (_, sql) = capture(Task::query().find(1, &cache)).await;
+    check("L565", &queries(&sql));
+    let (_, sql) = capture(Task::query().find(1, &cache)).await;
+    check("L566", &queries(&sql));
+}

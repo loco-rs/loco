@@ -528,3 +528,55 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
         loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn transaction_instrumentation__test_reconnecting_after_materialized_transaction_starts_new_event(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let log = subscribe(&cx);
+    // `Topic.transaction { materialize_transactions; reconnect!(restore_transactions: true) }`
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    conn.materialize_transactions().await.unwrap();
+    conn.reconnect_restoring_transactions().await.unwrap();
+    conn.commit_transaction().await.unwrap();
+    check("L311", &finished(&log).len());
+}
+
+#[tokio::test]
+async fn transaction_instrumentation__test_transaction_instrumentation_on_failed_rollback() {
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::isolated(FIXTURES).await;
+    let log = subscribe(&cx);
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    conn.materialize_transactions().await.unwrap();
+    // `topic.update(title: "Ruby on Rails")` inside it, then the rollback fails (Rails stubs
+    // `rollback_db_transaction` to raise): the server's transaction is ended behind the
+    // connection's back (SQLite: a `COMMIT`; PostgreSQL: the backend is terminated), so the
+    // `ROLLBACK` it sends fails.
+    loco_orm::raw::execute("UPDATE topics SET title = 'Ruby on Rails' WHERE id = 5")
+        .run(&conn)
+        .await
+        .unwrap();
+    match cx.dialect() {
+        Dialect::Sqlite => {
+            loco_orm::raw::execute("COMMIT").run(&conn).await.unwrap();
+        }
+        Dialect::Postgres => {
+            let (pid,) = loco_orm::raw::query::<(i32,)>("SELECT pg_backend_pid()")
+                .first(&conn)
+                .await
+                .unwrap()
+                .unwrap();
+            loco_orm::raw::execute(&format!("SELECT pg_terminate_backend({pid})"))
+                .run(cx.db())
+                .await
+                .unwrap();
+        }
+    }
+    let rolled = conn.rollback_transaction().await;
+    check_held("L402", &["assert_raises"], rolled.is_err());
+    let outcomes = finished(&log);
+    check("L411", &(outcomes == vec![Out::Incomplete]));
+}

@@ -12,7 +12,7 @@ ruby = "test_deserializing_rails_6_1_marshal_basic"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "marshal_serialization__test_deserializing_rails_6_1_marshal_with_loaded_association_cache"
@@ -22,7 +22,7 @@ ruby = "test_deserializing_rails_6_1_marshal_with_loaded_association_cache"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "marshal_serialization__test_deserializing_rails_7_1_marshal_basic"
@@ -32,7 +32,7 @@ ruby = "test_deserializing_rails_7_1_marshal_basic"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "marshal_serialization__test_deserializing_rails_7_1_marshal_with_loaded_association_cache"
@@ -42,7 +42,7 @@ ruby = "test_deserializing_rails_7_1_marshal_with_loaded_association_cache"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "marshal_serialization__test_rails_6_1_rountrip"
@@ -52,7 +52,7 @@ ruby = "test_rails_6_1_rountrip"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "marshal_serialization__test_rails_7_1_rountrip"
@@ -62,4 +62,4 @@ ruby = "test_rails_7_1_rountrip"
 class = "MarshalSerializationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"

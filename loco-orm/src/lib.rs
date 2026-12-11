@@ -99,6 +99,7 @@ pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePasswo
 pub mod locale;
 pub mod messages;
 pub mod types;
+mod unprepared;
 pub mod upsert;
 pub mod validate;
 
@@ -118,7 +119,7 @@ pub mod write;
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
-pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, Yaml};
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, JsonEscaped, JsonText, Yaml};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
@@ -143,8 +144,8 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
-    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
-    SessionStore, ShardKey,
+    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
+    Session, SessionStore, ShardKey,
 };
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
@@ -187,7 +188,8 @@ pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,
-    InsertMany, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow, Owner,
+    InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
+    Owner,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -348,9 +350,9 @@ pub mod __private {
         unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
         Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection,
         Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany,
-        IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow, NewValues, OneRow, Owner,
-        Owns, Parent, PartialRow, Pending, RelOf, Set, Through, ThroughJoin, ThroughManyOf,
-        ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
+        IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow, NewValues,
+        OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through, ThroughJoin,
+        ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,

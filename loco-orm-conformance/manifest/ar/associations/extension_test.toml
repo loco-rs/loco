@@ -89,6 +89,7 @@ ruby = "test_marshalling_extensions"
 class = "AssociationsExtensionsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__extension__test_marshalling_named_extensions"
@@ -98,6 +99,7 @@ ruby = "test_marshalling_named_extensions"
 class = "AssociationsExtensionsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__extension__test_extension_name"
@@ -107,6 +109,7 @@ ruby = "test_extension_name"
 class = "AssociationsExtensionsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__extension__test_proxy_association_after_scoped"
