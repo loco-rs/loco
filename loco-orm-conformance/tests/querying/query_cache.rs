@@ -848,11 +848,13 @@ fn assert_state(enabled: bool, held: usize, state: State) {
             check("L856", &(held == 0));
         }
         State::Clean | State::Dirty => {
-            check("L859", &enabled);
-            check("L860", &Store);
             if state == State::Clean {
+                check("L859", &enabled);
+                check("L860", &Store);
                 check("L861", &(held == 0));
             } else {
+                check("L863", &enabled);
+                check("L864", &Store);
                 check("L865", &(held != 0));
             }
         }
@@ -1022,4 +1024,158 @@ async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_e
     // The middleware's ensure: the cache is emptied and the pool's cache turned off.
     let stats = cache.finish();
     assert_state(reads_cached(&tx).await, stats.size, State::Off);
+}
+
+// ---- bind values the cache keys on (QueryCacheMutableParamTest, D2929) ----------------------------
+
+#[model(table = "json_objs")]
+pub struct JsonObj {
+    pub id: Id<JsonObj>,
+    pub payload: Option<Json<serde_json::Value>>,
+}
+
+/// A hash used as a bind is read when the query is built: changing it afterwards cannot reach a
+/// query that was already cached, and a query built from the changed hash is a different key.
+#[tokio::test]
+async fn query_cache__test_query_cache_handles_mutated_binds() {
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.apply(|s| {
+        s.create_table("json_objs", |t| {
+            t.id();
+            // `t.jsonb` on PostgreSQL (`query_cache_test.rb:880`); SQLite has one JSON type.
+            t.jsonb("payload").null();
+        });
+    })
+    .await
+    .unwrap();
+    let cache = Cached::new(m.db());
+    JsonObj::new()
+        .payload(Some(Json(serde_json::json!({"a": 1}))))
+        .create(&cache)
+        .await
+        .unwrap();
+    let mut search = serde_json::json!({"a": 1});
+    let _ = JsonObj::filter(JsonObj::payload.eq(Json(search.clone())))
+        .first(&cache)
+        .await
+        .unwrap();
+    search["b"] = serde_json::json!(2);
+    let found = JsonObj::filter(JsonObj::payload.eq(Json(search.clone())))
+        .first(&cache)
+        .await
+        .unwrap();
+    check("L908", &found.map(|o| i64::from(*o.id.get())));
+}
+
+/// `QueryCache` does not lease a connection for a pool nobody used: turning the cache on, running the
+/// request and turning it off leave the pool without one in use (`active_connections?`).
+#[tokio::test]
+async fn query_cache__test_query_cache_does_not_establish_connection_if_unconnected() {
+    let _cx = Cx::new(&[]).await;
+    let db = pool(QueryCacheSetting::Default).await;
+    check("L646", &(db.pool_status().busy() > 0));
+    let cache = db.query_cache();
+    check(
+        "L649",
+        &cache.cached(async |_| db.pool_status().busy() > 0).await,
+    );
+    cache.clear();
+    check("L652", &(db.pool_status().busy() > 0));
+}
+
+// ---- caches that share a connection or a pool (D2929) ---------------------------------------------
+
+/// A write through one cache empties the caches of the other handles of the connection: the
+/// background thread's `Post.delete_all` leaves the main thread's cache clean.
+#[tokio::test]
+async fn query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    assert_state(reads_cached(&tx).await, 0, State::Off);
+    let main = Cached::new(&tx);
+    assert_cache(&main, State::Clean);
+    let _ = Post::query().first(&main).await;
+    assert_cache(&main, State::Dirty);
+    // The thread's request: its own cache over the shared connection.
+    let thread = Cached::new(&tx);
+    assert_cache(&thread, State::Clean);
+    let _ = Post::query().first(&thread).await;
+    assert_cache(&thread, State::Dirty);
+    Post::query().all_rows().delete_all(&thread).await.unwrap();
+    assert_cache(&thread, State::Clean);
+    assert_cache(&main, State::Clean);
+}
+
+/// Each thread's cache is its own object (stable across calls), though the connection is shared.
+#[tokio::test]
+async fn query_cache__test_query_cache_is_enabled_in_threads_with_shared_connection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    assert_state(reads_cached(&tx).await, 0, State::Off);
+    let main = Cached::new(&tx);
+    assert_cache(&main, State::Clean);
+    let same = |a: bool| a.then_some(Store);
+    check(
+        "L733",
+        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+    );
+    let thread = Cached::new(&tx);
+    assert_cache(&thread, State::Clean);
+    check(
+        "L742",
+        &same(thread.cached(async |c| c.shares_cache_with(&thread)).await),
+    );
+    check("L743", &same(!thread.shares_cache_with(&main)));
+    check(
+        "L750",
+        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+    );
+    check(
+        "L753",
+        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+    );
+}
+
+/// A `Topic` as the oracle recorded it: `content` is the YAML-serialized column, read back as its value,
+/// and the timestamps are masked.
+fn rails_topic(topic: &Topic) -> serde_json::Value {
+    let mut value = topic.ser();
+    if let Some(attributes) = value.get_mut("attributes") {
+        if let Some(content) = attributes
+            .get("content")
+            .and_then(serde_json::Value::as_str)
+            .map(|c| {
+                c.trim_start_matches("--- ")
+                    .trim_end_matches("\n...\n")
+                    .to_owned()
+            })
+        {
+            attributes["content"] = serde_json::Value::String(content);
+        }
+        for column in ["created_at", "updated_at"] {
+            attributes[column] = serde_json::json!({ "__masked": true });
+        }
+    }
+    value
+}
+
+/// A write through the writing pool empties the reading pool's cache, so the next read there sees it.
+#[tokio::test]
+async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reading = Cached::new(&tx);
+    let writing = Cached::new(&tx);
+    let topic = Topic::query().first(&reading).await.unwrap();
+    check("L703", &topic.as_ref().map(rails_topic));
+    let topic = topic
+        .unwrap()
+        .change()
+        .title("Topic title")
+        .update(&writing)
+        .await
+        .unwrap();
+    check("L710", &topic.title);
+    let again = Topic::query().first(&reading).await.unwrap();
+    check("L714", &again.map(|t| t.title));
 }

@@ -178,6 +178,8 @@ impl DynamicCallbacks {
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
+    /// The query caches over this pool: a write through one empties them all.
+    pub caches: crate::exec::cache::CacheGroup,
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
     pub dynamic: DynamicCallbacks,
     list: RwLock<Vec<Hook>>,

@@ -51,6 +51,7 @@ pub struct Base(pub &'static str);
 #[derive(Clone, Default)]
 pub struct Registry {
     databases: Arc<BTreeMap<(Base, ShardKey), Db>>,
+    caches: crate::exec::CacheGroup,
 }
 
 impl Registry {
@@ -66,6 +67,14 @@ impl Registry {
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         self
+    }
+
+    /// The group of query caches of the application: a cache put in it with
+    /// [`Cached::in_group`](crate::Cached::in_group) is emptied by a write through any other
+    /// (Rails clears the query cache of every pool when one writes).
+    #[must_use]
+    pub const fn cache_group(&self) -> &crate::exec::CacheGroup {
+        &self.caches
     }
 
     /// Every database registered, in base and shard order (Rails `connection_pool_list(:all)`).

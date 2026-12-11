@@ -42,7 +42,7 @@ pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
-pub use cache::{CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
+pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
