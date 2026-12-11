@@ -273,3 +273,38 @@ impl loco_orm::JoinHooks for LessonStudent {
         Ok(())
     }
 }
+
+// ---- a through whose join record is invalid (`has_many_through_associations_test.rb:1261`) ------------------------
+
+/// `Category`: `has_many :categorizations`, `has_many :authors, through: :categorizations`.
+#[model(table = "categories")]
+#[has_many(categorizations: XCzn, foreign_key = category_id)]
+#[has_many(authors: XCznAuthor, through = categorizations, source = author)]
+pub struct XCat {
+    pub id: Id<XCat>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XCat);
+
+/// `Categorization` with `validate { |r| r.errors.add(:base, "Invalid Categorization") }`: here `special` must be present and
+/// the join row a through writes does not set it, so the join record never passes.
+#[model(table = "categorizations")]
+#[belongs_to(author: XCznAuthor)]
+pub struct XCzn {
+    pub id: Id<XCzn>,
+    pub category_id: Option<Id<XCat>>,
+    pub author_id: Option<Id<XCznAuthor>>,
+    #[validate(presence)]
+    pub special: Option<bool>,
+}
+crate::ser_model!(XCzn);
+
+/// `Author`.
+#[model(table = "authors")]
+pub struct XCznAuthor {
+    pub id: Id<XCznAuthor>,
+    pub name: String,
+}
+crate::ser_model!(XCznAuthor);
