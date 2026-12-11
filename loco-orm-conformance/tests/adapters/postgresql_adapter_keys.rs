@@ -225,7 +225,8 @@ async fn adapters__postgresql__postgresql_adapter__test_serial_sequence() {
 /// `pk_and_sequence_for` must pick the sequence the key owns even when `pg_depend` holds a row for another table's
 /// sequence with the same `classid` number (D2726).
 #[tokio::test]
-async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid() {
+async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid(
+) {
     if rails_skipped() {
         return;
     }
@@ -257,7 +258,8 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
 /// A default Rails cannot parse (`(4 + 4) * 2 / 4`) is neither `default` nor `default_function`, yet the database still
 /// fills it on insert.
 #[tokio::test]
-async fn adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving() {
+async fn adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving(
+) {
     if rails_skipped() {
         return;
     }

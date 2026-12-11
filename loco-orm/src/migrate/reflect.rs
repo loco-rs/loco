@@ -227,11 +227,13 @@ impl DbColumn {
             c == '(' && text[..i].chars().next_back().is_some_and(word) && text[i..].contains(')')
         });
         let cast = text.char_indices().any(|(i, c)| {
-            c == '(' && text[i..].match_indices(")::").any(|(j, _)| {
-                text[i + j + 3..].chars().next().is_some_and(word)
-            })
+            c == '('
+                && text[i..]
+                    .match_indices(")::")
+                    .any(|(j, _)| text[i + j + 3..].chars().next().is_some_and(word))
         });
-        (call || cast || text.contains("CURRENT_DATE") || text.contains("CURRENT_TIMESTAMP")).then_some(text)
+        (call || cast || text.contains("CURRENT_DATE") || text.contains("CURRENT_TIMESTAMP"))
+            .then_some(text)
     }
 
     /// A boolean column's literal default.
