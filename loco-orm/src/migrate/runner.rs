@@ -1069,7 +1069,14 @@ impl<'a> Migrator<'a> {
             } else {
                 None
             };
-            for planned in plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)? {
+            for planned in plan_entry(
+                entry,
+                &ops,
+                &mut catalog,
+                before.as_ref(),
+                dialect,
+                self.db.foreign_keys_enabled(),
+            )? {
                 let total = planned.statements.len();
                 let steps = |at: usize, last: bool| {
                     planned
@@ -1220,7 +1227,14 @@ impl<'a> Migrator<'a> {
         } else {
             None
         };
-        let planned = plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)?;
+        let planned = plan_entry(
+            entry,
+            &ops,
+            &mut catalog,
+            before.as_ref(),
+            dialect,
+            self.db.foreign_keys_enabled(),
+        )?;
         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
         let started = Instant::now();
         self.emit(&Event::MigrationStarted {

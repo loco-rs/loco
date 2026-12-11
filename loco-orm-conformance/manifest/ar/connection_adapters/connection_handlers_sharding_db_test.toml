@@ -115,7 +115,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_role_for_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2941"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

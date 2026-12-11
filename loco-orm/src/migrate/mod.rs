@@ -497,6 +497,7 @@ fn plan_entry(
     catalog: &mut catalog::Catalog,
     before: Option<&catalog::Catalog>,
     dialect: Dialect,
+    foreign_keys: bool,
 ) -> Result<Vec<Planned>> {
     let mut out = Vec::with_capacity(ops.len());
     for op in ops {
@@ -512,6 +513,10 @@ fn plan_entry(
                     ))
                 })?;
                 data.push((statements.len(), found.clone()));
+                continue;
+            }
+            if !foreign_keys && matches!(step, DdlOp::AddForeignKey(_)) {
+                // `foreign_keys: false` in the connection configuration.
                 continue;
             }
             let restored;

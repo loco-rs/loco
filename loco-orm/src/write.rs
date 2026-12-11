@@ -3196,7 +3196,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
-        let from_join = (!query.joins.is_empty()
+        let from_join = ((!query.joins.is_empty() || !query.raw_joins.is_empty())
             && query.limit.is_none()
             && query.offset.is_none()
             && query.group_by.is_empty()

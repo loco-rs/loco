@@ -1421,3 +1421,15 @@ async fn migration__compatibility__test_legacy_bigint_primary_key_should_not_be_
         r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.big_integer\("id"\)\.primary_key\(\)"#,
     );
 }
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_migrations_not_raise_exception_on_reverting_transaction(
+) {
+    let _m = Mig::new().await;
+    // `Migration[5.2]`: `change { transaction { execute "select 1" } }`, migrated down.
+    let r = loco_orm_conformance::mig::check_reversible(|s| {
+        s.compat(Compat::V5_2);
+        s.transaction(|s| s.execute("select 1"));
+    });
+    check_holds("L225", r.is_ok());
+}
