@@ -31,6 +31,8 @@
 #   verify.sh N --strict           rustfmt and clippy fail their tier. Without it (the default
 #                                  until hardening, D94) rustfmt is reported in fmt.log
 #                                  without failing V0, and clippy (V2) is skipped.
+#   ORM_KEEP_GOING=1               D1970: a failing V2-V4 tier no longer stops the run; later tiers still
+#                                  run and the summary marks each tier pass/fail (V0/V1 failures still stop).
 #   verify.sh --help
 #
 # Conformance runs also write ORACLE_REPORT jsonl (oracle-conformance-*.jsonl,
@@ -629,7 +631,12 @@ v5() {
 for t in V0 V1 V2 V3 V4 V5; do
   echo "== $t"
   fn="$(echo "$t" | tr 'V' 'v')"
-  if "$fn"; then TIERS+=("$t:pass"); else TIERS+=("$t:fail"); echo "== $t failed; later tiers skipped"; break; fi
+  if "$fn"; then TIERS+=("$t:pass"); else
+    TIERS+=("$t:fail")
+    # D1970 (sprint): ORM_KEEP_GOING=1 runs the later tiers anyway, so one run reports every failure.
+    if [ "${ORM_KEEP_GOING:-0}" = "1" ] && [ "$t" != "V0" ] && [ "$t" != "V1" ]; then echo "== $t failed; continuing (ORM_KEEP_GOING)"
+    else echo "== $t failed; later tiers skipped"; break; fi
+  fi
   [ "$t" = "$THROUGH" ] && break
 done
 
