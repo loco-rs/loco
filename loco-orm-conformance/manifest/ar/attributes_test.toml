@@ -153,9 +153,8 @@ area = "attributes"
 ruby = "test_children_inherit_custom_properties"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2142"
-tags = ["spec:12.32"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attributes__test_children_can_override_parents"
@@ -164,9 +163,8 @@ area = "attributes"
 ruby = "test_children_can_override_parents"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2142"
-tags = ["spec:12.32"]
+status = "port"
+decision = "D2405"
 
 [[test]]
 id = "attributes__test_overloading_properties_does_not_attribute_method_order"

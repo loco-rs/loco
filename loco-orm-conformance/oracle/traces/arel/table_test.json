@@ -298,6 +298,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 127,
+          "at": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "generate_series(4, 2)",
+          "value": "generate_series(4, 2)",
+          "passed": true
+        }
       ]
     },
     {

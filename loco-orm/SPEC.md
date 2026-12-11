@@ -3797,3 +3797,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2151 (XB): a held `Connection` trusts what is verified or recently used and verifies the rest before a statement; a dropped statement distrusts it (`clean`, `is_verified`, `seconds_since_last_activity`).
 - D2153 (XB): `delete_all` on a query with a CTE is `Error::Unsupported` (Rails: "delete_all doesn't support with"), as for DISTINCT.
 - D2154 (XB): a row-locking read (`for_update`, `for_share`) through `preventing_writes()` is `Error::ReadOnly` on every dialect; `PreventWrites<E>` is `Lockable` when `E` is.
+- D3621 (XQ): `Transaction::uuid_if_computed()` reads the UUID only if `uuid()` already made it (Rails `@uuid` is nil until asked); a `COMMIT` that fails is followed by the driver's `ROLLBACK`, which the statement and transaction hooks see (Rails' `rollback_db_transaction` after a raising commit; SQLite keeps the transaction open after a deferred-constraint failure).

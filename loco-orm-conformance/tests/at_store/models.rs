@@ -97,13 +97,13 @@ pub struct JsonOptions {
 pub struct StoreUser {
     pub id: Id<StoreUser>,
     pub name: Option<String>,
-    #[column(max_len = 1024)]
+    #[column(max_len = 1024, stored(color, homepage, favorite_food))]
     pub settings: Option<Json<Settings>>,
     #[column(max_len = 1024)]
     pub parent: Option<Json<Parent>>,
     #[column(max_len = 1024)]
     pub spouse: Option<Json<Spouse>>,
-    #[column(max_len = 1024)]
+    #[column(max_len = 1024, stored(secret_question, two_factor_auth, login_retry))]
     pub configs: Option<Json<Configs>>,
     #[column(max_len = 1024, default)]
     pub preferences: Option<Json<Preferences>>,
@@ -261,4 +261,20 @@ pub struct NestedStoreUser {
     pub name: Option<String>,
     #[column(max_len = 1024)]
     pub settings: Option<Json<NestedSettings>>,
+}
+
+/// `Class.new(ActiveRecord::Base) { store_accessor :data, :color }`: one model, one list of keys.
+#[model(table = "admin_users")]
+pub struct StoreFirst {
+    pub id: Id<StoreFirst>,
+    #[column(max_len = 1024, stored(color))]
+    pub data: Option<Json<Settings>>,
+}
+
+/// `Class.new(ActiveRecord::Base) { store_accessor :data, :width, :height }`.
+#[model(table = "admin_users")]
+pub struct StoreSecond {
+    pub id: Id<StoreSecond>,
+    #[column(max_len = 1024, stored(width, height))]
+    pub data: Option<Json<Settings>>,
 }

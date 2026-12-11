@@ -1158,6 +1158,29 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 }
 
 #[tokio::test]
+async fn json_attribute__test_invalid_json_can_be_updated() {
+    let m = table().await;
+    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    m.execute("UPDATE json_data_type SET payload = '---'")
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let payload = model.payload.clone().unwrap();
+    // `assert_equal "---", model.payload_before_type_cast`
+    check("L33", &payload.raw);
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not fail
+    // and the document is `None` (Rails wins: invalid JSON reads as nil).
+    check_held("L34", &["assert_nothing_raised"], payload.value.is_none());
+    let model = model
+        .change()
+        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .update(m.db())
+        .await
+        .unwrap();
+    check("L39", &model.payload.unwrap().value.unwrap());
+}
+
+#[tokio::test]
 async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;

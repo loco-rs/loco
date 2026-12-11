@@ -105,6 +105,22 @@ pub fn integer_for_write(text: &str, bytes: u32) -> Result<Option<i64>, RangeErr
     Ok(Some(value))
 }
 
+/// `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for `int unsigned`):
+/// the value written to the database. The range is `0..2^(8 * bytes)`; a value outside it is a [`RangeError`]
+/// (`-1 is out of range for ActiveRecord::Type::UnsignedInteger with limit 4 bytes`).
+///
+/// # Errors
+/// [`RangeError`] when the number does not fit.
+pub fn unsigned_integer_serialize(value: i128, bytes: u32) -> Result<u64, RangeError> {
+    let limit = 1_i128 << (bytes * 8);
+    if value < 0 || value >= limit {
+        return Err(RangeError(format!(
+            "{value} is out of range for ActiveRecord::Type::UnsignedInteger with limit {bytes} bytes"
+        )));
+    }
+    Ok(u64::try_from(value).unwrap_or(0))
+}
+
 /// A number that has no leading digit (`"abc"`, `"-"`): Rails stores `NULL` for it (`serialize`).
 fn non_numeric(text: &str) -> bool {
     let t = text.trim_start();

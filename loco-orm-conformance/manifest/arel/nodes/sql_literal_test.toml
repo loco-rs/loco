@@ -11,8 +11,9 @@ area = "arel"
 ruby = "test_sql makes a sql literal node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+decision = "D3518"
+tags = ["g2:was:na(R12)", "d3518:was:na(R03)"]
 
 [[test]]
 id = "arel__nodes__sql_literal__test_count_makes_a_count_node"

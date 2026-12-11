@@ -59,3 +59,14 @@ async fn arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_no
     .select(User::id);
     check_sql("L14", &statement(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__nodes__sql_literal__test_sql_makes_a_sql_literal_node() {
+    let cx = Cx::arel().await;
+    // `Arel.sql "foo"` is a `SqlLiteral`: the text goes into a statement as written, not as a bound value
+    // or a quoted name.
+    let q = loco_orm::sql::select(raw_expr::<i64>("foo"));
+    let sql = Sql::of(&q, cx.db().dialect());
+    let written = sql.statements[0].contains("SELECT foo") && sql.binds_of(0).is_empty();
+    check_held("L20", &["assert_kind_of"], written);
+}
