@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
 | D2721 | XH | PG uuid_test column-default and dump rows (7) ported | decisions/D2721.md |
 | D2720 | XH | PG serial_test schema-dump rows (6) ported over Db::dump_schema | decisions/D2720.md |
 | D2719 | XH | type_lookup_test *_types rows (10, SQLite) ported; reflect::sqlite_lookup_type built | decisions/D2719.md |

@@ -731,11 +731,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect: self.exec.dialect(),
             });
         }
-        let row = crate::raw::query::<(Option<String>,)>("SELECT pg_get_serial_sequence($1::text, $2::text)")
-            .bind(crate::render::ddl::quote_table(table))
-            .bind(column.to_owned())
-            .first(self.exec)
-            .await?;
+        let row = crate::raw::query::<(Option<String>,)>(
+            "SELECT pg_get_serial_sequence($1::text, $2::text)",
+        )
+        .bind(crate::render::ddl::quote_table(table))
+        .bind(column.to_owned())
+        .first(self.exec)
+        .await?;
         Ok(row.and_then(|(name,)| name))
     }
 

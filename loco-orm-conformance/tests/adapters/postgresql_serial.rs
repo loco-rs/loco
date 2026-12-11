@@ -167,7 +167,11 @@ async fn adapters__postgresql__serial__test_schema_dump_with_shorthand() {
         return;
     }
     let m = serials(false).await;
-    check_match("L39", &dump_table(&m, "postgresql_serials").await, r#"t\.serial\("seq"\);"#);
+    check_match(
+        "L39",
+        &dump_table(&m, "postgresql_serials").await,
+        r#"t\.serial\("seq"\);"#,
+    );
 }
 
 #[tokio::test]
@@ -176,7 +180,11 @@ async fn adapters__postgresql__serial__test_schema_dump_with_not_serial() {
         return;
     }
     let m = serials(false).await;
-    check_match("L44", &dump_table(&m, "postgresql_serials").await, r#"t\.integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_serials_id_seq'::regclass\)"\)"#);
+    check_match(
+        "L44",
+        &dump_table(&m, "postgresql_serials").await,
+        r#"t\.integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_serials_id_seq'::regclass\)"\)"#,
+    );
 }
 
 #[tokio::test]
@@ -185,7 +193,11 @@ async fn adapters__postgresql__serial__test_schema_dump_with_shorthand_2() {
         return;
     }
     let m = serials(true).await;
-    check_match("L81", &dump_table(&m, "postgresql_big_serials").await, r#"t\.bigserial\("seq"\);"#);
+    check_match(
+        "L81",
+        &dump_table(&m, "postgresql_big_serials").await,
+        r#"t\.bigserial\("seq"\);"#,
+    );
 }
 
 #[tokio::test]
@@ -194,7 +206,11 @@ async fn adapters__postgresql__serial__test_schema_dump_with_not_bigserial() {
         return;
     }
     let m = serials(true).await;
-    check_match("L86", &dump_table(&m, "postgresql_big_serials").await, r#"t\.big_integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_big_serials_id_seq'::regclass\)"\)"#);
+    check_match(
+        "L86",
+        &dump_table(&m, "postgresql_big_serials").await,
+        r#"t\.big_integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_big_serials_id_seq'::regclass\)"\)"#,
+    );
 }
 
 #[tokio::test]
@@ -238,7 +254,11 @@ async fn adapters__postgresql__serial__test_schema_dump_with_long_table_name() {
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
     let out = dump_table(&m, table).await;
-    check_match("L151", &out, r#"create_table\("long_table_name_to_test_sequence_name_detection_for_serial_cols""#);
+    check_match(
+        "L151",
+        &out,
+        r#"create_table\("long_table_name_to_test_sequence_name_detection_for_serial_cols""#,
+    );
     check_match("L152", &out, r#"t\.serial\("seq"\);"#);
     check_match("L153", &out, r#"t\.bigserial\("bigseq"\);"#);
 }
