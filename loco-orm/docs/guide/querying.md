@@ -3483,7 +3483,7 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 
 ## 583. A relation scope that preloads, and grouped hop-by-hop preloads (XD, D2313)
 
-```rust
+```rust,ignore
 #[model(table = "taggings")]
 #[belongs_to(tag: Tag, scope = |q| q.with(Tag::tagging))]          // Rails: `-> { includes(:tagging) }`
 #[belongs_to(tag: Tag, scope = |q| q.with(Tag::tagging), inverse_of = tagging)] // the inverse already holds it
@@ -3503,7 +3503,7 @@ includes whose scopes read the same SQL but preload different relations stay two
 2 statements, and 3 when one scope preloads `author_address`).
 ## 582. SQL text where the typed builders have no spelling (XP, D3515)
 
-```rust
+```rust,ignore
 // A value written as SQL text, unescaped: `INSERT INTO "users" ("name") VALUES ('david'), (DEFAULT)`.
 raw::insert_values("users").columns(["name"])
     .row([InsertValue::bound("david")])

@@ -60,10 +60,9 @@ async fn inheritance__test_sti_with_custom_type() {
     check("L650", &class_rows(&tx).await);
     // `startup.becomes! Empire; startup.save!`
     let startup = XdStartup::query().first(&tx).await.unwrap().unwrap();
-    let empire: XdEmpire = startup.becomes_as().unwrap();
-    empire
-        .change()
-        .type_(XdOmgKind::Empire)
+    startup
+        .becomes_as_changes::<XdEmpire>()
+        .unwrap()
         .update(&tx)
         .await
         .unwrap();
@@ -73,7 +72,7 @@ async fn inheritance__test_sti_with_custom_type() {
 
 #[tokio::test]
 async fn inheritance__test_polymorphic_associations_custom_type() {
-    let cx = Cx::new(&["sponsors"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let startup = XdStartup::new()
         .name("a Startup")

@@ -31,11 +31,12 @@ async fn inserts(
     load: impl std::future::Future<Output = Result<usize>>,
 ) -> Result<(usize, usize)> {
     let (rows, captured) = loco_orm::query_assertions::capture_queries(db, load).await;
-    let statements = captured
+    // PostgreSQL may send several `INSERT`s in one multi-statement string: count each.
+    let statements: usize = captured
         .all
         .iter()
-        .filter(|sql| sql.starts_with("INSERT"))
-        .count();
+        .map(|sql| sql.matches("INSERT INTO").count())
+        .sum();
     Ok((rows?, statements))
 }
 
