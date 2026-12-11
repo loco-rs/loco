@@ -138,3 +138,4 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
 - DONE D3612: dup 2 ported, 1 R09; open: dup_without_primary_key.
 - D3613 withdrawn (XL did the lock id first), DONE D3614 (habtm deprecated readers 2 ported). Coordinator: primary_keys/postgresql_rake are XE's (XQ had already ported 3 primary_keys rows under D3610; XE told). command_recorder inverse_of -> XL.
 - DONE D3615: `read_as` built; core virtual_field + reload_models has_one_with_reload ported. Open: dup_without_primary_key, hstore_with_serialized_attributes, serialized blob frozen payload; associations inspect 2 (XA area).
+- DONE D3616: dup_without_primary_key + hstore_with_serialized_attributes ported; blob frozen payload R09. XQ share complete except associations inspect 2 (XA: in-memory collections of an unsaved owner).

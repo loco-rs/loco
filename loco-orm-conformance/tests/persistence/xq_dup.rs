@@ -67,3 +67,27 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
     };
     check("L201", &stored);
 }
+
+/// `parrots_pirates`: a join table with no primary key.
+#[model(table = "parrots_pirates", key = none)]
+pub struct XqParrotsPirate {
+    pub parrot_id: Option<i64>,
+    pub pirate_id: Option<i64>,
+}
+
+/// `klass.create!` on a keyless table, then `record.dup` raises nothing (D3612): `new_from` copies a
+/// keyless record (there is no key to leave out).
+#[tokio::test]
+async fn dup__test_dup_without_primary_key() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let record = XqParrotsPirate::new().create(&tx).await;
+    let duped = record.as_ref().map(XqParrotsPirate::new_from);
+    loco_orm_conformance::oracle::check_holds(
+        "L184",
+        duped.is_ok_and(|d| {
+            d.attribute(XqParrotsPirate::parrot_id).is_none()
+                && d.attribute(XqParrotsPirate::pirate_id).is_none()
+        }),
+    );
+}
