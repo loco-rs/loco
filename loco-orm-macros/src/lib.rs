@@ -7403,6 +7403,19 @@ impl<'a> Generator<'a> {
                     _ => quote!(#p::PolymorphicInverse),
                 }
             } else if let Some(inverse) = &relation.inverse_of {
+                // `belongs_to :branch, inverse_of: :branch` on `Branch -> Branch`: the relation names itself as its inverse
+                // (Rails `InverseOfAssociationRecursiveError`, raised when it is read; here it does not compile, D2808).
+                if *inverse == relation.name
+                    && quote!(#target).to_string() == quote!(#model).to_string()
+                {
+                    return Err(Error::new(
+                        inverse.span(),
+                        format!(
+                            "Inverse association {} (:{} in {}) is recursive.",
+                            inverse, inverse, model
+                        ),
+                    ));
+                }
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
                         inverse.span(),
