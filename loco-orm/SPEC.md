@@ -3776,3 +3776,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
 - D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
+- D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.

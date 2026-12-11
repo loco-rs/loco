@@ -19,6 +19,10 @@ export BUNDLE_GEMFILE="$HERE/Gemfile" ORACLE_AR_ROOT="$AR" ORACLE_FILE="$FILE" \
 export ARCONFIG="$WORK/arconfig.yml"
 erb "$HERE/config/arconfig.yml.erb" > "$ARCONFIG"
 cd "$WORK"
+# Rails' own sqlite3 test database is `test/fixtures/fixture_database.sqlite3` and a few tests name it by that relative
+# path (MultipleFixtureConnectionsTest): here the arunit database is `$WORK/ar1.sqlite3`, so the path is a link to it.
+mkdir -p "$WORK/test/fixtures"
+ln -sf "$WORK/ar1.sqlite3" "$WORK/test/fixtures/fixture_database.sqlite3"
 for seed in 1 2; do
   bundle exec ruby "$HERE/bin/fresh_db.rb" "$ADAPTER" || exit 1
   ORACLE_OUT="$WORK/run$seed.json" bundle exec ruby -I"$AR/test" "$HERE/bin/run_ar.rb" "$seed" > "$WORK/run$seed.log" 2>&1

@@ -466,7 +466,7 @@ ruby = "test_lock_raises_when_the_record_is_dirty"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec-gap:12.8", "spec:12.8"]
 
 [[test]]

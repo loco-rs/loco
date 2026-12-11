@@ -1327,8 +1327,7 @@ area = "persistence"
 ruby = "test_update_columns_changing_id"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "compile-fail"
 tags = ["spec:6.3"]
 
 [[test]]

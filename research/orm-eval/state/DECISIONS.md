@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1997 | coordinator | oracle mapping: ExclusiveConnectionTimeoutError = Error::ExclusiveConnectionTimeout (pool exclusive actions) | decisions/D1997.md |
+| D3609 | XQ | json pretty_print ported; base 3 compile-fail (mixed-type sort, runtime table_name); base 21, attribute_methods 25, json_shared 3 stay na(R09) (marshal, respond_to?, singleton overrides, dup, YAML) | decisions/D3609.md |
 | D1996 | coordinator | layers: connection_pool (XD pool handle) ranks with driver (4) so exec may return it | decisions/D1996.md |
 | D3608 | XQ | `Transaction::uuid` / `Executor::transaction_uuid` built, 2 rows ported; 3 transaction-state rows compile-fail (E0382); transactions 11, clone 2, serialized 2 stay na(R09) | decisions/D3608.md |
 | D1995 | coordinator | oracle mapping: ActiveModel::MissingAttributeError = Error::MissingAttribute (persistence instantiate row) | decisions/D1995.md |
@@ -119,6 +121,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3025 | XK | traces/sqlite-rev: Rails recorded with reverse_unordered_selects for the 5 scan-order rows; oracle picks it in the reverse run | decisions/D3025.md |
 | D3026 | XK | base_test default_timezone rows (5) ported with Cx::in_zone; see D3024 batch 3 | decisions/D3024.md |
 | D3027 | XK | date_time_precision zone rows (3) and date_time assign_in_local_timezone ported; TimeWithZone precision/zone() | decisions/D3024.md |
+| D3028 | XK | sqlite-rev: 3 more scan-order rows (typecasting_where_with_array, finding_with_subquery x2) | decisions/D3028.md |
+| D3029 | XK | adapters bind_parameter_test: 10 R17 rows + SQLite string row ported | decisions/D3029.md |
+| D3030 | XK | fixtures_test uses_writing_connection_for_fixtures re-recorded (fixture_database link): passes in Rails with L1698 | decisions/D3030.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2810,13 +2815,23 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2924 | XJ | postgresql timestamp_test timestamp-with-zone rows (5) ported against the recorded value | decisions/D2924.md |
 | D2925 | XJ | schema_authorization_test: 5 rows ported with Connection::set_session_auth; tables_in_current_schemas stays na(R07) | decisions/D2925.md |
 | D2138 | XB | copy_table (SQLite) + temporary-table reflection; copy_table_test 10 rows port; na(R14) audit finished | decisions/D2138.md |
-| D2926 | XJ | database_configurations_test (9 rows): Rails configuration objects, na(R14) | decisions/D2926.md |
+| D2926 | XJ | WITHDRAWN by D2931: database_configurations_test na(R14) | decisions/D2926.md |
 | D2927 | XJ | R07 audit: multiple_db stays na(R07); shard_keys and multi-connection fixtures rows deferred(multidb-typed) | decisions/D2927.md |
 | D2928 | XJ | R07 audit last 27 rows: 3 ported (disable_prepared_statements, synchronized), 10 deferred (conn-transactions, db-version), rest na with reasons | decisions/D2928.md |
 | D2929 | XJ | Connection-level transaction state (begin/materialize/restore/transaction); 9 adapter_test rows ported | decisions/D2929.md |
 | D3104 | XL | Migration compatibility levels (Compat V4_2..V8_0, Change::compat): 53 compatibility_test rows ported, 4 kept na with reasons | decisions/D3104.md |
 | D2139 | XB | EncryptionContext::frozen_encryption; two frozen_encryption rows port; serializer tests follow Rails (Encoding) | decisions/D2139.md |
 | D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |
+| D2931 | XJ | database_configurations_test (9) ported on DatabaseConfigs (configs_for, find_db_config, hidden configs) | decisions/D2931.md |
+| D2932 | XJ | Registry shard_keys/sharded/route_all_shards/connect_writing_only; shard_keys (6) + 2 fixtures rows ported | decisions/D2932.md |
+| D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
+| D2933 | XJ | TimeWithZone class lines checked via loco_orm::zone; Vec<Attr<ZonedAttr>> array columns; array timezone_awareness row ported | decisions/D2933.md |
 | D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
 | D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |
+| D2934 | XJ | schema_authorization tables_in_current_schemas ported; tables() lists current_schemas(false); check_unordered absorbs masked entries | decisions/D2934.md |
+| D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source, benchmark, fallible subscribers and ensuring_owner_was built; 16 rows ported, 21 kept with reasons | decisions/D3303.md |
+| D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
+| D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
+| D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |
+| D2142 | XB | na(R17) audit batch 2: 6 forbidden-attributes rows + update_columns_changing_id compile-fail; normalization-once port; reviewed keeps | decisions/D2142.md |

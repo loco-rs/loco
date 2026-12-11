@@ -1203,3 +1203,19 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L39", &read(&reloaded.objects));
 }
+
+/// `PP.pp(JsonDataTypeWithFilter.create!(payload: {}))` after `payload[11] = "foo"` (D3609):
+/// `Model::pretty_print` writes the record, the JSON document as a Ruby hash.
+#[tokio::test]
+async fn json_shared_test_cases__test_pretty_print() {
+    let m = table().await;
+    let x = create(&m, doc(serde_json::json!({}))).await;
+    let mut x = x;
+    x.payload = doc(serde_json::json!({ "11": "foo" }));
+    let out = x.pretty_print();
+    loco_orm_conformance::oracle::check_passes(
+        "L279",
+        out.starts_with("#<BmcJsonDataType:0x")
+            && out.contains("\n payload: {\"11\" => \"foo\"},\n"),
+    );
+}

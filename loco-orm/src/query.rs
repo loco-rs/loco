@@ -2126,6 +2126,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order::<M>(&mut self.ast);
         self.ast.cap(1);
+        self.loads.single();
         Ok(self.all(db).await?.into_iter().next())
     }
 
@@ -2640,6 +2641,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let conditions = self.conditions_text(db);
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
+        self.loads.single();
         self.all(db)
             .await?
             .into_iter()
