@@ -61,6 +61,7 @@ mod sqlite_transaction;
 mod url_config;
 mod xf_fixtures_bulk;
 mod xg_base;
+mod xh_base;
 mod xm_inspect;
 mod xm_multiple_db;
 mod xn_fixtures;

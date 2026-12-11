@@ -936,6 +936,8 @@ pub enum Error {
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
+    /// A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class.
+    TableNotSpecified { class: &'static str },
     /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
     Stale {
         model: &'static str,
@@ -1291,6 +1293,7 @@ impl Error {
             Self::NotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
+            Self::TableNotSpecified { .. } => "table_not_specified",
             Self::Aborted { .. } => "aborted",
             Self::ReplaceNotSaved { .. } | Self::HasOneNotSaved { .. } => "aborted",
             Self::NotDestroyed { .. } => "aborted",
@@ -1411,6 +1414,7 @@ impl fmt::Display for Error {
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
             // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
             Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
+            Self::TableNotSpecified { class } => write!(f, "{class} has no table configured. Set one with {class}.table_name="),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
                 operation: Op::Create | Op::Update,
