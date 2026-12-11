@@ -45,7 +45,7 @@ pub fn limited_ids(
             .order
             .iter()
             .zip(ALIASES)
-            .map(|(o, a)| Node::Aliased(Box::new(o.expr.clone()), a))
+            .map(|(o, a)| Node::Aliased(Box::new(distinct_column(o)), a))
             .collect();
         let at = columns.len();
         columns.push(key);
@@ -179,4 +179,42 @@ pub(crate) fn inline_binds(
         }
     }
     Ok(out)
+}
+
+/// Rails `columns_for_distinct` for one order term: a raw text term has its trailing `ASC` / `DESC` and
+/// `NULLS FIRST|LAST` removed (the select list of a `DISTINCT` cannot carry them).
+fn distinct_column(order: &crate::ast::OrderAst) -> crate::ast::Node {
+    use crate::ast::Node;
+    match &order.expr {
+        Node::Fragment {
+            text,
+            binds,
+            retryable,
+        } if order.bare => Node::Fragment {
+            text: strip_direction(text),
+            binds: binds.clone(),
+            retryable: *retryable,
+        },
+        other => other.clone(),
+    }
+}
+
+/// `text` without a trailing `NULLS FIRST|LAST` and `ASC|DESC` (case-insensitive, whitespace before each).
+fn strip_direction(text: &str) -> String {
+    let mut out = text.trim_end().to_owned();
+    for _ in 0..2 {
+        let lower = out.to_ascii_lowercase();
+        let cut = ["nulls first", "nulls last", "asc", "desc"]
+            .iter()
+            .find_map(|tail| {
+                let at = lower.len().checked_sub(tail.len())?;
+                let head = &lower[..at];
+                (lower.ends_with(tail) && head.ends_with(char::is_whitespace)).then_some(at)
+            });
+        match cut {
+            Some(at) => out.truncate(out[..at].trim_end().len()),
+            None => break,
+        }
+    }
+    out
 }

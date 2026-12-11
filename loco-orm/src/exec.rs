@@ -42,7 +42,7 @@ pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
-pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
@@ -222,6 +222,7 @@ pub struct ConnectOptions {
     verifiers: MessageVerifiers,
     commit_in_order: bool,
     commit_first: bool,
+    query_cache: QueryCacheSetting,
 }
 
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
@@ -298,6 +299,7 @@ impl ConnectOptions {
             verifiers: MessageVerifiers::none(),
             commit_in_order: true,
             commit_first: false,
+            query_cache: QueryCacheSetting::Default,
         }
     }
 
@@ -673,6 +675,14 @@ impl ConnectOptions {
         self
     }
 
+    /// The pool's `query_cache:` setting (Rails `database.yml`): [`Db::query_cache`] opens a cache
+    /// that follows it.
+    #[must_use]
+    pub const fn query_cache(mut self, setting: QueryCacheSetting) -> Self {
+        self.query_cache = setting;
+        self
+    }
+
     /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined`: the `after_commit` and
     /// `after_rollback` callbacks of one event run in the order they were written (`true`, the
     /// default, as in every new Rails 8.1 app) or in reverse (`false`, ActiveRecord's own default
@@ -842,6 +852,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run
     /// in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`).
     fn transaction_uuid(&self) -> Option<String> {
+        None
+    }
+
+    /// Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint)
+    /// statements run in, `None` outside one or when it was begun without one.
+    fn transaction_isolation(&self) -> Option<Isolation> {
         None
     }
     /// The transaction or savepoint statements run in, for writes that must hold records
@@ -1264,6 +1280,8 @@ struct DbInner {
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
+    /// `ConnectOptions::query_cache`.
+    query_cache: QueryCacheSetting,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1811,6 +1829,7 @@ impl Db {
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
                 session_variables: config.session_variables.clone(),
+                query_cache: options.query_cache,
             }),
         })
     }
@@ -2457,6 +2476,20 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
+    }
+
+    /// The pool's `query_cache:` setting ([`ConnectOptions::query_cache`]).
+    #[must_use]
+    pub fn query_cache_setting(&self) -> QueryCacheSetting {
+        self.inner.query_cache
+    }
+
+    /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
+    /// `QueryCache` middleware turns on for a pool): a pool configured `Disabled` gives a handle
+    /// that does not cache.
+    #[must_use]
+    pub fn query_cache(&self) -> Cached<'_, Self> {
+        Cached::with_setting(self, self.inner.query_cache)
     }
 
     /// Rails `ActiveRecord.default_timezone` for this pool (D1849).
@@ -4266,6 +4299,9 @@ impl Executor for Transaction<'_> {
     fn transaction_uuid(&self) -> Option<String> {
         Some(self.uuid().to_owned())
     }
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        self.isolation()
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -4623,6 +4659,9 @@ impl Executor for Savepoint<'_> {
                 .get_or_init(|| uuid::Uuid::new_v4().to_string())
                 .clone(),
         )
+    }
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        self.isolation()
     }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }

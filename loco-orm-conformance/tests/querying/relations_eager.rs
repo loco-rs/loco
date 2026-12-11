@@ -5,7 +5,7 @@
 //! scope does not compile, and `with` (preload) and `eager_load` (JOIN) are two calls. The rows are ported on the
 //! explicit form: what Rails decides from the string, the caller says, and the SQL Rails sends for it is checked.
 //! `EPost` / `EComment` are `posts` / `comments` with every column (`has_one :last_comment, -> { order("id desc") }`).
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
 
@@ -74,4 +74,91 @@ async fn relations__test_to_sql_on_eager_join() {
         .eager_load(EPost::last_comment)
         .order_by(loco_orm::sql::raw_expr::<i64>("comments.id DESC"));
     check_relation_sql("L776", &Sql::of(&query, cx.db().dialect()));
+}
+
+/// Whether the statement a relation sends is the JOIN form (Rails `eager_loading?`: `includes` + a reference to the table).
+fn joined(query: &impl loco_orm_conformance::sql::Renders, cx: &Cx) -> bool {
+    Sql::of(query, cx.db().dialect())
+        .only()
+        .contains("LEFT OUTER JOIN")
+}
+
+#[tokio::test]
+async fn relations__test_references_triggers_eager_loading() {
+    let cx = Cx::new(FIXTURES).await;
+    // `includes(:comments)` alone preloads: no JOIN.
+    check(
+        "L1896",
+        &!joined(&EPost::query().with(EPost::comments), &cx),
+    );
+    // `.references(:comments)` joins it: loco-orm says so with `eager_load`.
+    check(
+        "L1897",
+        &joined(&EPost::query().eager_load(EPost::comments), &cx),
+    );
+}
+
+#[tokio::test]
+async fn relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included() {
+    let cx = Cx::new(FIXTURES).await;
+    check(
+        "L1902",
+        &!joined(&EPost::query().references(EPost::comments), &cx),
+    );
+}
+
+#[tokio::test]
+async fn relations__test_order_triggers_eager_loading() {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .eager_load(EPost::comments)
+        .order_by(loco_orm::sql::raw_expr::<i64>("comments.label ASC"));
+    check("L1907", &joined(&query, &cx));
+}
+
+#[tokio::test]
+async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .with(EPost::comments)
+        .order_by(loco_orm::sql::raw_expr::<i64>("posts.title ASC"));
+    check("L1912", &!joined(&query, &cx));
+}
+
+#[tokio::test]
+async fn relations__test_order_triggers_eager_loading_when_ordering_using_symbols() {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .eager_load(EPost::comments)
+        .order_by(EComment::label.asc());
+    check("L1917", &joined(&query, &cx));
+}
+
+#[tokio::test]
+async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .with(EPost::comments)
+        .order_by(EPost::title.asc());
+    check("L1922", &!joined(&query, &cx));
+}
+
+#[tokio::test]
+async fn relations__test_order_triggers_eager_loading_when_ordering_using_hash_syntax() {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .eager_load(EPost::comments)
+        .order_by(EComment::label.asc());
+    check("L1927", &joined(&query, &cx));
+}
+
+#[tokio::test]
+async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let query = EPost::query()
+        .with(EPost::comments)
+        .order_by(EPost::title.asc());
+    check("L1932", &!joined(&query, &cx));
 }

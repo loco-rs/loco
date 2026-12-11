@@ -212,7 +212,7 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "deferred(fixture-post-taggings-comment)"
+status = "port"
 decision = "D1961"
 tags = ["t1e:was:port", "was:na(R03)"]
 
@@ -232,8 +232,7 @@ area = "querying"
 ruby = "test_exists_with_strong_parameters"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R14)", "r17:Ruby ActionController::Parameters has no typed equivalent"]
 
 [[test]]

@@ -713,6 +713,7 @@ ruby = "test_respond_to_enable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3610"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_respond_to_disable_extension"
@@ -722,6 +723,7 @@ ruby = "test_respond_to_disable_extension"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3610"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_statement_closed"

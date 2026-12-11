@@ -127,8 +127,8 @@ area = "validations"
 ruby = "test_aliased_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3032"
 tags = ["was:na(R11)", "spec:type-guaranteed:numericality-text"]
 
 [[test]]

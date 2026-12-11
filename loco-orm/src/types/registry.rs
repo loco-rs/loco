@@ -28,14 +28,17 @@ type Build<T> = Arc<dyn Fn(&[String]) -> T + Send + Sync>;
 struct Registration<T> {
     name: String,
     adapter: Option<String>,
-    overrides: bool,
+    overrides: Option<bool>,
     build: Build<T>,
 }
 
 impl<T> Registration<T> {
-    /// Rails' `priority`: 1 for an adapter, 2 for an override (anything but `override: false`).
+    /// Rails' `priority`: 1 for an adapter, 2 unless `override: false`, 4 for an explicit
+    /// `override: true`.
     fn priority(&self) -> u8 {
-        u8::from(self.adapter.is_some()) | (u8::from(self.overrides) << 1)
+        u8::from(self.adapter.is_some())
+            | (u8::from(self.overrides != Some(false)) << 1)
+            | (u8::from(self.overrides == Some(true)) << 2)
     }
 
     fn matches(&self, name: &str, adapter: Option<&str>) -> bool {
@@ -44,14 +47,23 @@ impl<T> Registration<T> {
 
     /// Same priority but for the adapter bit, and only one of them names an adapter.
     fn conflicts_with(&self, other: &Self) -> bool {
-        (self.priority() & !1) == (other.priority() & !1)
+        (self.priority() & 0b110) == (other.priority() & 0b110)
             && self.adapter.is_some() != other.adapter.is_some()
     }
+}
+
+/// `add_modifier(options, wrap)`: a lookup that carries every `key: value` of `options` is the
+/// plain lookup, minus those keywords, passed through `wrap` (Rails `DecorationRegistration`).
+struct Modifier<T> {
+    keys: Vec<(String, String)>,
+    adapter: Option<String>,
+    wrap: Arc<dyn Fn(T) -> T + Send + Sync>,
 }
 
 /// A set of named, optionally adapter-specific, constructors of `T`.
 pub struct TypeRegistry<T> {
     entries: Vec<Registration<T>>,
+    modifiers: Vec<Modifier<T>>,
 }
 
 /// How a registration is made: `adapter:` and `override:`.
@@ -69,6 +81,13 @@ impl Options {
         self
     }
 
+    /// `override: true`: this registration wins over an adapter-specific one of the same name.
+    #[must_use]
+    pub const fn force_override(mut self) -> Self {
+        self.overrides = Some(true);
+        self
+    }
+
     /// `override: false`: a more specific registration of the same name wins over this one.
     #[must_use]
     pub const fn no_override(mut self) -> Self {
@@ -81,6 +100,7 @@ impl<T> Default for TypeRegistry<T> {
     fn default() -> Self {
         Self {
             entries: Vec::new(),
+            modifiers: Vec::new(),
         }
     }
 }
@@ -102,7 +122,7 @@ impl<T> TypeRegistry<T> {
         self.entries.push(Registration {
             name: name.to_owned(),
             adapter: options.adapter,
-            overrides: options.overrides.unwrap_or(true),
+            overrides: options.overrides,
             build: Arc::new(build),
         });
     }
@@ -130,7 +150,56 @@ impl<T> TypeRegistry<T> {
         }
         found
             .map(|r| (r.build)(args))
-            .ok_or_else(|| Error::Configuration(format!("Unknown type {name:?}")))
+            .ok_or_else(|| Error::Configuration(format!("Unknown type :{name}")))
+    }
+
+    /// `add_modifier({ key: value }, wrap, adapter:)`: lookups that carry these keywords build the
+    /// type without them and pass it through `wrap`.
+    pub fn add_modifier(
+        &mut self,
+        keys: &[(&str, &str)],
+        options: Options,
+        wrap: impl Fn(T) -> T + Send + Sync + 'static,
+    ) {
+        self.modifiers.push(Modifier {
+            keys: keys
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+            adapter: options.adapter,
+            wrap: Arc::new(wrap),
+        });
+    }
+
+    /// [`lookup`](Self::lookup) with keyword arguments: modifiers whose keywords are all present
+    /// (and whose adapter applies) wrap the result, the first registered outermost; the keywords
+    /// they consume are not passed on, the others reach the constructor as `key=value` after `args`.
+    pub fn lookup_kw(
+        &self,
+        name: &str,
+        args: &[String],
+        kwargs: &[(&str, &str)],
+        adapter: Option<&str>,
+    ) -> Result<T> {
+        let mut rest: Vec<(String, String)> = kwargs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let mut applied: Vec<&Modifier<T>> = Vec::new();
+        for m in &self.modifiers {
+            let adapter_ok = m.adapter.is_none() || m.adapter.as_deref() == adapter;
+            if adapter_ok && m.keys.iter().all(|k| rest.contains(k)) {
+                rest.retain(|kv| !m.keys.contains(kv));
+                applied.push(m);
+            }
+        }
+        let mut full: Vec<String> = args.to_vec();
+        full.extend(rest.iter().map(|(k, v)| format!("{k}={v}")));
+        let mut found = self.lookup(name, &full, adapter)?;
+        for m in applied.into_iter().rev() {
+            found = (m.wrap)(found);
+        }
+        Ok(found)
     }
 
     /// [`lookup`](Self::lookup) for a connection's dialect (Rails' default `adapter:`).
