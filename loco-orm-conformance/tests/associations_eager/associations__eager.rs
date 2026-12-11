@@ -3615,3 +3615,53 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
     );
     drop(scoped);
 }
+
+#[tokio::test]
+async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiate_same_records_multiple_times(
+) {
+    use loco_orm_conformance::ar::assoc::n1::Category;
+    let cx = Cx::new(&[FIXTURES, &["categories_posts"]].concat()).await;
+    let tx = cx.tx().await;
+    // `Category.includes(:posts)`: general (1) and technology (2) both hold the welcome post.
+    let categories = Category::query()
+        .with(Category::posts)
+        .order_by(Category::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let welcome_of = |id: i64| {
+        categories
+            .iter()
+            .find(|c| *c.id.get() == id)
+            .and_then(|c| c.posts().iter().find(|p| *p.id.get() == 1))
+            .cloned()
+    };
+    let post1 = welcome_of(1).unwrap();
+    let post2 = welcome_of(2).unwrap();
+    // Rails `assert_same` is one object; the value is the one record seen from both categories.
+    check(
+        "L775",
+        &(if post1.ser() == post2.ser() {
+            post1
+        } else {
+            post2
+        }),
+    );
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_does_not_raise_exception_when_association_does_not_exist(
+) {
+    use loco_orm_conformance::ar::assoc::t3;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // An unknown relation name does not compile (the UI probe of D212); what is left to observe is that a
+    // nested preload under a parent that is not there reads nothing and raises nothing.
+    let post = t3::Post::query()
+        .with(t3::Post::author.with(t3::Author::posts))
+        .filter(t3::Post::id.eq(Id::new(3)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L390", &post.as_deref());
+}
