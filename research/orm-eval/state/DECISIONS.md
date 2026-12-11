@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2717 | XH | schema_cache_test lookup rows (11 PG+SQLite) ported; Db::columns_hash_cached built | decisions/D2717.md |
 | D2716 | XH | PG primary_key / pk_and_sequence_for / serial_sequence / default_sequence_name: 12 rows ported, Reflect::serial_sequence + default_sequence_name built | decisions/D2716.md |
 | D2715 | XH | `DbIndex::order`: index nulls ordering read from pg_index and dumped; two schema_test rows ported | decisions/D2715.md |
 | D1997 | coordinator | oracle mapping: ExclusiveConnectionTimeoutError = Error::ExclusiveConnectionTimeout (pool exclusive actions) | decisions/D1997.md |
