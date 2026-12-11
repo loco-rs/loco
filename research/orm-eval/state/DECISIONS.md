@@ -7,6 +7,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
+| D2312 | XD | Rails-shaped slot connection pool (lazy slots, LIFO/FIFO, group actions, leases, pinning, maintenance) replaces sqlx's pool; `loco_orm::connection_pool`; connection_pool_test 79 rows ported | decisions/D2312.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
 | D2721 | XH | PG uuid_test column-default and dump rows (7) ported | decisions/D2721.md |
 | D2720 | XH | PG serial_test schema-dump rows (6) ported over Db::dump_schema | decisions/D2720.md |
@@ -2807,6 +2808,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2220 | XC | Query::join_sql / from_text, IrreversibleOrderText; joins/from text rows | decisions/D2220.md |
 | D2221 | XC | order text across tables with eager_load, distinct text order columns, Select count under eager has_many, unscope with Arel.sql | decisions/D2221.md |
 | D2222 | XC | references_values / is_eager_loading; with(..) promoted to a join when the query names its table | decisions/D2222.md |
+| D2223 | XC | string joins: duplicate join text is one join, raw joins in UPDATE FROM, order_values, readonly and scoping rows | decisions/D2223.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2883,3 +2885,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
 | D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |
+| D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
+| D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |

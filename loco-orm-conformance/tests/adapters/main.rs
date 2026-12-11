@@ -59,6 +59,7 @@ mod postgresql_timestamp_zone;
 mod postgresql_transactions;
 mod postgresql_uuid;
 mod postgresql_virtual_column;
+mod reaper;
 mod schema_cache_lookups;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
@@ -66,6 +67,7 @@ mod sqlite3_collation;
 mod sqlite3_copy_table;
 mod sqlite3_quoting;
 mod type_lookup;
+mod xb_verify;
 
 // unit XM (D3203..)
 mod adapter_explain;
@@ -75,6 +77,7 @@ mod pg_connection_logs;
 mod postgresql_range_schema;
 mod postgresql_range_zone;
 mod sqlite3_virtual_column;
+mod xg_pg_coders;
 mod xm_pg_bit_string;
 mod xm_pg_composite;
 mod xm_pg_connection;
