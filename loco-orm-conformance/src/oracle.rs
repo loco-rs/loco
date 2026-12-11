@@ -2210,7 +2210,11 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) 
 /// `compiles` record `check_sql` reads.
 fn node_record(st: &mut State, key: &str) -> Value {
     let a = lookup(st, key, false);
-    let node = if a["value"]["__node"].is_string() {
+    // An `assert_kind_of` / `assert_instance_of` records the object under test as `subject`; an equality
+    // records the node as its value (or expected).
+    let node = if a["subject"]["__node"].is_string() {
+        &a["subject"]
+    } else if a["value"]["__node"].is_string() {
         &a["value"]
     } else {
         &a["expected"]
@@ -2221,7 +2225,12 @@ fn node_record(st: &mut State, key: &str) -> Value {
         st.id,
         a["kind"]
     );
-    let d = node["sql"][st.dialect.arel_key()].clone();
+    let mut d = node["sql"][st.dialect.arel_key()].clone();
+    // A node built on `Attribute.new(nil, nil)` cannot compile in Rails; the recording binds it to `users`
+    // and keeps that text as `bound_sql`.
+    if d["sql"].is_null() && d["bound_sql"].is_string() {
+        d = json!({ "sql": d["bound_sql"] });
+    }
     json!({ "dialects": { st.dialect.arel_key(): d } })
 }
 

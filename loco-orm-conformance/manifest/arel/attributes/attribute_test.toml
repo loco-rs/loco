@@ -13,7 +13,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_should_generate_in_sql"
@@ -42,7 +42,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql"
@@ -62,7 +62,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql"
@@ -82,7 +82,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_generate_in_sql"
@@ -120,7 +120,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql"
@@ -140,7 +140,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql"
@@ -160,7 +160,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_should_generate_in_sql"
@@ -189,7 +189,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql"
@@ -209,7 +209,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql"
@@ -229,7 +229,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_should_generate_in_sql"
@@ -258,7 +258,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql"
@@ -278,7 +278,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql"
@@ -298,7 +298,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_should_generate_in_sql"
@@ -327,7 +327,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql"
@@ -347,7 +347,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql"
@@ -367,7 +367,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_average_should_generate_the_proper_sql"
@@ -387,7 +387,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_maximum_should_generate_proper_sql"
@@ -407,7 +407,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_minimum_should_generate_proper_sql"
@@ -427,7 +427,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_sum_should_generate_the_proper_sql"
@@ -447,7 +447,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_count_should_take_a_distinct_param"
@@ -494,7 +494,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql"
@@ -524,7 +524,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql"
@@ -554,7 +554,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
@@ -574,7 +574,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
@@ -594,7 +594,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql"
@@ -614,7 +614,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
@@ -634,7 +634,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
@@ -654,7 +654,7 @@ class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
 decision = "D3523"
-tags = ["d3523:was:na(R12)"]
+tags = ["d3523:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql"
