@@ -83,7 +83,9 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlMoneyTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__money__test_create_and_update_money"

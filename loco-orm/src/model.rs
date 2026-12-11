@@ -432,6 +432,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const CONSTRAINTS: &'static [&'static str] = &[];
 
+    /// Rails `query_constraints_list` for a model that may have no primary key: the declared
+    /// `#[model(query_constraints = (..))]` columns, else `None`. A keyed model's list also falls back to a
+    /// composite key ([`Keyed::query_constraints_list`]).
+    #[must_use]
+    fn declared_query_constraints() -> Option<&'static [&'static str]> {
+        if Self::CONSTRAINTS.is_empty() {
+            None
+        } else {
+            Some(Self::CONSTRAINTS)
+        }
+    }
+
     /// This record's address when the model declares `query_constraints`: each constraint
     /// column with the value the record holds (`Bind::Null` for a `None`, matched `IS NULL`).
     #[doc(hidden)]

@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_data_type_of_time_types"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2730"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__datatype__test_data_type_of_oid_types"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_data_type_of_oid_types"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2730"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__datatype__test_time_values"
@@ -79,7 +83,9 @@ area = "adapters"
 ruby = "test_name_column_type"
 class = "PostgresqlInternalDataTypeTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2730"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__datatype__test_char_column_type"
@@ -88,4 +94,6 @@ area = "adapters"
 ruby = "test_char_column_type"
 class = "PostgresqlInternalDataTypeTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2730"
+dialects = ["postgres"]

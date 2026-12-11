@@ -64,6 +64,7 @@ mod associations__inverse_associations;
 /// `associations/left_outer_join_association_test.rb`: 19 manifest rows, 9 `port`.
 mod associations__left_outer_join_association;
 mod has_one_g2;
+mod has_one_xn;
 /// `associations/nested_error_test.rb`: 4 manifest rows, 0 `port`.
 mod associations__nested_error {}
 mod a3_gaps;

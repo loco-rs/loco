@@ -113,7 +113,7 @@ area = "associations"
 ruby = "test_habtm_adding_before_save"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -163,7 +163,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -183,7 +183,7 @@ area = "associations"
 ruby = "test_build_by_new_record"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -404,7 +404,7 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D231"
 
 [[test]]
@@ -476,7 +476,7 @@ area = "associations"
 ruby = "test_replace_on_new_object"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -698,7 +698,7 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:port"]
 
@@ -837,7 +837,7 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:port"]
 

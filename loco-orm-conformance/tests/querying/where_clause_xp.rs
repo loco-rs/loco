@@ -328,3 +328,54 @@ async fn relation__where_clause__test_invert_cannot_handle_nil() {
     let q = WcWide::filter(None::<loco_orm::Cond<WcWide>>).invert_where();
     loco_orm_conformance::oracle::check_err("L112", &q.count(cx.db()).await.map(|_| ()));
 }
+
+/// A node as XK records it: its class, its SQL and its children's.
+fn node(class: &str, sql: &str) -> Value {
+    json!({ "__node": class, "sql": sql })
+}
+
+fn inline_text<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> String {
+    inline_clause(q, cx)["__where_clause"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_ast_groups_its_predicates_with_and() {
+    let cx = Cx::new(&[]).await;
+    let ids = || WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]));
+    let name = || WcWide::filter(WcWide::name.is_null());
+    let all = ids().merge(name());
+    let mut and = node("Arel::Nodes::And", &inline_text(&all, &cx));
+    and["children"] = json!([
+        node("Arel::Nodes::In", &inline_text(&ids(), &cx)),
+        node("Arel::Nodes::Equality", &inline_text(&name(), &cx)),
+    ]);
+    check("L184", &and);
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_ast_removes_any_empty_strings() {
+    let cx = Cx::new(&[]).await;
+    let with_empty = WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]))
+        .filter(loco_orm::raw::condition(""));
+    check(
+        "L207",
+        &node("Arel::Nodes::In", &inline_text(&with_empty, &cx)),
+    );
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_supports_hash_equality() {
+    let cx = Cx::new(&[]).await;
+    let mut h: std::collections::HashMap<Query<WcWide>, i64> = std::collections::HashMap::new();
+    for text in ["a", "a", "b"] {
+        *h.entry(lit(text)).or_insert(0) += 1;
+    }
+    let pairs: Vec<Value> = ["a", "b"]
+        .iter()
+        .map(|t| json!([clause(&lit(t), &cx), h[&lit(t)]]))
+        .collect();
+    check("L285", &json!({ "__pairs": pairs }));
+}

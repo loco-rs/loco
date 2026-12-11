@@ -1,0 +1,10 @@
+error[E0596]: cannot borrow `topic.title` as mutable, as it is behind a `&` reference
+  --> tests/ui/validations__test_numericality_validation_with_mutation.rs:14:26
+   |
+14 |     if let Some(title) = topic.title.as_mut() {
+   |                          ^^^^^^^^^^^ `topic` is a `&` reference, so it cannot be borrowed as mutable
+   |
+help: consider changing this to be a mutable reference
+   |
+13 | fn edit(topic: &mut Topic) {
+   |                 +++

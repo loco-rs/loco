@@ -639,3 +639,11 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "\"users\" . \"id\" NOT IN ( 1 , 2 , 3 )"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( ? , ? , ? )"
+
+[[equivalent]]
+test = "arel__select_manager__test_where_chains"
+key = "L1147"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = 1"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ?"

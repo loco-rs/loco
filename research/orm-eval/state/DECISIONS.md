@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3529 | XP | sprint: 9 select_manager partial-statement rows | decisions/D3529.md |
 | D3528 | XP | sprint: 31 attribute_test rows on node SQL; Loco in_range(..) is 1=1, a..=a is equality, new not_in_range | decisions/D3528.md |
 | D3527 | XP | sprint: check_node_sql + partial-statement builders; 11 arel rows on node-SQL | decisions/D3527.md |
 | D2406 | XE | `Tracked<M>` in-place dirty tracking, attributes by name, `AttributeMethods`, `Error::NoMethod` + NoMethodError mapping | decisions/D2406.md |
@@ -27,6 +28,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2726 | XH | DbIndex::valid (indisvalid); invalid_index + table_alias_length rows | decisions/D2726.md |
 | D2727 | XH | valid_type?/native_database_types; remove_index name+column check (Rails message); adapter_test 5 rows | decisions/D2727.md |
 | D2728 | XH | table options (PARTITION BY/INHERITS) create+reflect+dump; 9 PG schema_test dump rows | decisions/D2728.md |
+| D2729 | XH | 13 PG type schema-dump rows (array/bit/bytea/citext/collation/tsvector/ltree/network/xml/money/interval/virtual/unlogged) | decisions/D2729.md |
+| D2730 | XH | DbColumn::rails_type; 4 PG datatype_test column-type rows | decisions/D2730.md |
+| D2731 | XH | sqlite_lookup_limit, sqlite_cast_decimal; type_lookup bigint_limit + decimal_without_scale | decisions/D2731.md |
+| D2732 | XH | PG integer bigint default, numbers column type, partitions table_exists rows | decisions/D2732.md |
+| D2733 | XH | Migration[5.0] uuid_id default uuid_generate_v4, ColumnBuilder::no_default; 2 uuid legacy rows | decisions/D2733.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -2945,6 +2951,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2622 | XG | R11 second pass: 16 rows ported or probed (yaml, virtual-attribute dirty, query_cache threads, becomes), rest stay na with reasons |
 | D2624 | XG | serialization sprint: yaml_serialization_test 7 port, 3 compile-fail; Coded<C> serde impls |
 | D2625 | XG | R11 sprint: 17 run-time attribute/serialization rows become compile-fail probes |
+| D2626 | XG | record wire formats (Rails YAML, MessagePack) and the two oracle mappings they need |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2152 | XB | `ActiveRecordError` also maps to `Error::Unsupported` in oracle/mappings.toml (own commit) | decisions/D2152.md |
 | D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |
@@ -2954,11 +2961,13 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3307 | XN | fixtures leftovers: most already ported; logger_level_invariant ported; pool rows stay na(R14); database_env row waits on a trace | decisions/D3307.md |
 | D3308 | XN | oracle mappings: NameError = Error::Configuration; sqlite collation stays na (NoMethodError) | decisions/D3308.md |
 | D3309 | XN | relations_test / where_clause_test sprint rows: ported, compile-fail probes, na reasons | decisions/D3309.md |
+| D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |
 | D2944 | XJ | Model-level `database = ..`, Registry::route_model, Error::connection_pool; multiple_db_test 5 ported, 1 compile-fail | decisions/D2944.md |
 | D2945 | XJ | StatementEvent::connection_pool; instrumentation 2 and migration_test 2 connection rows ported | decisions/D2945.md |
+| D2946 | XJ | Db::routed_by: polymorphic preload reads each target from its model's database; associations_test multi-db preload ported | decisions/D2946.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3612 | XL | adapters/sqlite3 set-aside rows: SQLite index reader follows Rails' regexp, virtual tables honour ignore, quoting/virtual table/collation dump rows ported; 14 kept na with reasons | decisions/D3612.md |
 | D2313 | XD | Preload scheduling: `distinct` on the last hop of a through stays hop-by-hop; hop-mode includes expect their stages so sibling branches merge (ping_pong 4/12 -> 8 statements); scope-with-preload and scope inversing follow | decisions/D2313.md |

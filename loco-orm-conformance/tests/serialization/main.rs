@@ -11,4 +11,5 @@
 )]
 
 mod serialization;
+mod wire;
 mod yaml_serialization;

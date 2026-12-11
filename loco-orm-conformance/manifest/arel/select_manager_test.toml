@@ -113,9 +113,9 @@ area = "arel"
 ruby = "test_backwards compatibility having can have multiple items specified separately"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["pp:was:port"]
+status = "port"
+decision = "D3529"
+tags = ["pp:was:port", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_can_receive_any_node"
@@ -124,9 +124,9 @@ area = "arel"
 ruby = "test_backwards compatibility having can receive any node"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["pp:was:port"]
+status = "port"
+decision = "D3529"
+tags = ["pp:was:port", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
@@ -157,8 +157,9 @@ area = "arel"
 ruby = "test_clone creates new cores"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["recon:was:na(R09)"]
+status = "port"
+decision = "D3529"
+tags = ["recon:was:na(R09)", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_clone_makes_updates_to_the_correct_copy"
@@ -167,8 +168,9 @@ area = "arel"
 ruby = "test_clone makes updates to the correct copy"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["recon:was:na(R09)"]
+status = "port"
+decision = "D3529"
+tags = ["recon:was:na(R09)", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_initialize_uses_alias_in_sql"
@@ -177,9 +179,9 @@ area = "arel"
 ruby = "test_initialize uses alias in sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["pp:was:port"]
+status = "port"
+decision = "D3529"
+tags = ["pp:was:port", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_skip_should_add_an_offset"
@@ -339,9 +341,9 @@ area = "arel"
 ruby = "test_lock adds a lock node"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["pp:was:port"]
+status = "port"
+decision = "D3529"
+tags = ["pp:was:port", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_orders_returns_order_clauses"
@@ -990,7 +992,9 @@ area = "arel"
 ruby = "test_projections= overwrites projections"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3529"
+tags = ["d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_take_knows_take"
@@ -1019,9 +1023,9 @@ area = "arel"
 ruby = "test_take removes LIMIT when nil is passed"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["pp:was:port"]
+status = "port"
+decision = "D3529"
+tags = ["pp:was:port", "d3529:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_where_knows_where"
@@ -1039,7 +1043,9 @@ area = "arel"
 ruby = "test_where chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3529"
+tags = ["d3529:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__select_manager__test_from_makes_sql"

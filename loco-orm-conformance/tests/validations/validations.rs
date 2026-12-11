@@ -275,3 +275,41 @@ async fn validations__test_numericality_validation_checks_against_raw_value() {
         check("L199", &subject.validate().is_err());
     }
 }
+
+// ---- numericality and a custom getter (unit XB, sprint) ---------------------------------------------------
+
+/// `PriceEstimate`: `validates_numericality_of :price`, and a getter that formats it.
+#[model(table = "price_estimates")]
+pub struct XbPriceEstimate {
+    pub id: Id<XbPriceEstimate>,
+    #[validate(numericality)]
+    pub price: Option<i32>,
+}
+loco_orm_conformance::ser_model!(XbPriceEstimate);
+
+impl XbPriceEstimate {
+    /// `def price; number_to_currency super; end`: a method of its own, never what the validation reads.
+    fn price_formatted(price: Option<i32>) -> Option<String> {
+        price.map(|p| format!("${p}.00"))
+    }
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validator_wont_be_affected_by_custom_getter() {
+    use loco_orm::types::cast::Casted;
+    let cx = Cx::new(&["price_estimates"]).await;
+    let tx = cx.tx().await;
+    // `PriceEstimate.new(price: 50)`: the user's `50`, kept with the text it came from.
+    let typed = Casted::from_user("50", |s| s.parse::<i32>().ok());
+    check("L206", &XbPriceEstimate::price_formatted(*typed.value()));
+    check("L207", &typed.before_type_cast().parse::<i64>().ok());
+    check("L208", &typed.value().map(i64::from));
+    check("L210", &typed.came_from_user());
+    let draft = XbPriceEstimate::new().price(*typed.value());
+    check("L211", &draft.validate().is_ok());
+    let saved = draft.create(&tx).await.unwrap();
+    // After the save the value comes from the database.
+    let stored = Casted::from_database(saved.price.unwrap_or_default().to_string(), saved.price);
+    check("L215", &!stored.came_from_user());
+    check("L216", &saved.change().validate().is_ok());
+}
