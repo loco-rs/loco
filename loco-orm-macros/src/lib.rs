@@ -9838,6 +9838,12 @@ impl<'a> Generator<'a> {
                         #model::new()
                     }
                 }
+                impl #p::Instantiable for #model {
+                    type Shape = #new_shape<(#(#state,)*)>;
+                    fn instantiate() -> Self::Shape {
+                        #model::new()
+                    }
+                }
             }
         });
         let normalize_impl = (!normalize_fns.is_empty())
