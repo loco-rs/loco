@@ -1,0 +1,28 @@
+error[E0277]: the trait bound `Expr<(), std::string::String, Nullable>: loco_orm::expr::Assign<user::name, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/arel__insert_manager__test_insert_works_with_multiple_single_values.rs:19:26
+   |
+19 |         User::new().name(raw_expr::<String>("DEFAULT")),
+   |                     ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<user::name, std::string::String>` is not implemented for `Expr<(), std::string::String, Nullable>`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+             `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
+             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+           and $N others
+   = note: required for `Expr<(), std::string::String, Nullable>` to implement `loco_orm::expr::Assign<user::name, loco_orm::expr::Plain>`
+note: required by a bound in `NewUser::<State>::name`
+  --> tests/ui/arel__insert_manager__test_insert_works_with_multiple_single_values.rs:9:1
+   |
+ 9 | #[model(table = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewUser::<State>::name`
+...
+12 |     pub name: Option<String>,
+   |         ---- required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

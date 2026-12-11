@@ -265,3 +265,29 @@ mod references {
         );
     }
 }
+
+/// `Post.select("author_id, COUNT(author_id) AS num_posts").group("author_id").order("author_id").includes(:author)`: the relation is
+/// preloaded under the grouped projection (one extra statement), and reading each row's author afterwards sends none.
+#[tokio::test]
+async fn relations__test_group_with_select_and_includes() {
+    use loco_orm::sql::count_of;
+    use loco_orm_conformance::ar::assoc::t3::Post;
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let rows = Post::query()
+        .group_by(Post::author_id)
+        .order_by(Post::author_id)
+        .select((Post::author_id, count_of(Post::author_id)))
+        .with_related(Post::author, |(author_id, _)| *author_id, &tx)
+        .await
+        .expect("rows");
+    let (result, sql, control) = capture_counted(async {
+        rows.iter()
+            .map(|((_, num_posts), author)| (*num_posts, author.as_ref().map(|a| a.name.clone())))
+            .collect::<Vec<_>>()
+    })
+    .await;
+    check("L2261", &(sql.statements.len() + control));
+    check("L2261/0:assert_equal", &result);
+}

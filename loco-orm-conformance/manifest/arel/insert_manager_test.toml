@@ -20,8 +20,9 @@ area = "arel"
 ruby = "test_insert allows sql literals"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "compile-fail"
+decision = "D3512"
+tags = ["g2:was:na(R12)", "d3512:was:na(R03)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_works_with_multiple_values"
@@ -30,8 +31,9 @@ area = "arel"
 ruby = "test_insert works with multiple values"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "compile-fail"
+decision = "D3512"
+tags = ["g2:was:na(R12)", "d3512:was:na(R03)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_literals_in_multiple_values_are_not_escaped"
@@ -40,8 +42,9 @@ area = "arel"
 ruby = "test_insert literals in multiple values are not escaped"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "compile-fail"
+decision = "D3512"
+tags = ["g2:was:na(R12)", "d3512:was:na(R03)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_works_with_multiple_single_values"
@@ -50,8 +53,9 @@ area = "arel"
 ruby = "test_insert works with multiple single values"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "compile-fail"
+decision = "D3512"
+tags = ["g2:was:na(R12)", "d3512:was:na(R03)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_false"
