@@ -161,7 +161,7 @@ async fn sqlite() -> Result<()> {
     snapshots(
         &db,
         &log,
-        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = ?"#,
+        r#"SELECT "e4_shops"."id" AS "t0_r0", "e4_shops"."name" AS "t0_r1", "e4_items"."id" AS "t1_r0", "e4_items"."shop_id" AS "t1_r1", "e4_items"."name" AS "t1_r2", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = ?"#,
     )
     .await
 }
@@ -178,7 +178,7 @@ async fn postgres() -> Result<()> {
     snapshots(
         &db,
         &log,
-        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = $1"#,
+        r#"SELECT "e4_shops"."id" AS "t0_r0", "e4_shops"."name" AS "t0_r1", "e4_items"."id" AS "t1_r0", "e4_items"."shop_id" AS "t1_r1", "e4_items"."name" AS "t1_r2", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = $1"#,
     )
     .await?;
     for statement in ["DROP TABLE e4_items", "DROP TABLE e4_shops"] {

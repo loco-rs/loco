@@ -1035,3 +1035,21 @@ async fn validations__uniqueness_validation__test_expression_index() {
         capture(async { t.change().content("hello world").validate_with(db).await }).await;
     check("L834", &sql.statements.len());
 }
+
+// A row that was `na(R04)` (unit XN, D3302): an integer given to a string column is its text.
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.create!("title" => 101)`: the title is `"101"`.
+    let title = 101.to_string();
+    UniqTopic::new()
+        .title(title.clone())
+        .create(&tx)
+        .await
+        .unwrap();
+    let second = UniqTopic::new().title(title).validate_with(&tx).await;
+    check("L417", &second.is_err());
+    check("L418", &msgs(&second, UniqTopic::title));
+}

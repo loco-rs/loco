@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use super::{DumpOptions, Migrations, Migrator};
 use crate::error::{Dialect, Error, Result};
-use crate::exec::{Db, Executor};
+use crate::exec::{Cached, Db, Executor};
 use crate::migrate::runner::Applied;
 
 /// Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`).
@@ -143,9 +143,10 @@ impl DbConfig {
                 "query_cache" => {
                     config.query_cache = Some(match value {
                         "false" => QueryCacheSetting::Off,
-                        other => other
-                            .parse::<u64>()
-                            .map_or_else(|_| QueryCacheSetting::Named(other.to_owned()), QueryCacheSetting::Size),
+                        other => other.parse::<u64>().map_or_else(
+                            |_| QueryCacheSetting::Named(other.to_owned()),
+                            QueryCacheSetting::Size,
+                        ),
                     });
                 }
                 "replica" => config.replica = Some(value != "false"),
@@ -1138,4 +1139,28 @@ fn normalize(path: &Path) -> PathBuf {
         }
     }
     out
+}
+
+/// Rails' `truncate` and `truncate_tables` on a connection with the query cache on: the write
+/// empties the cache, so the next read sees the empty table.
+impl Cached<'_, Db> {
+    /// [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared.
+    ///
+    /// # Errors
+    /// The database's.
+    pub async fn truncate(&self, table: &str) -> Result<()> {
+        let done = DatabaseTasks::truncate(self.inner(), table).await;
+        self.clear();
+        done
+    }
+
+    /// [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared.
+    ///
+    /// # Errors
+    /// The database's.
+    pub async fn truncate_tables(&self, tables: &[&str]) -> Result<()> {
+        let done = DatabaseTasks::truncate_tables(self.inner(), tables).await;
+        self.clear();
+        done
+    }
 }

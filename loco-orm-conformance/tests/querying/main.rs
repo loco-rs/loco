@@ -59,6 +59,7 @@ mod finder_q5;
 mod finder_q6;
 mod finder_sr;
 mod finder_st;
+mod finder_xp;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
@@ -121,8 +122,10 @@ mod relations_r5;
 mod relations_rt;
 mod relations_sx;
 mod relations_xc;
+mod relations_xp;
 mod relations_y1;
 mod relations_z1;
+mod unsafe_raw_sql_xc;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.

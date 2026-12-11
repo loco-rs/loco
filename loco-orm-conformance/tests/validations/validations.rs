@@ -235,3 +235,43 @@ async fn validations__test_validators() {
     check("L165", &VaParrot::validators_on(VaParrot::name).len());
     check("L166", &VaCompany::validators_on(VaCompany::name).len());
 }
+
+// The rows that were `na(R04)` (unit XN, D3302): text assigned to a typed attribute is cast, and
+// the validator reads the cast value.
+
+#[tokio::test]
+async fn validations__test_throw_away_typing() {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::ValidDeveloper;
+    let _cx = Cx::new(FIXTURES).await;
+    // `Developer.new("name" => "David", "salary" => "100,000")`: the salary is the text read as
+    // a number (`100`), which the salary range refuses.
+    let salary = cast::integer("100,000").and_then(|n| i32::try_from(n).ok());
+    let d = ValidDeveloper::new().name("David").salary(salary);
+    check("L142", &d.validate().is_err());
+    check("L143", &salary);
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validation_checks_against_raw_value() {
+    use loco_orm::validate::DecimalInput;
+    use loco_orm_conformance::ar::assoc::xn::XnWibble;
+    let _cx = Cx::new(FIXTURES).await;
+    let raws = |text: &str, float: f64, exact: Decimal| {
+        [
+            DecimalInput::from(text),
+            DecimalInput::from(float),
+            DecimalInput::from(exact),
+        ]
+    };
+    for raw in raws("97.179", 97.179, Decimal::new(97_179, 3)) {
+        let subject = XnWibble::new().wibble(raw);
+        check("L192", &subject.attribute(XnWibble::wibble).unwrap());
+        check("L193", &subject.validate().is_ok());
+    }
+    for raw in raws("97.174", 97.174, Decimal::new(97_174, 3)) {
+        let subject = XnWibble::new().wibble(raw);
+        check("L198", &subject.attribute(XnWibble::wibble).unwrap());
+        check("L199", &subject.validate().is_err());
+    }
+}

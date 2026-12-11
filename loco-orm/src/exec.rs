@@ -213,6 +213,7 @@ pub struct ConnectOptions {
     query_logs: Option<crate::query_logs::QueryLogs>,
     verifiers: MessageVerifiers,
     commit_in_order: bool,
+    commit_first: bool,
 }
 
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
@@ -284,6 +285,7 @@ impl ConnectOptions {
             query_logs: None,
             verifiers: MessageVerifiers::none(),
             commit_in_order: true,
+            commit_first: false,
         }
     }
 
@@ -638,6 +640,18 @@ impl ConnectOptions {
         self
     }
 
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction` (deprecated in Rails
+    /// 8.1, default `false`): when several instances of one row are saved in a transaction, the
+    /// commit callbacks run for the first instance (`true`) instead of the last (`false`).
+    #[must_use]
+    pub const fn run_commit_callbacks_on_first_saved_instances_in_transaction(
+        mut self,
+        on: bool,
+    ) -> Self {
+        self.commit_first = on;
+        self
+    }
+
     /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
     /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
     #[must_use]
@@ -891,6 +905,9 @@ pub struct Deferred {
     /// The row the write touched (model class and key), when it has a key: writes to one row
     /// from separate instances run their commit callbacks once, for the last instance.
     identity: Option<(std::any::TypeId, String)>,
+    /// `run_commit_callbacks_on_first_saved_instances_in_transaction`: the first write's callbacks
+    /// stand for the row, not the last write's.
+    first_wins: bool,
     op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
@@ -908,6 +925,7 @@ impl Deferred {
     ) -> Self {
         Self {
             identity: None,
+            first_wins: false,
             op,
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
@@ -945,6 +963,14 @@ impl Deferred {
     #[must_use]
     pub fn of(mut self, model: std::any::TypeId, key: String) -> Self {
         self.identity = Some((model, key));
+        self
+    }
+
+    /// The row's commit callbacks are the first instance's (`run_commit_callbacks_on_first_saved_instances_in_transaction`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn first(mut self, first_wins: bool) -> Self {
+        self.first_wins = first_wins;
         self
     }
 
@@ -996,6 +1022,10 @@ impl Deferred {
                     } else {
                         Op::Update
                     };
+                    if d.first_wins {
+                        // The first instance's callbacks stand, with the operation it had.
+                        continue;
+                    }
                     out[at] = d;
                 }
                 None => out.push(d),
@@ -1296,6 +1326,33 @@ fn sqlite_file(url: &str) -> Option<&str> {
 }
 
 /// Split a PostgreSQL URL into the admin URL (database `postgres`) and the database name.
+/// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
+/// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
+/// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
+fn connect_error(e: Error, url: &str) -> Error {
+    // Nothing was sent: the server was not reachable (refused, no socket) before the first connection opened.
+    if matches!(e, Error::PoolTimeout { .. } | Error::ConnectionLost { .. }) {
+        return Error::ConnectionLost {
+            phase: crate::error::Phase::BeforeSend,
+        };
+    }
+    let Error::Database(db) = &e else {
+        return e;
+    };
+    let code = db.code.as_deref().unwrap_or_default();
+    if code == "3D000" {
+        if let Ok((_, name)) = postgres_admin(url) {
+            return Error::NoDatabase { name };
+        }
+    }
+    if code.starts_with("28") || code.starts_with("08") {
+        return Error::ConnectionLost {
+            phase: crate::error::Phase::BeforeSend,
+        };
+    }
+    e
+}
+
 fn postgres_admin(url: &str) -> Result<(String, String)> {
     let (base, query) = url
         .split_once('?')
@@ -1620,7 +1677,9 @@ impl Db {
             config.max_lifetime = Some(jittered(age, options.max_age_jitter));
         }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
-        let pool = driver::Pool::connect(&config).await?;
+        let pool = driver::Pool::connect(&config)
+            .await
+            .map_err(|e| connect_error(e, &config.url))?;
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
         }
@@ -1661,6 +1720,7 @@ impl Db {
         hooks.set_query_logs(options.query_logs);
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
+        hooks.set_commit_first(options.commit_first);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -1836,6 +1896,12 @@ impl Db {
     /// pool sees it.
     pub fn set_run_after_transaction_callbacks_in_order_defined(&self, on: bool) {
         self.inner.hooks.set_commit_in_order(on);
+    }
+
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction =` (see
+    /// [`ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction`]).
+    pub fn set_run_commit_callbacks_on_first_saved_instances_in_transaction(&self, on: bool) {
+        self.inner.hooks.set_commit_first(on);
     }
 
     /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
@@ -2704,6 +2770,44 @@ impl Connection {
         Ok(())
     }
 
+    /// A statement after [`disconnect`](Self::disconnect) opens a new connection first (Rails reconnects
+    /// to execute statements when disconnected).
+    async fn revive(&self, conn: &mut driver::Conn) -> Result<()> {
+        if !self
+            .disconnected
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            return Ok(());
+        }
+        if self.dialect == Dialect::Sqlite {
+            return Ok(());
+        }
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        Ok(())
+    }
+
+    /// Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as
+    /// `user` (`None` is `DEFAULT`, the role it logged in with). PostgreSQL only; SQLite has no roles.
+    ///
+    /// # Errors
+    /// The role does not exist or the login role may not become it.
+    pub async fn set_session_auth(&self, user: Option<&str>) -> Result<()> {
+        if self.dialect != Dialect::Postgres {
+            return Ok(());
+        }
+        let target = user.map_or_else(|| "DEFAULT".to_owned(), crate::render::ddl::quote);
+        self.conn
+            .lock()
+            .await
+            .fetch(plain(format!("SET SESSION AUTHORIZATION {target}")))
+            .await?;
+        Ok(())
+    }
+
     /// Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
     /// from the same pool in its place.
     ///
@@ -2770,6 +2874,7 @@ impl Executor for Connection {
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.revive(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
@@ -2779,6 +2884,7 @@ impl Executor for Connection {
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.revive(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
@@ -3552,6 +3658,7 @@ impl Transaction<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3568,6 +3675,7 @@ impl Transaction<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -4001,6 +4109,7 @@ impl Savepoint<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -4017,6 +4126,7 @@ impl Savepoint<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,

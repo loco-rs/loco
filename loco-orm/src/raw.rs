@@ -1187,6 +1187,15 @@ impl RawCond {
             }
             i += 1;
         }
+        // Values left over (Rails' `where("id=?", 2, 3, 4)`): kept, so the renderer reports
+        // "too many binds" (Rails' `PreparedStatementInvalid`) instead of dropping them.
+        for piece in positional {
+            match piece {
+                Piece::One(bind) => binds.push(bind),
+                Piece::List(list) => binds.extend(list),
+                Piece::Sql(_) => binds.push(Bind::Null(crate::types::LogicalType::Text)),
+            }
+        }
         (out, binds)
     }
 
@@ -1359,6 +1368,14 @@ impl RawCond {
             }
         }
         Ok(out)
+    }
+
+    /// The text with its values as a select-list or `ORDER BY` expression of Rust type `T` (Rails
+    /// `Arel.sql("REPLACE(title, ?, ?)", "misc", "zzzz")` in `order`, `pluck` or `select`). A read that carries it is
+    /// not retryable unless [`retryable`](Self::retryable) was called.
+    #[must_use]
+    pub fn expr<T: SqlType>(self) -> crate::expr::Expr<(), T, crate::types::Nullable> {
+        crate::expr::Expr::from_node(self.into_node())
     }
 
     pub(crate) fn into_node(self) -> crate::ast::Node {

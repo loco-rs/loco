@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_migration_doesnt_remove_named_index"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_migration_does_remove_unnamed_index"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_migration_does_remove_unnamed_index"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_references_does_not_add_index_by_default"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_references_does_not_add_index_by_default"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_create_table"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_timestamps_have_null_constraints_if_not_present_in_migration_of_create_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table_with_bulk"
@@ -56,7 +56,8 @@ area = "migrations"
 ruby = "test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table_with_bulk"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_for_adding_timestamps_to_existing_table"
@@ -65,7 +66,7 @@ area = "migrations"
 ruby = "test_timestamps_have_null_constraints_if_not_present_in_migration_for_adding_timestamps_to_existing_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_doesnt_set_precision_on_create_table"
@@ -74,7 +75,7 @@ area = "migrations"
 ruby = "test_timestamps_doesnt_set_precision_on_create_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table"
@@ -83,7 +84,7 @@ area = "migrations"
 ruby = "test_timestamps_doesnt_set_precision_on_change_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table_with_bulk"
@@ -92,7 +93,8 @@ area = "migrations"
 ruby = "test_timestamps_doesnt_set_precision_on_change_table_with_bulk"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_timestamps_doesnt_set_precision_on_add_timestamps"
@@ -101,7 +103,7 @@ area = "migrations"
 ruby = "test_timestamps_doesnt_set_precision_on_add_timestamps"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_migrations_raises_exception_when_inherited"
@@ -152,7 +154,7 @@ area = "migrations"
 ruby = "test_create_table_allows_duplicate_column_names"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_legacy_change_column_with_null_executes_update"
@@ -161,7 +163,8 @@ area = "migrations"
 ruby = "test_legacy_change_column_with_null_executes_update"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__compatibility__test_timestamps_sets_default_precision_on_create_table"
@@ -180,7 +183,7 @@ area = "migrations"
 ruby = "test_datetime_doesnt_set_precision_on_add_column_5_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_6_1"
@@ -189,7 +192,7 @@ area = "migrations"
 ruby = "test_datetime_doesnt_set_precision_on_add_column_6_1"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_change_table_allows_if_exists_option_on_7_0"
@@ -395,7 +398,7 @@ area = "migrations"
 ruby = "test_datetime_doesnt_set_precision_on_change_table"
 class = "DefaultPrecisionImplicitTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_create_table"
@@ -404,7 +407,7 @@ area = "migrations"
 ruby = "test_datetime_doesnt_set_precision_on_create_table"
 class = "DefaultPrecisionImplicitTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_change_column"
@@ -413,7 +416,7 @@ area = "migrations"
 ruby = "test_datetime_doesnt_set_precision_on_change_column"
 class = "DefaultPrecisionImplicitTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_datetime_sets_precision_6_on_change_table"

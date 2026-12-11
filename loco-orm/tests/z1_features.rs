@@ -121,13 +121,14 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     let events = Events::default();
     let sink = Arc::clone(&events);
     db.on_transaction(move |e| sink.lock().unwrap().push(*e));
-    db.transaction(async |_tx| Ok(())).await?;
+    db.transaction::<_, _, loco_orm::Error>(async |_tx| Ok(()))
+        .await?;
     assert!(
         events.lock().unwrap().is_empty(),
         "an empty block reports nothing"
     );
 
-    db.transaction(async |tx| {
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
         Shop::find(north.id, tx).await?;
         Ok(())
     })
@@ -148,8 +149,8 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     ));
 
     // A rolled back savepoint of a parent that had written nothing restarts the parent.
-    db.transaction(async |tx| {
-        tx.transaction(async |sp| {
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        tx.transaction::<_, _, loco_orm::Error>(async |sp| {
             Item::new().shop_id(north.id).name("Mug").create(sp).await?;
             sp.set_rollback_only();
             Ok(())

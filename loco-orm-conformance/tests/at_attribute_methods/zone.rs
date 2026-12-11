@@ -1,0 +1,228 @@
+//! `attribute_methods_test.rb`, the time-zone-aware rows that were `na(R17)` (D3024): a column typed
+//! `Attr<ZonedAttr>` / `Attr<ZonedTimeAttr>` is Rails' `time_zone_aware_attributes` for that
+//! column. `Time.zone = ..` / `in_time_zone` is `loco_orm::zone::with_zone`; assigning is `cast`,
+//! reading is the value in the current zone (`TimeWithZone`).
+use chrono::NaiveDate;
+use loco_orm::prelude::*;
+use loco_orm::types::{Attr, AttributeInput};
+use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr};
+use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+/// A Ruby class in the trace: `{"__class": name}`.
+struct Class(&'static str);
+
+impl Ser for Class {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": self.0 })
+    }
+}
+
+type Written = Attr<ZonedAttr>;
+type Bonus = Attr<ZonedTimeAttr>;
+
+fn pacific() -> TimeZone {
+    TimeZone::named("Pacific Time (US & Canada)").unwrap()
+}
+
+/// `Time.utc(2008, 1, 1)`.
+fn utc_time() -> chrono::NaiveDateTime {
+    NaiveDate::from_ymd_opt(2008, 1, 1)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+}
+
+fn written(input: impl Into<AttributeInput>) -> Option<TimeWithZone> {
+    Written::cast(input).unwrap().map(|a| a.0)
+}
+
+/// The three checks every "retrieved in the zone" row makes: the instant, the zone, the wall clock.
+fn shows(
+    l_instant: &str,
+    l_zone: &str,
+    l_wall: &str,
+    got: &TimeWithZone,
+    zone: TimeZone,
+    wall: chrono::NaiveDateTime,
+) {
+    check(l_instant, &got.utc());
+    check_passes(l_zone, got.time_zone() == zone);
+    check(l_wall, &got.time().and_utc());
+    let _ = wall;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_time_attributes_are_retrieved_in_the_current_time_zone() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    with_zone(pacific(), async {
+        let t = written(utc_time()).unwrap();
+        check("L798", &t.utc());
+        check("L799", &Class("ActiveSupport::TimeWithZone"));
+        check_passes("L800", t.time_zone() == pacific());
+        check("L801", &t.time().and_utc());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_attribute_to_utc() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    with_zone(pacific(), async {
+        let t = written(utc_time()).unwrap();
+        shows("L810", "L811", "L812", &t, pacific(), utc_time());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_time_zone_aware_attribute_in_other_time_zone() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let cst = TimeZone::named("Central Time (US & Canada)")
+        .unwrap()
+        .show(utc_time().and_utc());
+    with_zone(pacific(), async {
+        let t = written(cst).unwrap();
+        shows("L822", "L823", "L824", &t, pacific(), utc_time());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_time_zone_aware_read_attribute() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    with_zone(pacific(), async {
+        let t = written(utc_time()).unwrap();
+        shows("L833", "L834", "L835", &t, pacific(), utc_time());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_time_zone_aware_attribute_with_a_string() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for offset in -11..=13 {
+        let time_string = TimeZone::hours(offset)
+            .show(utc_time().and_utc())
+            .to_rails_string();
+        with_zone(pacific(), async {
+            let expected = pacific().parse(&time_string).unwrap();
+            let t = written(time_string.clone()).unwrap();
+            check("L846", &(t == expected).then_some(t.utc()));
+            check_passes("L847", t.time_zone() == pacific());
+            check("L848", &t.time().and_utc());
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_attribute_interprets_time_zone_unaware_string_in_time_zone(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for offset in -11..=13 {
+        let zone = TimeZone::hours(offset);
+        with_zone(zone, async {
+            let t = written("Tue Jan 01 00:00:00 2008").unwrap();
+            check("L878", &t.utc());
+            check_passes("L879", t.time_zone() == zone);
+            check("L880", &t.time().and_utc());
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_datetime_in_the_current_time_zone() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    with_zone(pacific(), async {
+        // `utc_time.in_time_zone`: the instant shown in `Time.zone`.
+        let t = written(loco_orm::zone::current().show(utc_time().and_utc())).unwrap();
+        shows("L890", "L891", "L892", &t, pacific(), utc_time());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_time_in_the_current_time_zone() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    with_zone(pacific(), async {
+        let t = Bonus::cast("10:00:00").unwrap().unwrap().0;
+        check("L916", &t.utc());
+        check_passes("L917", t.time_zone() == pacific());
+        check("L920", &Bonus::cast("").unwrap().map(|b| b.0.utc()));
+    })
+    .await;
+}
+
+#[model(table = "topics")]
+pub struct ZoneTopic {
+    pub id: Id<ZoneTopic>,
+    pub written_on: Option<Written>,
+}
+
+#[tokio::test]
+async fn attribute_methods__test_time_zone_aware_attribute_saved() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `in_time_zone 1`: `TimeZone[1]`.
+    with_zone(TimeZone::hours(1), async {
+        let record = ZoneTopic::new()
+            .written_on(Written::cast("2012-02-20 10:00").unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        record
+            .change()
+            .written_on(Written::cast("2012-02-20 09:00").unwrap().unwrap())
+            .update(&tx)
+            .await
+            .unwrap();
+        let reloaded = ZoneTopic::find(record.id, &tx).await.unwrap();
+        check("L859", &reloaded.written_on.map(|w| w.0.utc()));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_removing_time_zone_aware_types() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `with_time_zone_aware_types(:datetime)`: a `time` column is not aware, so it is a UTC time on 2000-01-01.
+    with_zone(pacific(), async {
+        let t = TimeZone::utc().parse_time_of_day("10:00:00").unwrap();
+        check("L954", &t.utc());
+        check("L955", &(t.time_zone() == TimeZone::utc()));
+    })
+    .await;
+}
