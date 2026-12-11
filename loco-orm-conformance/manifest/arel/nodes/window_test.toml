@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::WindowTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__window__test_equality_is_not_equal_with_different_ivars"
@@ -20,7 +22,9 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::WindowTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__window__test_namedwindow_equality_is_equal_with_equal_ivars"
@@ -29,7 +33,9 @@ area = "arel"
 ruby = "test_NamedWindow equality is equal with equal ivars"
 class = "Arel::Nodes"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__window__test_namedwindow_equality_is_not_equal_with_different_ivars"
@@ -38,7 +44,9 @@ area = "arel"
 ruby = "test_NamedWindow equality is not equal with different ivars"
 class = "Arel::Nodes"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__window__test_currentrow_equality_is_equal_to_other_current_row_nodes"
@@ -47,7 +55,9 @@ area = "arel"
 ruby = "test_CurrentRow equality is equal to other current row nodes"
 class = "Arel::Nodes"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__window__test_currentrow_equality_is_not_equal_with_other_nodes"
@@ -56,4 +66,6 @@ area = "arel"
 ruby = "test_CurrentRow equality is not equal with other nodes"
 class = "Arel::Nodes"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]

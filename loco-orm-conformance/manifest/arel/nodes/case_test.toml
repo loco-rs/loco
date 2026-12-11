@@ -38,7 +38,9 @@ area = "arel"
 ruby = "test_Case equality is equal with equal ivars"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_equality_is_not_equal_with_different_ivars"
@@ -47,7 +49,9 @@ area = "arel"
 ruby = "test_Case equality is not equal with different ivars"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_as_allows_aliasing"
