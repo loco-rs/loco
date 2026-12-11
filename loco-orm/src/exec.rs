@@ -130,26 +130,6 @@ impl From<bool> for SessionValue {
     }
 }
 
-/// `age` shortened by a random share of up to `fraction` of itself.
-fn jittered(age: Duration, fraction: f64) -> Duration {
-    let fraction = if fraction.is_finite() {
-        fraction.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    if fraction == 0.0 {
-        return age;
-    }
-    let bits = u64::from_le_bytes(
-        uuid::Uuid::new_v4().as_bytes()[..8]
-            .try_into()
-            .unwrap_or([0; 8]),
-    );
-    #[allow(clippy::cast_precision_loss)]
-    let unit = (bits >> 11) as f64 / (1u64 << 53) as f64;
-    age.mul_f64(1.0 - fraction * unit)
-}
-
 static STRICT_STRINGS_BY_DEFAULT: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -4988,33 +4968,6 @@ impl Executor for Savepoint<'_> {
 }
 impl InTransaction for Savepoint<'_> {}
 impl Primary for Savepoint<'_> {}
-
-#[cfg(test)]
-mod jitter_tests {
-    use super::jittered;
-    use std::time::Duration;
-
-    /// Rails `test_jitter_evaluation` / `test_max_age_with_jitter`: the lifetime shrinks by a share
-    /// of at most `fraction` of itself, so a connection retires between `age * (1 - fraction)` and
-    /// `age`; the draws spread (retirements do not all land on one instant); `0` and out-of-range
-    /// fractions never lengthen or break the age.
-    #[test]
-    fn jitter_range_and_spread() {
-        let age = Duration::from_secs(100);
-        assert_eq!(jittered(age, 0.0), age);
-        assert_eq!(jittered(age, -1.0), age);
-        assert_eq!(jittered(age, f64::NAN), age);
-        let draws: Vec<Duration> = (0..200).map(|_| jittered(age, 0.5)).collect();
-        assert!(draws
-            .iter()
-            .all(|d| *d >= Duration::from_secs(50) && *d <= age));
-        let min = draws.iter().min().copied().unwrap_or(age);
-        let max = draws.iter().max().copied().unwrap_or(age);
-        assert!(max - min > Duration::from_secs(10), "{min:?}..{max:?}");
-        // above 1 clamps to 1: never shorter than zero
-        assert!((0..50).all(|_| jittered(age, 9.0) <= age));
-    }
-}
 
 /// What a lazy association read on a strict-loading row does (Rails
 /// `ActiveRecord.action_on_strict_loading_violation`): fail with `Error::StrictLoading`

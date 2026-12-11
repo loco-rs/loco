@@ -23,23 +23,10 @@ use tokio::sync::oneshot;
 
 use crate::error::{Error, Result};
 
+use super::reaper::{BoxFuture, Maintainable, Reaper};
+
 /// A boxed future.
 pub(crate) type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
-/// A slot a checkout holds before it is a [`Lease`].
-struct Held<'a, C: SlotConn> {
-    pool: &'a SlotPool<C>,
-    id: u64,
-    armed: bool,
-}
-
-impl<C: SlotConn> Drop for Held<'_, C> {
-    fn drop(&mut self) {
-        if self.armed {
-            self.pool.remove(self.id);
-        }
-    }
-}
 
 /// A caller queued for a slot. If it is dropped after a slot was sent to it, the slot is not lost.
 struct Queued<'a, C: SlotConn> {
@@ -175,7 +162,6 @@ enum Touch {
 /// A bookkeeping field of a slot a test may set (Rails `instance_variable_set`).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Tweak {
-    IdleSince(f64),
     LastActivity(f64),
     ConnectedSince(f64),
     Jitter(f64),
@@ -309,6 +295,9 @@ struct Inner<C: SlotConn> {
     /// The tasks whose `lease_connection` is the pinned connection.
     pinned_owners: Mutex<std::collections::HashSet<u64>>,
     next_lock: AtomicU64,
+    /// What the reaper calls on this pool; the registry holds it weakly, the pool owns it.
+    maint: Arc<dyn Maintainable>,
+    reaper: Mutex<Option<Reaper>>,
     /// The task that made the pool (Rails `@original_context`).
     original_context: AtomicU64,
     /// Awaited before each new connection is opened (a test's seam: Rails patches `new_connection`).
@@ -404,7 +393,11 @@ impl<C: SlotConn> SlotPool<C> {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0x5DEE_CE66, |d| d.as_nanos() as u64);
         Self {
-            inner: Arc::new(Inner {
+            inner: Arc::new_cyclic(|weak| Inner {
+                maint: Arc::new(Maint {
+                    inner: weak.clone(),
+                }) as Arc<dyn Maintainable>,
+                reaper: Mutex::new(None),
                 state: Mutex::new(State {
                     metas: Vec::new(),
                     exclusive: None,
@@ -472,34 +465,33 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails' `Reaper`: every `every`, return abandoned leases and close old and idle slots, keep
-    /// the minimum, connect the ones that may, and ping the quiet ones. It ends with the pool.
+    /// the minimum, connect the ones that may, and ping the quiet ones. The pool is registered with the
+    /// reaper of its frequency, which forgets it when the pool is gone or discarded.
     pub(crate) fn start_reaper(&self, every: Duration) {
-        let weak = Arc::downgrade(&self.inner);
-        tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(every);
-            ticker.tick().await;
-            loop {
-                ticker.tick().await;
-                let Some(inner) = weak.upgrade() else { return };
-                let pool = Self { inner };
-                if pool.is_closed() {
-                    return;
-                }
-                pool.maintain_once().await;
-            }
-        });
+        let reaper = Reaper::new(Arc::clone(&self.inner.maint), Some(every.as_secs_f64()));
+        reaper.run();
+        *lock(&self.inner.reaper) = Some(reaper);
     }
 
-    /// One pass of the reaper.
-    pub(crate) async fn maintain_once(&self) {
-        let settings = self.inner.settings();
-        self.reap();
-        self.flush(settings.idle_timeout.map(|d| d.as_secs_f64()))
-            .await;
-        self.retire_old_connections(settings.max_age).await;
-        let _ = self.prepopulate().await;
-        self.preconnect().await;
-        self.keep_alive(settings.keepalive).await;
+    /// Rails `pool.reaper.frequency`, in seconds; `None` when the pool has no reaper.
+    pub(crate) fn reaper_frequency(&self) -> Option<f64> {
+        lock(&self.inner.reaper)
+            .as_ref()
+            .and_then(Reaper::frequency)
+    }
+
+    /// Rails `pool.discard!`: the pool is done: every connection is closed, the reaper forgets it.
+    pub(crate) async fn discard(&self) {
+        Reaper::discard_pool(&self.inner.maint);
+        self.close().await;
+        let leases: Vec<_> = lock(&self.inner.leases).drain().collect();
+        drop(leases);
+        drop(lock(&self.inner.pinned).take());
+    }
+
+    /// The pool as the reaper sees it.
+    pub(crate) fn maintainable(&self) -> Arc<dyn Maintainable> {
+        Arc::clone(&self.inner.maint)
     }
 
     /// Rails `pool.activate`: the pool is wanted, so `prepopulate` may keep its minimum.
@@ -579,7 +571,6 @@ impl<C: SlotConn> SlotPool<C> {
             .find(|m| m.id == id)
         {
             match what {
-                Tweak::IdleSince(t) => m.idle_since = t,
                 Tweak::LastActivity(t) => m.last_activity = Some(t),
                 Tweak::ConnectedSince(t) => m.connected_since = Some(t),
                 Tweak::Jitter(j) => m.jitter = j,
@@ -1854,12 +1845,10 @@ pub(crate) struct Lease<C: SlotConn> {
 }
 
 impl<C: SlotConn> Lease<C> {
-    pub(crate) const fn id(&self) -> u64 {
-        self.id
-    }
-
-    pub(crate) fn pool(&self) -> &SlotPool<C> {
-        &self.pool
+    /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
+    /// `close_on_drop`): its place is free at once and the connection closes in the background.
+    pub(crate) fn discard(&mut self) {
+        self.discard = true;
     }
 
     /// Rails `verify!`: connect the slot if it is not connected, ping it if it was idle a while, and
@@ -1893,24 +1882,6 @@ impl<C: SlotConn> Lease<C> {
     /// Whether the slot holds a live connection (Rails `connected?`).
     pub(crate) fn connected(&self) -> bool {
         self.conn.is_some()
-    }
-
-    /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
-    /// `close_on_drop`): its place is free at once and the connection closes in the background.
-    pub(crate) fn discard(&mut self) {
-        self.discard = true;
-    }
-
-    /// Mark the slot's last server contact now (Rails sets `@last_activity` on every statement).
-    pub(crate) fn touched(&self) {
-        let now = self.pool.inner.now();
-        if let Some(m) = lock(&self.pool.inner.state)
-            .metas
-            .iter_mut()
-            .find(|m| m.id == self.id)
-        {
-            m.last_activity = Some(now);
-        }
     }
 
     /// The task that leased it is gone without returning it: `stat` counts the slot as dead
@@ -1971,7 +1942,6 @@ pub(crate) trait PoolOps: Send + Sync {
     fn slots(&self) -> Vec<SlotInfo>;
     fn stat(&self) -> Stat;
     fn settings(&self) -> Settings;
-    fn configure(&self, change: Box<dyn FnOnce(&mut Settings) + Send>);
     fn flush(&self, minimum_idle: Option<f64>) -> Fut<'_, usize>;
     fn flush_all(&self) -> Fut<'_, usize>;
     fn disconnect_all(&self, force: bool, reloadable_only: bool) -> Fut<'_, Result<()>>;
@@ -2001,6 +1971,10 @@ pub(crate) trait PoolOps: Send + Sync {
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
     fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
     fn permanent_lease(&self) -> bool;
+    fn reaper_frequency(&self) -> Option<f64>;
+    fn discard(&self) -> Fut<'_, ()>;
+    fn maintainable(&self) -> Arc<dyn Maintainable>;
+    fn is_closed(&self) -> bool;
     fn maintenance_step<'a>(
         &'a self,
         done: &'a mut Vec<u64>,
@@ -2030,9 +2004,6 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     }
     fn settings(&self) -> Settings {
         Self::settings(self)
-    }
-    fn configure(&self, change: Box<dyn FnOnce(&mut Settings) + Send>) {
-        Self::configure(self, change);
     }
     fn flush(&self, minimum_idle: Option<f64>) -> Fut<'_, usize> {
         Box::pin(Self::flush(self, minimum_idle))
@@ -2127,6 +2098,18 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     fn permanent_lease(&self) -> bool {
         Self::permanent_lease(self)
     }
+    fn reaper_frequency(&self) -> Option<f64> {
+        Self::reaper_frequency(self)
+    }
+    fn discard(&self) -> Fut<'_, ()> {
+        Box::pin(Self::discard(self))
+    }
+    fn maintainable(&self) -> Arc<dyn Maintainable> {
+        Self::maintainable(self)
+    }
+    fn is_closed(&self) -> bool {
+        Self::is_closed(self)
+    }
     fn maintenance_step<'a>(
         &'a self,
         done: &'a mut Vec<u64>,
@@ -2207,7 +2190,6 @@ pub(crate) trait LeaseOps: Send {
     fn id(&self) -> u64;
     fn connect(&mut self) -> Fut<'_, Result<()>>;
     fn connected(&self) -> bool;
-    fn discard(&mut self);
     /// Take the slot out of the pool; the lease keeps the connection until it is dropped.
     fn detach(&mut self);
     fn info(&self) -> Option<SlotInfo>;
@@ -2225,9 +2207,6 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
     }
     fn connected(&self) -> bool {
         Self::connected(self)
-    }
-    fn discard(&mut self) {
-        Self::discard(self);
     }
     fn detach(&mut self) {
         self.pool.remove(self.id);
@@ -2276,7 +2255,6 @@ impl<C: SlotConn> LeaseOps for PinnedRef<C> {
             .iter()
             .any(|s| s.id == self.id && s.connected)
     }
-    fn discard(&mut self) {}
     fn detach(&mut self) {}
     fn info(&self) -> Option<SlotInfo> {
         self.pool.slots().into_iter().find(|s| s.id == self.id)
@@ -2304,4 +2282,72 @@ impl<C: SlotConn> LeaseOps for PinnedRef<C> {
         })
     }
     fn abandon(self: Box<Self>) {}
+}
+
+/// What the reaper calls on a pool: the pool, held weakly.
+struct Maint<C: SlotConn> {
+    inner: std::sync::Weak<Inner<C>>,
+}
+
+impl<C: SlotConn> Maint<C> {
+    fn pool(&self) -> Option<SlotPool<C>> {
+        self.inner.upgrade().map(|inner| SlotPool { inner })
+    }
+}
+
+impl<C: SlotConn> Maintainable for Maint<C> {
+    fn reap(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                pool.reap();
+            }
+        })
+    }
+    fn flush(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                let idle = pool.inner.settings().idle_timeout.map(|d| d.as_secs_f64());
+                pool.flush(idle).await;
+            }
+        })
+    }
+    fn prepopulate(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                let _ = pool.prepopulate().await;
+            }
+        })
+    }
+    fn retire_old_connections(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                let max_age = pool.inner.settings().max_age;
+                pool.retire_old_connections(max_age).await;
+            }
+        })
+    }
+    fn keep_alive(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                let keepalive = pool.inner.settings().keepalive;
+                pool.keep_alive(keepalive).await;
+            }
+        })
+    }
+    fn preconnect(&self) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(pool) = self.pool() {
+                pool.preconnect().await;
+            }
+        })
+    }
+    fn discarded(&self) -> bool {
+        self.pool().is_none_or(|pool| pool.is_closed())
+    }
+    fn maintainable(&self) -> bool {
+        self.pool().is_some_and(|pool| {
+            let state = lock(&pool.inner.state);
+            !state.metas.is_empty() || (state.activated && pool.inner.settings().min > 0)
+        })
+    }
 }
