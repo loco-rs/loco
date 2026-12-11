@@ -143,7 +143,8 @@ area = "adapters"
 ruby = "test_schema_load"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_drop_enum"
@@ -190,7 +191,8 @@ area = "adapters"
 ruby = "test_schema_dump_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_enums_with_same_name_in_different_schemas"
@@ -199,7 +201,8 @@ area = "adapters"
 ruby = "test_schema_dump_enums_with_same_name_in_different_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_load_scoped_to_schemas"
@@ -208,4 +211,6 @@ area = "adapters"
 ruby = "test_schema_load_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+tags = ["was:na(R10)"]
+
