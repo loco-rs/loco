@@ -88,6 +88,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             binds: self.binds,
             reports: Vec::new(),
             skip_cache: false,
+            locked: false,
             asynchronous: false,
             internal: false,
             label: None,

@@ -414,7 +414,8 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         self.inner.now()
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        let refused = self.active && !is_read_statement(statement.sql.as_str());
+        let refused =
+            self.active && (statement.locked || !is_read_statement(statement.sql.as_str()));
         async move {
             if refused {
                 return Err(Error::read_only(statement.sql.as_str()));
@@ -423,7 +424,8 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        let refused = self.active && !is_read_statement(statement.sql.as_str());
+        let refused =
+            self.active && (statement.locked || !is_read_statement(statement.sql.as_str()));
         async move {
             if refused {
                 return Err(Error::read_only(statement.sql.as_str()));

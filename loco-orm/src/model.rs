@@ -1808,6 +1808,7 @@ fn find_statement<M: Keyed>(
         binds,
         reports: Vec::new(),
         skip_cache: false,
+        locked: false,
         internal: false,
         // The first `find` renders the statement with its label; the cached text must keep it.
         label: Some(crate::ast::Label::new(

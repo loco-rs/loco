@@ -528,6 +528,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         });
         self.exec
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 sql: text_sql.into(),
                 binds: binds
@@ -566,6 +567,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         let rows = self
             .exec
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 sql: sql.into(),
                 binds: Vec::new(),

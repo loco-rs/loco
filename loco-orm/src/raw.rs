@@ -80,6 +80,7 @@ impl RawExecute {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
         db.__execute(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,
@@ -308,6 +309,7 @@ impl<T: FromRow> RawQuery<T> {
         }
         let rows = db
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 reports: Vec::new(),
                 skip_cache: false,
@@ -687,6 +689,7 @@ impl SelectAll {
         }
         let rows = db
             .__fetch(Statement {
+                locked: false,
                 local: false,
                 reports: Vec::new(),
                 skip_cache: self.dirties,
@@ -777,6 +780,7 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
     );
     let rows = db
         .__fetch(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: true,
@@ -842,6 +846,7 @@ impl ExecQuery {
             db.__dirty_cache();
             let n = db
                 .__execute(Statement {
+                    locked: false,
                     local: false,
                     reports: Vec::new(),
                     skip_cache: true,
@@ -981,6 +986,7 @@ impl RawInsert {
 
     async fn run_here<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,
@@ -1154,6 +1160,7 @@ impl RawInsertValues {
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         let (sql, binds) = self.statement(db.dialect());
         db.__execute(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,
@@ -1208,6 +1215,7 @@ impl RawUpdate {
     /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         db.__execute(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,

@@ -708,6 +708,7 @@ impl Lockable for Transaction<'_> {}
 impl Lockable for Savepoint<'_> {}
 impl<E: Lockable> Lockable for crate::exec::Cached<'_, E> {}
 impl<E: crate::exec::Executor> Lockable for crate::exec::AsPrimary<'_, E> {}
+impl<E: Lockable> Lockable for crate::exec::PreventWrites<'_, E> {}
 
 /// A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
 /// primary executor: on a `Replica` they are a compile error, on SQLite

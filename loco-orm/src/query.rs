@@ -2021,6 +2021,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
         // explains each: the SELECT goes out first, then the EXPLAIN.
         db.__fetch(crate::ast::Statement {
+            locked: false,
             local: false,
             sql: sql.clone().into(),
             binds: statement.binds.clone(),
@@ -2033,6 +2034,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         .await?;
         let rows = db
             .__fetch(crate::ast::Statement {
+                locked: false,
                 local: false,
                 sql: format!("{prefix}{sql}").into(),
                 binds: statement.binds,
@@ -4454,6 +4456,7 @@ pub async fn explain_collected_with<E: crate::exec::Executor>(
         let prefix = options.prefix(dialect);
         let rows = db
             .__fetch(crate::ast::Statement {
+                locked: false,
                 local: false,
                 sql: format!("{prefix}{sql}").into(),
                 binds,

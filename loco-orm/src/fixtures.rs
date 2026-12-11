@@ -1087,6 +1087,7 @@ impl Fixtures {
                      WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
                 );
                 db.__execute(Statement {
+                    locked: false,
                     local: false,
                     reports: Vec::new(),
                     skip_cache: false,
@@ -1551,6 +1552,7 @@ macro_rules! fixture_accessors {
 
 fn plain(sql: &str) -> Statement {
     Statement {
+        locked: false,
         local: false,
         reports: Vec::new(),
         skip_cache: false,
@@ -1789,6 +1791,7 @@ impl JoinSet {
             .join(", ");
         let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
         Ok(Statement {
+            locked: false,
             local: false,
             reports: Vec::new(),
             skip_cache: false,
@@ -2071,6 +2074,7 @@ impl TableSet {
                     .join(", ");
                 let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
                 out.push(Statement {
+                    locked: false,
                     local: false,
                     reports: Vec::new(),
                     skip_cache: false,
@@ -2368,6 +2372,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
         sql.push(')');
     }
     Statement {
+        locked: false,
         local: false,
         reports: Vec::new(),
         skip_cache: false,
