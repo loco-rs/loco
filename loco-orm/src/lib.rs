@@ -260,10 +260,10 @@ pub mod sql {
         abs, add_days, aliased, as_db, avg, avg_decimal, avg_distinct, avg_interval, case, case_of,
         cast, coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct,
         count_of, cube, date, date_trunc, days_between, dense_rank, extract, greatest,
-        grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max, min, null,
-        rank, raw_expr, rollup, round, row_number, rtrim, seconds_between, sum, sum_distinct,
-        together, trim, typed_as, unqualified_column, upper, val, Bound, Frame, GroupingElement,
-        Window,
+        grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max,
+        max_distinct, min, min_distinct, null, rank, raw_expr, rollup, round, row_number, rtrim,
+        seconds_between, sum, sum_distinct, together, trim, typed_as, unqualified_column, upper,
+        val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;

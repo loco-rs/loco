@@ -14,7 +14,9 @@ fn aggregate(f: Func) -> bool {
             | Func::Avg
             | Func::AvgDistinct
             | Func::Min
+            | Func::MinDistinct
             | Func::Max
+            | Func::MaxDistinct
     )
 }
 
