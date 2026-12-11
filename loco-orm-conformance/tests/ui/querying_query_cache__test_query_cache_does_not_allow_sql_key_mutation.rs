@@ -4,10 +4,5 @@
 use loco_orm::Db;
 
 fn main() {
-    let _ = |db: &Db| {
-        db.on_statement(|e| {
-            let mut sql = e.sql();
-            sql.make_ascii_lowercase();
-        })
-    };
+    let _ = |db: &Db| db.on_statement(|e| e.sql().make_ascii_lowercase());
 }
