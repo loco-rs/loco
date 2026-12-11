@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_class_names"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_class_names_with_includes"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_class_names_with_eager_load"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_class_names_with_find_by"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_class_names"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_class_names_with_includes"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_class_names_with_eager_load"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -88,6 +88,6 @@ area = "associations"
 ruby = "test_class_names_with_find_by"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2809"
 tags = ["was:na(R17)", "t3:was:deferred(sti)"]
