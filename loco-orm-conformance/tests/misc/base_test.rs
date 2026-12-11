@@ -1638,3 +1638,37 @@ async fn base__test_has_attribute_with_symbol() {
     check("L1638", &has("lastname"));
     check("L1639", &has("age"));
 }
+
+#[tokio::test]
+async fn base__test_clear_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    // `c1 = Post.schema_cache.columns("posts")`: the cache now holds something.
+    let c1 = db.columns_hash("posts").await.unwrap();
+    loco_orm_conformance::oracle::check_held(
+        "L1495",
+        &["refute_equal"],
+        db.schema_cache_size() != 0,
+    );
+    // `ActiveRecord::Base.clear_cache!`
+    db.clear_schema_cache();
+    check("L1498", &db.schema_cache_size());
+    let c2 = db.columns_hash("posts").await.unwrap();
+    loco_orm_conformance::oracle::check_held(
+        "L1501",
+        &["refute_equal"],
+        db.schema_cache_size() != 0,
+    );
+    loco_orm_conformance::oracle::check_held("L1503", &["assert_equal"], c1 == c2);
+}
+
+#[tokio::test]
+async fn base__test_resetting_column_information_doesn_t_remove_attribute_methods() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    // `assert_not_predicate topic, :id_changed?`, `Topic.reset_column_information`, again.
+    check("L1789", &first.change().changes().is_empty());
+    cx.db().reset_column_information("topics");
+    check("L1793", &first.change().changes().is_empty());
+}
