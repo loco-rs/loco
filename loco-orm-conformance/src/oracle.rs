@@ -1222,6 +1222,14 @@ fn sorted_array(v: &Value) -> Value {
             items.sort_by_key(ToString::to_string);
             Value::Array(items)
         }
+        // A relation (`{"__relation": .., "records": [..]}`): its records are the collection.
+        Value::Object(map) if map.get("records").is_some_and(Value::is_array) => {
+            let mut map = map.clone();
+            if let Some(records) = map.get("records") {
+                map.insert("records".to_owned(), sorted_array(records));
+            }
+            Value::Object(map)
+        }
         other => other.clone(),
     }
 }
