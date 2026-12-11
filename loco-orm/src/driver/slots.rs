@@ -1985,12 +1985,12 @@ pub(crate) trait PoolOps: Send + Sync {
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
     fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
     fn permanent_lease(&self) -> bool;
-    fn lease_sticky(&self) -> Option<bool>;
-    fn set_lease_sticky(&self, sticky: bool);
     fn reaper_frequency(&self) -> Option<f64>;
     fn discard(&self) -> Fut<'_, ()>;
     fn maintainable(&self) -> Arc<dyn Maintainable>;
     fn is_closed(&self) -> bool;
+    fn lease_sticky(&self) -> Option<bool>;
+    fn set_lease_sticky(&self, sticky: bool);
     fn maintenance_step<'a>(
         &'a self,
         done: &'a mut Vec<u64>,
@@ -2114,12 +2114,6 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     fn permanent_lease(&self) -> bool {
         Self::permanent_lease(self)
     }
-    fn lease_sticky(&self) -> Option<bool> {
-        Self::lease_sticky(self)
-    }
-    fn set_lease_sticky(&self, sticky: bool) {
-        Self::set_lease_sticky(self, sticky);
-    }
     fn reaper_frequency(&self) -> Option<f64> {
         Self::reaper_frequency(self)
     }
@@ -2131,6 +2125,12 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     }
     fn is_closed(&self) -> bool {
         Self::is_closed(self)
+    }
+    fn lease_sticky(&self) -> Option<bool> {
+        Self::lease_sticky(self)
+    }
+    fn set_lease_sticky(&self, sticky: bool) {
+        Self::set_lease_sticky(self, sticky);
     }
     fn maintenance_step<'a>(
         &'a self,

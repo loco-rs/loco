@@ -1580,6 +1580,39 @@ pub trait Keyed: Ordered {
         }
     }
 
+    /// The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an error, and a
+    /// repeated key is one. An empty list sends no SQL.
+    fn find_present<E: Executor, K: Into<Self::Key>>(
+        keys: impl IntoIterator<Item = K>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        let keys: Vec<Self::Key> = keys.into_iter().map(Into::into).collect();
+        async move {
+            let mut unique: Vec<Self::Key> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in keys {
+                if seen.insert(key.clone()) {
+                    unique.push(key);
+                }
+            }
+            if unique.is_empty() {
+                return Ok(Vec::new());
+            }
+            let per_statement = if Self::KEY_COLUMNS.len() == 1 {
+                unique.len()
+            } else {
+                crate::load::chunk_of(Self::KEY_COLUMNS.len())
+            };
+            let mut found = Vec::new();
+            for chunk in unique.chunks(per_statement) {
+                let mut ast = Query::<Self>::new().into_ast();
+                ast.and_filter(keys_filter::<Self>(chunk));
+                found.extend(crate::query::fetch_models::<Self, E>(ast, db).await?);
+            }
+            Ok(found)
+        }
+    }
+
     /// The key of every row.
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
         async move { Query::<Self>::new().ids(db).await }

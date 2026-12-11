@@ -791,6 +791,53 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.pg_scalar(Read::Encoding, "encoding").await
     }
 
+    /// Rails `collation` (PostgreSQL): the database's `datcollate`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn collation(&self) -> Result<String> {
+        self.pg_database_setting(
+            "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
+            "collation",
+        )
+        .await
+    }
+
+    /// Rails `ctype` (PostgreSQL): the database's `datctype`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn ctype(&self) -> Result<String> {
+        self.pg_database_setting(
+            "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
+            "ctype",
+        )
+        .await
+    }
+
+    /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
+    pub async fn client_min_messages(&self) -> Result<String> {
+        self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
+            .await
+    }
+
+    async fn pg_database_setting(&self, sql: &str, feature: &'static str) -> Result<String> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature,
+                dialect: self.exec.dialect(),
+            });
+        }
+        Ok(crate::raw::query::<(String,)>(sql)
+            .first(self.exec)
+            .await?
+            .map(|r| r.0)
+            .unwrap_or_default())
+    }
+
     /// Rails `table_alias_length` / `max_identifier_length` (PostgreSQL): 63 by default.
     pub async fn table_alias_length(&self) -> Result<usize> {
         let text = self

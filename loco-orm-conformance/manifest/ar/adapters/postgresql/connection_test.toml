@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_encoding"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2725"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__connection__test_collation"
@@ -20,7 +22,9 @@ area = "adapters"
 ruby = "test_collation"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2725"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__connection__test_ctype"
@@ -29,7 +33,9 @@ area = "adapters"
 ruby = "test_ctype"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2725"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__connection__test_default_client_min_messages"
@@ -38,7 +44,9 @@ area = "adapters"
 ruby = "test_default_client_min_messages"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2725"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__connection__test_connection_options"
@@ -47,7 +55,9 @@ area = "adapters"
 ruby = "test_connection_options"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2725"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__connection__test_reset"

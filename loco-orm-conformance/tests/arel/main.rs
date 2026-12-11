@@ -100,7 +100,7 @@ mod arel__nodes__select_core {}
 /// `arel/nodes/select_statement_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__nodes__select_statement {}
 /// `arel/nodes/sql_literal_test.rb`: 11 manifest rows, 0 `port`.
-mod arel__nodes__sql_literal {}
+mod arel__nodes__sql_literal;
 /// `arel/nodes/sum_test.rb`: 4 manifest rows, 2 `port`.
 mod arel__nodes__sum;
 /// `arel/nodes/table_alias_test.rb`: 3 manifest rows, 0 `port`.

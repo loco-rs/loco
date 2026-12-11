@@ -15,7 +15,7 @@ mod loaded;
 pub use loaded::Loaded;
 mod merge;
 mod partial;
-pub use partial::Partial;
+pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
@@ -3614,6 +3614,40 @@ impl<S, T> Select<S, T> {
     pub const fn distinct(mut self) -> Self {
         self.ast.distinct = true;
         self
+    }
+
+    /// Each row with the record its `belongs_to` key names (Rails `select(..).group(..).includes(:author)`: the relation is
+    /// preloaded under a projection, one extra statement, and reading it later sends none). `key` reads the foreign key out of
+    /// a row (`None` is no record); a key that names no record is no record, not an error.
+    pub async fn with_related<R, K, E>(
+        self,
+        _relation: R,
+        key: impl Fn(&T) -> Option<K>,
+        db: &E,
+    ) -> Result<Vec<(T, Option<R::Target>)>>
+    where
+        R: crate::load::Relation,
+        R::Target: crate::model::Keyed + Clone,
+        K: Into<<R::Target as crate::model::Keyed>::Key>,
+        E: Executor,
+    {
+        let rows = self.all(db).await?;
+        let keys: Vec<<R::Target as crate::model::Keyed>::Key> =
+            rows.iter().filter_map(&key).map(Into::into).collect();
+        let found = <R::Target as crate::model::Keyed>::find_present(keys, db).await?;
+        let by_key: std::collections::HashMap<_, _> = found
+            .into_iter()
+            .map(|record| (crate::model::Keyed::key(&record), record))
+            .collect();
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let related = key(&row)
+                    .map(Into::into)
+                    .and_then(|k: <R::Target as crate::model::Keyed>::Key| by_key.get(&k).cloned());
+                (row, related)
+            })
+            .collect())
     }
 
     /// The rows.
