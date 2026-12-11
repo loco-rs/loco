@@ -1293,8 +1293,8 @@ area = "associations"
 ruby = "test_has_many_through_belongs_to_should_update_when_the_through_foreign_key_changes"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D128"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1645,8 +1645,8 @@ area = "associations"
 ruby = "test_through_scope_isnt_affected_by_scoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2811"
 tags = ["was:na(R06)", "spec:type-guaranteed:no-ambient-scope", "na:was:port"]
 
 [[test]]
