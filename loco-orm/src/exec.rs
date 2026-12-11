@@ -3671,11 +3671,8 @@ impl Connection {
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
             let pool = self.home.pool_of(self.replica);
-            if was_disconnected {
-                pool.acquire_once().await?
-            } else {
-                pool.acquire().await?
-            }
+            // One attempt (Rails `reconnect!` raises what `configure_connection` raised).
+            pool.acquire_once().await?
         };
         *conn = fresh;
         self.disconnected
