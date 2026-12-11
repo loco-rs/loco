@@ -84,8 +84,8 @@ pub fn charm_limit(owner: &Captain) -> usize {
 }
 
 /// `reject_if: :reject_charm` on the owner: a charm named like the captain is not saved.
-pub fn reject_charm(owner: &Captain, charm: &CharmParams) -> bool {
-    charm.name.clone().flatten() == owner.name
+pub fn reject_charm(owner: Option<&Captain>, charm: &CharmParams) -> bool {
+    owner.is_some_and(|owner| charm.name.clone().flatten() == owner.name)
 }
 
 /// `limit: -> { 2 }`.
