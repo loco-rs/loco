@@ -831,6 +831,11 @@ impl HopScope {
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
+        for name in other.references {
+            if !self.references.contains(&name) {
+                self.references.push(name);
+            }
+        }
     }
 }
 
