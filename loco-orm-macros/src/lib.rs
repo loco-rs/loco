@@ -11287,6 +11287,13 @@ impl<'a> Generator<'a> {
                         Self(self.0.skip_validation())
                     }
 
+                    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this update's `WHERE`
+                    /// (Rails `scoping(all_queries: true)` reaches the record's own `UPDATE`).
+                    #[must_use]
+                    pub fn within<S, L: ::core::clone::Clone>(self, scoped: &#krate::Scoped<#model, S, L>) -> Self {
+                        Self(self.0.within(scoped))
+                    }
+
                     /// Check the `#[validate]` rules on the columns set (`valid?`), sending
                     /// nothing.
                     pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {

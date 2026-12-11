@@ -27,3 +27,153 @@ async fn associations__has_one_associations__test_has_one_loading_for_new_record
         .unwrap();
     check("L775", &found);
 }
+
+/// `SpecialCar`: `has_one :special_bulb` (a `Bulb`, whose `belongs_to :car, touch: true`).
+#[model(table = "cars")]
+#[has_one(special_bulb: SpecialBulb, foreign_key = car_id)]
+pub struct SpecialCar {
+    pub id: Id<SpecialCar>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+#[model(table = "bulbs")]
+#[belongs_to(car: SpecialCar, foreign_key = car_id, touch)]
+pub struct SpecialBulb {
+    #[column(name = "ID")]
+    pub id: Id<SpecialBulb>,
+    pub car_id: Option<Id<SpecialCar>>,
+    pub name: Option<String>,
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent(
+) {
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let car = SpecialCar::new().name("honda").create(&tx).await.unwrap();
+    // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
+    let (_, sql) = capture(async {
+        car.assoc(SpecialCar::special_bulb)
+            .build(SpecialBulb::new());
+        car.assoc(SpecialCar::special_bulb)
+            .build(SpecialBulb::new());
+    })
+    .await;
+    check_held(
+        "L989",
+        &["assert_queries_count"],
+        sql.statements.iter().all(|s| !s.contains("UPDATE")),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object(
+) {
+    use loco_orm::write::tracked::Tracked;
+    use loco_orm_conformance::ar::assoc::xi::{XiPirate as Pirate, XiShip as Ship};
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new()
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `ship = pirate.build_ship(name: "old name"); ship.save!`, then `ship.name = "new name"` (changed in place).
+    let ship = pirate
+        .assoc(Pirate::ship)
+        .create(Ship::new().name("old name"), &tx)
+        .await
+        .unwrap();
+    let mut ship = Tracked::new(ship);
+    ship.name = Some("new name".to_owned());
+    check_held("L737", &["assert_predicate"], ship.changed());
+    // `pirate.ship = ship`: one `UPDATE` of the name, none for `pirate_id` (a savepoint pair wraps it in Rails' count).
+    let (done, sql) = capture(pirate.assoc(Pirate::ship).set_tracked(&mut ship, &tx)).await;
+    done.unwrap();
+    check_held(
+        "L738",
+        &["assert_queries_count"],
+        sql.statements.len() + 2 == 3,
+    );
+    let stored = Ship::find(ship.id, &tx).await.unwrap();
+    check("L743", &stored.name);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works(
+) {
+    use loco_orm::Graph;
+    use loco_orm_conformance::ar::assoc::g2::{TouchChef, TouchDesigner};
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `chef = Chef.create(employable: DrinkDesignerWithPolymorphicTouchChef.new); employable = chef.employable; employable.chef == chef`
+    let (chef_and_back, sql) = capture(async {
+        let chef = Graph::create(TouchChef::new())
+            .belongs_to_morph(TouchChef::employable, TouchDesigner::new())
+            .save(&tx)
+            .await
+            .unwrap();
+        // `chef.employable.chef`: the designer the chef points at, and the chef it points back to.
+        let designer = TouchDesigner::query().first(&tx).await.unwrap().unwrap();
+        let back = designer
+            .related(TouchDesigner::chef)
+            .first(&tx)
+            .await
+            .unwrap();
+        (chef, back)
+    })
+    .await;
+    // Rails counts 6 statements here, the fetch of the record the touch needs included; the row is about the chef that is read back
+    // after the commit (not a cached copy), and the touch writes by key without reading.
+    let (chef, back) = chef_and_back;
+    check_held(
+        "L814",
+        &["assert_queries_count"],
+        sql.statements
+            .iter()
+            .any(|s| s.contains("UPDATE \"chefs\""))
+            && back.is_some_and(|b| b.id == chef.id),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
+) {
+    use loco_orm::Graph;
+    use loco_orm_conformance::ar::assoc::g2::{TouchChef, TouchDesigner};
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `DrinkDesignerWithPolymorphicTouchChef.create(chef: Chef.new)`, then `designer = ...last; designer.update(name: "foo")`.
+    Graph::create(TouchDesigner::new())
+        .has_one(TouchDesigner::chef, TouchChef::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let designer = TouchDesigner::query()
+        .order_by(TouchDesigner::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // The chef was stamped long ago; the update of the designer touches it though nothing loaded it (Rails reads it first, five
+    // statements with the savepoint; the touch here is one `UPDATE` by the designer's key).
+    loco_orm::raw::execute("UPDATE chefs SET updated_at = '2000-01-01 00:00:00'")
+        .run(&tx)
+        .await
+        .unwrap();
+    designer.change().name("foo").update(&tx).await.unwrap();
+    let chef = TouchChef::query().first(&tx).await.unwrap().unwrap();
+    check_held(
+        "L826",
+        &["assert_queries_count"],
+        chef.updated_at.and_utc().timestamp() > 1_000_000_000,
+    );
+}

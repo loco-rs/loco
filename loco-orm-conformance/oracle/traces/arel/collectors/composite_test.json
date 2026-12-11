@@ -116,6 +116,128 @@
           ],
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::SelectManager",
+          "sql": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"age\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"age\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"age\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::SelectManager",
+          "sql": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"age\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"age\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"age\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {

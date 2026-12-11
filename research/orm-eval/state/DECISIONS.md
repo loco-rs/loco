@@ -33,6 +33,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2731 | XH | sqlite_lookup_limit, sqlite_cast_decimal; type_lookup bigint_limit + decimal_without_scale | decisions/D2731.md |
 | D2732 | XH | PG integer bigint default, numbers column type, partitions table_exists rows | decisions/D2732.md |
 | D2733 | XH | Migration[5.0] uuid_id default uuid_generate_v4, ColumnBuilder::no_default; 2 uuid legacy rows | decisions/D2733.md |
+| D2734 | XH | schema_cache cached? and gzip identical rows; oracle check_pair_equal | decisions/D2734.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -52,6 +53,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3111 | XL | sprint: sqlite3 logged-statement rows (caller log name on raw statements, Rails introspection text), sqlite_rake create rows | decisions/D3111.md |
 | D3112 | XL | sprint 2: insert_all composite-pk target error, where_values_hash IN lists, reverse_order!, six named_scoping rows ported; the rest of insert_all/relation/mutation/named_scoping/base rechecked | decisions/D3112.md |
 | D3113 | XL | `#[db_enum(.., on(Model::column, ..))]` generates Rails' enum scopes, `not_` scopes, predicates and bang setters; 11 enum_test rows ported, 5 compile-fail probes | decisions/D3113.md |
+| D3114 | XL | postgresql schema_test: `DumpOptions::schemas`, search-path index reads, parenthesised defaults; 17 rows ported on PG | decisions/D3114.md |
+| D3115 | XL | relation_scoping_test: `Query::scoping_all_queries`, `Scoped::{reload, delete, apply, scoping_with}`, `Changes::within`; 10 rows ported, ambient rows stay na | decisions/D3115.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
@@ -2941,6 +2944,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3045 | XK | Column definitions recorded as comparable parts + `equal`; sqlite3_adapter column equality rows re-recorded | decisions/D3045.md |
 | D3046 | XK | Arel nodes as SQL, address-keyed hashes as __pairs; where_clause_test ast rows + hash equality re-recorded | decisions/D3046.md |
 | D3047 | XK | Arel traces: subject node SQL on class assertions; bound_sql for Attribute.new(nil,nil) nodes | decisions/D3047.md |
+| D3048 | XK | Arel traces: per-test `subjects` (tables, attributes, managers built by the test) compiled as node SQL | decisions/D3048.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
@@ -2956,11 +2960,14 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |
 | D2154 | XB | compile-fail audit batch 1: locking rows `*_when_preventing_writes` port (a locked read through `preventing_writes()` is `Error::ReadOnly`); family-by-family reasons for the rest; batch 2: 2 probe-less rows ported (range infinity, sqlite no-db URL is Configuration), 9 probes written | decisions/D2154.md |
 | D2155 | XB | sprint batch 1: readonly joins/scoping, uniqueness inside scoping, insert_all missing-index errors port; touch readonly column compile-fail | decisions/D2155.md |
+| D2156 | XB | sprint: reflection_test and inheritance_test: 12 na rows become compile-fail probes; Ruby-constant, autoload and abstract-class rows stay na with reasons | decisions/D2156.md |
+| D2157 | XB | sprint: associations_test: 4 target-merging rows port; rows needing a built target kept on the parent are left (missing feature) | decisions/D2157.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3307 | XN | fixtures leftovers: most already ported; logger_level_invariant ported; pool rows stay na(R14); database_env row waits on a trace | decisions/D3307.md |
 | D3308 | XN | oracle mappings: NameError = Error::Configuration; sqlite collation stays na (NoMethodError) | decisions/D3308.md |
 | D3309 | XN | relations_test / where_clause_test sprint rows: ported, compile-fail probes, na reasons | decisions/D3309.md |
 | D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
+| D3311 | XN | has_one set_tracked, touch rows, new_with_values; build_and_create na (no ambient scope) | decisions/D3311.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |
