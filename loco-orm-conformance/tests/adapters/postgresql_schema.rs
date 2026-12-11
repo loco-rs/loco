@@ -1101,3 +1101,183 @@ async fn adapters__postgresql__schema__test_set_pk_sequence() {
         .unwrap_or_else(|e| panic!("reset_pk_sequence: {e}"));
     teardown(&m).await;
 }
+
+// ---- the schema-qualified lookups (D2713) -------------------------------------------------------------------------
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_names() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let names = lines(&schema_names(&m).await);
+    check_match("L117", &names, "^public$");
+    check_match("L118", &names, "^test_schema$");
+    check_match("L119", &names, "^test_schema2$");
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `[Thing1, Thing2, Thing3, Thing4].each { |klass| assert data_source_exists?(klass.table_name) }`
+    for name in [
+        "test_schema.things",
+        "test_schema2.things",
+        "test_schema.\"things.table\"",
+        "test_schema.\"Things\"",
+    ] {
+        let found = m.db().schema().data_source_exists(name).await.unwrap();
+        check("L262", &found);
+    }
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists_when_on_schema_search_path() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = with_path(&["test_schema"]).await;
+    check(
+        "L268",
+        &db.schema().data_source_exists("things").await.unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists_when_not_on_schema_search_path() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = with_path(&["public"]).await;
+    // `refute`: Rails records the value refuted (`false`).
+    check(
+        "L274",
+        &db.schema().data_source_exists("things").await.unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists_wrong_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check(
+        "L279",
+        &m.db()
+            .schema()
+            .data_source_exists("foo.things")
+            .await
+            .unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists_quoted_names() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    for given in [
+        "\"test_schema\".\"things\"",
+        "test_schema.\"things\"",
+        "test_schema.\"things\"",
+    ] {
+        check(
+            "L284",
+            &m.db().schema().data_source_exists(given).await.unwrap(),
+        );
+    }
+    let db = with_path(&["test_schema"]).await;
+    check(
+        "L288",
+        &db.schema().data_source_exists("\"things\"").await.unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_data_source_exists_quoted_table() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = with_path(&["test_schema"]).await;
+    check(
+        "L294",
+        &db.schema()
+            .data_source_exists("\"things.table\"")
+            .await
+            .unwrap(),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_primary_key_with_schema_specified() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    for given in [
+        "\"test_schema\".\"table_with_pk\"",
+        "test_schema.\"table_with_pk\"",
+        "test_schema.table_with_pk",
+    ] {
+        let pk = m.db().schema().primary_key(given).await.unwrap();
+        check("L479", &pk.first().cloned().unwrap_or_default());
+    }
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_primary_key_assuming_schema_search_path() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = with_path(&["test_schema", "test_schema2"]).await;
+    let pk = db.schema().primary_key("table_with_pk").await.unwrap();
+    check("L485", &pk.first().cloned().unwrap_or_default());
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_current_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    for path in [
+        &["$user", "public"][..],
+        &["test_schema"],
+        &["test_schema2", "test_schema", "public"],
+        &["public", "test_schema2", "test_schema"],
+    ] {
+        let db = with_path(path).await;
+        check("L509", &db.schema().current_schema().await.unwrap());
+    }
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_exists() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    for name in ["public", "test_schema", "test_schema2", "darkside"] {
+        check("L534", &m.db().schema().schema_exists(name).await.unwrap());
+    }
+    teardown(&m).await;
+}

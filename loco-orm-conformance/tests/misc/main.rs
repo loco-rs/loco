@@ -44,6 +44,7 @@ mod small;
 mod sqlite_config;
 mod sqlite_rake;
 mod sqlite_transaction;
+mod url_config;
 mod xm_inspect;
 mod xm_multiple_db;
 mod xo_foxy;

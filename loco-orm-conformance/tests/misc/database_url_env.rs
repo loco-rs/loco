@@ -397,3 +397,14 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_protoco
     let got = DatabaseUrl::parse_with("custom-protocol:/path/to/db.sqlite3", &adapters).unwrap();
     check("L501", &rails_hash("sqlite3", &got));
 }
+
+#[tokio::test]
+async fn connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_unknown_symbol_key(
+) {
+    let _cx = Cx::new(&[]).await;
+    // `DATABASE_URL` is set, but the environment asked for (`production`) has no entry and the URL is for another
+    // environment: Rails cannot tell which adapter `production` is (`AdapterNotSpecified`); here the environment
+    // is not configured.
+    let c = DatabaseConfigs::new().env("not_production", config(Dialect::Postgres, "not_foo"));
+    check_err("L113", &c.resolve("production", None).map(|_| ()));
+}

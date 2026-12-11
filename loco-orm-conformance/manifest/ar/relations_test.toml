@@ -176,8 +176,9 @@ area = "querying"
 ruby = "test_finding_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_binds"
@@ -186,8 +187,9 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_binds"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_subquery_without_select_does_not_change_the_select"
@@ -878,8 +880,9 @@ area = "querying"
 ruby = "test_loading_with_one_association"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_to_sql_on_eager_join"
@@ -899,8 +902,9 @@ area = "querying"
 ruby = "test_to_sql_on_scoped_proxy"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_loading_with_one_association_with_non_preload"
@@ -1250,8 +1254,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_count_explicit_columns"
@@ -1260,8 +1265,9 @@ area = "querying"
 ruby = "test_count_explicit_columns"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_multiple_selects"
@@ -1344,8 +1350,9 @@ area = "querying"
 ruby = "test_empty_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3502"
+tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_any"

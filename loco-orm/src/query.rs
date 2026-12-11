@@ -3199,6 +3199,17 @@ impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
+    /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
+    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
+        exists_rows::<E>(self.ast, false, db).await
+    }
+
+    /// Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`).
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
