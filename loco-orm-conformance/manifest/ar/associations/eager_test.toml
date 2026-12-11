@@ -506,7 +506,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_conditions_string_with_unquoted_table_name"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3505"
+tags = ["d3505:was:na(R03)"]
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_and_conditions_hash"
@@ -524,7 +526,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_conditions_string_with_quoted_table_name"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3505"
+tags = ["d3505:was:na(R03)"]
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_and_order_string_with_unquoted_table_name"
@@ -1184,8 +1188,9 @@ area = "associations"
 ruby = "test_eager_with_floating_point_numbers"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D843"
+status = "port"
+decision = "D3505"
+tags = ["d3505:was:na(R03)"]
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_belongs_to"

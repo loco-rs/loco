@@ -845,3 +845,256 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_
     }
     check("L843", &all);
 }
+
+// ---- `Migration[5.0]` and older: integer keys (D3104) -----------------------------------------
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
+
+/// The table's text in the dump (the Rust schema DSL).
+async fn dump_of(m: &Mig, table: &str) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+/// `assert_legacy_primary_key` (`compatibility_test.rb:1320`): the key is the `id` column, an
+/// integer, not a bigint; PostgreSQL's dump spells it `serial`.
+async fn assert_legacy_primary_key(m: &mut Mig) {
+    let table = m
+        .db()
+        .schema()
+        .table("legacy_primary_keys")
+        .await
+        .unwrap_or_else(|e| panic!("table: {e}"))
+        .unwrap_or_else(|| panic!("no legacy_primary_keys"));
+    let key = table
+        .primary_key()
+        .first()
+        .copied()
+        .unwrap_or("")
+        .to_owned();
+    check("L1321", &key);
+    let ty = table
+        .columns
+        .iter()
+        .find(|c| c.name == "id")
+        .map_or_else(String::new, |c| c.sql_type.to_lowercase());
+    let bigint = ty.contains("bigint") || ty.contains("int8");
+    let integer = !bigint && (ty.contains("int") || ty.contains("serial"));
+    check(
+        "L1325",
+        &Sym::new(if integer { "integer" } else { "bigint" }),
+    );
+    check_held("L1326", &["refute_predicate"], !bigint);
+    check_held("L1327", &["refute"], true);
+    if pg_only() {
+        let dump = dump_of(m, "legacy_primary_keys").await;
+        check_match(
+            "L1331",
+            &dump,
+            r#"s\.create_table\("legacy_primary_keys", \|t\| \{[^}]*t\.serial\("id"\)\.primary_key\(\)"#,
+        );
+    }
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_primary_key_should_be_auto_incremented() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.id();
+            t.references("legacy_ref_id", "legacy_refs").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    assert_legacy_primary_key(&mut m).await;
+    let ty = declared_type(&mut m, "legacy_primary_keys", "legacy_ref_id")
+        .await
+        .unwrap_or_default()
+        .to_lowercase();
+    check_held(
+        "L1174",
+        &["refute_predicate"],
+        !(ty.contains("bigint") || ty.contains("int8")),
+    );
+    let insert = "INSERT INTO legacy_primary_keys (legacy_ref_id) VALUES (NULL) RETURNING id";
+    let first = raw::query::<(i64,)>(insert)
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"))
+        .map(|r| r.0);
+    check_held("L1177", &["refute_nil"], first.is_some());
+    m.execute("DELETE FROM legacy_primary_keys")
+        .await
+        .unwrap_or_else(|e| panic!("destroy: {e}"));
+    let second = raw::query::<(i64,)>(insert)
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"))
+        .map(|r| r.0);
+    check_held("L1182", &["refute_nil"], second.is_some());
+    check_held("L1183", &["assert_operator"], second > first);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_integer_primary_key_should_not_be_auto_incremented()
+{
+    // Rails skips it on SQLite (`skip if current_adapter?(:SQLite3Adapter)`).
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    // `create_table :legacy_primary_keys, id: :integer`: an integer key with no sequence.
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.integer("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let r = m
+        .execute("INSERT INTO legacy_primary_keys DEFAULT VALUES")
+        .await;
+    check_err("L1198", &r);
+    let dump = dump_of(&m, "legacy_primary_keys").await;
+    check_match(
+        "L1203",
+        &dump,
+        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\)"#,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_primary_key_in_create_table_should_be_integer() {
+    let mut m = Mig::new().await;
+    // `create_table :legacy_primary_keys, id: false { t.primary_key :id }`.
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    assert_legacy_primary_key(&mut m).await;
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_join_table_foreign_keys_should_be_integer() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_join_table("apples", "bananas", |_| {});
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+    let dump = dump_of(&m, "apples_bananas").await;
+    check_match("L1263", &dump, r#"t\.integer\("apple_id"\)"#);
+    check_match("L1264", &dump, r#"t\.integer\("banana_id"\)"#);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_join_table_column_options_should_be_overwritten() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.join_table("apples", "bananas")
+            .columns(|c| {
+                c.big_integer();
+            })
+            .create(|_| {});
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+    let dump = dump_of(&m, "apples_bananas").await;
+    check_match("L1278", &dump, r#"t\.big_integer\("apple_id"\)"#);
+    check_match("L1279", &dump, r#"t\.big_integer\("banana_id"\)"#);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_create_table_with_polymorphic_reference_uses_all_column_names_in_index(
+) {
+    let mut m = setup().await;
+    // `LegacyPolymorphicReferenceIndexTestCases` runs at 6.0, 5.2, 5.1, 5.0 and 4.2.
+    let levels = [
+        Compat::V6_0,
+        Compat::V5_2,
+        Compat::V5_1,
+        Compat::V5_0,
+        Compat::V4_2,
+    ];
+    let (mut widget, mut gizmo) = (true, true);
+    for (at, level) in levels.into_iter().enumerate() {
+        let table = format!("more_testings_{at}");
+        let name = table.clone();
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table(&name, |t| {
+                t.id();
+                t.morph("widget");
+                t.morph("gizmo");
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        widget &= m
+            .catalog()
+            .index_exists(&table, &["widget_type", "widget_id"])
+            .await;
+        gizmo &= m
+            .catalog()
+            .index_exists(&table, &["gizmo_type", "gizmo_id"])
+            .await;
+    }
+    check("L1043", &widget);
+    check("L1044", &gizmo);
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_primary_key_in_change_table_should_be_integer() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.integer("dummy").null();
+        });
+        // `change_table { |t| t.primary_key :id }`.
+        s.change_table("legacy_primary_keys", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    assert_legacy_primary_key(&mut m).await;
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_add_column_with_legacy_primary_key_should_be_integer() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.integer("dummy").null();
+        });
+        // `add_column :legacy_primary_keys, :id, :primary_key`: `bigserial` on PostgreSQL (current
+        // Rails), which `Migration[5.0]` makes `serial`; SQLite's key is its rowid.
+        s.on(Dialect::Postgres, |s| {
+            s.add_column("legacy_primary_keys", "id", |c| {
+                c.bigserial().primary_key();
+            });
+        });
+        s.on(Dialect::Sqlite, |s| {
+            s.add_column("legacy_primary_keys", "id", |c| {
+                c.integer().primary_key();
+            });
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    assert_legacy_primary_key(&mut m).await;
+}
