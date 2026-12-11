@@ -17,6 +17,8 @@ mod base_r17;
 mod base_test;
 mod base_zone;
 mod cache_key;
+mod connection_handler_config;
+mod connection_handlers_multi_db;
 mod connection_handlers_sharding;
 mod connection_swapping_nested;
 mod database_configurations;

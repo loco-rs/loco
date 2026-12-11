@@ -55,6 +55,7 @@ mod postgresql_timestamp_zone;
 mod postgresql_transactions;
 mod postgresql_uuid;
 mod postgresql_virtual_column;
+mod schema_cache_lookups;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_collation;

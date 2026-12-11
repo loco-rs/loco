@@ -144,10 +144,25 @@ pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
             continue;
         }
         let mut name = None;
+        let mut crossed_operator = false;
         for back in toks[..i].iter().rev() {
             match back {
                 Tok::Ident(n) => {
                     name = Some(n.clone());
+                    break;
+                }
+                // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
+                // placeholder is that column, unless it is a keyword.
+                Tok::Word(w)
+                    if crossed_operator
+                        && ![
+                            "WHERE", "AND", "OR", "ON", "SET", "SELECT", "FROM", "WHEN", "THEN",
+                            "ELSE", "NOT", "IN", "BETWEEN", "LIKE", "ILIKE", "LIMIT", "OFFSET",
+                            "VALUES", "AS", "CAST", "IS", "NULL", "HAVING",
+                        ]
+                        .contains(&w.as_str()) =>
+                {
+                    name = Some(w.to_ascii_lowercase());
                     break;
                 }
                 Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => {
@@ -156,7 +171,8 @@ pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
                 }
                 Tok::Word(w)
                     if ["IN", "NOT", "AND", "BETWEEN", "LIKE", "ILIKE"].contains(&w.as_str()) => {}
-                Tok::Placeholder | Tok::Open | Tok::Comma | Tok::Other => {}
+                Tok::Other => crossed_operator = true,
+                Tok::Placeholder | Tok::Open | Tok::Comma => {}
                 _ => break,
             }
         }
@@ -579,6 +595,16 @@ mod tests {
     fn where_and_limit_binds_are_named() {
         let sql = r#"SELECT "books".* FROM "books" WHERE "books"."id" = ? AND "books"."status" = ? LIMIT ?"#;
         assert_eq!(names(sql), ["id", "status", "LIMIT"]);
+    }
+
+    #[test]
+    fn a_bare_column_of_raw_sql_names_its_bind() {
+        assert_eq!(names("select * from topics where id = ?"), ["id"]);
+        assert_eq!(
+            names("select * from users where auth_token = ? and age > ?"),
+            ["auth_token", "age"]
+        );
+        assert_eq!(names("select cast(? as text)"), [""]);
     }
 
     #[test]
