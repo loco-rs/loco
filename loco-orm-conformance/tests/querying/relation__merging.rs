@@ -774,3 +774,31 @@ async fn relation__merging__test_relation_to_sql() {
     let sql = Sql::of(&post.related(Post::comments), cx.db().dialect());
     check_relation_sql("L176", &sql);
 }
+
+/// The `ORDER BY` text of a merged relation (Rails `order_values`, one string per order term).
+fn order_terms(query: &impl loco_orm_conformance::sql::Renders, cx: &Cx) -> Vec<String> {
+    let sql = loco_orm_conformance::sql::Sql::of(query, cx.db().dialect());
+    let text = sql.only().to_owned();
+    vec![text.rsplit_once(" ORDER BY ").unwrap().1.to_owned()]
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_order_with_binds() {
+    let cx = Cx::new(FIXTURES).await;
+    // `Post.order([Arel.sql("title LIKE ?"), "%suffix"])`: the values are written in place.
+    let text = loco_orm::raw::condition("title LIKE ?")
+        .bind("%suffix".to_owned())
+        .sanitized(cx.db().dialect())
+        .unwrap();
+    let relation = Post::query().merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>(&text)));
+    check("L283", &order_terms(&relation, &cx));
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_order_without_binds() {
+    let cx = Cx::new(FIXTURES).await;
+    let relation = Post::query().merge(
+        Post::query().order_by(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")),
+    );
+    check("L288", &order_terms(&relation, &cx));
+}
