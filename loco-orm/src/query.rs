@@ -4178,6 +4178,32 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         Ok(stored)
     }
 
+    /// [`update_each`](Self::update_each) without stopping at a failure (Rails `relation.update(attrs)`,
+    /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
+    /// would return: the row as stored when the write went through, the row with the new values
+    /// assigned but not saved when it did not.
+    ///
+    /// # Errors
+    /// The failure of the read.
+    pub async fn try_update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let rows = self.all(db).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(row.change()).into();
+            let attempted = changes.unsaved().unwrap_or(row);
+            let outcome = changes.update(db).await;
+            out.push((attempted, outcome));
+        }
+        Ok(out)
+    }
+
     /// Update the rows with these keys, one `update` each, callbacks included (Rails
     /// `relation.update(ids, attributes_list)`). The receiver's own conditions are not
     /// consulted, as Rails sends it to the class (`none.update(ids, ..)` still updates);

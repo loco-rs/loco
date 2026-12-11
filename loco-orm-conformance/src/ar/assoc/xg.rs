@@ -40,7 +40,7 @@ pub mod round_trip {
 
     /// `Topic` with serde derives, for `yaml_serialization_test.rb`: a record dumped to YAML and loaded back.
     #[derive(serde::Serialize, serde::Deserialize)]
-    #[model(table = "topics")]
+    #[model(table = "topics", wire)]
     pub struct Topic {
         pub id: Id<Topic>,
         #[column(max_len = 250)]
@@ -88,4 +88,14 @@ pub struct RoundTripContentTopic {
 pub struct TagsTopic {
     pub id: Id<TagsTopic>,
     pub content: Coded<Yaml<Vec<String>>>,
+}
+
+/// `Binary` (`binaries`), rebuilt from its wire formats.
+#[model(table = "binaries", wire)]
+pub struct WireBinary {
+    pub id: Id<WireBinary>,
+    pub name: Option<String>,
+    pub data: Option<Vec<u8>>,
+    pub short_data: Option<Vec<u8>>,
+    pub blob_data: Option<Vec<u8>>,
 }

@@ -1,6 +1,7 @@
 //! `associations/has_many_associations_test.rb`, rows that were `na` (SPRINT, XD): the counter
 //! cache and the ids reader, read back from the database (a loaded row is a snapshot).
 use loco_orm_conformance::ar::assoc::i2::*;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics"];
@@ -109,4 +110,25 @@ async fn associations__has_many_associations__test_ids_reader_memoization() {
     ids.sort_unstable();
     check("L3162", &ids);
     let _ = (bulb, bulb2);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_followed_by_save_does_not_load_target() {
+    use loco_orm_conformance::ar::assoc::w1::{WClient, WFirm};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    firm.assoc(WFirm::clients_of_firm)
+        .create(WClient::new().name("Another Client"), &tx)
+        .await
+        .unwrap();
+    // `assert companies(:first_firm).save`: nothing to write, and the save reads no client:
+    // the association's target stays unloaded (no `SELECT` of the clients was sent).
+    let (saved, sql) = capture(firm.change().update(&tx)).await;
+    check_held("L1274", &["assert"], saved.is_ok());
+    let loaded = sql
+        .statements
+        .iter()
+        .any(|s| s.trim_start().to_uppercase().starts_with("SELECT"));
+    check_held("L1275", &["refute_predicate"], !loaded);
 }

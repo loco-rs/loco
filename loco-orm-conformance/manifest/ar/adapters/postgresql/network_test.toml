@@ -61,7 +61,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlNetworkTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__network__test_cidr_change_prefix"

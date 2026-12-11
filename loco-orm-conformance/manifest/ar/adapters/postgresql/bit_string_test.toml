@@ -41,7 +41,9 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlBitStringTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__bit_string__test_assigning_invalid_hex_string_raises_exception"

@@ -74,7 +74,9 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_build_fixture_sql"

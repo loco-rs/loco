@@ -1343,3 +1343,42 @@ async fn associations__has_many_through_associations__test_collection_singular_i
     let developers = company.related(CCompany::developers).all(&tx).await;
     check("L1043", &relation("Developer", &developers));
 }
+
+// ---- unit XI (D2811): the next read after the through key changes ------------------------------------------
+
+/// `post.author_categorizations`, then `post.author_id = david`: the loaded target is stale and the next read is david's (`:1226`-`:1232`).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_belongs_to_should_update_when_the_through_foreign_key_changes(
+) {
+    use loco_orm_conformance::fixtures::authors::DAVID;
+    use loco_orm_conformance::fixtures::posts::EAGER_OTHER;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::find(EAGER_OTHER, &tx).await.unwrap();
+    let read = |post: &Post| {
+        post.related(Post::author_categorizations)
+            .order_by(Categorization::id)
+            .all(&tx)
+    };
+    let first = read(&post).await;
+    check_held(
+        "L1226",
+        &["refute_predicate"],
+        format!("{:?}", read(&post).await) == format!("{first:?}"),
+    );
+    check("L1227", &first);
+    Post::filter(Post::id.eq(post.id))
+        .change()
+        .author_id(Some(Id::new(DAVID)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let post = Post::find(EAGER_OTHER, &tx).await.unwrap();
+    let again = read(&post).await;
+    check_held(
+        "L1231",
+        &["assert_predicate"],
+        format!("{again:?}") != format!("{first:?}"),
+    );
+    check("L1232", &again);
+}

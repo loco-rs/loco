@@ -1093,8 +1093,25 @@ pub struct ValidDeveloper {
     pub legacy_updated_at: Option<NaiveDateTime>,
     pub legacy_created_on: Option<NaiveDateTime>,
     pub legacy_updated_on: Option<NaiveDateTime>,
+    /// `attribute :last_name` (the column itself is ignored).
+    #[transient]
+    pub last_name: Option<String>,
 }
-crate::ser_model!(ValidDeveloper);
+impl crate::ser::Ser for ValidDeveloper {
+    fn ser(&self) -> serde_json::Value {
+        // `attribute :last_name` is an attribute of the record Rails prints, after the columns.
+        let mut value = crate::ser::record(self);
+        if let Some(attrs) = value.get_mut("attributes").and_then(|a| a.as_object_mut()) {
+            attrs.insert(
+                "last_name".to_owned(),
+                self.last_name
+                    .clone()
+                    .map_or(serde_json::Value::Null, serde_json::Value::String),
+            );
+        }
+        value
+    }
+}
 
 /// `topics` with the callbacks `persistence_test` hangs on `Topic`.
 ///
