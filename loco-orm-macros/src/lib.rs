@@ -7759,6 +7759,21 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let source_const =
+                            if relation.source_type.is_some() {
+                                quote! {}
+                            } else {
+                                let source_name = relation.source.clone().unwrap_or_else(|| {
+                                    match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    }
+                                });
+                                let text = source_name.unraw().to_string();
+                                quote! { const SOURCE_NAME: &'static str = #text; }
+                            };
                         let via = if relation.source_type.is_some() {
                             quote!(#p::MorphVia)
                         } else {
@@ -7785,6 +7800,7 @@ impl<'a> Generator<'a> {
                                 type Join = <#through as #p::Relation>::Target;
                                 type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
+                                #source_const
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }

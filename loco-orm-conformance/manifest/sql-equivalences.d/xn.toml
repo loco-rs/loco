@@ -215,3 +215,10 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
 loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+[[equivalent]]
+test = "associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy"
+key = "L958"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "ratings".* FROM "ratings" INNER JOIN "comments" ON "comments"."id" = "ratings"."comment_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = 2'
+loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" INNER JOIN "comments" ON "comments"."id" = "ratings"."comment_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'

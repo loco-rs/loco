@@ -3002,6 +3002,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3309 | XN | relations_test / where_clause_test sprint rows: ported, compile-fail probes, na reasons | decisions/D3309.md |
 | D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
 | D3311 | XN | has_one set_tracked, touch rows, new_with_values; build_and_create na (no ambient scope) | decisions/D3311.md |
+| D3312 | XN | has_many_through sprint rows: build_through, through_targets, Shared | decisions/D3312.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |

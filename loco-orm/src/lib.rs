@@ -189,7 +189,7 @@ pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
     InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
-    Owner, Sibling,
+    Owner, Shared, Sibling,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
