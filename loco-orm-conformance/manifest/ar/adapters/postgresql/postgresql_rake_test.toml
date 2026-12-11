@@ -58,7 +58,7 @@ area = "adapters"
 ruby = "test_db_create_with_error_prints_message"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D2403"
 
 [[test]]
