@@ -24,6 +24,23 @@ pub struct SpecialPostWithDefaultScope {
     pub author_id: Option<i64>,
     pub title: String,
     pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<loco_orm::types::NaiveDateTime>,
 }
 crate::ser_model!(SpecialPostWithDefaultScope);
 

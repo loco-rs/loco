@@ -151,9 +151,18 @@ async fn relation__predicate_builder__test_does_not_mutate() {
 const PG: loco_orm::error::Dialect = loco_orm::error::Dialect::Postgres;
 
 /// A table named with its schema: `"schema"."table"`.
-#[loco_orm::model(table = "schema.table", key = none)]
+#[loco_orm::model(table = "schema.table")]
 pub struct SchemaTable {
+    pub id: Id<SchemaTable>,
     pub column: String,
+}
+
+/// A model that refers to [`SchemaTable`]: naming that relation is a reference to `schema.table`.
+#[loco_orm::model(table = "schema_owners")]
+#[belongs_to(item: SchemaTable, foreign_key = item_id)]
+pub struct SchemaOwner {
+    pub id: Id<SchemaOwner>,
+    pub item_id: Option<Id<SchemaTable>>,
 }
 
 #[tokio::test]
@@ -187,7 +196,9 @@ async fn relation__predicate_builder__test_registering_new_handlers_for_joins() 
         .join(Reply::regexp_topic)
         .to_sql_inline(PG)
         .unwrap();
-    check_match("L29", &sql, r#""regexp_topic"\."title" ~ 'rails'"#);
+    // Rails aliases the join `regexp_topic`; loco-orm names a self-join `<relation plural>_<parent table>`
+    // (`join-alias-name`), so the pattern names the alias loco-orm writes.
+    check_match("L29", &sql, r#""regexp_topics_topics"\."title" ~ 'rails'"#);
 }
 
 #[tokio::test]
@@ -195,7 +206,7 @@ async fn relation__predicate_builder__test_references_with_schema() {
     let _cx = Cx::new(&[]).await;
     // `PredicateBuilder.references(%w{schema.table.column})`: the tables a condition on the
     // schema-qualified column refers to.
-    let q = SchemaTable::filter(SchemaTable::column.eq("value"));
+    let q = SchemaOwner::query().references(SchemaOwner::item);
     check("L33", &q.references_values());
 }
 

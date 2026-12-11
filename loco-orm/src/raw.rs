@@ -1605,6 +1605,20 @@ impl RawSelect {
         self
     }
 
+    /// [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
+    ///
+    /// # Errors
+    /// `Unsupported` for `DISTINCT ON` on SQLite.
+    pub fn try_to_sql_for(&self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        if self.distinct_on.is_some() && dialect == crate::error::Dialect::Sqlite {
+            return Err(crate::error::Error::Unsupported {
+                feature: "DISTINCT ON",
+                dialect,
+            });
+        }
+        Ok(self.to_sql_for(dialect))
+    }
+
     /// A trailing `/* comment */` after the select keyword (Arel `comment`).
     #[must_use]
     pub fn comment(mut self, text: &str) -> Self {

@@ -76,7 +76,7 @@ key = "L287"
 dialect = "sqlite"
 reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
 rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > ? INTERSECT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < ?'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" > ? INTERSECT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" < ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_intersect_should_intersect_two_managers"
@@ -84,7 +84,7 @@ key = "L287"
 dialect = "postgres"
 reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
 rails = '( SELECT * FROM "users" WHERE "users"."age" > 18 INTERSECT SELECT * FROM "users" WHERE "users"."age" < 99 )'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $1 INTERSECT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $2)'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" > $1 INTERSECT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" < $2)'
 
 [[equivalent]]
 test = "arel__select_manager__test_except_should_except_two_managers"
@@ -92,7 +92,7 @@ key = "L311"
 dialect = "sqlite"
 reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
 rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ? EXCEPT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN ? AND ?'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" BETWEEN ? AND ? EXCEPT SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" BETWEEN ? AND ?'
 
 [[equivalent]]
 test = "arel__select_manager__test_except_should_except_two_managers"
@@ -100,7 +100,7 @@ key = "L311"
 dialect = "postgres"
 reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
 rails = '( SELECT * FROM "users" WHERE "users"."age" BETWEEN 18 AND 60 EXCEPT SELECT * FROM "users" WHERE "users"."age" BETWEEN 40 AND 99 )'
-loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $1 AND $2 EXCEPT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" BETWEEN $3 AND $4)'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" BETWEEN $1 AND $2 EXCEPT (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users" WHERE "users"."age" BETWEEN $3 AND $4)'
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier"

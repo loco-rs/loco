@@ -1230,6 +1230,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 LogicalType::Integer => "INTEGER",
                 LogicalType::Double => "DOUBLE PRECISION",
                 LogicalType::Text => "TEXT",
+                LogicalType::Bool => "BOOLEAN",
                 // PostgreSQL only: a text array, so a `varchar[]` column compares with a bound
                 // `text[]` (there is no `varchar[] = text[]` operator).
                 LogicalType::Array(crate::types::Element::Text) if dialect == Dialect::Postgres => {
