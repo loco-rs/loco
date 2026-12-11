@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2714 | XH | three PG index-opclass dump rows ported; nulls order not in the dump (gap) | decisions/D2714.md |
 | D1994 | coord | mappings: NoDatabaseError = Error::NoDatabase, DatabaseConnectionError = Error::ConnectionLost (XJ D2922) | decisions/D1994.md |
 | D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
 | D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
@@ -2781,3 +2782,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3102 | XL: na(R15) audit, 422 rows: kept groups, one port (index length) | decisions/D3102.md |
 | D2136 | XB | DbConfig::from_url + QueryCacheSetting; url_config_test 6 rows port; resolver unknown_symbol_key port | decisions/D2136.md |
 | D3103 | XL: na(R16) audit, 67 rows: old commit-callback config built, 2 compile-fail probes, kept groups decided | decisions/D3103.md |
+| D2923 | XJ | R07 audit 2: reconnect on next statement; standalone/pooled rows ported; unconnected stays na(R07) | decisions/D2923.md |

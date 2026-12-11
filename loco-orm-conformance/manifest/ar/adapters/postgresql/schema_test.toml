@@ -306,7 +306,9 @@ area = "adapters"
 ruby = "test_index_name_exists"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_dump_indexes_for_schema_one"
@@ -342,7 +344,9 @@ area = "adapters"
 ruby = "test_dump_indexes_for_table_with_scheme_specified_in_name"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_with_uppercase_index_name"
@@ -391,7 +395,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_with_schema_specified"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2713"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_current_schema"
@@ -494,7 +500,9 @@ area = "adapters"
 ruby = "test_string_opclass_is_dumped"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_non_default_opclass_is_dumped"
@@ -503,7 +511,9 @@ area = "adapters"
 ruby = "test_non_default_opclass_is_dumped"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_opclass_class_parsing_on_non_reserved_and_cannot_be_function_or_type_keyword"
@@ -512,7 +522,9 @@ area = "adapters"
 ruby = "test_opclass_class_parsing_on_non_reserved_and_cannot_be_function_or_type_keyword"
 class = "SchemaIndexOpclassTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2714"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_opclass_class_parsing_from_another_schema"
