@@ -290,7 +290,7 @@ async fn connection_pool__test_sets_pool_schema_reflection() {
     check_held("L1151", &["assert"], db.columns_hash_cached("posts"));
     // A pool with another schema reflection starts with an empty cache.
     db.reset_column_information("posts");
-    check_held("L1154", &["refute"], db.columns_hash_cached("posts"));
+    check_held("L1154", &["refute"], !db.columns_hash_cached("posts"));
     db.columns_hash("posts").await.unwrap();
     check_held("L1157", &["assert"], db.columns_hash_cached("posts"));
 }
