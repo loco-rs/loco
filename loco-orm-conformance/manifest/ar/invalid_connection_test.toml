@@ -12,4 +12,5 @@ ruby = "test_inspect_on_Model_class_does_not_raise"
 class = "TestAdapterWithInvalidConnection"
 kind = "test"
 status = "na(R15)"
+decision = "Rails defines this test only under Mysql2/Trilogy (MySQL-only), so there is no trace on SQLite or PostgreSQL (XK); Model::inspect_class already answers an unreachable database with the load_schema text"
 tags = ["was:na(R09)"]

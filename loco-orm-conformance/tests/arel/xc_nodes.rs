@@ -34,8 +34,15 @@ async fn arel__nodes__as__test_as_makes_an_as_node() {
     check_node_sql("L12", &Sql::of(&User::query().select(User::id), pg()));
     let text = sql.only();
     check(
-        "L13",
-        &text.rsplit(" AS ").next().unwrap_or("").trim_matches('"'),
+        "L13#1",
+        &text
+            .rsplit(" AS ")
+            .next()
+            .unwrap_or("")
+            .split(" FROM ")
+            .next()
+            .unwrap_or("")
+            .trim_matches('"'),
     );
 }
 
@@ -71,7 +78,7 @@ async fn arel__nodes__ascending__test_reverse() {
         .reverse_order();
     let sql = Sql::of(&q, pg());
     check_holds("L16", sql.only().ends_with("zomg DESC"));
-    check_holds("L17", sql.only().contains("zomg"));
+    check_holds("L17#1", sql.only().contains("zomg"));
 }
 
 /// `Descending.new("zomg").reverse`: an `Ascending` over the same expression.
@@ -87,7 +94,7 @@ async fn arel__nodes__descending__test_reverse() {
         "L16",
         !sql.only().contains("DESC") && sql.only().contains("zomg"),
     );
-    check_holds("L17", sql.only().contains("zomg"));
+    check_holds("L17#1", sql.only().contains("zomg"));
 }
 
 /// Two bind params of the same value are one node: the same placeholder, the same value.
@@ -103,7 +110,7 @@ async fn arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_sa
         pg(),
     );
     check_node_sql("L9", &one);
-    check_node_sql("L10", &other);
+    check_node_sql("L10#1", &other);
 }
 
 #[tokio::test]
