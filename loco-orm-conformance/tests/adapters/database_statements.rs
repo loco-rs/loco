@@ -41,3 +41,10 @@ async fn database_statements__test_create_should_return_the_inserted_id() {
     let cx = Cx::isolated(&[]).await;
     check("L20", &inserted_id(&cx).await);
 }
+
+#[tokio::test]
+async fn database_statements__test_extract_table_ref_from_insert_sql_with_hyphen_in_table_name() {
+    let _cx = Cx::new(&[]).await;
+    let sql = "INSERT INTO \"table-with-hyphen\" (column1, column2) VALUES (value1, value2)";
+    check("L25", &raw::extract_table_ref_from_insert_sql(sql));
+}

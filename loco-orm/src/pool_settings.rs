@@ -260,6 +260,12 @@ impl AsyncExecutors {
         }
     }
 
+    /// Rails `ActiveRecord.async_query_executor`: the setting.
+    #[must_use]
+    pub const fn kind(&self) -> AsyncQueryExecutor {
+        self.kind
+    }
+
     /// Rails `ActiveRecord.global_executor_concurrency = n`.
     ///
     /// # Errors

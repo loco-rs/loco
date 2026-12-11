@@ -11,6 +11,19 @@ pub fn quote_string(text: &str) -> String {
     text.replace('\'', "''")
 }
 
+/// `quote_string` of Rails' abstract `Quoting` (the one an adapter without its own override inherits): the backslash is
+/// doubled first, then `'`. Neither dialect of this crate writes strings so; it is the abstract surface.
+#[must_use]
+pub fn abstract_quote_string(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('\'', "''")
+}
+
+/// `quote` of a text value on the abstract `Quoting`: the string quoted with [`abstract_quote_string`].
+#[must_use]
+pub fn abstract_quote_text(text: &str) -> String {
+    format!("'{}'", abstract_quote_string(text))
+}
+
 /// `quote_column_name`: `"foo"`, with `"` doubled.
 #[must_use]
 pub fn quote_column_name(name: &str) -> String {

@@ -187,3 +187,32 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
     check("L115", &found.as_ref().ok().and_then(|f| f.as_ref()));
     check("L117", &to_sql_star(&all()));
 }
+
+/// A `Float` as the oracle writes it.
+fn float_json(v: Option<f64>) -> Value {
+    match v {
+        Some(f) if f.is_nan() => json!({"__float": "NaN"}),
+        Some(f) if f.is_infinite() => {
+            json!({"__float": if f > 0.0 { "Infinity" } else { "-Infinity" }})
+        }
+        Some(f) => json!(f),
+        None => Value::Null,
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_type_casting_string_on_a_float_column() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `PostgresqlInfinity.new(float: "Infinity")`: the string is cast as the float type casts it.
+    let cast = |s: &str| loco_orm::types::cast::float(s);
+    check("L32", &float_json(cast("Infinity")));
+    check("L34", &float_json(cast("-Infinity")));
+    loco_orm_conformance::oracle::check_held(
+        "L36",
+        &["assert_predicate"],
+        cast("NaN").is_some_and(f64::is_nan),
+    );
+}

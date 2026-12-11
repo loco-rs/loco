@@ -330,3 +330,21 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection
     });
     check("L61", &vec![value]);
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_retrieves_collation() {
+    let _cx = Cx::new(&[]).await;
+    let root = std::env::temp_dir().join(format!("xa_rake_collation_{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("collation.sqlite3");
+    let c = DbConfig::primary(&format!("sqlite://{}?mode=rwc", file.display())).root(&root);
+    // SQLite's tasks object has no `collation`: Rails raises `NoMethodError`.
+    loco_orm_conformance::oracle::check_held(
+        "L160",
+        &["assert_raises"],
+        matches!(
+            DatabaseTasks::adapter_collation(&c).await,
+            Err(loco_orm::Error::Unsupported { .. })
+        ),
+    );
+}

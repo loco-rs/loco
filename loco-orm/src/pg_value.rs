@@ -1223,6 +1223,14 @@ impl Hstore {
 
 /// Keys and values are stringified, as Rails' hstore type casts a hash on assignment
 /// (`Hstore.new(tags: {"bool" => true, "number" => 5})` reads back `{"bool" => "true", "number" => "5"}`).
+impl Hstore {
+    /// The text form the database reads (`"hi"=>"hi"`), as Rails' hstore type serialises a hash.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        hstore_text(self)
+    }
+}
+
 impl<K: ToString, V: ToString> FromIterator<(K, V)> for Hstore {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(pairs: I) -> Self {
         Self(

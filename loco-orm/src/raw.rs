@@ -2245,3 +2245,37 @@ mod portable_tests {
         );
     }
 }
+
+/// Rails `extract_table_ref_from_insert_sql`: the table an `INSERT INTO <table> ..` writes to, a quoted name
+/// (`"table-with-hyphen"`) read whole and unquoted. `None` when the text is no insert.
+#[must_use]
+pub fn extract_table_ref_from_insert_sql(sql: &str) -> Option<String> {
+    let rest = sql.trim_start();
+    let rest = rest.get(..6).filter(|w| w.eq_ignore_ascii_case("insert"))?;
+    let _ = rest;
+    let after_insert = sql.trim_start()[6..].trim_start();
+    let after_into = after_insert
+        .get(..4)
+        .filter(|w| w.eq_ignore_ascii_case("into"))
+        .map(|_| after_insert[4..].trim_start())?;
+    if let Some(quoted) = after_into.strip_prefix('"') {
+        let mut name = String::new();
+        let mut chars = quoted.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    name.push('"');
+                    continue;
+                }
+                return Some(name);
+            }
+            name.push(c);
+        }
+        return None;
+    }
+    let end = after_into
+        .find(|c: char| c.is_whitespace() || c == '(')
+        .unwrap_or(after_into.len());
+    (end > 0).then(|| after_into[..end].to_owned())
+}

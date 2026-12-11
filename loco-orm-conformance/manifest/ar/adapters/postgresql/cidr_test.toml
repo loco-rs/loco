@@ -21,9 +21,9 @@ area = "adapters"
 ruby = "test_casting_does_nothing_with_non-IPAddr_objects"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1805"
-tags = ["d1805:was:deferred(pg-network)"]
+status = "compile-fail"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapters__postgresql__cidr__test_changed_with_nil_values"

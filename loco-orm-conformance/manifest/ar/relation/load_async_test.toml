@@ -308,9 +308,9 @@ area = "querying"
 ruby = "test_async_query_executor_and_configuration"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "na(R13)"
-decision = "D130"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "relation__load_async__test_scheduled_3"
