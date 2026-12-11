@@ -475,7 +475,8 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_is_reset_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -485,7 +486,8 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_can_be_restored_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -495,7 +497,8 @@ area = "adapters"
 ruby = "test_materialized_transaction_state_is_reset_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -505,7 +508,8 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_is_reset_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -515,7 +519,8 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_can_be_restored_after_a_reconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -525,7 +530,8 @@ area = "adapters"
 ruby = "test_unmaterialized_transaction_state_is_reset_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -656,7 +662,8 @@ area = "adapters"
 ruby = "test_transaction_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -666,7 +673,8 @@ area = "adapters"
 ruby = "test_active_transaction_is_restored_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
@@ -676,7 +684,8 @@ area = "adapters"
 ruby = "test_dirty_transaction_cannot_be_restored_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(conn-transactions)"
+status = "port"
+decision = "D2929"
 tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]

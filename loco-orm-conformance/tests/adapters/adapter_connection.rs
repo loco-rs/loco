@@ -2,7 +2,7 @@
 //! `Connection`. Rails reaches the connection through the lease; loco-orm takes it with `Db::acquire`, so the same
 //! behaviour is observed on the explicit handle.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use std::time::Duration;
 
@@ -444,4 +444,172 @@ async fn adapter__test_verify_is_synchronized() {
         .await
         .unwrap();
     loco_orm_conformance::oracle::check_completes(true);
+}
+
+// ---- adapter_test.rb: the transaction on a held connection (D2929)
+
+async fn posts_count(conn: &loco_orm::Connection) -> loco_orm::Result<i64> {
+    raw::query::<(i64,)>("SELECT count(*) FROM posts")
+        .one(conn)
+        .await
+        .map(|r| r.0)
+}
+
+#[tokio::test]
+async fn adapter__test_materialized_transaction_state_is_reset_after_a_reconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L577", &conn.transaction_open());
+    conn.materialize_transactions().await.unwrap();
+    check("L579", &conn.raw_transaction_open().await);
+    conn.reconnect().await.unwrap();
+    check("L581", &!conn.transaction_open());
+    check("L582", &conn.raw_transaction_open().await);
+}
+
+#[tokio::test]
+async fn adapter__test_materialized_transaction_state_can_be_restored_after_a_reconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L587", &conn.transaction_open());
+    conn.materialize_transactions().await.unwrap();
+    check("L589", &conn.raw_transaction_open().await);
+    conn.reconnect_restoring_transactions().await.unwrap();
+    check("L591", &conn.transaction_open());
+    check("L592", &conn.raw_transaction_open().await);
+}
+
+#[tokio::test]
+async fn adapter__test_materialized_transaction_state_is_reset_after_a_disconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L597", &conn.transaction_open());
+    conn.materialize_transactions().await.unwrap();
+    check("L599", &conn.raw_transaction_open().await);
+    conn.disconnect().await;
+    check("L601", &!conn.transaction_open());
+}
+
+#[tokio::test]
+async fn adapter__test_unmaterialized_transaction_state_is_reset_after_a_reconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L606", &conn.transaction_open());
+    check("L607", &conn.raw_transaction_open().await);
+    conn.reconnect().await.unwrap();
+    check("L609", &!conn.transaction_open());
+    check("L610", &conn.raw_transaction_open().await);
+    conn.materialize_transactions().await.unwrap();
+    check("L612", &conn.raw_transaction_open().await);
+}
+
+#[tokio::test]
+async fn adapter__test_unmaterialized_transaction_state_can_be_restored_after_a_reconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L617", &conn.transaction_open());
+    check("L618", &conn.raw_transaction_open().await);
+    conn.reconnect_restoring_transactions().await.unwrap();
+    check("L620", &conn.transaction_open());
+    check("L621", &conn.raw_transaction_open().await);
+    conn.materialize_transactions().await.unwrap();
+    check("L623", &conn.raw_transaction_open().await);
+}
+
+#[tokio::test]
+async fn adapter__test_unmaterialized_transaction_state_is_reset_after_a_disconnect() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = cx.db().acquire().await.unwrap();
+    conn.begin_transaction();
+    check("L628", &conn.transaction_open());
+    check("L629", &conn.raw_transaction_open().await);
+    conn.disconnect().await;
+    check("L631", &!conn.transaction_open());
+}
+
+#[tokio::test]
+async fn adapter__test_transaction_restores_after_remote_disconnection() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
+    let db = cx.db();
+    let conn = db.acquire().await.unwrap();
+    remote_disconnect(db, &conn).await;
+    conn.transaction(async |c| posts_count(c).await)
+        .await
+        .unwrap();
+    check("L817", &conn.is_active().await);
+}
+
+#[tokio::test]
+async fn adapter__test_active_transaction_is_restored_after_remote_disconnection() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
+    let db = cx.db();
+    let conn = db.acquire().await.unwrap();
+    check("L821", &posts_count(&conn).await.unwrap());
+    conn.transaction(async |c| {
+        c.materialize_transactions().await?;
+        remote_disconnect(db, c).await;
+        // Regular queries are not retryable: a direct verify is what restores the transaction.
+        c.verify().await?;
+        raw::execute("DELETE FROM posts").run(c).await?;
+        check("L833", &posts_count(c).await?);
+        // `raise ActiveRecord::Rollback`
+        c.rollback_transaction().await
+    })
+    .await
+    .unwrap();
+    check("L840", &posts_count(&conn).await.unwrap());
+}
+
+#[tokio::test]
+async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconnection() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
+    let db = cx.db();
+    let conn = db.acquire().await.unwrap();
+    let mut invocations = 0;
+    let r = conn
+        .transaction(async |c| {
+            invocations += 1;
+            raw::execute("DELETE FROM posts").run(c).await?;
+            remote_disconnect(db, c).await;
+            posts_count(c).await
+        })
+        .await;
+    check_err("L845", &r);
+    // The whole transaction block is not retried.
+    check("L854", &invocations);
+    // After the outermost transaction block failed, the connection is ready to reconnect on next use.
+    check("L858", &!conn.is_active().await);
+    check("L859", &posts_count(&conn).await.unwrap());
 }
