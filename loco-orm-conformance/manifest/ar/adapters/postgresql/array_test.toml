@@ -256,7 +256,9 @@ area = "adapters"
 ruby = "test_attribute_for_inspect_for_array_field"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "adapters__postgresql__array__test_attribute_for_inspect_for_array_field_for_large_array"
@@ -265,7 +267,9 @@ area = "adapters"
 ruby = "test_attribute_for_inspect_for_array_field_for_large_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "adapters__postgresql__array__test_escaping"

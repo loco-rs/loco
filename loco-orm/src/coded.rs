@@ -32,6 +32,58 @@ pub trait Codec: Send + Sync + 'static {
     fn dump(value: &Self::Value) -> Option<String>;
     /// The value for the column text; `None` is SQL NULL. An `Err` is a decode error.
     fn load(text: Option<&str>) -> std::result::Result<Self::Value, String>;
+    /// The value as Rails' `inspect` shows it, as JSON (`["a", 1]`, `"text"`, `{"k": 1}`); `None`
+    /// shows the column text. Rails inspects the deserialized value, not what is stored.
+    fn inspect(value: &Self::Value) -> Option<serde_json::Value> {
+        let _ = value;
+        None
+    }
+}
+
+/// The JSON value `inspect` shows, as a bind: a string is text (cut at 50 characters like any
+/// string), `null` is NULL, anything else JSON.
+fn inspect_bind(value: serde_json::Value) -> Bind {
+    match value {
+        serde_json::Value::Null => Bind::Null(LogicalType::Text),
+        serde_json::Value::String(text) => Bind::Text(text),
+        other => Bind::Json(other),
+    }
+}
+
+/// Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a
+/// scalar, `---\n- a\n- b` for a list). NULL and a blank text read as `T::default()`; the value
+/// `inspect` shows is the decoded one.
+pub struct Yaml<T>(std::marker::PhantomData<fn() -> T>);
+
+impl<T> Codec for Yaml<T>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Default + Clone + Send + Sync + 'static,
+{
+    type Value = T;
+    fn dump(value: &T) -> Option<String> {
+        let tree = serde_json::to_value(value).ok()?;
+        if tree.is_null() {
+            return None;
+        }
+        let body = serde_yaml::to_string(value).ok()?;
+        let block = matches!(&tree, serde_json::Value::Array(a) if !a.is_empty())
+            || matches!(&tree, serde_json::Value::Object(o) if !o.is_empty());
+        Some(if block {
+            format!("---\n{body}")
+        } else {
+            format!("--- {body}")
+        })
+    }
+    fn load(text: Option<&str>) -> std::result::Result<T, String> {
+        match text {
+            None => Ok(T::default()),
+            Some(t) if t.trim().is_empty() => Ok(T::default()),
+            Some(t) => serde_yaml::from_str(t).map_err(|e| e.to_string()),
+        }
+    }
+    fn inspect(value: &T) -> Option<serde_json::Value> {
+        serde_json::to_value(value).ok()
+    }
 }
 
 /// A `text` column read and written through the [`Codec`] `C`.
@@ -63,6 +115,13 @@ where
 
 impl<C: Codec> SqlType for Coded<C> {
     const LOGICAL: LogicalType = LogicalType::Text;
+    const INSPECT: Option<crate::types::InspectFn> = Some(crate::types::InspectFn(|bind| {
+        let Bind::Text(text) = bind else {
+            return None;
+        };
+        let value = C::load(Some(text)).ok()?;
+        C::inspect(&value).map(inspect_bind)
+    }));
     fn to_bind(&self) -> Bind {
         // Rails `Type::Serialized#serialize`: a value equal to what the coder loads from NULL is
         // written as NULL (`return if default_value?(value)`, D2118). Compared by its dump.

@@ -45,4 +45,5 @@ mod xm_inspect;
 mod xm_multiple_db;
 mod xo_foxy;
 mod xp_fixtures;
+mod xq_equality;
 mod xq_inspect;

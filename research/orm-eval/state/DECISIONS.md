@@ -4,6 +4,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3605 | XQ | gps value equality 2 and dup-of-readonly 1 ported; 9 Ruby `freeze`/`frozen?` rows (clone, transactions, quoting, serialized, attribute_methods) stay na(R09): mutability is the binding's or the type's in Rust | decisions/D3605.md |
+| D3604 | XQ | record equality/hashing: `Unsaved` is `Eq + Hash` (Rails `==`/`eql?`/`hash`), `ByKey<M>` for stored records, `PartialRow::new_record` (Rails `Model.new` from an unfinished shape); 6 core/base rows ported | decisions/D3604.md |
+| D3603 | XQ | `attribute_for_inspect` of coded (decoded value via `Codec::inspect`, `SqlType::INSPECT`), YAML codec `Yaml<T>`, `#[transient]` attributes in inspect, `Unsaved::attribute_inspect`; 8 rows ported | decisions/D3603.md |
 | D3602 | XQ | `Relation#inspect` / `#pretty_print` (`Query::inspect`, `Query::pretty_print`, `inspect::relation`, sti_enum dispatch); 9 relations_test rows ported | decisions/D3602.md |
 | D3601 | XQ | Rails inspect completed: `attributes_for_inspect`, `pretty_print`, `Model::inspect_class`, `Partial::inspect`, `#[model(inspect)]` + `Inspect` overrides; 13 core_test rows ported, 2 compile-fail, singleton stays R09 | decisions/D3601.md |
 | D2712 | XH | `Session` / `SelectorContext` / `Resolver` for the database selector, `Error::ConnectionNotDefined` with Rails' attributes; seven more selector rows ported | decisions/D2712.md |

@@ -67,3 +67,4 @@ mod xm_pg_integrity;
 mod xm_pg_prepared;
 mod xm_pg_support;
 mod xm_pg_types;
+mod xq_pg_array_inspect;

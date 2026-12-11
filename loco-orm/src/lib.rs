@@ -92,7 +92,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
-pub use model::{bind_is_blank, secure_token, SecureToken};
+pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
@@ -109,7 +109,7 @@ pub mod write;
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
-pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, Yaml};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
@@ -183,7 +183,7 @@ pub use write::{
 /// traits whose methods the builders are made of. SQL functions are in [`sql`]
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
-    pub use crate::coded::{Codec, Coded};
+    pub use crate::coded::{Codec, Coded, Yaml};
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{

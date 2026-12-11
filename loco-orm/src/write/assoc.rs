@@ -27,6 +27,19 @@ pub trait PartialRow<M: Model>: Sized {
     #[doc(hidden)]
     fn __partial(self) -> Vec<(&'static str, Bind)>;
 
+    /// Rails' `Model.new(attrs)` from a shape that need not be finished: the new record holds the
+    /// columns set, else the table's default, else NULL (a NOT NULL column included, as Rails'
+    /// `Post.new.title` is `nil`). It is a value to compare, hash and inspect, not a write; a
+    /// finished shape also has [`NewRow::unsaved`](crate::write::NewRow::unsaved).
+    fn new_record<E: crate::exec::Executor>(
+        self,
+        db: &E,
+    ) -> impl std::future::Future<Output = crate::error::Result<crate::write::Unsaved<M>>> + Send
+    {
+        let values = self.__partial();
+        crate::write::Unsaved::build(values, db)
+    }
+
     /// The rows a relation reaches from this shape's values, before any save (Rails reads an
     /// unsaved record's association by the key it was given: `Cpk::Book.new(id: [1, 10]).chapters`).
     /// The columns the relation's first link reads must be set; one that is not reaches nothing.

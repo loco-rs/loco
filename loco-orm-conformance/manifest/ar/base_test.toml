@@ -608,8 +608,9 @@ area = "misc"
 ruby = "test_hashing"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_successful_comparison_of_like_class_records"
@@ -1632,8 +1633,9 @@ area = "misc"
 ruby = "test_records_without_an_id_have_unique_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_records_of_different_classes_have_different_hashes"
@@ -1642,8 +1644,9 @@ area = "misc"
 ruby = "test_records_of_different_classes_have_different_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_resetting_column_information_doesn_t_remove_attribute_methods"

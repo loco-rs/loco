@@ -235,8 +235,9 @@ area = "misc"
 ruby = "test_composite_pk_models_added_to_a_set"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_composite_pk_models_equality"
@@ -245,8 +246,9 @@ area = "misc"
 ruby = "test_composite_pk_models_equality"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "core__test_composite_pk_models_hash"
@@ -255,5 +257,6 @@ area = "misc"
 ruby = "test_composite_pk_models_hash"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
