@@ -29,7 +29,9 @@ area = "querying"
 ruby = "test_each_should_return_an_enumerator_if_no_block_is_present"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3606"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "batches__test_each_should_return_a_sized_enumerator"
@@ -49,7 +51,9 @@ area = "querying"
 ruby = "test_each_enumerator_should_execute_one_query_per_batch"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3606"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "batches__test_each_should_raise_if_select_is_set_without_id"
@@ -195,6 +199,7 @@ ruby = "test_find_in_batches_should_not_use_records_after_yielding_them_in_case_
 class = "EachTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "batches__test_find_in_batches_should_ignore_the_order_default_scope"
@@ -280,7 +285,9 @@ area = "querying"
 ruby = "test_find_in_batches_should_return_an_enumerator"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3606"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_honor_limit_if_passed_a_block"
@@ -784,7 +791,9 @@ area = "querying"
 ruby = "test_in_batches_should_return_an_enumerator"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3606"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "batches__test_in_batches_relations_should_not_overlap_with_each_other"

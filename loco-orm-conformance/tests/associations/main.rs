@@ -32,9 +32,12 @@ mod associations__cascaded_eager_loading;
 mod associations__deprecation;
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
 mod associations__eager;
+mod associations__eager_xp;
 mod associations__has_many_h3;
 mod associations__has_many_h4;
 mod associations__has_many_hm;
+mod associations__has_many_xp;
+mod associations__misc_xp;
 mod associations__sx_unsaved;
 mod associations_a6;
 mod associations_a6_gaps;

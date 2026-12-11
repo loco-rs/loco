@@ -44,6 +44,8 @@ pub struct ColumnInfo {
     pub encryption: Option<EncryptedColumn>,
     /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
     pub changed: Option<crate::types::ChangedFn>,
+    /// Set when the column is coded (`Coded<C>`): the stored bind as `inspect` shows it.
+    pub inspect: Option<crate::types::InspectFn>,
 }
 
 pub use crate::types::EncryptedColumn;
@@ -153,18 +155,24 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return text;
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::text::<Self>(&lines)
     }
 
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     fn full_inspect(&self) -> String {
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), None, &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            None,
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::text::<Self>(&lines)
     }
 
@@ -179,9 +187,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return format!("{text}\n");
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::pretty::<Self>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -192,9 +203,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return text;
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::pretty_at::<Self>(std::ptr::from_ref(self) as usize, &lines, indent)
     }
 
@@ -640,6 +654,43 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STI: bool = false;
 
+    /// The name of the family's base model, for a subtype (`sti(.., within = [Base])`).
+    #[doc(hidden)]
+    fn __sti_base_name() -> Option<&'static str> {
+        None
+    }
+
+    /// Rails `sti_name`: what a subtype writes in its inheritance column (its kind's stored
+    /// text, `"Namespaced::Company"` when the kind says so); the model's name for a model
+    /// that is not a subtype.
+    #[must_use]
+    fn sti_name() -> String {
+        match Self::__sti_default() {
+            Some((_, Bind::Text(text))) => text,
+            _ => Self::NAME.to_owned(),
+        }
+    }
+
+    /// Rails `base_class`: the name of the root model of this model's family (itself for a
+    /// base model).
+    #[must_use]
+    fn base_class_name() -> &'static str {
+        Self::__sti_base_name().unwrap_or(Self::NAME)
+    }
+
+    /// Rails `base_class?`: the model is the root of its family, not a subtype.
+    #[must_use]
+    fn is_base_class() -> bool {
+        !Self::STI
+    }
+
+    /// Rails `descends_from_active_record?`: the model is a base model (a subtype of a
+    /// single-table family is not).
+    #[must_use]
+    fn descends_from_base() -> bool {
+        !Self::STI
+    }
+
     /// The subtype's `type IN (..)` condition on an unscoped query. Unlike a default scope
     /// it survives `unscoped()` and `raw()`, as Rails' type condition does (D116).
     #[doc(hidden)]
@@ -778,6 +829,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The `#[transient]` attributes and their values, in declaration order.
+    #[doc(hidden)]
+    fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
 
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
     /// [`DynColumn`].
@@ -1414,6 +1471,27 @@ pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
 // A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
+/// A stored record compared the way Rails compares records (`==`, `eql?` and `hash`): by model
+/// and key, whatever its other values. `HashSet<ByKey<Topic>>` holds a row once however often it
+/// was read, and `a == b` holds for two reads of the same row.
+#[derive(Clone, Debug)]
+pub struct ByKey<M>(pub M);
+
+impl<M: Keyed> PartialEq for ByKey<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.key() == other.0.key()
+    }
+}
+
+impl<M: Keyed> Eq for ByKey<M> {}
+
+impl<M: Keyed> Hash for ByKey<M> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::any::TypeId::of::<M>().hash(state);
+        self.0.key().hash(state);
+    }
+}
+
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -2244,6 +2322,17 @@ pub trait Record: Keyed {
     fn is_strict_loading(&self) -> bool {
         Self::STRICT_BY_DEFAULT
     }
+
+    /// Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record
+    /// is strict (D2807). [`NPlusOneRecord`] and a model with `strict_loading_mode = "n_plus_one_only"` answer `false`.
+    fn is_strict_loading_all(&self) -> bool {
+        true
+    }
+
+    /// Rails `strict_loading_n_plus_one_only?` (D2807).
+    fn is_strict_loading_n_plus_one_only(&self) -> bool {
+        false
+    }
 }
 
 /// A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). It may lazy-load any
@@ -2268,6 +2357,18 @@ where
     /// The record is strict-loading (Rails `strict_loading?`) though its own reads are allowed.
     #[must_use]
     pub const fn is_strict_loading(&self) -> bool {
+        true
+    }
+
+    /// Rails `strict_loading_all?`: not the mode of this record.
+    #[must_use]
+    pub const fn is_strict_loading_all(&self) -> bool {
+        false
+    }
+
+    /// Rails `strict_loading_n_plus_one_only?`: the mode of this record.
+    #[must_use]
+    pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
         true
     }
 
@@ -2305,7 +2406,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
-        if strict || R::STRICT_LAZY {
+        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
@@ -2332,7 +2433,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
-        if strict || R::STRICT_LAZY {
+        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query

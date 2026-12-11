@@ -1,0 +1,60 @@
+//! `batches_test.rb` enumerator rows (D3606): Rails' `find_each` / `find_in_batches` / `in_batches`
+//! without a block return an Enumerator that has run nothing; `InBatches` is that value (building it
+//! sends no statement), `first_n(4)` reads four batches, `each_record` one statement per batch.
+use loco_orm_conformance::models::Post;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["posts"];
+
+#[tokio::test]
+async fn batches__test_each_should_return_an_enumerator_if_no_block_is_present() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.find_each(batch_size: 100000).with_index { .. }`
+    let (rows, sql) = capture(
+        Post::query()
+            .in_batches(100_000)
+            .each_record(&tx, async |_| Ok(())),
+    )
+    .await;
+    rows.unwrap();
+    check("L34/23:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn batches__test_each_enumerator_should_execute_one_query_per_batch() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.find_each(batch_size: 1).with_index { .. }`: one statement per post, and the empty one.
+    let (rows, sql) = capture(
+        Post::query()
+            .in_batches(1)
+            .each_record(&tx, async |_| Ok(())),
+    )
+    .await;
+    rows.unwrap();
+    check("L49/23:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_return_an_enumerator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (batches, sql) = capture(async { Post::query().in_batches(1).load(true) }).await;
+    check("L280/1:assert_equal", &sql.statements.len());
+    // `enum.first(4)`: Enumerable#first ignores the block, so four batches and four statements.
+    let (read, sql) = capture(batches.first_n(4, &tx)).await;
+    read.unwrap();
+    check("L283/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_return_an_enumerator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (batches, sql) = capture(async { Post::query().in_batches(1) }).await;
+    check("L786/1:assert_equal", &sql.statements.len());
+    let (read, sql) = capture(batches.first_n(4, &tx)).await;
+    read.unwrap();
+    check("L789/1:assert_equal", &sql.statements.len());
+}

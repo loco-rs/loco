@@ -3474,3 +3474,5 @@ and PostgreSQL.
 A column typed `Attr<ZonedAttr>` (or `Attr<ZonedTimeAttr>` for a `time` column) is a time-zone-aware attribute: assigning `cast("2012-02-20 10:00")` reads the string in the current zone (a blank or invalid one is nil, a string with an
 offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone()`, `to_rails_string()`), equal to any value at the same instant. A plain `Timestamp` field is the unaware attribute. `tests/xk_zone.rs` runs it;
 `tests/at_attribute_methods/zone.rs` ports the Rails rows.
+
+`raw::quoting::quote_with_timezone(&Bind::Timestamp(t), dialect, DefaultTimezone::Local)` writes the literal Rails' `quoted_date(t.getlocal)` writes (the process zone's wall time); `tests/misc/quoting.rs` runs the `local` rows with `Cx::in_zone`.

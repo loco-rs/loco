@@ -21,6 +21,8 @@ mod catalog;
 mod data;
 mod drift;
 mod dump;
+pub use dump::range_schema_literal;
+mod copy;
 mod files;
 mod internal_metadata;
 mod live;
@@ -43,6 +45,7 @@ use crate::error::{Dialect, Error, Result};
 pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
+pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, SchemaDump};
@@ -64,7 +67,7 @@ pub use schema::{
     ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema,
     SelectSource, TableBuilder, UniqueBuilder,
 };
-pub use schema_migration::SchemaMigration;
+pub use schema_migration::{normalize_migration_number, SchemaMigration};
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome,
     QueryCacheSetting, SchemaFile, SchemaFormat, TaskMessage,
@@ -517,13 +520,15 @@ fn plan_entry(
                 }
                 _ => step,
             };
-            let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
-                Error::Configuration(message) => Error::Configuration(format!(
-                    "migration {} {}: {message}",
-                    entry.version, entry.name
-                )),
-                other => other,
-            })?;
+            let resolved = catalog
+                .resolve_names(step, dialect, op.long_names)
+                .map_err(|e| match e {
+                    Error::Configuration(message) => Error::Configuration(format!(
+                        "migration {} {}: {message}",
+                        entry.version, entry.name
+                    )),
+                    other => other,
+                })?;
             for step in &resolved {
                 rebuild |= matches!(step, DdlOp::Rebuild { .. });
                 statements.extend(crate::render::ddl::render(step, dialect)?);

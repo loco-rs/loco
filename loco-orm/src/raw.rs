@@ -698,11 +698,18 @@ impl SelectAll {
                             v.map_or(Cast::Null, Cast::Int)
                         } else if let Ok(v) = row.get_f64(i) {
                             v.map_or(Cast::Null, Cast::Float)
+                        } else if let Ok(v) = row.get_string(i) {
+                            v.map_or(Cast::Null, Cast::Text)
+                        } else if let Ok(Some(v)) = row.get_date(i) {
+                            // A date, time or timestamp column the server does not send as
+                            // text: its ISO text (Rails with `decode_dates` off).
+                            Cast::Text(v.to_string())
+                        } else if let Ok(Some(v)) = row.get_naive_datetime(i) {
+                            Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
+                        } else if let Ok(Some(v)) = row.get_time(i) {
+                            Cast::Text(v.format("%H:%M:%S%.f").to_string())
                         } else {
-                            row.get_string(i)
-                                .ok()
-                                .flatten()
-                                .map_or(Cast::Null, Cast::Text)
+                            Cast::Null
                         }
                     })
                     .collect()
@@ -1370,7 +1377,20 @@ impl RawCond {
         Ok(out)
     }
 
+    /// The text with its values as a select-list or `ORDER BY` expression of Rust type `T` (Rails
+    /// `Arel.sql("REPLACE(title, ?, ?)", "misc", "zzzz")` in `order`, `pluck` or `select`). A read that carries it is
+    /// not retryable unless [`retryable`](Self::retryable) was called.
+    #[must_use]
+    pub fn expr<T: SqlType>(self) -> crate::expr::Expr<(), T, crate::types::Nullable> {
+        crate::expr::Expr::from_node(self.into_node())
+    }
+
     pub(crate) fn into_node(self) -> crate::ast::Node {
+        // Rails `where("")` (and `where([])`, `where({})`, `where(nil)`): a blank condition adds
+        // nothing.
+        if self.text.trim().is_empty() && self.pieces.is_empty() && self.named.is_empty() {
+            return crate::ast::Node::Const(true);
+        }
         let retryable = self.retryable;
         let (text, binds) = self.expand(", ");
         crate::ast::Node::Fragment {

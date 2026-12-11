@@ -34,7 +34,7 @@ ruby = "test_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "quoting__test_quote_table_name"
@@ -44,7 +44,7 @@ ruby = "test_quote_table_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "quoting__test_quote_table_name_calls_quote_column_name"
@@ -54,7 +54,7 @@ ruby = "test_quote_table_name_calls_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "quoting__test_quote_string"
@@ -94,8 +94,8 @@ area = "misc"
 ruby = "test_quoted_timestamp_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -115,8 +115,8 @@ area = "misc"
 ruby = "test_quoted_time_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -136,8 +136,8 @@ area = "misc"
 ruby = "test_quoted_time_dst_local"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -240,7 +240,7 @@ ruby = "test_dates_and_times"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3607"
 
 [[test]]
 id = "quoting__test_quoting_classes"
@@ -371,7 +371,7 @@ ruby = "test_quote_returns_frozen_string"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3605"
 
 [[test]]
 id = "quoting__test_type_cast_returns_frozen_value"
@@ -381,4 +381,4 @@ ruby = "test_type_cast_returns_frozen_value"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3605"

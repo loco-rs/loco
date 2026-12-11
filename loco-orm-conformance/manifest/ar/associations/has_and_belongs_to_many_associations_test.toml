@@ -556,8 +556,9 @@ area = "associations"
 ruby = "test_join_middle_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D231"
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_table_alias"

@@ -11,8 +11,7 @@ area = "querying"
 ruby = "test_select_with_nil_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["d212:was:compile-fail", "spec:type-guaranteed:nil-is-not-an-argument"]
 
 [[test]]
@@ -119,9 +118,10 @@ area = "querying"
 ruby = "test_select_with_hash_argument_without_aliases"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3506"
 raw = true
-tags = ["t1e:was:port"]
+tags = ["d3506:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument_with_few_tables"

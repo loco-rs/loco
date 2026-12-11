@@ -1,0 +1,110 @@
+//! `base_test.rb` rows that were `na(R17)` (`spec:12.20`): the column defaults of `defaults` read
+//! under `default_timezone = :local` (`Cx::in_zone` sets the process zone to New York and opens the
+//! connection with `DefaultTimezone::Local`) and under `:utc` with a `Time.zone` set (D3026).
+//! A `timestamp` default is a wall time; `:local` reads it in the process zone, `:utc` as UTC.
+use chrono::TimeZone as _;
+use loco_orm::zone::{with_zone, TimeZone};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :topics` is enough: the `defaults` table is read from the schema.
+const FIXTURES: &[&str] = &["topics"];
+
+/// The default text of a `defaults` column.
+async fn default_text(tx: &Transaction<'_>, name: &'static str) -> Option<String> {
+    tx.schema()
+        .column("defaults", name)
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .and_then(|c| c.default_text().map(str::to_owned))
+}
+
+fn wall(text: &str) -> Option<chrono::NaiveDateTime> {
+    let t = text.split('+').next().unwrap_or("").trim().to_owned();
+    chrono::NaiveDateTime::parse_from_str(&t, "%Y-%m-%d %H:%M:%S%.f").ok()
+}
+
+/// `Default.new.fixed_time` as an instant: the default's wall time read in the process zone
+/// (`default_timezone :local`) or as UTC (`:utc`).
+async fn fixed_time(tx: &Transaction<'_>, local: bool) -> Option<Timestamp> {
+    let naive = wall(&default_text(tx, "fixed_time").await?)?;
+    if local {
+        chrono::Local
+            .from_local_datetime(&naive)
+            .single()
+            .map(|t| t.with_timezone(&chrono::Utc))
+    } else {
+        Some(naive.and_utc())
+    }
+}
+
+async fn fixed_date(tx: &Transaction<'_>) -> Option<loco_orm::Date> {
+    loco_orm::Date::parse_from_str(&default_text(tx, "fixed_date").await?, "%Y-%m-%d").ok()
+}
+
+/// PostgreSQL's `fixed_time_with_time_zone`: the default carries its own offset.
+async fn fixed_time_with_zone(tx: &Transaction<'_>) -> Option<Timestamp> {
+    let text = default_text(tx, "fixed_time_with_time_zone").await?;
+    // `2004-01-01 00:00:00+00` (or `-05` under a New York session): the offset is part of the value.
+    let at = text.rfind(['+', '-']).filter(|&i| i > 10)?;
+    let (clock, offset) = text.split_at(at);
+    let hours: i64 = offset[1..].split(':').next()?.parse().ok()?;
+    let sign = if offset.starts_with('-') { -1 } else { 1 };
+    let naive = chrono::NaiveDateTime::parse_from_str(clock.trim(), "%Y-%m-%d %H:%M:%S%.f").ok()?;
+    Some((naive - chrono::Duration::hours(sign * hours)).and_utc())
+}
+
+async fn all_three(tx: &Transaction<'_>, local: bool, keys: [&str; 3]) {
+    check(keys[0], &fixed_date(tx).await);
+    check(keys[1], &fixed_time(tx, local).await);
+    if matches!(OracleDialect::current(), OracleDialect::Postgres) {
+        check(keys[2], &fixed_time_with_zone(tx).await);
+    }
+}
+
+#[tokio::test]
+async fn base__test_default_in_local_time() {
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    all_three(&tx, true, ["L1128", "L1129", "L1132"]).await;
+}
+
+#[tokio::test]
+async fn base__test_default_in_utc_with_time_zone() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let central = TimeZone::named("Central Time (US & Canada)").unwrap();
+    with_zone(central, async {
+        all_three(&tx, false, ["L1156", "L1157", "L1160"]).await
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn base__test_switching_default_time_zone() {
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    for _ in 0..2 {
+        check("L1170", &fixed_time(&tx, true).await);
+        check("L1173", &fixed_time(&tx, false).await);
+    }
+}
+
+#[tokio::test]
+async fn base__test_mutating_time_objects() {
+    let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
+    let tx = cx.tx().await;
+    check("L1182", &fixed_time(&tx, true).await);
+    // `.utc` on the read value mutates only that object: a second read is the same instant.
+    check("L1183", &fixed_time(&tx, true).await);
+    check("L1184", &fixed_time(&tx, true).await);
+}
+
+#[tokio::test]
+async fn base__test_connection_in_local_time() {
+    // Rails runs this row with the process zone at UTC, so a `:local` connection reads the wall
+    // time as UTC; the port reads it as UTC explicitly (other tests of the binary move `TZ`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    all_three(&tx, false, ["L1198", "L1199", "L1202"]).await;
+}

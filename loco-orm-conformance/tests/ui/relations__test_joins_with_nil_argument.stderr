@@ -1,0 +1,15 @@
+error[E0277]: `Option<_>` is not a relation
+  --> tests/ui/relations__test_joins_with_nil_argument.rs:24:27
+   |
+24 |     let _ = Post::query().join(None);
+   |                           ^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `Option<_>`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the trait `loco_orm::query::JoinArg<S, ()>` is implemented for `()`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   | impl<S> JoinArg<S, ()> for () {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Option<_>` to implement `loco_orm::query::JoinArg<Post, loco_orm::query::JoinRel<_>>`

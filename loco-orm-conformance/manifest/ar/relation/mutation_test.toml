@@ -12,6 +12,7 @@ ruby = "test_##{method}!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_select"
@@ -21,6 +22,7 @@ ruby = "test_#_select!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_order"
@@ -30,6 +32,7 @@ ruby = "test_#order!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_order_with_symbol_prepends_the_table_name"
@@ -59,7 +62,7 @@ ruby = "test_extending!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
-decision = "D217"
+decision = "D3607"
 tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
@@ -70,7 +73,7 @@ ruby = "test_extending!_with_empty_args"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
-decision = "D217"
+decision = "D3607"
 tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
@@ -81,6 +84,7 @@ ruby = "test_#limit!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_method_2"
@@ -90,6 +94,7 @@ ruby = "test_##{method}!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_from"
@@ -99,6 +104,7 @@ ruby = "test_#from!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_lock"
@@ -108,6 +114,7 @@ ruby = "test_#lock!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_reorder"
@@ -117,6 +124,7 @@ ruby = "test_#reorder!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_reorder_with_symbol_prepends_the_table_name"
@@ -145,7 +153,7 @@ ruby = "test_create_with!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
-decision = "D217"
+decision = "D3607"
 tags = ["spec-gap:12.7", "d217:was:deferred(create-with)"]
 
 [[test]]
@@ -178,6 +186,7 @@ ruby = "test_none!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_distinct"
@@ -187,6 +196,7 @@ ruby = "test_distinct!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_skip_query_cache"
@@ -207,6 +217,7 @@ ruby = "test_skip_preloading!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "relation__mutation__test_regroup"
@@ -216,5 +227,5 @@ ruby = "test_#regroup!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
 status = "na(R09)"
-decision = "D217"
+decision = "D3607"
 tags = ["spec-gap:11:regroup", "d217:was:deferred(regroup)"]

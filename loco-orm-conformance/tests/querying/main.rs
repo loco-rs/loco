@@ -40,6 +40,7 @@ mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
 mod calculations_tz;
+mod calculations_xp;
 mod finder_ep;
 mod finder_fc;
 mod finder_qr;
@@ -93,6 +94,7 @@ mod relation__or;
 mod relation__order;
 /// `relation/predicate_builder_test.rb`: 6 manifest rows, 0 `port`.
 mod relation__predicate_builder {}
+mod misc_xp;
 /// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
 mod relation__select;
 /// `relation/structural_compatibility_test.rb`: 4 manifest rows, 4 `port`.
@@ -103,8 +105,10 @@ mod relation__update_all;
 mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
 mod relation__where_chain;
+mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
+mod joins_xc;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
@@ -126,6 +130,7 @@ mod relations_xc;
 mod relations_xp;
 mod relations_y1;
 mod relations_z1;
+mod unsafe_raw_sql_xc;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
@@ -136,6 +141,7 @@ mod scoping__default_scoping;
 mod scoping__named_scoping;
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
 mod scoping__relation_scoping;
+mod scoping_xp;
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
 mod statement_cache {}
 mod ql;
@@ -147,4 +153,5 @@ mod relation_ds;
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_batches;
 mod xq_relation_inspect;

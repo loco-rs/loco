@@ -660,3 +660,58 @@ async fn relation__update_all__test_update_bang_on_relation() {
     check("L377", &topic_by(&tx, t2.id).await.author_name);
     check("L378", &topic_by(&tx, t3.id).await.author_name);
 }
+
+/// `Cpk::Order.left_joins(:order_agreements).where(order_agreements: { order_id: nil })` (unit
+/// XP, D3508): the joined update names `cpk_orders` twice, so a bare `"status"` is ambiguous.
+macro_rules! orphan_orders {
+    () => {
+        CrOrder::query()
+            .left_join(CrOrder::order_agreements)
+            .filter(CrOrderAgreement::order_id.is_null())
+    };
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_left_joins_unqualified_set_reference_is_ambiguous(
+) {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `update_all(status: Arel.sql("CONCAT(\"status\", 'orphan')"))`
+    let updated = orphan_orders!()
+        .change()
+        .status(joined::<CrOrder, _>(loco_orm::sql::raw_expr::<String>(
+            "CONCAT(\"status\", 'orphan')",
+        )))
+        .update_all(&tx)
+        .await;
+    check_err("L229#0", &updated);
+    // `assert_raises(.., match: /ambiguous/)`
+    let message = updated.err().map(|e| e.to_string()).unwrap_or_default();
+    loco_orm_conformance::oracle::check_held(
+        "L229#0",
+        &["assert_raises"],
+        message.contains("ambiguous"),
+    );
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_left_joins_unqualified_where_reference_is_ambiguous(
+) {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `where(Arel.sql("\"status\" != '123'")).update_all(status: "123")`
+    let updated = orphan_orders!()
+        .filter(loco_orm::raw::condition("\"status\" != '123'"))
+        .change()
+        .status("123")
+        .update_all(&tx)
+        .await;
+    check_err("L237#0", &updated);
+    // `assert_raises(.., match: /ambiguous/)`
+    let message = updated.err().map(|e| e.to_string()).unwrap_or_default();
+    loco_orm_conformance::oracle::check_held(
+        "L237#0",
+        &["assert_raises"],
+        message.contains("ambiguous"),
+    );
+}

@@ -1313,3 +1313,33 @@ mod sti {
         check("L1459", &joined);
     }
 }
+
+// A row that was `na(R04)` (unit XN, D3302): the id given as text is cast to the key first.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_singular_ids_setter_with_required_type_cast(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = CCompany::query()
+        .filter(CCompany::name.eq("RailsCore"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let dev = HDeveloper::query()
+        .order_by(HDeveloper::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `dev.id.to_s`, read back as the key.
+    let text = dev.id.get().to_string();
+    let id = Id::new(loco_orm::types::cast::integer(&text).unwrap());
+    company
+        .assoc(CCompany::developers)
+        .set_ids([id], &tx)
+        .await
+        .unwrap();
+    let developers = company.related(CCompany::developers).all(&tx).await;
+    check("L1043", &relation("Developer", &developers));
+}

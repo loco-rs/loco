@@ -73,3 +73,29 @@ pub struct XnAllowNil {
     #[validate(custom = above_zero)]
     pub bank_balance: Option<Decimal>,
 }
+
+fn at_least_97_18(v: &Decimal) -> std::result::Result<(), String> {
+    if *v >= Decimal::new(9718, 2) {
+        Ok(())
+    } else {
+        Err("must be greater than or equal to 97.18".into())
+    }
+}
+
+/// `attribute :wibble, :decimal, scale: 2, precision: 9`, `greater_than_or_equal_to: 97.18`
+/// (`validations_test.rb`, `test_numericality_validation_checks_against_raw_value`).
+#[model(table = "topics")]
+pub struct XnWibble {
+    pub id: Id<XnWibble>,
+    #[transient(decimal(precision = 9, scale = 2))]
+    #[validate(custom = at_least_97_18)]
+    pub wibble: Decimal,
+}
+
+/// `foos(happened_at)` as a `timestamptz` (PostgreSQL `datetime_type = :timestamptz`).
+#[model(table = "foos")]
+pub struct XnFooTz {
+    pub id: Id<XnFooTz>,
+    pub happened_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+crate::ser_model!(XnFooTz);

@@ -2414,6 +2414,8 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 
 **Bulk-write statement names (XK, D3021).** `StatementEvent::name()` also answers `Book Insert` (`InsertMany::single()`, Rails `insert`), `Book Bulk Insert` (`insert_many`, `insert_all`), `Book Upsert` (`Model::upsert`) and `Book Bulk Upsert` (`upsert_many`): `StatementKind::{Insert, BulkInsert, Upsert, BulkUpsert}`, the model's `NAME` as the prefix, as Rails' `payload[:name]` in `Book Bulk Insert (0.1ms) INSERT ...`. `run_asts`/`fetch_asts` take the label.
 
+**Quoting under `default_timezone` (XK, D3024).** `raw::quoting::quote_with_timezone(&Bind, Dialect, DefaultTimezone)` is `quote` with Rails' `quoted_date` zone: `Local` writes a `Timestamp` as the wall time of the process zone, `Utc` as UTC.
+
 **Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
 (`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
@@ -3540,6 +3542,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
 
+### 10.16 Compatibility levels (D3104)
+
+`Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references` unindexed, 5.0 integer `id`/`references`, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
+
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.
@@ -3744,6 +3750,8 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
 - D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
 - D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
+- D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
+- D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3754,6 +3762,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+- D2807 (XI): `eager_load` of a `strict_loading` association marks the joined rows; `strict_loading = false` on an association; `is_strict_loading_all()` / `is_strict_loading_n_plus_one_only()`; `StrictLoadingEvent::message()`, `Db::action_on_strict_loading_violation()`; `MethodKind::NestedAttributes` (nested writes report deprecated associations).
 - D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
 
 - D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
@@ -3762,3 +3771,8 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2135 (XB): na(R14) audit, batch 3: `merge_and_resolve_default_url_config_test` (25 rows -> port against `DatabaseConfigs`: the environment is a value, not `ENV`); `Adapters` treats `custom_protocol` and `custom-protocol` as one scheme.
 - D2136 (XB): `migrate::DbConfig::from_url(name, url)` reads `schema_dump`, `query_cache`, `replica`, `database_tasks`, `seeds`, `use_metadata_table` from the URL query; `QueryCacheSetting {Off, Size, Named}`.
+- D2137 (XB): `Fixtures::table_as::<M>(yaml)`: the model the caller names wins over `_fixture: model_class:`; an all-zero unquoted scalar is the integer 0 in an integer fixture column.
+- D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.
+- D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
+- D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
+- D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).

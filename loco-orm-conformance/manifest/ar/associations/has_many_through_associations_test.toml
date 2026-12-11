@@ -1006,7 +1006,7 @@ area = "associations"
 ruby = "test_collection_singular_ids_setter_with_required_type_cast"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D128"
 tags = ["was:na(R18)"]
 
@@ -1388,8 +1388,9 @@ area = "associations"
 ruby = "test_preloading_empty_through_association_via_joins"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3509"
+tags = ["d3509:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_preloading_empty_through_with_polymorphic_source_association"

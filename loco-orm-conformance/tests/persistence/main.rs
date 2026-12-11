@@ -19,6 +19,7 @@ mod fcp;
 mod hb_gaps;
 mod insert_all_names;
 mod p3b;
+mod persistence_xp;
 mod r04;
 mod rr;
 mod sg;
@@ -37,6 +38,7 @@ mod dup;
 mod inheritance;
 /// `inheritance_test.rb`, the rows D116 deferred (D165).
 mod inheritance_i2;
+mod inheritance_xb;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
 mod insert_all_i3;
@@ -69,3 +71,4 @@ mod token_for {}
 mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_dup_readonly;

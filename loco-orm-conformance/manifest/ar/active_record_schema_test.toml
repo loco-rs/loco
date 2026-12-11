@@ -86,7 +86,7 @@ area = "migrations"
 ruby = "test_normalize_version"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D151"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(normalize-migration-number)"]
 

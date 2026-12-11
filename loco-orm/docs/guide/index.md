@@ -422,3 +422,8 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 569 | [A `has_one` dependent acts only on a row that exists (XC, D2210)](associations-loading.md#569-a-hasone-dependent-acts-only-on-a-row-that-exists-xc-d2210) | associations-loading |
 | 570 | [`allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field-xi-d2805) | callbacks-and-validations |
 | 571 | [Asserting on the statements a block sends: `assert_queries_count` (D2702)](fixtures.md#571-asserting-on-the-statements-a-block-sends-assert_queries_count-d2702) | fixtures |
+| 582 | [Copying a SQLite table: `copy_table` (XB, D2138)](connections-and-schema.md#582-copying-a-sqlite-table-copy_table-xb-d2138) | connections-and-schema |
+| 583 | [The model a fixture file is loaded as: `table_as` (XB, D2137)](fixtures.md#583-the-model-a-fixture-file-is-loaded-as-table_as-xb-d2137) | fixtures |
+| 584 | [`frozen_encryption` as a context property (XB, D2139)](encryption.md#584-frozen_encryption-as-a-context-property-xb-d2139) | encryption |
+| 585 | [`strict_loading = false`, the mode predicates and the violation message (XI, D2807)](associations-loading.md#585-strict_loading--false-the-mode-predicates-and-the-violation-message-xi-d2807) | associations-loading |
+| 586 | [Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)](models-and-types.md#586-asking-a-model-about-its-family-sti_name-base_class_name-xb-d2141) | models-and-types |
