@@ -945,7 +945,7 @@ ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "port"
-decision = "D2536"
+decision = "D3690"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1021,7 +1021,7 @@ ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "port"
-decision = "D2536"
+decision = "D3690"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1098,7 +1098,7 @@ ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "port"
-decision = "D2536"
+decision = "D3690"
 tags = ["was:na(R18)"]
 
 [[test]]
