@@ -518,13 +518,15 @@ fn plan_entry(
                 }
                 _ => step,
             };
-            let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
-                Error::Configuration(message) => Error::Configuration(format!(
-                    "migration {} {}: {message}",
-                    entry.version, entry.name
-                )),
-                other => other,
-            })?;
+            let resolved = catalog
+                .resolve_names(step, dialect, op.long_names)
+                .map_err(|e| match e {
+                    Error::Configuration(message) => Error::Configuration(format!(
+                        "migration {} {}: {message}",
+                        entry.version, entry.name
+                    )),
+                    other => other,
+                })?;
             for step in &resolved {
                 rebuild |= matches!(step, DdlOp::Rebuild { .. });
                 statements.extend(crate::render::ddl::render(step, dialect)?);
