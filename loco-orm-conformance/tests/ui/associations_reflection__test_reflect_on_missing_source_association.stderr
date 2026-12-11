@@ -1,0 +1,27 @@
+error[E0277]: the `source` of a `through` relation is not a relation of `Department`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:8:1
+   |
+ 8 | #[model(table = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+   |
+help: the trait `loco_orm::write::RelOf<11914490699324227568>` is not implemented for `Department`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:16:1
+   |
+16 | pub struct Department {
+   | ^^^^^^^^^^^^^^^^^^^^^
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: the trait `loco_orm::write::RelOf<11914490699324227568>` is implemented for `Hotel`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:8:1
+   |
+ 8 | #[model(table = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no associated function or constant named `lost_items` found for struct `Department` in the current scope
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:10:66
+   |
+10 | #[has_many(lost_items: LostItem, through = departments, source = lost_items)]
+   |                                                                  ^^^^^^^^^^ associated function or constant not found in `Department`
+...
+16 | pub struct Department {
+   | --------------------- associated function or constant `lost_items` not found for this struct

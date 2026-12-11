@@ -49,7 +49,7 @@ pub use catalog::{identifier_limit, index_name};
 pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
-pub use dump::{DumpOptions, SchemaDump};
+pub use dump::{DumpOptions, DumpSchemas, SchemaDump};
 pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
