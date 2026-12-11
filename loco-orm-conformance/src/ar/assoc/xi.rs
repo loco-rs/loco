@@ -196,3 +196,40 @@ pub struct ProjectDeveloper {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(ProjectDeveloper);
+
+// ---- an unsaved object graph with `strict_loading!` on each object (`strict_loading_test.rb:331`) ---------------
+
+/// `Firm`: `has_one :lead_developer, class_name: "Developer"`.
+#[model(table = "companies")]
+#[has_one(lead_developer: GDeveloper, foreign_key = firm_id)]
+pub struct GFirm {
+    pub id: Id<GFirm>,
+    pub name: Option<String>,
+}
+crate::ser_model!(GFirm);
+
+/// `Developer` with the `computer` whose `developer` column holds its key.
+#[model(table = "developers")]
+#[has_one(computer: GComputer, foreign_key = developer)]
+pub struct GDeveloper {
+    pub id: Id<GDeveloper>,
+    pub name: Option<String>,
+    pub firm_id: Option<Id<GFirm>>,
+}
+crate::ser_model!(GDeveloper);
+
+/// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
+#[model(table = "computers")]
+pub struct GComputer {
+    pub id: Id<GComputer>,
+    pub system: Option<String>,
+    pub developer: Id<GDeveloper>,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i64,
+    pub timezone: Option<i64>,
+    #[timestamp(created)]
+    pub created_at: Timestamp,
+    #[timestamp(updated)]
+    pub updated_at: Timestamp,
+}
+crate::ser_model!(GComputer);

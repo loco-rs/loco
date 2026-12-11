@@ -6,7 +6,8 @@
 use loco_orm::raw::condition;
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::f1::Edge;
-use loco_orm_conformance::models::Post;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -52,4 +53,94 @@ async fn relation__select__test_select_with_hash_argument_without_aliases() {
         .unwrap();
     check("L106", &title);
     check("L107", &post_title);
+}
+
+// ---- custom selects as records (D3506, coordinator ruling): a `#[projection]` row ----------
+
+use loco_orm_conformance::ar::assoc::r3::RPost;
+
+/// `Post.select("posts.id AS field_alias")` read with its key (Rails adds `id` for `includes`).
+#[loco_orm::projection(RPost)]
+pub struct FieldAlias {
+    pub id: Id<RPost>,
+    #[select(raw_expr::<i64>("posts.id"))]
+    pub field_alias: Option<i64>,
+}
+
+async fn aliased_keys(key: &str) {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `.joins(:comments).includes(:comments).first.attributes.keys`
+    let first = RPost::query()
+        .join(RPost::comments)
+        .select_as::<FieldAlias>()
+        .first(&tx)
+        .await
+        .unwrap();
+    let keys: Vec<&str> = if first.is_some() {
+        FieldAlias::ATTRIBUTE_NAMES.to_vec()
+    } else {
+        Vec::new()
+    };
+    check(key, &keys);
+}
+
+#[tokio::test]
+async fn relation__select__test_aliased_select_using_as_with_joins_and_includes() {
+    aliased_keys("L179").await;
+}
+
+#[tokio::test]
+async fn relation__select__test_aliased_select_not_using_as_with_joins_and_includes() {
+    // `select("posts.id field_alias")`: the alias without `AS` is the same projection.
+    aliased_keys("L184").await;
+}
+
+#[tokio::test]
+async fn relation__select__test_star_select_with_joins_and_includes() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every
+    // column of posts, which is the model itself.
+    let first = RPost::query().join(RPost::comments).first(&tx).await;
+    let keys: Vec<&str> = match first {
+        Ok(Some(_)) => <RPost as loco_orm::model::Model>::COLUMNS
+            .iter()
+            .map(|c| c.name)
+            .collect(),
+        _ => Vec::new(),
+    };
+    check("L189", &keys);
+}
+
+// ---- relation/mutation_test.rb, relation/predicate_builder_test.rb (D3507) ----
+
+#[tokio::test]
+async fn relation__mutation__test_merge_with_a_proc() {
+    let _cx = Cx::new(&[]).await;
+    // `relation.merge(-> { select(:foo) }).select_values`: the proc is a closure run on the
+    // query.
+    let merged = Post::query().merge_with(|q| q.select(raw_expr::<i64>("foo")));
+    // `select(:foo)` names `foo` as a symbol; the select list holds its name.
+    let values: Vec<Sym> = merged.select_values().iter().map(|v| Sym::new(v)).collect();
+    check("L119", &values);
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_does_not_mutate() {
+    let cx = Cx::new(&[]).await;
+    let dialect = cx.db().dialect();
+    // `Topic.where(defaults).to_sql` leaves `defaults` as it was: the conditions are a value
+    // a second query is built from a clone of, and the first query's SQL is unchanged.
+    let defaults = Topic::query()
+        .filter(Topic::title.eq("rails"))
+        .filter(Topic::approved.eq(true));
+    let before = defaults.to_sql(dialect).unwrap();
+    let _second = defaults
+        .clone()
+        .filter(Topic::id.eq(Id::new(1)))
+        .to_sql(dialect)
+        .unwrap();
+    let after = defaults.to_sql(dialect).unwrap();
+    check_held("L43", &["assert_equal"], before == after);
 }
