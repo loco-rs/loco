@@ -761,3 +761,42 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
         .unwrap();
     check("L527", &id.unwrap());
 }
+
+/// Rails' `assert_logged`: `[sql, name, binds]` of every statement `f` sent, `SCHEMA` reads left out.
+async fn logged(
+    db: &loco_orm::Db,
+    f: impl std::future::Future<Output = ()>,
+) -> Vec<(String, String, Vec<String>)> {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    db.on_statement(move |e| {
+        if e.name().as_deref() != Some("SCHEMA") {
+            log.lock().unwrap().push((
+                e.sql().to_owned(),
+                e.name().unwrap_or_default(),
+                e.binds().iter().map(|b| format!("{b:?}")).collect(),
+            ));
+        }
+    });
+    f.await;
+    let out = seen.lock().unwrap().clone();
+    out
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_select_rows_logged() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let log = logged(m.db(), async {
+        raw::select_all("select * from ex")
+            .named("foo")
+            .run(m.db())
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L572", &log);
+}

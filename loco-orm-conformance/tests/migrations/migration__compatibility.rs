@@ -533,7 +533,7 @@ async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_
 async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_of_change_table_with_bulk(
 ) {
     // Rails guards the test with `supports_bulk_alter?`: PostgreSQL only.
-    if !pg_only() {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -635,7 +635,7 @@ async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_chang
 async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table_with_bulk()
 {
     // Rails guards the test with `supports_bulk_alter?`: PostgreSQL only.
-    if !pg_only() {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -709,7 +709,7 @@ async fn migration__compatibility__test_create_table_allows_duplicate_column_nam
 #[tokio::test]
 async fn migration__compatibility__test_legacy_change_column_with_null_executes_update() {
     // Rails runs the test inside `if current_adapter?(:PostgreSQLAdapter)`.
-    if !pg_only() {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -1344,7 +1344,7 @@ async fn migration__compatibility__test_remove_foreign_key_on_7_0() {
 #[tokio::test]
 async fn migration__compatibility__test_legacy_add_foreign_key_with_deferrable_true() {
     // Rails runs the test under `if current_adapter?(:PostgreSQLAdapter)`.
-    if !pg_only() {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;

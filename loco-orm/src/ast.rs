@@ -741,6 +741,10 @@ pub struct CteAst {
     pub recursive: bool,
     /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
     pub materialized: Option<bool>,
+    /// The name is SQL text written as is (Rails `table.project(..).as("expr1")` in `with`), with no column list.
+    pub text_named: bool,
+    /// The body is SQL text written as is, in place of `query`.
+    pub raw_body: Option<String>,
 }
 
 /// A `SELECT`.
@@ -1381,6 +1385,8 @@ pub enum StatementKind {
     Schema,
     /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
     Explain,
+    /// A raw statement the caller named (`select_rows(sql, "foo")`): the label's `model` is the whole name.
+    Raw,
 }
 
 /// A statement's model and verb: Rails' `payload[:name]`.

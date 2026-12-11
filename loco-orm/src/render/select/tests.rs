@@ -369,6 +369,8 @@ fn materialized_ctes_are_pinned() {
         query: posts(),
         recursive: false,
         materialized: Some(true),
+        text_named: false,
+        raw_body: None,
     };
     ast.ctes.push(cte.clone());
     golden(
@@ -391,6 +393,8 @@ fn with_clauses_are_pinned() {
         query,
         recursive,
         materialized: None,
+        text_named: false,
+        raw_body: None,
     };
     let mut one = posts();
     one.ctes.push(cte("c", vec![], posts(), false));
@@ -597,6 +601,8 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
                 query,
                 recursive: rng.chance(30),
                 materialized: None,
+                text_named: false,
+                raw_body: None,
             });
         }
     }
@@ -775,6 +781,8 @@ fn annotations_on_compound_cte_and_derived_selects_write_one_note() {
         query: posts(),
         recursive: false,
         materialized: None,
+        text_named: false,
+        raw_body: None,
     });
     cte.annotate("note");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
@@ -922,6 +930,8 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
         query: body,
         recursive: false,
         materialized: None,
+        text_named: false,
+        raw_body: None,
     });
     let mut inner = posts();
     inner.annotate("inner");

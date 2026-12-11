@@ -1082,6 +1082,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     Dialect::Sqlite
                 },
                 statement: None,
+                connection_pool: None,
             }));
         }
         Ok(columns)

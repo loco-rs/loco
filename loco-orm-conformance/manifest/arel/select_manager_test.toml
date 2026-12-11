@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_join_sources"
 class = "Arel::SelectManagerTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3515"
+tags = ["d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_project_accepts_symbols_as_sql_literals"
@@ -524,8 +526,9 @@ area = "arel"
 ruby = "test_join raises EmptyJoinError on empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1f:was:compile-fail", "g2:was:na(R12)"]
+status = "port"
+decision = "D3515"
+tags = ["t1f:was:compile-fail", "g2:was:na(R12)", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_outer_join_responds_to_join"
@@ -594,7 +597,9 @@ area = "arel"
 ruby = "test_joins returns string join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R03)"
+status = "port"
+decision = "D3515"
+tags = ["d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__select_manager__test_group_takes_an_attribute"
@@ -874,9 +879,9 @@ area = "arel"
 ruby = "test_update takes a string"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3513"
-tags = ["d3513:was:na(R03)"]
+status = "port"
+decision = "D3515"
+tags = ["d3513:was:na(R03)", "d3515:was:compile-fail"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_limits"

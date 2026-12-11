@@ -105,7 +105,11 @@ pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
         if i > 0 {
             out.push(", ");
         }
-        out.ident(cte.name);
+        if cte.text_named {
+            out.push(cte.name);
+        } else {
+            out.ident(cte.name);
+        }
         // `name (columns) AS (..)` renames the select's columns; when they already carry
         // those names the list says nothing and is left out.
         if !cte.columns.is_empty() && !names_its_columns(&cte.query, &cte.columns) {
@@ -120,7 +124,11 @@ pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
             Some(false) => "AS NOT MATERIALIZED (",
             None => "AS (",
         });
-        statement::<D, S>(&cte.query, false, out)?;
+        if let Some(body) = &cte.raw_body {
+            out.push(body);
+        } else {
+            statement::<D, S>(&cte.query, false, out)?;
+        }
         out.push(") ");
     }
     Ok(())

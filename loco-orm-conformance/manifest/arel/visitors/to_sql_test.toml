@@ -1000,8 +1000,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::BoundSqlLiteral refuses mixed binds"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:port", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_positional_binds_to_match_the_placeholders"
@@ -1010,8 +1011,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::BoundSqlLiteral requires positional binds to match the placeholders"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:port", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_all_named_bind_params_to_be_supplied"
@@ -1020,8 +1022,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::BoundSqlLiteral requires all named bind params to be supplied"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:port", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_ignores_excess_named_parameters"
@@ -1197,8 +1200,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::With handles table aliases"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_nodes"
@@ -1217,8 +1221,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::WithRecursive handles table aliases"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_no_materialized_modifier"
