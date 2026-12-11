@@ -13,9 +13,6 @@ help: the following other types implement trait `loco_orm::load::KeyField<K>`
 ...
    | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
-...
-   | impl<M> KeyField<crate::types::Id<M>> for String {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::string::String` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
 note: required for `i32` to implement `<comment::post as Relation>::source_key::{closure#0}::__Component<Option<i32>>`
   --> tests/ui/kq_nullable_component_fk.rs:11:1
    |

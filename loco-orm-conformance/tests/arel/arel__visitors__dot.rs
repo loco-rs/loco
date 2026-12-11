@@ -171,7 +171,7 @@ async fn arel__visitors__dot__test_arel_nodes_case_and_friends() {
         .otherwise(0_i64)
         .to_dot();
     check_match("L127", &dot, &label("Arel::Nodes::Case"));
-    check_match("L14", &dot, &edge("case"));
+    check_match("L14#0", &dot, &edge("case"));
     check_match("L14#1", &dot, &edge("conditions"));
     check_match("L14#2", &dot, &edge("default"));
     check_match("L131", &dot, &label("Arel::Nodes::When"));
@@ -184,7 +184,7 @@ async fn arel__visitors__dot__test_arel_nodes_infixoperation() {
     let cx = Cx::arel().await;
     let dot = val(1_i64).bit_and(val(2_i64)).to_dot();
     check_match("L141", &dot, &label("Arel::Nodes::InfixOperation"));
-    check_match("L14", &dot, &edge("operator"));
+    check_match("L14#0", &dot, &edge("operator"));
     check_match("L14#1", &dot, &edge("left"));
     check_match("L14#2", &dot, &edge("right"));
 }
@@ -194,7 +194,7 @@ async fn arel__visitors__dot__test_arel_nodes_regexp() {
     let cx = Cx::arel().await;
     let dot = User::name.regexp("foo%").to_dot();
     check_match("L153", &dot, &label("Arel::Nodes::Regexp"));
-    check_match("L14", &dot, &edge("left"));
+    check_match("L14#0", &dot, &edge("left"));
     check_match("L14#1", &dot, &edge("right"));
     check_match("L14#2", &dot, &edge("case_sensitive"));
 }
@@ -204,7 +204,7 @@ async fn arel__visitors__dot__test_arel_nodes_notregexp() {
     let cx = Cx::arel().await;
     let dot = User::name.not_regexp("foo%").to_dot();
     check_match("L165", &dot, &label("Arel::Nodes::NotRegexp"));
-    check_match("L14", &dot, &edge("left"));
+    check_match("L14#0", &dot, &edge("left"));
     check_match("L14#1", &dot, &edge("right"));
     check_match("L14#2", &dot, &edge("case_sensitive"));
 }
@@ -214,7 +214,7 @@ async fn arel__visitors__dot__test_arel_nodes_unaryoperation() {
     let cx = Cx::arel().await;
     let dot = val(1_i64).bit_not().to_dot();
     check_match("L176", &dot, &label("Arel::Nodes::UnaryOperation"));
-    check_match("L14", &dot, &edge("operator"));
+    check_match("L14#0", &dot, &edge("operator"));
     check_match("L14#1", &dot, &edge("expr"));
 }
 
@@ -228,7 +228,7 @@ async fn arel__visitors__dot__test_arel_nodes_with() {
         .with_cte(&top)
         .to_dot();
     check_match("L186", &dot, &label("Arel::Nodes::With"));
-    check_match("L14", &dot, &edge("0"));
+    check_match("L14#0", &dot, &edge("0"));
     check_match("L14#1", &dot, &edge("1"));
     check_match("L14#2", &dot, &edge("2"));
 }
