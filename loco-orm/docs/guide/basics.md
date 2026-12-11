@@ -1868,6 +1868,11 @@ is one statement and runs none (§8.2).
   a new Rails 8.1 app). `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` /
   `Db::set_run_after_transaction_callbacks_in_order_defined(false)` give ActiveRecord's own reverse order;
   `chain.commit_in_definition_order()` / `chain.commit_in_reverse_order()` decide for one model.
+- *One row, several instances.* A row saved from separate instances in one transaction runs its commit
+  callbacks once, for the last instance (Rails' default). `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` /
+  `Db::set_run_commit_callbacks_on_first_saved_instances_in_transaction(true)` (Rails' deprecated
+  `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`, D3103) run them for the first
+  instance, with the operation that instance had.
 - *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
   on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.
 - *`after_all_transactions_commit`.* `db.after_commit(|| ..)` runs the closure at

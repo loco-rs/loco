@@ -1,0 +1,75 @@
+//! Unit XN (D3302): models of the R04 rows (assignment casts). `foos(happened_at)` of
+//! `date_time_precision_test.rb`'s `test_writing_*` rows.
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+#[model(table = "foos")]
+pub struct XnFoo {
+    pub id: Id<XnFoo>,
+    pub happened_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(XnFoo);
+
+fn d(unscaled: i64, scale: u32) -> Decimal {
+    Decimal::new(unscaled, scale)
+}
+fn above_ten(v: &Decimal) -> std::result::Result<(), String> {
+    if *v > Decimal::TEN {
+        Ok(())
+    } else {
+        Err("must be greater than 10".into())
+    }
+}
+fn above_zero(v: &Decimal) -> std::result::Result<(), String> {
+    if *v > Decimal::ZERO {
+        Ok(())
+    } else {
+        Err("must be greater than 0".into())
+    }
+}
+
+/// `unscaled_bank_balance` (precision 10), `equal_to: 10_000_000.12`.
+#[model(table = "numeric_data")]
+pub struct XnPrecision10 {
+    pub id: Id<XnPrecision10>,
+    #[transient(decimal(precision = 10))]
+    #[validate(range(min = d(1_000_000_012, 2), max = d(1_000_000_012, 2), digits = 10))]
+    pub unscaled_bank_balance: Decimal,
+}
+
+/// `decimal_number_big_precision` (precision 20), `equal_to: 10_000_000.3`.
+#[model(table = "numeric_data")]
+pub struct XnPrecision20 {
+    pub id: Id<XnPrecision20>,
+    #[transient(decimal(precision = 20))]
+    #[validate(range(min = d(100_000_003, 1), max = d(100_000_003, 1), digits = 20))]
+    pub decimal_number_big_precision: Decimal,
+}
+
+/// `bank_balance` (precision 10, scale 2), `greater_than: 10`.
+#[model(table = "numeric_data")]
+pub struct XnScale2 {
+    pub id: Id<XnScale2>,
+    #[transient(decimal(precision = 10, scale = 2))]
+    #[validate(custom = above_ten)]
+    pub bank_balance: Decimal,
+}
+
+/// `decimal_number` (no precision), `equal_to: 1_000_000_000.123454`.
+#[model(table = "numeric_data")]
+pub struct XnNoPrecision {
+    pub id: Id<XnNoPrecision>,
+    #[transient(decimal)]
+    #[validate(range(min = d(1_000_000_000_123_454, 6), max = d(1_000_000_000_123_454, 6), digits = 15))]
+    pub decimal_number: Decimal,
+}
+
+/// `bank_balance`, `greater_than: 0, allow_nil: true`.
+#[model(table = "numeric_data")]
+pub struct XnAllowNil {
+    pub id: Id<XnAllowNil>,
+    #[column(decimal(10, 2))]
+    #[validate(custom = above_zero)]
+    pub bank_balance: Option<Decimal>,
+}

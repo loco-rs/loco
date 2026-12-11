@@ -86,6 +86,14 @@ impl<M: Model> Built<M> {
         &self.values
     }
 
+    /// The columns the shape sets and their values, in the order set: what an unsaved record
+    /// holds before the database fills its defaults (the conformance harness reads it).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __set_values(&self) -> &[(&'static str, Bind)] {
+        &self.values
+    }
+
     /// The value the unsaved row holds for the column (Rails reading an attribute of a
     /// record from `new`); `None` when the shape gives none, or NULL.
     #[must_use]
@@ -2490,6 +2498,8 @@ where
 pub struct Collection<R: Relation> {
     key: R::Key,
     rows: Option<Vec<R::Target>>,
+    /// Shapes built through `build` and not saved yet: Rails' new records in the target (D2007).
+    built: Vec<Built<R::Target>>,
 }
 
 impl<R> Collection<R>
@@ -2501,11 +2511,16 @@ where
         Self {
             key,
             rows: Some(rows),
+            built: Vec::new(),
         }
     }
 
     fn unloaded(key: R::Key) -> Self {
-        Self { key, rows: None }
+        Self {
+            key,
+            rows: None,
+            built: Vec::new(),
+        }
     }
 
     /// Add a row you have just written to the rows in memory (Rails keeps its target in step
@@ -2606,13 +2621,85 @@ where
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
     /// `COUNT`.
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
-        match &self.rows {
-            Some(rows) => Ok(rows.len()),
-            None => Ok(related_query::<R>(&self.key)
+        let stored = match &self.rows {
+            Some(rows) => rows.len(),
+            None => related_query::<R>(&self.key)
                 .count(db)
                 .await?
-                .unsigned_abs() as usize),
+                .unsigned_abs() as usize,
+        };
+        // Rails `size`: the rows the database has plus the new records in the target.
+        Ok(stored + self.built.len())
+    }
+
+    /// Rails `empty?`: no stored rows and no new records in the target.
+    pub async fn empty<E: Executor>(&self, db: &E) -> Result<bool> {
+        Ok(self.size(db).await? == 0)
+    }
+
+    /// The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`).
+    #[must_use]
+    pub fn built(&self) -> &[Built<R::Target>] {
+        &self.built
+    }
+
+    /// Rails `ids_reader` of a collection with new records: a stored child's key, and `None`
+    /// for each new record (`[nil]`).
+    pub async fn ids_with_built<E: Executor>(
+        &self,
+        db: &E,
+    ) -> Result<Vec<Option<<R::Target as Keyed>::Key>>> {
+        let mut ids: Vec<Option<<R::Target as Keyed>::Key>> = match &self.rows {
+            Some(rows) => rows.iter().map(|r| Some(r.key())).collect(),
+            None => related_query::<R>(&self.key)
+                .ids(db)
+                .await?
+                .into_iter()
+                .map(Some)
+                .collect(),
+        };
+        ids.extend(self.built.iter().map(|_| None));
+        Ok(ids)
+    }
+}
+
+impl<R> Collection<R>
+where
+    R: Owns,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+{
+    /// `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
+    /// target and not written. No query runs and the collection does not become loaded.
+    pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
+        let mut values = new.__partial();
+        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        let values = with_scope_defaults::<R>(values);
+        run_after_build::<R::Target>(&values);
+        self.built.push(Built::new(values));
+        self.built.last().expect("just pushed")
+    }
+
+    /// Rails `include?` of a record added with `build`: it is in the target. Compared by the
+    /// shape's place in the target (a shape is not a stored row, so it has no key).
+    #[must_use]
+    pub fn contains_built(&self, shape: &Built<R::Target>) -> bool {
+        self.built.iter().any(|b| std::ptr::eq(b, shape))
+    }
+
+    /// Save the new records of the target (what saving the owner does with Rails' built children):
+    /// each is inserted, validated, with its callbacks, and joins the rows in memory when they are loaded.
+    pub async fn save_built<E>(&mut self, db: &E) -> Result<usize>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let built = std::mem::take(&mut self.built);
+        let count = built.len();
+        for shape in built {
+            let row = shape.create(db).await?;
+            self.append(row);
         }
+        Ok(count)
     }
 }
 

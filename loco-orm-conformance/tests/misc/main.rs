@@ -11,11 +11,17 @@
 )]
 
 mod adapter_truncate;
+mod base_attribute_methods;
+mod base_r04;
+mod base_r17;
 mod base_test;
 mod cache_key;
 mod connection_handlers_sharding;
 mod connection_swapping_nested;
+mod database_selector;
+mod database_tasks_current;
 mod database_url;
+mod database_url_env;
 mod fixture_set_file;
 mod fixtures_files;
 mod fixtures_identify;
@@ -32,10 +38,15 @@ mod query_assertions;
 mod quoting;
 mod quoting_ansi;
 mod r10;
+mod r14_config;
 mod resolver;
 mod small;
 mod sqlite_config;
 mod sqlite_rake;
 mod sqlite_transaction;
+mod url_config;
+mod xm_inspect;
 mod xm_multiple_db;
 mod xo_foxy;
+mod xp_fixtures;
+mod xq_inspect;

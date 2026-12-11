@@ -56,6 +56,27 @@ impl<M: Model> Unsaved<M> {
         })
     }
 
+    /// Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
+    /// [`crate::inspect`]).
+    #[must_use]
+    pub fn inspect(&self) -> String {
+        crate::inspect::record::<M>(&self.binds)
+    }
+
+    /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
+    #[must_use]
+    pub fn full_inspect(&self) -> String {
+        crate::inspect::text::<M>(&crate::inspect::lines::<M>(&self.binds, None, &|_, s| s))
+    }
+
+    /// Ruby's `PP.pp` of the new record (see [`Model::pretty_print`]).
+    #[must_use]
+    pub fn pretty_print(&self) -> String {
+        let listed = crate::inspect::listed::<M>();
+        let lines = crate::inspect::lines::<M>(&self.binds, listed.as_deref(), &|_, s| s);
+        crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
+    }
+
     /// The column values in `M::COLUMNS` order, NULL as `Bind::Null`.
     #[doc(hidden)]
     #[must_use]

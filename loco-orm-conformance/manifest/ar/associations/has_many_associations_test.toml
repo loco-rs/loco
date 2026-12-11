@@ -419,7 +419,7 @@ area = "associations"
 ruby = "test_finder_method_with_dirty_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R01)"]
 
@@ -430,7 +430,7 @@ area = "associations"
 ruby = "test_finder_bang_method_with_dirty_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R01)"]
 
@@ -954,7 +954,7 @@ area = "associations"
 ruby = "test_select_with_block_and_dirty_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R01)"]
 
@@ -1087,7 +1087,7 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1098,7 +1098,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1109,7 +1109,7 @@ area = "associations"
 ruby = "test_collection_size_after_building"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1164,7 +1164,7 @@ area = "associations"
 ruby = "test_build_many"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1197,7 +1197,7 @@ area = "associations"
 ruby = "test_build_via_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1208,7 +1208,7 @@ area = "associations"
 ruby = "test_build_many_via_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -2114,7 +2114,7 @@ area = "associations"
 ruby = "test_ids_reader_cache_not_used_for_size_when_association_is_dirty"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R01)"]
 
@@ -2595,7 +2595,7 @@ area = "associations"
 ruby = "test_include_method_in_has_many_association_should_return_true_for_instance_added_with_build"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 

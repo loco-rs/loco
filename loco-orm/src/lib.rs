@@ -40,6 +40,7 @@ pub mod expr;
 pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
+pub mod inspect;
 pub mod integration;
 pub mod integrity;
 pub mod key_provider;
@@ -58,6 +59,7 @@ pub mod pg {
 }
 pub use types::cast;
 pub mod array_text;
+pub mod multiparameter;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -110,8 +112,8 @@ pub use ast::ddl::{CreateDatabase, LocaleProvider};
 pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
-    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
-    Previous, Scheme, TextCodec,
+    Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
+    Encryptor, Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
@@ -128,13 +130,17 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
-pub use exec::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
+pub use exec::{
+    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
+    SessionStore, ShardKey,
+};
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
     LikePattern, RawKey, RowCompare, Sort, Text, Window,
 };
 pub use filter::{AttrFilter, DefaultFilters};
 pub use insert_select::{InsertColumns, InsertSelect};
+pub use inspect::{Inspect, InspectList};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
     inverse_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet, LoadedRow,
@@ -186,6 +192,7 @@ pub mod prelude {
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
+    pub use crate::inspect::Inspect;
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
@@ -264,6 +271,8 @@ pub mod __private {
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::inspect::Inspect;
+    pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
     pub use crate::load::{
@@ -312,6 +321,7 @@ pub mod __private {
     };
     pub use crate::write::callbacks::Chain;
     pub use crate::write::delete_target;
+    pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;

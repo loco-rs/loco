@@ -1892,6 +1892,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// neither reads nor keeps it (Rails `has_active_cached_counter?`, D223).
     #[doc(hidden)]
     const COUNTER_ACTIVE: bool = true;
+    /// A `belongs_to` with `counter_cache` and `touch`: given the parent record, the write also
+    /// runs the parent's touch callbacks (Rails `target.increment!(touch:)` on a loaded target).
+    #[doc(hidden)]
+    const COUNTER_TOUCH: bool = false;
     /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
     /// its source link's chain without the source link, then the `through` link's chain.
     #[doc(hidden)]
@@ -3961,7 +3965,9 @@ where
     }
 
     fn groups(&self) -> bool {
-        !self.hop_mode() || self.hop_planned()
+        // A hop-by-hop through joins the batch's plan too: Rails' `Preloader` reads the rows two
+        // includes share (`post` under `author` through `post`) once.
+        true
     }
 
     fn anticipate(&self, plan: &mut Plan) {
@@ -4340,12 +4346,14 @@ fn windowed_per_parent<R: Relation>(
             expr,
             desc: false,
             nulls: None,
+            bare: false,
         })
         .collect();
     ast.order.push(OrderAst {
         expr: Node::AliasRef(NUMBER),
         desc: false,
         nulls: None,
+        bare: false,
     });
     ast
 }
@@ -4396,15 +4404,6 @@ where
             // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
             // statement, not hop by hop (`nested_through_associations_test`, D542).
             && (hops.iter().all(|h| h.extra.is_none()) || hops.iter().all(|h| h.scope.filter.is_none()))
-    }
-
-    /// A hop-by-hop include whose stages carry a polymorphic type term or an `annotate` comment
-    /// of their own: it joins the batch's plan, so its statements come in include order (D542).
-    fn hop_planned(&self) -> bool {
-        self.hop_mode()
-            && R::hops()
-                .iter()
-                .any(|h| h.extra.is_some() || !h.scope.annotations.is_empty())
     }
 
     /// The pool row of `key` on the last link (the target's column the link compares).

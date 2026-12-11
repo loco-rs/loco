@@ -456,6 +456,10 @@ pub fn rails_skipped() -> bool {
         "rails_skipped": true,
         "failed": false,
     }));
+    // A port that asks after opening its `Cx` has been reported here: `end` writes nothing more.
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
     true
 }
 
@@ -543,6 +547,16 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
     let rel = trace_rel(row, dialect);
+    // A row the manifest declares for other dialects only (`dialects = ["postgres"]`) has no
+    // trace here: it is served as Rails' skip, so the port's `rails_skipped()` returns early.
+    if !row.dialects.is_empty() && !row.dialects.iter().any(|d| d == dialect.trace_dir()) {
+        let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
+        return (
+            arel,
+            json!({ "outcome": "skip", "line": row.line, "assertions": [] }),
+            file,
+        );
+    }
     let file = if arel {
         let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
@@ -1100,7 +1114,10 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+            // `BigDecimal("Infinity")` has no `Decimal`: the same text is the same value.
+            if expected == actual
+                || (decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual))
+            {
                 Ok(())
             } else {
                 fail()
@@ -1693,6 +1710,54 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
         let id = st.id.clone();
         drop(guard);
         panic!("oracle: value differs in `{id}` at {key}: Rails expected {want:?}, got {actual:?}");
+    }
+}
+
+/// [`check_equals_recorded_expected`] where some attributes of the recorded record text are the
+/// instants of the recording run (`created_at: "2026-.."`): the values of the `volatile` attributes
+/// are replaced by `~` on both sides before the texts are compared, everything else must be equal.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal` with a text `expected`, or the texts differ.
+#[track_caller]
+pub fn check_equals_recorded_expected_masked(key: &str, actual: &str, volatile: &[&str]) {
+    let mask = |text: &str| {
+        volatile.iter().fold(text.to_owned(), |t, name| {
+            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name))).map_or(
+                t.clone(),
+                |re| {
+                    re.replace_all(&t, format!("{name}: \"~\"").as_str())
+                        .into_owned()
+                },
+            )
+        })
+    };
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let want = rec["expected"].as_str().map(str::to_owned);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && want.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal with a text expected value",
+        st.id
+    );
+    let want = mask(&want.unwrap_or_default());
+    let want = if perturb_on() {
+        format!("{want} PERTURBED")
+    } else {
+        want
+    };
+    let got = mask(actual);
+    if want == got {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: value differs in `{id}` at {key}: Rails expected {want:?}, got {got:?}");
     }
 }
 

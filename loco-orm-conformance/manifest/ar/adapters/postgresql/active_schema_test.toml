@@ -38,7 +38,8 @@ area = "adapters"
 ruby = "test_add_index"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_remove_index"
@@ -47,7 +48,8 @@ area = "adapters"
 ruby = "test_remove_index"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_remove_index_when_name_is_specified"
@@ -56,7 +58,8 @@ area = "adapters"
 ruby = "test_remove_index_when_name_is_specified"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__active_schema__test_remove_index_with_wrong_option"

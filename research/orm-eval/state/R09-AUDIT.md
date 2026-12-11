@@ -98,3 +98,18 @@ Totals: rust 109, ruby 129, unsure 271.
 - **Rails-shaped `inspect`** (core_test 12 rows, attribute_methods_test 5, associations_test 2, relations_test 8): a `Model::inspect()` writing `#<Topic id: 1, title: "The First Topic", .., written_on: "2003-07-16 14:28:11.223300000 +0000", last_read: "2004-04-15", important: nil, ..>` in column order, Ruby literals (String#inspect escapes, `nil`, `true`, floats, BigDecimal `0.1e1`), `[FILTERED]` for filtered columns, plus `attribute_for_inspect` (strings cut at 50 chars with `...`, arrays cut at 10). `loco_orm::filter::attribute_for_inspect` today is the Rust `Debug` text, not Rails'. The traces hold the exact strings (`oracle/traces/sqlite/core_test.json`). Rows whose expected text holds a `created_at` of the recording run need `check_match`-style handling or a clock-fixed fixture.
 - **Equality / hashing**: `==` exists (D403); Ruby `hash` integers (`test_records_without_an_id_have_unique_hashes`, `..different_classes..`, composite-pk `hash` rows) are Ruby object protocol and stay R09.
 - **Stay R09** (Ruby-only): `respond_to?`, `method_missing`, `Marshal`/YAML/Psych round trips, `object_id`, generated-module names, `proxy_association`/stubbing, `*_respects_access_control`, `connection_removed_from_pool_*` thread cases, MessagePack/type-map registries.
+
+## Claimed / done (XM)
+
+- DONE D3213: `core_test` inspect_instance, with_attributes_for_inspect_all, full_inspect, inspect_new_instance (4). Next in XM's queue: the other `core_test` inspect / pretty_print rows, `attribute_methods_test` attribute_for_inspect (5), `relations_test` inspect rows, `associations_test` inspect rows.
+
+## Claimed / done (XQ)
+
+Split with XE confirmed by message: XE takes the "unsure" files nested_attributes, type_map, adapter_specific_registry, yaml_serialization,
+persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109 "rust" rows, inspect family first.
+
+- DONE D3601: core_test 13 inspect / pretty_print rows ported, `pretty_print_uninitialized` + attribute_methods
+  `allocated_objects_can_be_inspected` compile-fail, `inspect_singleton_instance` stays R09.
+- DONE D3602: relations_test 9 inspect / pretty_print rows ported.
+- Next: core_test `inspect_relation_with_virtual_field`; associations_test 2 (collection inspect does not reload); attribute_methods
+  attribute_for_inspect 5 (+ PG array 2, attributes_test virtual attribute); then equality / hash / to_param / frozen / readonly rows.

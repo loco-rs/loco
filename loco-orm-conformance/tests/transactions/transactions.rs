@@ -303,7 +303,7 @@ async fn transactions__test_after_all_transactions_commit() {
     called.store(0, std::sync::atomic::Ordering::SeqCst);
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.transaction(async |sp| {
+            tx.transaction::<_, _, loco_orm::Error>(async |sp| {
                 sp.after_commit(called_by(&called));
                 nested = seen(&called);
                 Ok(())
@@ -426,7 +426,7 @@ async fn transactions__test_transaction_after_commit_callback() {
     reset();
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
-            tx.transaction(async |sp| {
+            tx.transaction::<_, _, loco_orm::Error>(async |sp| {
                 sp.after_commit(called_by(&called));
                 nested_inside = seen(&called);
                 Ok(())

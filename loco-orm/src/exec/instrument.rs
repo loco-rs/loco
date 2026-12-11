@@ -197,6 +197,8 @@ pub struct Hooks {
     /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined` is true unless this is set
     /// (stored inverted so the `Default` is the new-app value).
     commit_reverse: std::sync::atomic::AtomicBool,
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`.
+    commit_first: std::sync::atomic::AtomicBool,
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
@@ -260,6 +262,16 @@ impl Hooks {
     pub fn set_commit_in_order(&self, on: bool) {
         self.commit_reverse
             .store(!on, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether a row saved several times in a transaction runs the first instance's commit callbacks.
+    pub fn commit_first(&self) -> bool {
+        self.commit_first.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_commit_first(&self, on: bool) {
+        self.commit_first
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn error_on_ignored_order(&self) -> bool {
@@ -1044,6 +1056,10 @@ impl StatementEvent<'_> {
             K::Count => "Count",
             K::Pluck => "Pluck",
             K::Create => "Create",
+            K::Insert => "Insert",
+            K::BulkInsert => "Bulk Insert",
+            K::Upsert => "Upsert",
+            K::BulkUpsert => "Bulk Upsert",
             K::Update => "Update",
             K::Destroy => "Destroy",
             K::UpdateAll => "Update All",

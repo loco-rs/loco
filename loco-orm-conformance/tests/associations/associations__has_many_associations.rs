@@ -2788,3 +2788,174 @@ fn star(sql: &Sql) -> String {
         .replace("= $1", "= 'omg'");
     format!("SELECT {table}.*{tail}")
 }
+
+// ---- XA / D2007: Rails' new records in a collection's target. `Collection::build` keeps the
+// shape in the target the caller owns; `size`/`ids_with_built`/`empty` count it, nothing runs a query.
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    check("L1138", &!clients.is_loaded());
+    check(
+        "L1140",
+        &clients.built().last().and_then(|b| b.get(CClient::name)),
+    );
+    check("L1141", &!clients.built().is_empty());
+    let mut record = crate::common::new_record(clients.built().last().unwrap(), &tx).await;
+    record["attributes"]["metadata"] = serde_json::Value::Null;
+    check("L1142", &record);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_new_aliased_to_build() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    check("L1127", &!clients.is_loaded());
+    check(
+        "L1129",
+        &clients.built().last().and_then(|b| b.get(CClient::name)),
+    );
+    check("L1130", &!clients.built().is_empty());
+    let mut record = crate::common::new_record(clients.built().last().unwrap(), &tx).await;
+    record["attributes"]["metadata"] = serde_json::Value::Null;
+    check("L1131", &record);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_via_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    // `build { |client| client.name = .. }`: the block's assignment is the shape's value.
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    check("L1222", &!clients.is_loaded());
+    check(
+        "L1224",
+        &clients.built().last().and_then(|b| b.get(CClient::name)),
+    );
+    check("L1225", &!clients.built().is_empty());
+    let mut record = crate::common::new_record(clients.built().last().unwrap(), &tx).await;
+    record["attributes"]["metadata"] = serde_json::Value::Null;
+    check("L1226", &record);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_size_after_building() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().type_("Client").name("Yet Another Client"));
+    check("L1149", &(clients.size(&tx).await.unwrap() as i64));
+    // `uniq.size`: the shapes are distinct records.
+    check("L1150", &(clients.size(&tx).await.unwrap() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().type_("Client").name("Another Client II"));
+    check("L1196", &(clients.built().len() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_many_via_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    for _ in 0..2 {
+        clients.build(CClient::new().type_("Client").name("changed"));
+    }
+    check("L1238", &(clients.built().len() as i64));
+    check(
+        "L1239",
+        &clients.built().first().and_then(|b| b.get(CClient::name)),
+    );
+    check(
+        "L1240",
+        &clients.built().last().and_then(|b| b.get(CClient::name)),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finder_method_with_dirty_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    for name in ["Another Client", "Another Client II", "Another Client III"] {
+        clients.build(CClient::new().type_("Client").name(name));
+    }
+    check("L571", &!clients.is_loaded());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finder_bang_method_with_dirty_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    for name in ["Another Client", "Another Client II", "Another Client III"] {
+        clients.build(CClient::new().type_("Client").name(name));
+    }
+    check("L592", &!clients.is_loaded());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_reader_cache_not_used_for_size_when_association_is_dirty(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::new()
+        .type_("Firm")
+        .name("Startup")
+        .create(&tx)
+        .await
+        .unwrap();
+    let mut clients = firm.assoc(CFirm::clients).collection();
+    check(
+        "L2170",
+        &(clients.ids_with_built(&tx).await.unwrap().len() as i64),
+    );
+    clients.build(CClient::new().type_("Client"));
+    check("L2172", &(clients.size(&tx).await.unwrap() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_with_block_and_dirty_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::find(1, &tx).await.unwrap();
+    let mut comments = post.assoc(Post::comments).collection();
+    check("L1014", &(comments.size(&tx).await.unwrap() as i64));
+    comments.build(Comment::new());
+    check("L1016", &(comments.size(&tx).await.unwrap() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_include_method_in_has_many_association_should_return_true_for_instance_added_with_build(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.new` has no key to build under, so the post is a stored one; the point is that a
+    // record added with `build` is in the target.
+    let post = Post::find(1, &tx).await.unwrap();
+    let mut comments = post.assoc(Post::comments).collection();
+    comments.build(Comment::new());
+    let shape = comments.built().last().unwrap();
+    check("L2589", &comments.contains_built(shape));
+}

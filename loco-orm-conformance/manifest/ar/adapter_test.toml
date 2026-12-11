@@ -267,6 +267,7 @@ ruby = "test_exceptions_from_notifications_are_not_translated"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_database_related_exceptions_are_translated_to_statement_invalid"
@@ -335,7 +336,8 @@ area = "adapters"
 ruby = "test_type_to_sql_returns_a_String_for_unmapped_types"
 class = "ActiveRecord::AdapterTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2214"
 
 [[test]]
 id = "adapter__test_inspect_does_not_show_secrets"
@@ -393,7 +395,7 @@ area = "adapters"
 ruby = "test_create_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapter__test_truncate"
@@ -413,6 +415,7 @@ ruby = "test_truncate_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_truncate_tables"
@@ -432,6 +435,7 @@ ruby = "test_truncate_tables_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_reset_empty_table_with_custom_pk"
@@ -460,7 +464,8 @@ area = "adapters"
 ruby = "test_reconnect_after_a_disconnect"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_materialized_transaction_state_is_reset_after_a_reconnect"
@@ -523,7 +528,8 @@ area = "adapters"
 ruby = "test_active?_detects_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_verify_restores_after_remote_disconnection"
@@ -532,7 +538,8 @@ area = "adapters"
 ruby = "test_verify!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_reconnect_restores_after_remote_disconnection"
@@ -541,7 +548,8 @@ area = "adapters"
 ruby = "test_reconnect!_restores_after_remote_disconnection"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapter__test_querying_a_clean_long_failed_connection_restores_and_succeeds"
@@ -608,6 +616,7 @@ ruby = "test_query_cacheable_idempotent_SELECT_queries_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_queries_containing_sql_fragments_do_not_allow_retries"

@@ -702,6 +702,8 @@ impl ColumnBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                order_text: Vec::new(),
+                order_all: None,
                 opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
@@ -741,6 +743,8 @@ impl IndexBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                order_text: Vec::new(),
+                order_all: None,
                 opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
@@ -821,6 +825,21 @@ impl IndexBuilder {
         if !self.def.desc.iter().any(|c| c == column) {
             self.def.desc.push(column.to_owned());
         }
+        self
+    }
+
+    /// `column`'s order written out (Rails `order: { column: "DESC NULLS LAST" }`, or `:asc` for `ASC`); PostgreSQL.
+    pub fn order(&mut self, column: &str, text: &str) -> &mut Self {
+        self.def.order_text.retain(|(c, _)| c != column);
+        self.def
+            .order_text
+            .push((column.to_owned(), text.to_owned()));
+        self
+    }
+
+    /// The same order text for every column (Rails `order: "NULLS FIRST"`); PostgreSQL.
+    pub fn order_all(&mut self, text: &str) -> &mut Self {
+        self.def.order_all = Some(text.to_owned());
         self
     }
 

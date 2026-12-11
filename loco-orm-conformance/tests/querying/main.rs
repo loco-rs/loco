@@ -120,6 +120,8 @@ mod relations_r2_find;
 mod relations_r5;
 mod relations_rt;
 mod relations_sx;
+mod relations_xc;
+mod relations_xp;
 mod relations_y1;
 mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
@@ -143,3 +145,4 @@ mod relation_ds;
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_relation_inspect;

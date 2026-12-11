@@ -92,7 +92,8 @@ area = "adapters"
 ruby = "test_build_fixture_sql"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
+decision = "D3500"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_virtual_column_does_not_deduplicate_with_regular_column"

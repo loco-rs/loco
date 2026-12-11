@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_type.cast"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "attributes"
 ruby = "test_type.serialize"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_values.to_s"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -111,7 +111,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_large_number"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -341,8 +341,8 @@ area = "attributes"
 ruby = "test_validation_with_'validate:_true'_option"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3018"
 tags = ["spec:type-guaranteed:enum-closed-variants"]
 
 [[test]]
@@ -352,8 +352,8 @@ area = "attributes"
 ruby = "test_validation_with_'validate:_hash'_option"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3018"
 tags = ["spec:type-guaranteed:enum-closed-variants"]
 
 [[test]]
@@ -403,7 +403,7 @@ area = "attributes"
 ruby = "test_assign_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -413,7 +413,7 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_not_boolean"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -423,7 +423,7 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_boolean"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -433,7 +433,7 @@ area = "attributes"
 ruby = "test_assign_long_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -473,7 +473,7 @@ area = "attributes"
 ruby = "test_attribute_before_type_cast"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -524,7 +524,7 @@ ruby = "test_reserved_enum_names"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -535,7 +535,7 @@ ruby = "test_reserved_enum_values"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -545,8 +545,8 @@ area = "attributes"
 ruby = "test_can_use_id_as_a_value_with_a_prefix_or_suffix"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -557,7 +557,7 @@ ruby = "test_reserved_enum_values_for_relation"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -568,7 +568,7 @@ ruby = "test_conflict_message_grammar"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -840,7 +840,7 @@ ruby = "test_scopes_can_be_disabled_by_:scopes"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -940,7 +940,7 @@ area = "attributes"
 ruby = "test_serializable?_with_large_number_label"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -951,7 +951,7 @@ ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_w
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -962,7 +962,7 @@ ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_w
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -973,7 +973,7 @@ ruby = "test_enum_doesn't_log_a_warning_if_no_clashes_detected"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -984,7 +984,7 @@ ruby = "test_enum_doesn't_log_a_warning_if_opting_out_of_scopes"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -995,7 +995,7 @@ ruby = "test_raises_for_attributes_with_undeclared_type"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:attribute-type-declared"]
 
 [[test]]
@@ -1016,5 +1016,5 @@ ruby = "test_default_methods_can_be_disabled_by_:instance_methods"
 class = "EnumTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D3018"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]

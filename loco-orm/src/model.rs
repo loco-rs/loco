@@ -144,6 +144,124 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         crate::filter::attribute_for_inspect(self, column)
     }
 
+    /// Rails' `inspect`: `#<Topic id: 1, title: "The First Topic", important: nil>`, every column
+    /// in table order, values as Ruby writes them (see [`crate::inspect`]); a column a
+    /// `filter_attributes` entry matches reads `[FILTERED]`.
+    #[must_use]
+    fn inspect(&self) -> String {
+        if let Some(text) = self.__inspect_override() {
+            return text;
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
+            self.__inspect_attribute(c, s)
+        });
+        crate::inspect::text::<Self>(&lines)
+    }
+
+    /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
+    #[must_use]
+    fn full_inspect(&self) -> String {
+        let lines = crate::inspect::lines::<Self>(&self.__binds(), None, &|c, s| {
+            self.__inspect_attribute(c, s)
+        });
+        crate::inspect::text::<Self>(&lines)
+    }
+
+    /// Ruby's `PP.pp(record)` text (Rails `pretty_print`): `#<Topic:0x… id: 1, ..>` with one
+    /// attribute per line once it is wider than 79 columns, the attributes
+    /// [`attributes_for_inspect`](Self::attributes_for_inspect) lists, and a newline at the end.
+    /// A model whose [`Inspect::inspect_override`](crate::inspect::Inspect::inspect_override)
+    /// returns a text prints that text.
+    #[must_use]
+    fn pretty_print(&self) -> String {
+        if let Some(text) = self.__inspect_override() {
+            return format!("{text}\n");
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
+            self.__inspect_attribute(c, s)
+        });
+        crate::inspect::pretty::<Self>(std::ptr::from_ref(self) as usize, &lines)
+    }
+
+    /// `pretty_print` as an element of a list, starting at column `indent`, without the newline.
+    #[doc(hidden)]
+    fn __pretty_at(&self, indent: usize) -> String {
+        if let Some(text) = self.__inspect_override() {
+            return text;
+        }
+        let listed = crate::inspect::listed::<Self>();
+        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
+            self.__inspect_attribute(c, s)
+        });
+        crate::inspect::pretty_at::<Self>(std::ptr::from_ref(self) as usize, &lines, indent)
+    }
+
+    /// Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in
+    /// order; `None` is Rails' `:all` (every column, the default).
+    #[must_use]
+    fn attributes_for_inspect() -> Option<Vec<crate::write::dirty::ColumnRef<Self>>> {
+        crate::inspect::listed::<Self>().map(|names| {
+            names
+                .iter()
+                .map(|n| crate::write::dirty::ColumnRef::named(*n))
+                .collect()
+        })
+    }
+
+    /// Rails `Model.attributes_for_inspect = [:id, :title]`: `inspect` and `pretty_print` list
+    /// only these columns, in this order (`full_inspect` still lists every one). The setting is
+    /// process-wide; dropping the returned guard restores the previous list
+    /// ([`keep`](crate::inspect::InspectList::keep) leaves it set).
+    fn set_attributes_for_inspect(
+        columns: impl crate::inspect::InspectColumns<Self>,
+    ) -> crate::inspect::InspectList<Self> {
+        crate::inspect::InspectList::set(Some(columns.__names()))
+    }
+
+    /// Rails `Model.attributes_for_inspect = :all`: every column (the default).
+    fn set_attributes_for_inspect_all() -> crate::inspect::InspectList<Self> {
+        crate::inspect::InspectList::set(None)
+    }
+
+    /// Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column
+    /// of the live table with Rails' type name, or `Topic(Table doesn't exist)`.
+    fn inspect_class<E: Executor>(db: &E) -> impl Future<Output = Result<String>> + Send {
+        crate::inspect::class::<Self, E>(db)
+    }
+
+    /// `#[model(inspect)]` routes this to [`Inspect::inspect_attribute`](crate::inspect::Inspect).
+    #[doc(hidden)]
+    fn __inspect_attribute(
+        &self,
+        _column: crate::write::dirty::ColumnRef<Self>,
+        shown: String,
+    ) -> String {
+        shown
+    }
+
+    /// `#[model(inspect)]` routes this to [`Inspect::inspect_override`](crate::inspect::Inspect).
+    #[doc(hidden)]
+    fn __inspect_override(&self) -> Option<String> {
+        None
+    }
+
+    /// Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string
+    /// over 50 characters is cut and ends in `...`, a NULL is `nil`, a filtered column
+    /// `[FILTERED]`).
+    #[must_use]
+    fn attribute_inspect<C: Column<Model = Self>>(&self, _column: C) -> String {
+        let at = Self::COLUMNS.iter().position(|c| c.name == C::NAME);
+        match (at, self.__binds().get(at.unwrap_or(usize::MAX))) {
+            (Some(i), Some(b)) => self.__inspect_attribute(
+                crate::write::dirty::ColumnRef::named(Self::COLUMNS[i].name),
+                crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, b),
+            ),
+            _ => "nil".to_owned(),
+        }
+    }
+
     /// `#[model(cache_versioning)]` (Rails `cache_versioning`, D255): `cache_key` carries no
     /// timestamp, `cache_version` does.
     #[doc(hidden)]
@@ -1852,6 +1970,31 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
+    }
+
+    /// [`delete`](Self::delete) with the parent record in hand (Rails `reply.destroy` of a reply
+    /// whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter
+    /// goes down silently, and the given parent runs its touch callbacks. By id
+    /// ([`delete`](Self::delete)) the touch stays silent (D2208).
+    fn delete_with<R, E>(
+        self,
+        _relation: R,
+        parent: &R::Target,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        R: Relation<Source = Self>,
+        R::Target: Keyed + Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            crate::write::delete_record::<Self, E>(&self, db).await?;
+            if R::COUNTER_TOUCH {
+                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+            }
+            Ok(())
+        }
     }
 
     /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a

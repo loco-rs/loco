@@ -21,6 +21,17 @@ pub enum SchemaFile {
     Named(String),
 }
 
+/// Rails `query_cache:` of a database config: `false`, a size, or a word (`forever`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QueryCacheSetting {
+    /// `query_cache: false`.
+    Off,
+    /// `query_cache: 42`.
+    Size(u64),
+    /// Any other word.
+    Named(String),
+}
+
 /// What a schema file holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaFormat {
@@ -45,6 +56,12 @@ pub struct DbConfig {
     pub database_tasks: bool,
     /// Rails `seeds:`; `None` is the default, which seeds the `primary` database only.
     pub seeds: Option<bool>,
+    /// Rails `replica:`; `None` when the URL does not say.
+    pub replica: Option<bool>,
+    /// Rails `query_cache:`; `None` leaves the default.
+    pub query_cache: Option<QueryCacheSetting>,
+    /// Rails `use_metadata_table:`; default `true`.
+    pub use_metadata_table: bool,
     /// The directory a relative SQLite file is under (Rails' `root` argument to
     /// `create` / `drop`); `None` leaves the path as written.
     pub root: Option<PathBuf>,
@@ -96,8 +113,50 @@ impl DbConfig {
             schema_cache_path: None,
             database_tasks: true,
             seeds: None,
+            replica: None,
+            query_cache: None,
+            use_metadata_table: true,
             root: None,
         }
+    }
+
+    /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136):
+    /// `schema_dump` (`false` disables the dump, another value names the file), `query_cache`
+    /// (`false`, a count, or a word), `replica` (`false` is `false`, any other value `true`),
+    /// `database_tasks` and `use_metadata_table` (`false` is `false`, anything else `true`) and `seeds`
+    /// (`false` / `true`).
+    #[must_use]
+    pub fn from_url(name: &str, url: &str) -> Self {
+        let mut config = Self::named(name, url);
+        let Some(query) = url.split_once('?').map(|(_, q)| q) else {
+            return config;
+        };
+        for (key, value) in query.split('&').filter_map(|pair| pair.split_once('=')) {
+            match key {
+                "schema_dump" => {
+                    config.schema_dump = if value == "false" {
+                        SchemaFile::Disabled
+                    } else {
+                        SchemaFile::Named(value.to_owned())
+                    };
+                }
+                "query_cache" => {
+                    config.query_cache = Some(match value {
+                        "false" => QueryCacheSetting::Off,
+                        other => other.parse::<u64>().map_or_else(
+                            |_| QueryCacheSetting::Named(other.to_owned()),
+                            QueryCacheSetting::Size,
+                        ),
+                    });
+                }
+                "replica" => config.replica = Some(value != "false"),
+                "database_tasks" => config.database_tasks = value != "false",
+                "seeds" => config.seeds = Some(value != "false"),
+                "use_metadata_table" => config.use_metadata_table = value != "false",
+                _ => {}
+            }
+        }
+        config
     }
 
     /// Resolve a relative SQLite file under `root` (Rails `File.join(root, database)`).
@@ -232,6 +291,41 @@ pub struct CreateReport {
     pub done: Vec<String>,
     /// What Rails writes to stderr for a database on a remote host.
     pub warnings: Vec<String>,
+}
+
+/// The databases of each environment (Rails `configurations`): `development` holds its `primary`
+/// and `secondary` ([`DbConfig`]s), `test` its own.
+#[derive(Clone, Debug, Default)]
+pub struct EnvConfigs {
+    envs: Vec<(String, Vec<DbConfig>)>,
+}
+
+impl EnvConfigs {
+    /// No environment yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The databases of environment `name`.
+    #[must_use]
+    pub fn env(mut self, name: &str, databases: Vec<DbConfig>) -> Self {
+        self.envs.retain(|(n, _)| n != name);
+        self.envs.push((name.to_owned(), databases));
+        self
+    }
+
+    /// The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only
+    /// the one called `database`.
+    #[must_use]
+    pub fn for_env(&self, name: &str, database: Option<&str>) -> Vec<&DbConfig> {
+        self.envs
+            .iter()
+            .filter(|(n, _)| n == name)
+            .flat_map(|(_, dbs)| dbs)
+            .filter(|c| c.database_tasks() && database.is_none_or(|d| c.name == d))
+            .collect()
+    }
 }
 
 /// The database tasks of one app: its `db` directory, and the calls that use it.
@@ -743,6 +837,123 @@ impl DatabaseTasks {
             }
         }
         Ok(names)
+    }
+
+    /// Rails `each_current_configuration`: the environments a task for `environment` covers. In
+    /// `development` the `test` databases come too, unless `skip_test_database` (Rails'
+    /// `SKIP_TEST_DATABASE` or a `DATABASE_URL`) is set.
+    #[must_use]
+    pub fn current_environments(environment: &str, skip_test_database: bool) -> Vec<String> {
+        let mut envs = vec![environment.to_owned()];
+        if environment == "development" && !skip_test_database {
+            envs.push("test".to_owned());
+        }
+        envs
+    }
+
+    /// Rails `create_current(environment)`: create the databases of the current environments.
+    pub async fn create_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, true).await
+    }
+
+    /// Rails `drop_current(environment)`.
+    pub async fn drop_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, false).await
+    }
+
+    async fn each_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+        create: bool,
+    ) -> Result<CreateReport> {
+        let mut all = CreateReport::default();
+        for env in Self::current_environments(environment, skip_test_database) {
+            let dbs: Vec<DbConfig> = configs.for_env(&env, None).into_iter().cloned().collect();
+            let report = Self::each_local(&dbs, create).await?;
+            all.done.extend(report.done);
+            all.warnings.extend(report.warnings);
+        }
+        Ok(all)
+    }
+
+    /// Rails `purge_current(environment)`: drop and create the databases of the current environments.
+    pub async fn purge_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<()> {
+        for env in Self::current_environments(environment, skip_test_database) {
+            for config in configs.for_env(&env, None) {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `purge_all`: purge every local database of every environment.
+    pub async fn purge_all(all: &[&DbConfig]) -> Result<()> {
+        for config in all {
+            if config.database_tasks() && config.is_local() {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `truncate_all(environment)`: empty every table of each database of the current
+    /// environment. The tables emptied, by database name.
+    pub async fn truncate_current(
+        configs: &EnvConfigs,
+        environment: &str,
+    ) -> Result<Vec<(String, Vec<String>)>> {
+        let mut out = Vec::new();
+        for config in configs.for_env(environment, None) {
+            let db = Db::connect(&config.url).await?;
+            let names = Self::truncate_all(&db).await;
+            db.close().await;
+            out.push((config.name.clone(), names?));
+        }
+        Ok(out)
+    }
+
+    /// Rails `charset(config)`: the database's character set.
+    pub async fn charset(config: &DbConfig) -> Result<String> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.charset().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `collation(config)`: the database's collation (`None` where it has none).
+    pub async fn collation(config: &DbConfig) -> Result<Option<String>> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.collation().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `check_schema_file(file)`: a schema file that is not there is an error that says what to do.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming `file` when it does not exist.
+    pub fn check_schema_file(file: &Path) -> Result<()> {
+        if file.exists() {
+            Ok(())
+        } else {
+            Err(Error::Configuration(format!(
+                "{} doesn't exist yet. Run `cargo loco db migrate` to create it, then try again.",
+                file.display()
+            )))
+        }
     }
 
     /// Rails `create_all`: create each local database; one on a remote host is left
