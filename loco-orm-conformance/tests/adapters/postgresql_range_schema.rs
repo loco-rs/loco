@@ -54,15 +54,25 @@ fn ruby_bound(text: &str) -> Option<String> {
     {
         return Some(n.to_owned());
     }
-    if let Some(args) = t.strip_prefix("loco_orm::Decimal::new(").and_then(|r| r.strip_suffix(')')) {
+    if let Some(args) = t
+        .strip_prefix("loco_orm::Decimal::new(")
+        .and_then(|r| r.strip_suffix(')'))
+    {
         let (mantissa, scale) = args.split_once(", ")?;
-        let d = Decimal::new(mantissa.strip_suffix("_i64")?.parse().ok()?, scale.parse().ok()?);
+        let d = Decimal::new(
+            mantissa.strip_suffix("_i64")?.parse().ok()?,
+            scale.parse().ok()?,
+        );
         return Some(d.to_string());
     }
     let date = |s: &str| -> Option<(i32, u32, u32)> {
         let args = s.strip_prefix("loco_orm::Date::from_ymd_opt(")?;
         let mut parts = args.split(')').next()?.split(", ");
-        Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+        Some((
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+        ))
     };
     if t.starts_with("loco_orm::Date::from_ymd_opt(") && t.ends_with(".expect(\"date\")") {
         let (y, m, d) = date(t)?;
@@ -150,7 +160,10 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_with_date_subtyp
         return;
     }
     let _m = open().await;
-    check("L666", &schema_text(&span(day(2024, 1, 1), day(2025, 1, 1))));
+    check(
+        "L666",
+        &schema_text(&span(day(2024, 1, 1), day(2025, 1, 1))),
+    );
 }
 
 #[tokio::test]
@@ -187,10 +200,16 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_with_infinity_da
     let _m = open().await;
     check(
         "L699",
-        &schema_text(&PgRange::new(Bound::Included(NegInfinity), Bound::Excluded(Finite(day(2025, 1, 1))))),
+        &schema_text(&PgRange::new(
+            Bound::Included(NegInfinity),
+            Bound::Excluded(Finite(day(2025, 1, 1))),
+        )),
     );
     check(
         "L701",
-        &schema_text(&PgRange::new(Bound::Included(Finite(day(2024, 1, 1))), Bound::Excluded(Infinity))),
+        &schema_text(&PgRange::new(
+            Bound::Included(Finite(day(2024, 1, 1))),
+            Bound::Excluded(Infinity),
+        )),
     );
 }
