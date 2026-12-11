@@ -29,7 +29,8 @@ area = "querying"
 ruby = "test_initialize_single_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "relation__test_multi_value_initialize"
@@ -38,7 +39,8 @@ area = "querying"
 ruby = "test_multi_value_initialize"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "relation__test_multi_values_deduplication_with_merge"
@@ -47,7 +49,8 @@ area = "querying"
 ruby = "test_multi_values_deduplication_with_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "relation__test_extensions"
@@ -265,7 +268,8 @@ area = "querying"
 ruby = "test_relations_can_be_created_with_a_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "relation__test_merging_a_hash_interpolates_conditions"
