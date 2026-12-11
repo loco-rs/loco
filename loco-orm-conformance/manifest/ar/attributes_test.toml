@@ -102,8 +102,8 @@ area = "attributes"
 ruby = "test_time_zone_aware_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "na(R10)"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
