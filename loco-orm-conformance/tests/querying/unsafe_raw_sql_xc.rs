@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm::sql::raw_expr;
 use loco_orm::types::SqlType;
 use loco_orm_conformance::ar::assoc::Post;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_holds, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["posts", "comments"];
@@ -177,3 +177,18 @@ pluck_row!(
     i64,
     "length(trim(title))"
 );
+
+/// `sanitize_test.rb`: `Binary.disallow_raw_sql!([Arel.sql("field(id, ?)")])` raises nothing: the raw text is the
+/// explicit `raw_expr` opt-in, and the query is not refused.
+#[tokio::test]
+async fn sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal() {
+    let _cx = Cx::new(FIXTURES).await;
+    let built = Post::query()
+        .order_by(raw_expr::<String>("field(id, ?)"))
+        .to_sql(loco_orm::Dialect::Sqlite);
+    // The `?` has no value, which is the statement's arity, not the guard: only a guard error would be a refusal.
+    check_holds(
+        "L128",
+        !matches!(built, Err(loco_orm::Error::UnknownAttribute { .. })),
+    );
+}
