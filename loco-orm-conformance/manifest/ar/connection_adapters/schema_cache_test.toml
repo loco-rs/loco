@@ -280,8 +280,7 @@ area = "adapters"
 ruby = "test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
-status = "port"
-tags = ["was:na(R10)"]
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__schema_cache__test_init_with_skips_deduplication_if_told_to"
