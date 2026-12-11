@@ -313,3 +313,56 @@ async fn associations__has_many_associations__test_merging_with_custom_attribute
         .map(|bulb| bulb.color);
     check("L2627", &first.flatten());
 }
+
+/// A collection member as `assert_equal` records it (the class is Rails' `Post`).
+async fn post_entry(
+    entry: &loco_orm::Entry<loco_orm_conformance::ar::assoc::xd::XdPost>,
+    tx: &impl Primary,
+) -> serde_json::Value {
+    use loco_orm_conformance::ser::Ser;
+    let mut json = match entry {
+        loco_orm::Entry::Stored(row) => row.ser(),
+        loco_orm::Entry::Built(shape) => crate::common::new_record(shape, tx).await,
+    };
+    json["__record"] = serde_json::json!("Post");
+    json
+}
+
+async fn post_entries(
+    entries: &[loco_orm::Entry<loco_orm_conformance::ar::assoc::xd::XdPost>],
+    tx: &impl Primary,
+) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    for entry in entries {
+        out.push(post_entry(entry, tx).await);
+    }
+    out
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_taking_with_a_number() {
+    use loco_orm_conformance::ar::assoc::xd::{XdAuthor, XdPost};
+    let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
+    let tx = cx.tx().await;
+    let bob = XdAuthor::query()
+        .filter(XdAuthor::name.eq("Bob"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `has_many :posts, -> { order(:id) }`; `bob.posts.build` leaves the collection unloaded.
+    let mut posts = bob.assoc(XdAuthor::posts_by_id).collection();
+    posts.build(XdPost::new());
+    check_held("L711", &["refute_predicate"], !posts.is_loaded());
+    for (key, n) in [("L712", 1), ("L713", 2), ("L714", 3)] {
+        let taken = posts.take(n, &tx).await.unwrap();
+        check(key, &post_entries(&taken, &tx).await);
+    }
+    // `bob.posts.load`: the collection is loaded and the same members answer.
+    posts.load(&tx).await.unwrap();
+    check_held("L718", &["assert_predicate"], posts.is_loaded());
+    for (key, n) in [("L719", 1), ("L720", 2), ("L721", 3)] {
+        let taken = posts.take(n, &tx).await.unwrap();
+        check(key, &post_entries(&taken, &tx).await);
+    }
+}

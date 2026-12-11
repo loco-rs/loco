@@ -11,6 +11,7 @@ use loco_orm::prelude::*;
 #[model(table = "authors")]
 #[belongs_to(author_address: XdAuthorAddress)]
 #[has_many(posts: XdPost, foreign_key = author_id)]
+#[has_many(posts_by_id: XdPost, foreign_key = author_id, scope = |q| q.order_by(XdPost::id))]
 #[has_many(tags: XdTag, through = posts, source = tags)]
 #[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = |q| q.distinct())]
 #[has_many(author_favorites: XdAuthorFavorite, foreign_key = author_id)]
