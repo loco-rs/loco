@@ -5,6 +5,8 @@
 //! statements `capture` saw: a cache hit sends none.
 
 use loco_orm::raw;
+use loco_orm::{Base, Registry, ShardKey};
+use loco_orm::{ConnectOptions, QueryCacheSetting};
 use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::models::{CategoriesPost, Post, Task, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -818,4 +820,202 @@ async fn query_cache__test_middleware_caches() {
         })
         .await;
     check("L360", &held);
+}
+
+// ---- the middleware's cache: the pool's configuration, and what it is applied to (D2929) ------
+
+/// `ActiveRecord::ConnectionAdapters::QueryCache::Store`, as the oracle records the opaque object.
+struct Store;
+
+impl Ser for Store {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__opaque": "ActiveRecord::ConnectionAdapters::QueryCache::Store" })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum State {
+    Off,
+    Clean,
+    Dirty,
+}
+
+/// `assert_cache(state)` (`query_cache_test.rb:849`) for a cache that answers `enabled` and holds `held`.
+fn assert_state(enabled: bool, held: usize, state: State) {
+    match state {
+        State::Off => {
+            check("L852", &enabled);
+            check("L856", &(held == 0));
+        }
+        State::Clean | State::Dirty => {
+            check("L859", &enabled);
+            check("L860", &Store);
+            if state == State::Clean {
+                check("L861", &(held == 0));
+            } else {
+                check("L865", &(held != 0));
+            }
+        }
+    }
+}
+
+fn assert_cache<E: Executor>(cache: &Cached<'_, E>, state: State) {
+    assert_state(cache.is_enabled(), cache.len(), state);
+}
+
+/// Whether two identical reads through `e` sent one statement: `query_cache_enabled`, as the
+/// statements show it.
+async fn reads_cached<E: Executor>(e: &E) -> bool {
+    let (_, sql) = capture(async {
+        Task::query().find(1, e).await.unwrap();
+        Task::query().find(1, e).await.unwrap();
+    })
+    .await;
+    queries(&sql) < 2
+}
+
+/// A pool of Rails' second kind of configuration: `query_cache: <setting>`.
+async fn pool(setting: QueryCacheSetting) -> Db {
+    Db::connect_with(ConnectOptions::new("sqlite::memory:").query_cache(setting))
+        .await
+        .unwrap()
+}
+
+/// The size limit as the oracle records `@max_size`: `nil` is no limit.
+fn max_size<E: Executor>(cache: &Cached<'_, E>) -> Option<i64> {
+    cache.max_size().and_then(|n| i64::try_from(n).ok())
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_not_applied_when_config_is_false() {
+    let _cx = Cx::new(&[]).await;
+    let db = pool(QueryCacheSetting::Disabled).await;
+    let cache = db.query_cache();
+    assert_cache(&cache, State::Off);
+    check("L152", &max_size(&cache));
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_applied_when_config_is_string() {
+    let _cx = Cx::new(&[]).await;
+    let db = pool(QueryCacheSetting::Unlimited).await;
+    let cache = db.query_cache();
+    assert_cache(&cache, State::Clean);
+    check("L170", &max_size(&cache));
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_applied_when_config_is_integer() {
+    let _cx = Cx::new(&[]).await;
+    let db = pool(QueryCacheSetting::Size(42)).await;
+    let cache = db.query_cache();
+    assert_cache(&cache, State::Clean);
+    check("L188", &max_size(&cache));
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_applied_when_config_is_nil() {
+    let _cx = Cx::new(&[]).await;
+    let db = pool(QueryCacheSetting::Default).await;
+    let cache = db.query_cache();
+    assert_cache(&cache, State::Clean);
+    check("L206", &max_size(&cache));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn query_cache__test_query_cache_is_applied_to_all_connections() {
+    let _cx = Cx::new(&[]).await;
+    // `connection_pool_list(:all)`: the writing pool, the reading pool established in the test, and the other.
+    let registry = [
+        ("primary", "default"),
+        ("primary", "reading"),
+        ("other", "default"),
+    ]
+    .into_iter()
+    .fold(Registry::new(), |r, (base, shard)| {
+        let db = futures_lite_block(pool(QueryCacheSetting::Default));
+        r.connect(Base(base), ShardKey(shard), db)
+    });
+    for db in registry.pools() {
+        check("L134", &db.query_cache().is_enabled());
+    }
+}
+
+/// `block_on` for a setup closure that cannot be `async`.
+fn futures_lite_block<T>(f: impl std::future::Future<Output = T>) -> T {
+    tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(f))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn query_cache__test_query_cache_is_enabled_on_all_connection_pools() {
+    let _cx = Cx::new(&[]).await;
+    let registry = [("primary", "default"), ("other", "default")]
+        .into_iter()
+        .fold(Registry::new(), |r, (base, shard)| {
+            r.connect(
+                Base(base),
+                ShardKey(shard),
+                futures_lite_block(pool(QueryCacheSetting::Default)),
+            )
+        });
+    for db in registry.pools() {
+        let cache = db.query_cache();
+        // `pool.query_cache_enabled` and `pool.with_connection(&:query_cache_enabled)`.
+        check("L684", &cache.is_enabled());
+        check("L685", &cache.cached(async |c| c.is_enabled()).await);
+    }
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_enabled_during_call() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    assert_state(reads_cached(&tx).await, 0, State::Off);
+    let cache = Cached::new(&tx);
+    cache.cached(async |c| assert_cache(c, State::Clean)).await;
+}
+
+#[tokio::test]
+async fn query_cache__test_query_cache_is_enabled_on_connections_established_after_middleware_runs()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Before the middleware nothing is cached; inside it two reads are one statement; after it, two again.
+    check("L657", &reads_cached(&tx).await);
+    let cache = Cached::new(&tx);
+    check("L660", &reads_cached(&cache).await);
+    cache.clear();
+    check("L662", &!reads_cached(&tx).await);
+}
+
+#[tokio::test]
+async fn query_cache__test_query_caching_is_local_to_the_current_thread() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    check("L669", &reads_cached(&cache).await);
+    check("L670", &reads_cached(&cache).await);
+    // The other thread reads through the plain connection: its cache is not on.
+    check("L673", &reads_cached(&tx).await);
+    check("L674", &reads_cached(&tx).await);
+}
+
+#[tokio::test]
+async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_error() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    assert_state(reads_cached(&tx).await, 0, State::Off);
+    let cache = Cached::new(&tx);
+    let run: loco_orm::Result<()> = async {
+        Task::query().find(1, &cache).await?;
+        Task::query().find(1, &cache).await?;
+        // `assert_equal 1, query_cache.size`
+        assert_eq!(cache.len(), 1);
+        Err(loco_orm::Error::Configuration("lol borked".to_owned()))
+    }
+    .await;
+    check_err("L121", &run);
+    // The middleware's ensure: the cache is emptied and the pool's cache turned off.
+    let stats = cache.finish();
+    assert_state(reads_cached(&tx).await, stats.size, State::Off);
 }

@@ -68,6 +68,12 @@ impl Registry {
         self
     }
 
+    /// Every database registered, in base and shard order (Rails `connection_pool_list(:all)`).
+    #[must_use]
+    pub fn pools(&self) -> Vec<&Db> {
+        self.databases.values().collect()
+    }
+
     /// The shards registered for `base`, in name order.
     #[must_use]
     pub fn shards(&self, base: Base) -> Vec<ShardKey> {

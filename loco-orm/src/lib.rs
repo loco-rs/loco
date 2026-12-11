@@ -123,10 +123,10 @@ pub use exec::{
     Cached, CallbackPhase, Clock, ConnectOptions, Connection, Db, DefaultTimezone,
     DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
     FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
-    Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint,
-    SessionValue, Signing, StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed,
-    SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
-    TransactionOutcome, TransactionState,
+    Operation, PreventWrites, Primary, Purpose, QueryCacheSetting, QueuesCommit, Replica, Role,
+    RoleDb, Savepoint, SessionValue, Signing, StatementEvent, StrictLoadingAction,
+    StrictLoadingEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
+    TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{
     disable_prepared_statements, set_disable_prepared_statements, AsDbError, CreateOptions,

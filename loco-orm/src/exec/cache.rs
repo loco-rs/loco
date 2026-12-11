@@ -25,6 +25,22 @@ use crate::types::{Bind, Timestamp, Value};
 /// (Rails' `query_cache` default of 100).
 pub const DEFAULT_CAPACITY: usize = 100;
 
+/// The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache
+/// off for the pool, `nil` keeps the default size, an integer sets it, any other value (a string
+/// such as `"unlimited"`) removes the limit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum QueryCacheSetting {
+    /// `query_cache: false`: the pool's cache is not used.
+    Disabled,
+    /// `query_cache: "unlimited"` (or any non-integer, non-false value): no size limit.
+    Unlimited,
+    /// `query_cache: 42`: at most this many statements.
+    Size(usize),
+    /// `query_cache: nil` (or absent): [`DEFAULT_CAPACITY`] statements.
+    #[default]
+    Default,
+}
+
 /// Counters of one cache, shared by every view of it. Read with [`Cached::stats`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CacheStats {
@@ -150,6 +166,29 @@ impl<'a, E: Executor> Cached<'a, E> {
             enabled: true,
             dirties: true,
         }
+    }
+
+    /// A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a
+    /// handle that does not cache (Rails `query_cache: false`, `assert_cache :off`).
+    pub fn with_setting(inner: &'a E, setting: QueryCacheSetting) -> Self {
+        let capacity = match setting {
+            QueryCacheSetting::Default => DEFAULT_CAPACITY,
+            QueryCacheSetting::Size(n) => n,
+            QueryCacheSetting::Unlimited | QueryCacheSetting::Disabled => usize::MAX,
+        };
+        let mut cache = Self::with_capacity(inner, capacity);
+        if setting == QueryCacheSetting::Disabled {
+            cache.enabled = false;
+            cache.dirties = false;
+        }
+        cache
+    }
+
+    /// The most statements the cache keeps (Rails' `query_cache.@max_size`); `None` is no limit.
+    #[must_use]
+    pub fn max_size(&self) -> Option<usize> {
+        let capacity = self.state.entries().capacity;
+        (capacity != usize::MAX).then_some(capacity)
     }
 
     /// The wrapped executor. Statements sent on it directly bypass the cache and do
