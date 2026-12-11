@@ -23,6 +23,7 @@ mod database_tasks_current;
 mod database_url;
 mod database_url_env;
 mod fixture_set_file;
+mod fixtures_accessors;
 mod fixtures_files;
 mod fixtures_identify;
 mod fixtures_loader;

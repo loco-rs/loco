@@ -247,6 +247,7 @@ ruby = "test_logger_level_invariant"
 class = "FixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_instantiation"
@@ -255,7 +256,7 @@ area = "fixtures"
 ruby = "test_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_complete_instantiation"
@@ -264,7 +265,7 @@ area = "fixtures"
 ruby = "test_complete_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixtures_from_root_yml_with_instantiation"
@@ -273,7 +274,7 @@ area = "fixtures"
 ruby = "test_fixtures_from_root_yml_with_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_erb_in_fixtures"
@@ -404,6 +405,7 @@ ruby = "test_fixtures_are_set_up_with_database_env_variable"
 class = "FixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_fixtures"
@@ -412,7 +414,7 @@ area = "fixtures"
 ruby = "test_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixture_method_and_private_alias"
@@ -421,7 +423,7 @@ area = "fixtures"
 ruby = "test_fixture_method_and_private_alias"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixture_method_does_not_clash_with_a_test_case_method"
@@ -431,6 +433,7 @@ ruby = "test_fixture_method_does_not_clash_with_a_test_case_method"
 class = "FixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_fixtures_2"
@@ -439,7 +442,7 @@ area = "fixtures"
 ruby = "test_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name"
@@ -512,6 +515,7 @@ ruby = "test_without_complete_instantiation"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_fixtures_from_root_yml_without_instantiation"
@@ -521,6 +525,7 @@ ruby = "test_fixtures_from_root_yml_without_instantiation"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_visibility_of_accessor_method"
@@ -530,6 +535,7 @@ ruby = "test_visibility_of_accessor_method"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_accessor_methods"
@@ -538,7 +544,7 @@ area = "fixtures"
 ruby = "test_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_accessor_methods_with_multiple_args"
@@ -547,7 +553,7 @@ area = "fixtures"
 ruby = "test_accessor_methods_with_multiple_args"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_reloading_fixtures_through_accessor_methods"
@@ -557,6 +563,7 @@ ruby = "test_reloading_fixtures_through_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_without_instance_instantiation"
@@ -566,6 +573,7 @@ ruby = "test_without_instance_instantiation"
 class = "FixturesWithoutInstanceInstantiationTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_destroy"
@@ -574,7 +582,7 @@ area = "fixtures"
 ruby = "test_destroy"
 class = "TransactionalFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_destroy_just_kidding"
@@ -583,7 +591,7 @@ area = "fixtures"
 ruby = "test_destroy_just_kidding"
 class = "TransactionalFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_fixture_table_names"
@@ -592,7 +600,7 @@ area = "fixtures"
 ruby = "test_fixture_table_names"
 class = "MultipleFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_nothing"
@@ -602,6 +610,7 @@ ruby = "test_nothing"
 class = "SetupTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_subclassing_should_preserve_setups"
@@ -611,6 +620,7 @@ ruby = "test_subclassing_should_preserve_setups"
 class = "SetupSubclassTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_fixture_table_names_2"
@@ -619,7 +629,7 @@ area = "fixtures"
 ruby = "test_fixture_table_names"
 class = "OverlappingFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_number1"
@@ -628,7 +638,7 @@ area = "fixtures"
 ruby = "test_number1"
 class = "ForeignKeyFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_number2"
@@ -637,7 +647,7 @@ area = "fixtures"
 ruby = "test_number2"
 class = "ForeignKeyFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_raises_fk_violations"
@@ -666,6 +676,7 @@ ruby = "test_fixture_methods_can_be_overridden"
 class = "OverRideFixtureMethodTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_uses_fixture_class_defined_in_yaml"
@@ -674,7 +685,7 @@ area = "fixtures"
 ruby = "test_uses_fixture_class_defined_in_yaml"
 class = "FixtureWithSetModelClassTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_loads_the_associations_to_fixtures_with_set_model_class"
@@ -683,7 +694,7 @@ area = "fixtures"
 ruby = "test_loads_the_associations_to_fixtures_with_set_model_class"
 class = "FixtureWithSetModelClassTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_uses_set_fixture_class"
@@ -692,7 +703,7 @@ area = "fixtures"
 ruby = "test_uses_set_fixture_class"
 class = "SetFixtureClassPrevailsTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_model_class_in_fixture_file_is_respected"
@@ -710,7 +721,7 @@ area = "fixtures"
 ruby = "test_table_method"
 class = "CheckSetTableNameFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_named_accessor"
@@ -719,7 +730,7 @@ area = "fixtures"
 ruby = "test_named_accessor"
 class = "FixtureNameIsNotTableNameFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_named_accessor_of_differently_named_fixture"
@@ -728,7 +739,7 @@ area = "fixtures"
 ruby = "test_named_accessor_of_differently_named_fixture"
 class = "FixtureNameIsNotTableNameMultipleFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_named_accessor_of_same_named_fixture"
@@ -737,7 +748,7 @@ area = "fixtures"
 ruby = "test_named_accessor_of_same_named_fixture"
 class = "FixtureNameIsNotTableNameMultipleFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_leaky_destroy"
@@ -746,7 +757,7 @@ area = "fixtures"
 ruby = "test_leaky_destroy"
 class = "CustomConnectionFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
@@ -755,7 +766,7 @@ area = "fixtures"
 ruby = "test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
 class = "CustomConnectionFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_leaky_destroy_2"
@@ -764,7 +775,7 @@ area = "fixtures"
 ruby = "test_leaky_destroy"
 class = "TransactionalFixturesOnCustomConnectionTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage_2"
@@ -773,7 +784,7 @@ area = "fixtures"
 ruby = "test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
 class = "TransactionalFixturesOnCustomConnectionTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_transaction_created_on_connection_notification"
@@ -792,6 +803,7 @@ ruby = "test_notification_established_transactions_are_rolled_back"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_transaction_created_on_connection_notification_for_shard"
@@ -809,7 +821,7 @@ area = "fixtures"
 ruby = "test_raises_error"
 class = "InvalidTableNameFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "compile-fail"
 
 [[test]]
 id = "fixtures__test_proper_escaped_fixture"
@@ -818,7 +830,7 @@ area = "fixtures"
 ruby = "test_proper_escaped_fixture"
 class = "CheckEscapedYamlFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_this_should_run_cleanly"
@@ -828,6 +840,7 @@ ruby = "test_this_should_run_cleanly"
 class = "ManyToManyFixturesWithClassDefined"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_no_rollback_in_teardown_unless_transaction_active"
@@ -837,6 +850,7 @@ ruby = "test_no_rollback_in_teardown_unless_transaction_active"
 class = "FixturesBrokenRollbackTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_all_there"
@@ -845,7 +859,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_all_there_2"
@@ -854,7 +868,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesWithArrayTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_all_there_3"
@@ -863,7 +877,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesWithPathnameTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_cache"
@@ -872,7 +886,7 @@ area = "fixtures"
 ruby = "test_cache"
 class = "FasterFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_identifies_strings"
@@ -1143,7 +1157,7 @@ area = "fixtures"
 ruby = "test_foo"
 class = "ActiveSupportSubclassWithFixturesTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_named_accessor_for_randomly_named_fixture_and_class"
@@ -1152,7 +1166,7 @@ area = "fixtures"
 ruby = "test_named_accessor_for_randomly_named_fixture_and_class"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and_class"
@@ -1161,7 +1175,7 @@ area = "fixtures"
 ruby = "test_named_accessor_for_randomly_named_namespaced_fixture_and_class"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_table_name_is_defined_in_the_model"
@@ -1225,6 +1239,7 @@ ruby = "test_fixture_class_names_returns_nil_for_unregistered_identifier"
 class = "FixtureClassNamesTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2137"
 
 [[test]]
 id = "fixtures__test_fixtures_are_properly_loaded"
