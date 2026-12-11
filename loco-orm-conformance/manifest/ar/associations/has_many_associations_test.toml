@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_should_generate_valid_sql"
 class = "HasManyAssociationsTestForReorderWithJoinDependency"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D454"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
@@ -551,7 +551,7 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D466"
 tags = ["t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
 

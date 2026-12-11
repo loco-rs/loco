@@ -474,3 +474,22 @@ async fn associations__inner_join_association__test_eager_load_with_string_joins
         .unwrap();
     check("L92", &count);
 }
+
+/// `Person.joins(:agents).joins(<string join of agents_people>)`: the association is read under
+/// `agents_people_2` because the join text already holds `agents_people`.
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .join_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
+    let (rows, sql) = capture(async {
+        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    let _ = rows.unwrap();
+    check_sql("L49", &sql);
+}

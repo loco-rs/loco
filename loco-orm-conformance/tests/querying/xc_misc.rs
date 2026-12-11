@@ -5,7 +5,7 @@ use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::{Company, Post};
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_holds, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 
 /// `where(posts: {})`: an empty nested hash is `1=0` (Rails writes `WHERE (1=0)`), so nothing matches.
@@ -53,4 +53,48 @@ async fn scoping__named_scoping__test_spaces_in_scope_names() {
     )
     .await;
     check_relation_sql("L413", &sql);
+}
+
+/// `companies(:first_firm).clients_sorted_desc.order("companies.id").order_values`: the association's own
+/// order text comes first.
+#[tokio::test]
+async fn associations__has_many_associations__test_find_should_append_to_association_order() {
+    use loco_orm_conformance::ar::assoc::xc::XcFirm;
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let firm = XcFirm::query().find(1, &tx).await.unwrap();
+    let values = firm
+        .related(XcFirm::clients_sorted_desc)
+        .order_by(loco_orm::sql::raw_expr::<i64>("companies.id"))
+        .order_values(tx.dialect());
+    check("L675", &values.unwrap());
+}
+
+/// `author.posts_with_comments_sorted_by_comment_id.where("comments.id > 0").reorder("posts.comments_count": :desc, ..).last`:
+/// the reorder replaces the association's order, and the statement is valid SQL.
+#[tokio::test]
+async fn associations__has_many_associations__test_should_generate_valid_sql() {
+    use loco_orm_conformance::ar::assoc::xc::XcAuthor;
+    let cx = Cx::new(&[
+        "authors",
+        "posts",
+        "comments",
+        "author_addresses",
+        "essays",
+        "subscribers",
+        "subscriptions",
+        "people",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let david = XcAuthor::query().find(1, &tx).await.unwrap();
+    let last = david
+        .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
+        .filter(raw::condition("comments.id > 0"))
+        .reorder(loco_orm::sql::raw_expr::<i64>(
+            "posts.comments_count DESC, posts.tags_count DESC",
+        ))
+        .last(&tx)
+        .await;
+    check_holds("L57", last.is_ok_and(|p| p.is_some()));
 }

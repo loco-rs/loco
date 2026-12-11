@@ -30,3 +30,60 @@ pub struct XcTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XcTagging);
+
+/// `Client` read from `companies` (no associations).
+#[model(table = "companies")]
+pub struct XcClient {
+    pub id: Id<XcClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(XcClient);
+
+/// `Firm`: `has_many :clients_sorted_desc, -> { order "id DESC" }, class_name: "Client"`: the order is text.
+#[model(table = "companies")]
+#[has_many(clients_sorted_desc: XcClient, foreign_key = firm_id,
+    scope = |q| q.order_by(loco_orm::sql::raw_expr::<i64>("id DESC")))]
+pub struct XcFirm {
+    pub id: Id<XcFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(XcFirm);
+
+/// `Author`: `has_many :posts_with_comments_sorted_by_comment_id, -> { includes(:comments).order("comments.id") }, class_name: "Post"`.
+#[model(table = "authors")]
+#[has_many(posts_with_comments_sorted_by_comment_id: crate::ar::assoc::k1::Post, foreign_key = author_id,
+    scope = |q| q.left_join(crate::ar::assoc::k1::Post::comments).order_by(crate::ar::assoc::k1::Comment::id))]
+pub struct XcAuthor {
+    pub id: Id<XcAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(XcAuthor);
