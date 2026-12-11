@@ -944,8 +944,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3624"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1020,8 +1020,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3624"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1097,8 +1097,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D3624"
 tags = ["was:na(R18)"]
 
 [[test]]
