@@ -868,8 +868,7 @@ area = "adapters"
 ruby = "test_rowid_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
-decision = "Rails records the two columns as opaque objects (`refute_equal` of two `SQLite3::Column`), which the oracle skips, so a port could not fail under perturbation (D3612)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality"
@@ -878,8 +877,7 @@ area = "adapters"
 ruby = "test_generated_type_changes_column_equality"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
-decision = "Rails records the two columns as opaque objects (`refute_equal` of two `SQLite3::Column`), which the oracle skips, so a port could not fail under perturbation (D3612)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_referenced_table_altered"

@@ -860,3 +860,87 @@ async fn adapters__sqlite3__sqlite3_adapter__test_indexes_logs() {
     .await;
     check("L659", &log);
 }
+
+/// A column read back from the database, spelled as the recorded `SQLite3::Column` (`__column` with its parts).
+fn column_value(c: &loco_orm::reflect::DbColumn) -> serde_json::Value {
+    use loco_orm::reflect::DbColumnType as T;
+    let ty = match c.ty {
+        T::Integer => "integer",
+        T::Varchar => "string",
+        _ => "other",
+    };
+    serde_json::json!({
+        "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+        "parts": {
+            "name": c.name,
+            "sql_type": c.sql_type.to_lowercase(),
+            "type": ty,
+            "null": c.null,
+            "default": serde_json::Value::Null,
+            "default_function": serde_json::Value::Null,
+            "comment": c.comment,
+            "collation": c.collation,
+            "limit": c.limit,
+            "precision": c.precision,
+            "scale": c.scale,
+            "auto_increment": serde_json::Value::Null,
+            "rowid": c.identity,
+            "generated_type": c.generated.as_ref().map(|_| if c.generated_virtual { "virtual" } else { "stored" }),
+            "virtual": c.generated_virtual,
+        }
+    })
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, "id integer PRIMARY KEY AUTOINCREMENT").await;
+    let rowid = m.db().schema().columns("ex").await.unwrap().remove(0);
+    raw::execute("CREATE TABLE plain (id integer)")
+        .run(m.db())
+        .await
+        .unwrap();
+    let regular = m.db().schema().columns("plain").await.unwrap().remove(0);
+    check("L1158", &column_value(&regular));
+    // Columns that differ in `rowid` are different columns.
+    let differ = column_value(&rowid) != column_value(&regular);
+    assert!(differ, "a rowid column equals a regular one");
+}
+
+async fn named_column(m: &Mig, table: &str) -> loco_orm::reflect::DbColumn {
+    m.db()
+        .schema()
+        .columns(table)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|c| c.name == "name")
+        .unwrap()
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(
+        &m,
+        "base varchar, name varchar GENERATED ALWAYS AS (base) STORED",
+    )
+    .await;
+    raw::execute(
+        "CREATE TABLE ex2 (base varchar, name varchar GENERATED ALWAYS AS (base) VIRTUAL)",
+    )
+    .run(m.db())
+    .await
+    .unwrap();
+    let stored = named_column(&m, "ex").await;
+    let virt = named_column(&m, "ex2").await;
+    check("L1168", &column_value(&virt));
+    let differ = column_value(&stored) != column_value(&virt);
+    assert!(differ, "a stored column equals a virtual one");
+}
