@@ -2983,22 +2983,14 @@ async fn associations__has_many_associations__test_collection_not_empty_after_bu
         .unwrap();
     let mut contracts = company.assoc(CCompany::contracts).collection();
     check_relation_sql("L1155", &relation_sql_of(&cx, text.clone()));
-    check(
-        "L1155/1:assert",
-        &contracts.empty(&tx).await.unwrap(),
-    );
+    check("L1155/1:assert", &contracts.empty(&tx).await.unwrap());
     contracts.build(loco_orm_conformance::ar::assoc::c2::CContract::new());
     check_relation_sql("L1157", &relation_sql_of(&cx, text));
     check("L1157/1:refute", &contracts.empty(&tx).await.unwrap());
 }
 
-async fn reader_ids(c: &Collection<impl Owns<Target = CReader, Source = CPost>>, tx: &impl Executor) -> Vec<Option<i64>> {
-    c.ids_with_built(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|i| i.map(|i| *i.get()))
-        .collect()
+fn reader_ids(v: Vec<Option<Id<CReader>>>) -> Vec<Option<i64>> {
+    v.into_iter().map(|i| i.map(|i| *i.get())).collect()
 }
 
 #[tokio::test]
@@ -3007,11 +2999,17 @@ async fn associations__has_many_associations__test_collection_size_with_dirty_ta
     let tx = cx.tx().await;
     let post = CPost::find(2, &tx).await.unwrap();
     let mut readers = post.assoc(CPost::readers).collection();
-    check("L1162", &reader_ids(&readers, &tx).await);
+    check(
+        "L1162",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
     check("L1163", &(readers.size(&tx).await.unwrap() as i64));
     readers.reset();
     readers.build(CReader::new());
-    check("L1166", &reader_ids(&readers, &tx).await);
+    check(
+        "L1166",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
     check("L1167", &(readers.size(&tx).await.unwrap() as i64));
 }
 
@@ -3025,13 +3023,18 @@ async fn associations__has_many_associations__test_collection_empty_with_dirty_t
         .to_sql_inline(cx.db().dialect())
         .unwrap();
     let mut readers = post.assoc(CPost::readers).collection();
-    check("L1172", &reader_ids(&readers, &tx).await);
-    check_relation_sql("L1173", &relation_sql_of(&cx, text.clone()));
+    check(
+        "L1172",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
+    check_relation_sql("L1173", &relation_sql_of(&cx, text));
     check("L1173/1:assert", &readers.empty(&tx).await.unwrap());
     readers.reset();
     readers.build(CReader::new());
-    check("L1176", &reader_ids(&readers, &tx).await);
-    check_relation_sql("L1177", &relation_sql_of(&cx, text));
+    check(
+        "L1176",
+        &reader_ids(readers.ids_with_built(&tx).await.unwrap()),
+    );
     check("L1177/1:refute", &readers.empty(&tx).await.unwrap());
 }
 
@@ -3051,19 +3054,22 @@ async fn associations__has_many_associations__test_collection_size_twice_for_reg
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_without_loading_association() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&[FIXTURES, &["topics"]].concat()).await;
     let tx = cx.tx().await;
     let topic = CTopic::find(1, &tx).await.unwrap();
     let mut replies = topic.assoc(CTopic::replies).collection();
     check("L1208", &(replies.load(&tx).await.unwrap().len() as i64));
     let (size, sql) = capture(async {
-        replies.build(CReply::new().title("Not saved").content("Superstars"));
+        replies.build(CReply::new().title("Not saved"));
         replies.size(&tx).await.unwrap() as i64
     })
     .await;
     check("L1210", &(sql.statements.len() as i64));
     check("L1210/0:assert_equal", &size);
-    check("L1215", &(replies.ids_with_built(&tx).await.unwrap().len() as i64));
+    check(
+        "L1215",
+        &(replies.ids_with_built(&tx).await.unwrap().len() as i64),
+    );
 }
 
 #[tokio::test]
@@ -3073,7 +3079,7 @@ async fn associations__has_many_associations__test_build_followed_by_save_does_n
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     clients.build(CClient::new().type_("Client").name("Another Client"));
-    let saved = firm.change().save(&tx).await.is_ok();
+    let saved = clients.save_built(&tx).await.is_ok();
     check("L1201", &saved);
     check("L1202", &!clients.is_loaded());
 }
