@@ -56,7 +56,9 @@ async fn type__type_map__test_fetch_memoizes() {
     let seen = Arc::clone(&looked);
     m.register_with(Matcher::Int(1), move |_| {
         let mut flag = seen.lock().unwrap();
-        assert!(!*flag, "built twice");
+        if *flag {
+            unreachable!("built twice");
+        }
         *flag = true;
         "string".into()
     });
@@ -67,7 +69,9 @@ async fn type__type_map__test_fetch_memoizes() {
     let seen = Arc::clone(&looked);
     h.register_with(1, move |_, _| {
         let mut flag = seen.lock().unwrap();
-        assert!(!*flag, "built twice");
+        if *flag {
+            unreachable!("built twice");
+        }
         *flag = true;
         "string".into()
     });
