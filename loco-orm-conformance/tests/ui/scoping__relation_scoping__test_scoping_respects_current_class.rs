@@ -8,3 +8,4 @@ use loco_orm_conformance::ar::assoc::t3::Comment;
 fn main() {
     let _ = Comment::query().what_are_you();
 }
+// probe-expects: E0599
