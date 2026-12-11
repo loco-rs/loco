@@ -101,6 +101,9 @@ Hash = "serde_json::Value | Json<T>"
 "Arel::BindError" = "Error::Configuration"
 "Arel::EmptyJoinError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
+# D3624: Ruby NameError (an unknown constant/config name) is a configuration error; a bare Exception (rake create/collation/render-context rows) is any Loco error a caller can raise.
+"NameError" = "Error::Configuration"
+"Exception" = "Error::Configuration | Error::Database | Error::NotFound | Error::Unsupported"
 # D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
 "OopsError" = "Error::Configuration"
 # An anonymous `Class.new(StandardError)` raised by the test itself (recorded as a null class).
