@@ -92,7 +92,7 @@ area = "fixtures"
 ruby = "test_render_context_helper"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2134"
 
 [[test]]

@@ -281,3 +281,35 @@ async fn adapters__sqlite3__sqlite_rake__test_structure_dump_execution_fails() {
             .is_some_and(|e| e.to_string().contains(&command)),
     );
 }
+
+/// `{ adapter: "sqlite3", database: .. }`: a `configuration_hash` of the SQLite rake tests.
+struct Hash(String);
+impl loco_orm_conformance::ser::Ser for Hash {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ ":adapter": "sqlite3", ":database": self.0 })
+    }
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let root = scratch("establishes");
+    let cfg = config("db_create.sqlite3", &root);
+    DatabaseTasks::create_reported(&cfg).await.unwrap();
+    // `establish_connection(config)` was called once, with the configuration: a connection to its file opens (the file exists
+    // and takes a query), and the configuration it used is the one given.
+    let db = Db::connect(&format!(
+        "sqlite://{}",
+        root.join("db_create.sqlite3").display()
+    ))
+    .await
+    .unwrap();
+    let opened = raw::select_all("SELECT 1").run(&db).await.is_ok();
+    check(
+        "L61",
+        &(opened).then(|| vec![Hash(cfg.database().to_owned())]),
+    );
+}

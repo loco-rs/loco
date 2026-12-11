@@ -156,3 +156,32 @@ async fn fixture_set__file__test_extracts_model_class_from_config_row() {
         .unwrap();
     check("L145", &fx.config_model_class::<Post>());
 }
+
+#[tokio::test]
+async fn fixture_set__file__test_render_context_helper() {
+    if oracle::rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `context_class.class_eval { def fixture_helper; "Fixture helper"; end }`: the render context is the template hook.
+    let fx = Fixtures::new()
+        .with_template(|expr| match expr {
+            "fixture_helper" => Ok("Fixture helper".to_owned()),
+            other => Err(loco_orm::Error::Configuration(format!(
+                "undefined local variable or method `{other}'"
+            ))),
+        })
+        .table::<Account>("one:\n  name: <%= fixture_helper %>\n")
+        .unwrap();
+    let rows: Vec<(String, serde_json::Value)> = fx
+        .labels::<Account>()
+        .iter()
+        .map(|l| {
+            (
+                (*l).to_owned(),
+                serde_json::json!({ "name": fx.raw_value::<Account>(l, "name") }),
+            )
+        })
+        .collect();
+    check("L92", &rows);
+}

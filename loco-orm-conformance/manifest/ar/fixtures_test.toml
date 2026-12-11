@@ -568,7 +568,7 @@ area = "fixtures"
 ruby = "test_reloading_fixtures_through_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -849,7 +849,7 @@ area = "fixtures"
 ruby = "test_this_should_run_cleanly"
 class = "ManyToManyFixturesWithClassDefined"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]

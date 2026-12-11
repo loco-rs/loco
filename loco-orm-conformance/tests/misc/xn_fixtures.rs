@@ -137,3 +137,49 @@ async fn fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope() 
     let special: CwBulb = fx.get("special", &tx).await.unwrap();
     check("L1587", &special.name);
 }
+
+// ---- sprint batch B: accessor reload, join table without a model ---------------------------------------------
+
+#[tokio::test]
+async fn fixtures__test_reloading_fixtures_through_accessor_methods() {
+    use loco_orm_conformance::ar::assoc::xp::Topic;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let root: PathBuf = oracle::root().join("tests/fixture_files");
+    let fx = Fixtures::new()
+        .table_named::<Topic>(root, "topics")
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    let first: Topic = fx.get("first", &tx).await.unwrap();
+    check("L788", &first.title);
+    // `topics(:first, true)` reloads: the accessor reads the row again, so a change made since shows.
+    loco_orm::raw::execute(
+        "UPDATE topics SET title = 'Fresh Topic!' WHERE title = 'The First Topic'",
+    )
+    .run(&tx)
+    .await
+    .unwrap();
+    let (again, sql) = loco_orm_conformance::sql::capture(fx.get::<Topic, _>("first", &tx)).await;
+    let selects = sql
+        .statements
+        .iter()
+        .filter(|s| s.contains("SELECT"))
+        .count();
+    check("L789", &(selects as i64));
+    check("L790", &again.unwrap().title);
+}
+
+#[tokio::test]
+async fn fixtures__test_this_should_run_cleanly() {
+    use loco_orm_conformance::ar::assoc::xp::DevelopersProject;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let root: PathBuf = oracle::root().join("tests/fixture_files");
+    // `fixtures :developers_projects` with a bare `class DevelopersProject; end`: the join table loads on its own.
+    let loaded = Fixtures::new()
+        .table_named::<DevelopersProject>(root, "developers_projects")
+        .unwrap()
+        .load(&tx)
+        .await;
+    check_held("L1225", &["assert"], loaded.is_ok());
+}

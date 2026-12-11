@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_db_create_establishes_a_connection"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "compares the config hash handed to a stubbed `establish_connection`; no such call exists (D3612)"
 tags = ["d1409:was:deferred(database-tasks)"]
 
