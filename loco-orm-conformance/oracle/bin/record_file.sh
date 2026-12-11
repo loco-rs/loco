@@ -23,6 +23,9 @@ cd "$WORK"
 # path (MultipleFixtureConnectionsTest): here the arunit database is `$WORK/ar1.sqlite3`, so the path is a link to it.
 mkdir -p "$WORK/test/fixtures"
 ln -sf "$WORK/ar1.sqlite3" "$WORK/test/fixtures/fixture_database.sqlite3"
+# `dbconsole_test` expands a relative database name against the working directory and expects it against the
+# activerecord directory (`Pathname(__dir__).join("../../../..")`): Rails runs its tests from there.
+case "$FILE" in */dbconsole_test.rb) cd "$AR";; esac
 TO="${ORACLE_TIMEOUT:-900}"
 for seed in 1 2; do
   bundle exec ruby "$HERE/bin/fresh_db.rb" "$ADAPTER" || { echo "$FILE: fresh_db failed"; exit 1; }

@@ -228,6 +228,8 @@ struct Exclusive<C> {
 struct State<C> {
     metas: Vec<Meta>,
     exclusive: Option<Exclusive<C>>,
+    /// Group actions blocked waiting for connections to come back: Rails queues them like a checkout.
+    group_waiting: usize,
     /// Idle slot ids, the most recently returned last.
     available: Vec<u64>,
     waiters: VecDeque<(u64, oneshot::Sender<Grant<C>>)>,
@@ -341,6 +343,7 @@ impl<C: SlotConn> SlotPool<C> {
                 state: Mutex::new(State {
                     metas: Vec::new(),
                     exclusive: None,
+                    group_waiting: 0,
                     available: Vec::new(),
                     waiters: VecDeque::new(),
                     maintaining: 0,
@@ -462,7 +465,7 @@ impl<C: SlotConn> SlotPool<C> {
                 .filter(|m| m.in_use && m.abandoned)
                 .count(),
             idle: state.metas.iter().filter(|m| !m.in_use).count(),
-            waiting: state.waiters.len(),
+            waiting: state.waiters.len() + state.group_waiting,
             checkout_timeout: settings.checkout_timeout,
         }
     }
@@ -555,6 +558,11 @@ impl<C: SlotConn> SlotPool<C> {
     /// Returns its id and whether this call leased it.
     pub(crate) async fn begin_with_connection(&self) -> Result<(u64, bool)> {
         let owner = Self::owner();
+        if !self.inner.settings().automatic_reconnect && lock(&self.inner.state).metas.is_empty() {
+            return Err(Error::ConnectionLost {
+                phase: crate::error::Phase::BeforeSend,
+            });
+        }
         if let Some(entry) = lock(&self.inner.leases).get(&owner) {
             return Ok((entry.lease.id, false));
         }
@@ -1042,9 +1050,18 @@ impl<C: SlotConn> SlotPool<C> {
     /// forms) proceeds after the timeout, taking the leases that did not return; otherwise the pool is restored and
     /// [`Error::ExclusiveConnectionTimeout`] is returned (Rails `with_exclusively_acquired_all_connections`).
     pub(crate) async fn disconnect_all(&self, force: bool, reloadable_only: bool) -> Result<()> {
-        let timeout = self.inner.settings().checkout_timeout;
+        // Rails waits twice the checkout timeout for the other holders (`attempt_to_checkout_all_existing_connections`).
+        let timeout = self.inner.settings().checkout_timeout * 2;
         let started = Instant::now();
         self.reap();
+        // The caller's own connections are taken at once: it cannot return them while it waits.
+        let own: Vec<u64> = {
+            let owner = Self::owner();
+            lock(&self.inner.leases)
+                .get(&owner)
+                .map(|e| vec![e.lease.id])
+                .unwrap_or_default()
+        };
         let notify = Arc::new(tokio::sync::Notify::new());
         // One group action at a time.
         loop {
@@ -1065,6 +1082,7 @@ impl<C: SlotConn> SlotPool<C> {
         }
         let matches = |m: &Meta| !reloadable_only || m.reloadable;
         let mut timed_out = false;
+        let mut counted = false;
         loop {
             let notified = notify.notified();
             tokio::pin!(notified);
@@ -1108,7 +1126,7 @@ impl<C: SlotConn> SlotPool<C> {
                 let pending = state
                     .metas
                     .iter()
-                    .any(|m| matches(m) && !collected.contains(&m.id));
+                    .any(|m| !collected.contains(&m.id) && !own.contains(&m.id));
                 if !pending {
                     break;
                 }
@@ -1118,19 +1136,26 @@ impl<C: SlotConn> SlotPool<C> {
                 timed_out = true;
                 break;
             }
+            if !counted {
+                counted = true;
+                lock(&self.inner.state).group_waiting += 1;
+            }
             let _ = tokio::time::timeout(left.min(Duration::from_millis(20)), notified).await;
             self.reap();
         }
         // Take the group action's hold off, and decide what happens to what it collected.
         let (collected, stranded) = {
             let mut state = lock(&self.inner.state);
+            if counted {
+                state.group_waiting -= 1;
+            }
             let ex = state.exclusive.take();
             let collected = ex.map(|e| e.collected).unwrap_or_default();
             let ids: Vec<u64> = collected.iter().map(|(id, _)| *id).collect();
             let stranded: Vec<u64> = state
                 .metas
                 .iter()
-                .filter(|m| matches(m) && !ids.contains(&m.id))
+                .filter(|m| !ids.contains(&m.id))
                 .map(|m| m.id)
                 .collect();
             (collected, stranded)
@@ -1678,6 +1703,8 @@ pub(crate) trait LeaseOps: Send {
     fn connect(&mut self) -> Fut<'_, Result<()>>;
     fn connected(&self) -> bool;
     fn discard(&mut self);
+    /// Take the slot out of the pool; the lease keeps the connection until it is dropped.
+    fn detach(&mut self);
     fn info(&self) -> Option<SlotInfo>;
     fn ping(&mut self) -> Fut<'_, bool>;
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>>;
@@ -1696,6 +1723,9 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
     }
     fn discard(&mut self) {
         Self::discard(self);
+    }
+    fn detach(&mut self) {
+        self.pool.remove(self.id);
     }
     fn info(&self) -> Option<SlotInfo> {
         self.pool.slots().into_iter().find(|s| s.id == self.id)

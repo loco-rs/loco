@@ -215,3 +215,86 @@ async fn log_subscriber__test_verbose_query_logs_disabled_by_default() {
     let lines = sql_log_lines_here(&hi_mom(), false);
     check_match("L219", lines.last().map_or("", String::as_str), "\u{21b3}");
 }
+
+// ---- bind_parameter_test.rb (unit XN, D3304): the binds the SQL log line shows. ------------------
+
+use std::sync::{Arc, Mutex as StdMutex};
+
+use loco_orm::filter::{set_default, AttrFilter};
+use loco_orm::raw;
+
+/// The bind placeholder of a raw statement on this run's dialect.
+fn ph(cx: &Cx) -> &'static str {
+    match cx.db().dialect() {
+        loco_orm::Dialect::Postgres => "$1",
+        _ => "?",
+    }
+}
+
+/// Run `sql` with `value` bound and answer the log line of the statement as the debug log writes it.
+async fn logged_line(cx: &Cx, sql: &str, value: impl loco_orm::types::IntoBind) -> String {
+    let seen: Arc<StdMutex<Vec<(String, String)>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    cx.db().on_statement(move |event| {
+        sink.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((event.sql().to_owned(), event.loggable_binds()));
+    });
+    raw::select_all(sql).bind(value).run(cx.db()).await.unwrap();
+    let (statement, binds) = seen
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(s, _)| s == sql)
+        .cloned()
+        .unwrap();
+    format_sql_log(
+        &SqlLogEntry {
+            sql: &statement,
+            name: Some("SQL"),
+            binds: &binds,
+            ..SqlLogEntry::default()
+        },
+        false,
+    )
+}
+
+#[tokio::test]
+async fn bind_parameter__test_logs_binds_after_type_cast() {
+    let cx = Cx::new(&["topics"]).await;
+    // `QueryAttribute.new("id", "10", Type::Integer.new)`: the text is cast to the integer 10.
+    let id = loco_orm::types::cast::integer("10").unwrap();
+    let line = logged_line(
+        &cx,
+        &format!("select * from topics where id = {}", ph(&cx)),
+        id,
+    )
+    .await;
+    check_match("L306", &line, r#"\[\["id", 10\]\]\z"#);
+}
+
+#[tokio::test]
+async fn bind_parameter__test_logs_unnamed_binds() {
+    let cx = Cx::new(&["topics"]).await;
+    // A bind with no attribute behind it (no column named by the statement) has no name.
+    let line = logged_line(&cx, &format!("select cast({} as text)", ph(&cx)), "abcd").await;
+    check_match("L338", &line, r#"\[\[nil, "abcd"\]\]\z"#);
+}
+
+#[tokio::test]
+async fn bind_parameter__test_binds_with_filtered_attributes() {
+    let cx = Cx::isolated(&[]).await;
+    raw::execute("CREATE TABLE xn_users (id integer, auth_token text)")
+        .run(cx.db())
+        .await
+        .unwrap();
+    // `ActiveRecord::Base.filter_attributes = [:auth]`
+    let _filters = set_default([AttrFilter::name_contains("auth")]);
+    let line = logged_line(
+        &cx,
+        &format!("select * from xn_users where auth_token = {}", ph(&cx)),
+        "abcd",
+    )
+    .await;
+    check_match("L370", &line, r#"\[\["auth_token", "\[FILTERED\]"\]\]"#);
+}

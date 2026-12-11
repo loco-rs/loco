@@ -1327,7 +1327,7 @@ area = "persistence"
 ruby = "test_update_columns_changing_id"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 tags = ["spec:6.3"]
 
 [[test]]

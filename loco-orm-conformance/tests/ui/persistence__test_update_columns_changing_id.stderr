@@ -1,8 +1,0 @@
-error[E0599]: no method named `id` found for struct `TopicChanges<T>` in the current scope
-  --> tests/ui/persistence__test_update_columns_changing_id.rs:13:28
-   |
- 6 | #[model(table = "topics")]
-   | -------------------------- method `id` not found for this struct
-...
-13 |     let _ = topic.change().id(Id::new(123)).update_columns(db).await;
-   |                            ^^ method not found in `TopicChanges<OneRow>`
