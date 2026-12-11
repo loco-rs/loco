@@ -2817,3 +2817,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2931 | XJ | database_configurations_test (9) ported on DatabaseConfigs (configs_for, find_db_config, hidden configs) | decisions/D2931.md |
 | D2932 | XJ | Registry shard_keys/sharded/route_all_shards/connect_writing_only; shard_keys (6) + 2 fixtures rows ported | decisions/D2932.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
+| D2933 | XJ | TimeWithZone class lines checked via loco_orm::zone; Vec<Attr<ZonedAttr>> array columns; array timezone_awareness row ported | decisions/D2933.md |
