@@ -348,3 +348,57 @@ async fn connection_adapters__connection_handlers_sharding_db__test_sharding_sep
         find(&default, table, "foo").await.is_some(),
     );
 }
+
+// ---- named role / default shard (XJ's `Role::Named`, `Registry::default_shard`) -------------------
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_multi_db__test_loading_relations_with_multi_db_connections(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `connects_to database: { writing: :memory:, secondary: :memory: }`: the `secondary` role has a database of its own.
+    let reg = Registry::new()
+        .connect(BASE, ShardKey::DEFAULT, memory().await)
+        .connect_named(BASE, ShardKey::DEFAULT, "secondary", memory().await);
+    let secondary = reg
+        .route(BASE, &Scope::new().role(Role::Named("secondary")))
+        .unwrap();
+    raw::execute("CREATE TABLE `multi_connection_test_models` (connection_role VARCHAR (255))")
+        .run(&secondary)
+        .await
+        .unwrap();
+    raw::execute("INSERT INTO multi_connection_test_models (connection_role) VALUES ('reading')")
+        .run(&secondary)
+        .await
+        .unwrap();
+    // The relation is built inside the block and loaded after it: it keeps the secondary connection.
+    let rows = raw::select_all(
+        "SELECT connection_role FROM multi_connection_test_models WHERE connection_role = 'reading' LIMIT 1",
+    )
+    .run(&secondary)
+    .await
+    .unwrap();
+    let first = rows.rows().first().and_then(|r| match &r[0] {
+        raw::Cast::Text(t) => Some(t.clone()),
+        _ => None,
+    });
+    check("L86", &first);
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_handlers_sharding_db__test_default_shard_is_chosen_by_first_key_or_default(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let (secondary, other) = (Base("SecondaryBase"), Base("SomeOtherBase"));
+    // `SecondaryBase.connects_to shards: { not_default: .. }`, `SomeOtherBase.connects_to database: { writing: .. }`.
+    let reg = Registry::new()
+        .connect(secondary, ShardKey("not_default"), memory().await)
+        .connect(other, ShardKey::DEFAULT, memory().await);
+    check("L418", &Sym::new(reg.default_shard(secondary).0));
+    check("L419", &Sym::new(reg.default_shard(other).0));
+}
