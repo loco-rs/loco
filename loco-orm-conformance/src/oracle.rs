@@ -1792,6 +1792,33 @@ pub fn check_equals_configured(key: &str, actual: &str, configured: &str) {
     }
 }
 
+/// Rails' `assert_equal a, b` where both sides are run-specific (a digest of a temporary file): Rails must have
+/// passed, and the port's two values must be equal. Perturbed, the pair is made to differ.
+///
+/// # Panics
+/// When the recorded row is not a passing `assert_equal`, or the two values differ.
+#[track_caller]
+pub fn check_pair_equal<T: PartialEq + std::fmt::Debug>(key: &str, a: &T, b: &T) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("assert_equal") && rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key} is not a passing assert_equal",
+        st.id
+    );
+    let equal = (a == b) != perturb_on();
+    if equal {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: values differ in `{id}` at {key}: {a:?} against {b:?}");
+    }
+}
+
 /// [`check_equals_recorded_expected`] where some attributes of the recorded record text are the
 /// instants of the recording run (`created_at: "2026-.."`): the values of the `volatile` attributes
 /// are replaced by `~` on both sides before the texts are compared, everything else must be equal.
@@ -1968,8 +1995,18 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
+        matches!(
+            kind.as_str(),
+            "assert"
+                | "assert_equal"
+                | "assert_empty"
+                | "refute_nil"
+                | "assert_same"
+                | "refute_same"
+                | "assert_predicate"
+                | "refute_predicate"
+        ),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil/assert_same/refute_same",
         st.id
     );
     assert!(
@@ -2158,7 +2195,31 @@ pub fn check_sql(key: &str, sql: &Sql) {
 /// `sql` must match the whole compiled SQL Rails recorded for the Arel node (or manager) an assertion at `key`
 /// compares or inspects (`observed: node_sql`): a node-equality, `chains` or state-reader row of the Arel suite.
 pub fn check_node_sql(key: &str, sql: &Sql) {
-    check_sql_rec(key, sql, false, Part::All, false, true);
+    check_sql_rec(key, sql, false, Part::All, false, NodeSource::Assertion);
+}
+
+/// `sql` must match the whole compiled SQL Rails recorded for the `idx`-th object the test built (`subjects`, in
+/// creation order: tables, attributes, managers, compiled as they stand at the end of the test).
+pub fn check_subject_sql(idx: usize, sql: &Sql) {
+    check_sql_rec(
+        &format!("S{idx}"),
+        sql,
+        false,
+        Part::All,
+        false,
+        NodeSource::Subject(idx),
+    );
+}
+
+/// Where `check_sql_rec` reads the recorded SQL from.
+#[derive(Clone, Copy)]
+enum NodeSource {
+    /// A `compiles` entry (`check_sql`).
+    Compile,
+    /// The node an assertion records.
+    Assertion,
+    /// The `idx`-th of the test's `subjects`.
+    Subject(usize),
 }
 
 /// Like [`check_sql`], for a statement whose recorded text holds an instant Rails took
@@ -2203,7 +2264,7 @@ enum Part {
 }
 
 fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool) {
-    check_sql_rec(key, sql, unloaded, part, pinned, false);
+    check_sql_rec(key, sql, unloaded, part, pinned, NodeSource::Compile);
 }
 
 /// The whole compiled SQL of the node an Arel assertion recorded (`observed: node_sql`), as the
@@ -2234,15 +2295,31 @@ fn node_record(st: &mut State, key: &str) -> Value {
     json!({ "dialects": { st.dialect.arel_key(): d } })
 }
 
-fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool, node: bool) {
+/// The `idx`-th object the test built, as the `compiles` record `check_sql` reads.
+fn subject_record(st: &mut State, idx: usize) -> Value {
+    let node = st.trace["subjects"][idx].clone();
+    assert!(
+        node["__node"].is_string(),
+        "oracle: `{}`: the recording holds no subject {idx} (it has {})",
+        st.id,
+        st.trace["subjects"].as_array().map_or(0, Vec::len)
+    );
+    let mut d = node["sql"][st.dialect.arel_key()].clone();
+    if d["sql"].is_null() && d["bound_sql"].is_string() {
+        d = json!({ "sql": d["bound_sql"] });
+    }
+    json!({ "dialects": { st.dialect.arel_key(): d } })
+}
+
+fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool, node: NodeSource) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
-    let a = if node {
-        node_record(st, key)
-    } else {
-        lookup(st, key, true)
+    let a = match node {
+        NodeSource::Assertion => node_record(st, key),
+        NodeSource::Subject(idx) => subject_record(st, idx),
+        NodeSource::Compile => lookup(st, key, true),
     };
     // Each Rails statement with the values it bound (Active Record only: Arel
     // traces inline their literals).

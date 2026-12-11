@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_not_compatible_with_serialize_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D2619"
 
 [[test]]
@@ -112,7 +112,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__array__test_select_with_strings"

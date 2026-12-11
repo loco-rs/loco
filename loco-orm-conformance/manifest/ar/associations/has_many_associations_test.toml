@@ -12,8 +12,8 @@ ruby = "test_should_generate_valid_sql"
 class = "HasManyAssociationsTestForReorderWithJoinDependency"
 kind = "def"
 status = "port"
-decision = "D2314"
-tags = ["was:na(R03)", "t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
+decision = "D454"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_custom_primary_key_on_new_record_should_fetch_with_query"
@@ -552,8 +552,8 @@ ruby = "test_find_should_append_to_association_order"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D2314"
-tags = ["was:na(R03)", "t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
+decision = "D466"
+tags = ["t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_dynamic_find_should_respect_association_order"

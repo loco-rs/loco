@@ -331,3 +331,116 @@ async fn connection_adapters__schema_cache__test_marshal_dump_and_load_with_igno
         .collect();
     check("L326", &none);
 }
+
+// ---- `cached?` and identical gzip dumps (D2734) ------------------------------------------------------------
+
+/// `Digest::MD5.file(path).hexdigest` stand-in: the bytes of the file (equality is all the test asks).
+fn file_bytes(path: &std::path::Path) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_cached() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    // `refute`: Rails records no value for a falsy `cached?`.
+    check("L65", &cache.cached("courses").then_some(true));
+    cache.columns(cx.db(), "courses").await.unwrap();
+    check("L68", &cache.cached("courses"));
+    let (_guard, path) = Temp::new("cached", "schema_cache.yml");
+    cache.dump_to(cx.db(), &path).await.unwrap();
+    // Rails refuses a dump whose version it cannot check without a connection (L79) and loads it once the check is off
+    // (L83); `SchemaCache::load` reads the file as it is.
+    let loaded = SchemaCache::load(&path).unwrap();
+    check("L83", &loaded.cached("courses"));
+    check("L86", &SchemaCache::load(&path).unwrap().cached("courses"));
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_gzip_dumps_identical() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    let (_guard_a, a) = Temp::new("gzip_a", "schema_cache.yml.gz");
+    cache.dump_to(cx.db(), &a).await.unwrap();
+    // `sleep(1)`: the gzip header carries a timestamp in Rails; the second dump comes a second later.
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let (_guard_b, b) = Temp::new("gzip_b", "schema_cache.yml.gz");
+    cache.dump_to(cx.db(), &b).await.unwrap();
+    loco_orm_conformance::oracle::check_pair_equal("L380", &file_bytes(&a), &file_bytes(&b));
+}
+
+// ---- dumps Rails wrote as YAML (D2737) ---------------------------------------------------------------------
+
+fn asset(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/assets")
+        .join(name)
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
+    let db = cx.db();
+    let (answers, verdict) = check_queries_count(db, Some(0), false, async {
+        (
+            cache.columns(db, "posts").await.unwrap().len(),
+            cache.data_source_exists(db, "posts").await.unwrap(),
+            cache
+                .primary_keys(db, "posts")
+                .await
+                .unwrap()
+                .and_then(|k| k.into_iter().next()),
+        )
+    })
+    .await;
+    // The 11 columns, the data source and the key `id` the YAML holds, with no statement sent.
+    let held = answers.0 == 11 && answers.1 == Some(true) && answers.2.as_deref() == Some("id");
+    check(
+        "L167",
+        &if held {
+            queries_sent(0, &verdict)
+        } else {
+            usize::MAX
+        },
+    );
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes(
+) {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
+    let db = cx.db();
+    let (indexes, verdict) = check_queries_count(db, None, true, async {
+        cache.indexes(db, "courses").await.unwrap().len()
+    })
+    .await;
+    // The dump holds no indexes: the one index of `courses` is read from the database (at least one statement).
+    let sent = queries_sent(0, &verdict);
+    check("L178", &(indexes == 1 && sent >= 1).then_some(true));
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one(
+) {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_8_0.yml")).unwrap();
+    let db = cx.db();
+    let postgres = db.dialect() == loco_orm::Dialect::Postgres;
+    let (answers, verdict) =
+        check_queries_count(db, if postgres { None } else { Some(0) }, true, async {
+            let columns = cache.columns(db, "courses").await.unwrap();
+            let cast = cache.fetch_cast_type(db, "courses", "name").await.unwrap();
+            (columns.len(), cast)
+        })
+        .await;
+    let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
+    // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog (at least one statement).
+    let key = if postgres { "L187" } else { "L195" };
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &["assert_no_queries", "assert_queries_count"],
+        held && verdict.is_ok(),
+    );
+}

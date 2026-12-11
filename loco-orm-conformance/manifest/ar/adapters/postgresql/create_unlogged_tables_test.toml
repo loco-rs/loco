@@ -31,7 +31,9 @@ area = "adapters"
 ruby = "test_not_included_in_schema_dump"
 class = "UnloggedTablesTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2729"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__create_unlogged_tables__test_not_changed_in_change_table"

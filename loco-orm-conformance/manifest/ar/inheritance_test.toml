@@ -463,8 +463,7 @@ area = "persistence"
 ruby = "test_new_without_storing_full_sti_class"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2141"
+status = "compile-fail"
 
 [[test]]
 id = "inheritance__test_new_with_autoload_paths"
@@ -703,8 +702,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache"
 class = "InheritanceComputeTypeTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2141"
+status = "compile-fail"
 
 [[test]]
 id = "inheritance__test_inheritance_new_with_subclass_as_default_2"

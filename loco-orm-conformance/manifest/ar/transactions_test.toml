@@ -93,8 +93,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3626"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -104,8 +104,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commit_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3626"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -115,8 +115,8 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_commit_raises_and_rollback_raises"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3626"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -126,8 +126,8 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3626"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]

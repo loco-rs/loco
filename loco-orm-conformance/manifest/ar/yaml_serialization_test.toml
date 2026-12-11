@@ -51,7 +51,7 @@ area = "serialization"
 ruby = "test_psych_roundtrip_new_object"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "serialization"
 ruby = "test_types_of_virtual_columns_are_not_changed_on_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -111,7 +111,7 @@ area = "serialization"
 ruby = "test_a_yaml_version_is_provided_for_future_backwards_compat"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -121,7 +121,7 @@ area = "serialization"
 ruby = "test_deserializing_rails_v2_yaml"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -131,7 +131,7 @@ area = "serialization"
 ruby = "test_deserializing_rails_v1_mysql_yaml"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -141,7 +141,7 @@ area = "serialization"
 ruby = "test_deserializing_rails_41_yaml"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -151,7 +151,7 @@ area = "serialization"
 ruby = "test_deserializing_rails_4_2_0_yaml"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]

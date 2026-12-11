@@ -104,6 +104,23 @@
           "value": "foo",
           "passed": true
         }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"foo\""
+            },
+            "mysql": {
+              "sql": "\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        }
       ]
     },
     {

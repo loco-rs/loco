@@ -603,9 +603,9 @@ area = "associations"
 ruby = "test_nested_has_many_through_should_not_be_autosaved"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
-tags = ["was:na(R18)", "au:was:deferred(autosave)", "was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_polymorphic_has_many_through_when_through_association_has_not_loaded"

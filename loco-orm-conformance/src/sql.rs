@@ -103,6 +103,17 @@ impl Renders for loco_orm::raw::RawUpdate {
     }
 }
 
+/// A statement or fragment written out as text (Loco's own quoting applied by the caller): the SQL of an Arel
+/// table, attribute or manager that has no builder of its own.
+#[derive(Clone, Debug)]
+pub struct SqlText(pub String);
+
+impl Renders for SqlText {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.0.clone(), Vec::new()))
+    }
+}
+
 impl Renders for loco_orm::raw::RawDelete {
     fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
         Ok((self.to_sql(), Vec::new()))
@@ -110,8 +121,8 @@ impl Renders for loco_orm::raw::RawDelete {
 }
 
 impl Renders for loco_orm::raw::RawSelect {
-    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
-        Ok((self.to_sql(), Vec::new()))
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql_for(dialect), Vec::new()))
     }
 }
 

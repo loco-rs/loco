@@ -1,0 +1,72 @@
+//! Unit XC (sprint): association rows with raw SQL text or an aliased self-join.
+
+use loco_orm::raw;
+use loco_orm::sql::raw_expr;
+use loco_orm_conformance::ar::assoc::k1 as k;
+use loco_orm_conformance::ar::assoc::xc::XcPost;
+use loco_orm_conformance::ar::ij::Person;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &[
+    "posts",
+    "authors",
+    "author_addresses",
+    "categories",
+    "categorizations",
+    "comments",
+    "tags",
+    "taggings",
+    "ratings",
+    "author_favorites",
+    "vertices",
+    "items",
+    "books",
+    "edges",
+];
+
+/// `authors(:david).comments.merge(where: "comments.type='SpecialComment'", order: "comments.id").first`.
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_has_many_find_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let comment = david
+        .related(k::Author::comments)
+        .filter(raw::condition("comments.\"type\"='SpecialComment'"))
+        .order_by(raw_expr::<i64>("comments.id"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L406", &comment);
+}
+
+/// `Post.joins(:very_special_comment_with_string_joins).first`: the scope's string join follows the link.
+#[tokio::test]
+async fn associations__join_model__test_eager_association_with_scope_with_string_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = XcPost::query()
+        .join(XcPost::very_special_comment_with_string_joins)
+        .order_by(XcPost::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L776", &post);
+}
+
+/// `Person.eager_load(primary_contact: :primary_contact).where("primary_contacts_people_2.first_name = ?", "Susan")
+/// .order("people.id").first`: the stashed association is grafted on the right parent.
+#[tokio::test]
+async fn associations__cascaded_eager_loading__test_eager_association_loading_grafts_stashed_associations_to_correct_parent(
+) {
+    let cx = Cx::new(&["people"]).await;
+    let tx = cx.tx().await;
+    let person = Person::query()
+        .eager_load(Person::primary_contact.with(Person::primary_contact))
+        .filter(raw::condition("primary_contacts_people_2.first_name = ?").bind("Susan".to_owned()))
+        .order_by(raw_expr::<i64>("people.id"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L45", &person.as_deref());
+}

@@ -123,6 +123,18 @@ where
     }
 }
 
+impl<M: crate::model::Model> crate::exec::SignedFamily for M {
+    fn name_of() -> &'static str {
+        M::NAME
+    }
+    fn is_base() -> bool {
+        M::is_base_class()
+    }
+    fn base_name() -> &'static str {
+        M::base_class_name()
+    }
+}
+
 impl<M: Keyed> SignedId for M where M::Key: Serialize + DeserializeOwned {}
 
 impl<M: Keyed, S, L> Query<M, S, L>

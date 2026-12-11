@@ -38,8 +38,7 @@ area = "persistence"
 ruby = "test_generating_token_on_initialize_is_skipped_if_column_was_not_selected"
 class = "SecureTokenTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R11)", "spec:type-guaranteed:partial-select-record"]
 
 [[test]]

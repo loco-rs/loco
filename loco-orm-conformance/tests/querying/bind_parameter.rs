@@ -229,3 +229,38 @@ async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
     check("L104", &ids);
     check_match("L105", &registry(&cx), &key(sql.only()));
 }
+
+/// `Topic.where(id: ids)` and `where.not(id: ids)` over more ids than a statement may bind: the count
+/// of rows found (L112/L115 and L123/L126).
+async fn too_many_binds(db: &impl loco_orm::Executor, len: i64, keys: [&str; 2]) {
+    let ids: Vec<Id<Topic>> = (1..=len).map(Id::new).collect();
+    let found = Topic::filter(Topic::id.in_list(ids.clone()))
+        .count(db)
+        .await
+        .unwrap();
+    check(keys[0], &found);
+    let others = Topic::filter(Topic::id.not_in_list(ids))
+        .count(db)
+        .await
+        .unwrap();
+    check(keys[1], &others);
+}
+
+/// `bind_params_length` is 999 on SQLite; Rails appends `2**63`, which is not an integer a bigint column
+/// holds and so matches nothing. An `Id` is an `i64`: that element cannot be written, and the list is the
+/// 999 ids alone.
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    too_many_binds(&tx, 999, ["L112", "L115"]).await;
+}
+
+/// `enable_query_cache!`: the same reads through `Cached`, with one more id than a statement binds.
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cached = loco_orm::Cached::new(&tx);
+    too_many_binds(&cached, 1000, ["L123", "L126"]).await;
+}

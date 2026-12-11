@@ -186,6 +186,14 @@ impl DbColumn {
         self.sql_type.strip_suffix("[]").unwrap_or(&self.sql_type)
     }
 
+    /// Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`, `:interval`, `:oid`,
+    /// `:binary`, ..); a type the map does not know is its own name (`:mood` for an enum is `:enum` when
+    /// [`DbColumn::enum_type`] says so, which this method cannot tell: it returns the type's name).
+    #[must_use]
+    pub fn rails_type(&self) -> String {
+        rails_type_of(self.rails_sql_type())
+    }
+
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
     /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
     #[must_use]
@@ -484,6 +492,28 @@ pub trait Reflect: Executor + Sized {
 impl<E: Executor> Reflect for E {}
 
 impl<'e, E: Executor> SchemaReader<'e, E> {
+    /// Rails `serialize :attr` over a column the database already types as JSON or an array raises
+    /// `ColumnNotSerializableError` when the class is used. A `Coded<C>` field is a text column read through a
+    /// coder, so this checks every coded column of `M` against the table: one that is `json`, `jsonb` or an array
+    /// there is refused.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the column, and any error of reading the schema.
+    pub async fn check_coded_columns<M: crate::model::Model>(&self) -> Result<()> {
+        for column in M::COLUMNS.iter().filter(|c| c.inspect.is_some()) {
+            let Some(db) = self.column(M::TABLE, column.name).await? else {
+                continue;
+            };
+            if matches!(db.ty, DbColumnType::JsonPlain | DbColumnType::JsonBinary) || db.array {
+                return Err(Error::Configuration(format!(
+                    "ColumnNotSerializableError: Column `{}` of type {} does not support `serialize` feature. Usually it means that you are trying to use `serialize` on a column that already implements serialization natively.",
+                    column.name, db.sql_type
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
@@ -835,6 +865,38 @@ impl<E: Executor> SchemaReader<'_, E> {
             Ok(name) => Ok(name),
             Err(Error::Database(_)) => Ok(Some(format!("{table}_{pk}_seq"))),
             Err(other) => Err(other),
+        }
+    }
+
+    /// Rails `Model.sequence_name`: the sequence behind the model's key on PostgreSQL; `None` for a composite key
+    /// (Rails has no sequence for it) and on SQLite, which has none.
+    pub async fn sequence_name_of<M: crate::model::Keyed>(&self) -> Result<Option<String>> {
+        let [key] = M::KEY_COLUMNS else {
+            return Ok(None);
+        };
+        if !self.postgres() {
+            return Ok(None);
+        }
+        self.default_sequence_name(M::TABLE, key).await
+    }
+
+    /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
+    /// composite key (it has no single sequence).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
+        if !self.postgres() {
+            return Ok(None);
+        }
+        let keys: Vec<&str> = M::COLUMNS
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| c.name)
+            .collect();
+        match keys.as_slice() {
+            [key] => self.default_sequence_name(M::TABLE, key).await,
+            _ => Ok(None),
         }
     }
 
@@ -2415,20 +2477,24 @@ fn hex_text(h: &str) -> Option<String> {
 /// back as the bytes' text.
 fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     let mut s = raw.trim();
-    while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        if !balanced(inner) {
+    // PostgreSQL wraps a literal in parentheses and casts (`('some text'::pg_catalog.text)::text`): peel both until
+    // neither is left.
+    loop {
+        while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+            if !balanced(inner) {
+                break;
+            }
+            s = inner.trim();
+        }
+        let Some(at) = s.rfind("::") else { break };
+        let head = s[..at].trim();
+        let wrapped = head.starts_with('\'') || (head.starts_with('(') && head.ends_with(')'));
+        if s[at..].contains('\'') || !(wrapped || !s.contains('(')) {
             break;
         }
-        s = inner.trim();
+        s = head;
     }
-    let mut cast_free = s;
-    if let Some(at) = s.rfind("::")
-        && !s[at..].contains('\'')
-        && (s.starts_with('\'') || !s.contains('('))
-    {
-        cast_free = &s[..at];
-    }
-    let s = cast_free.trim();
+    let s = s.trim();
     if s.eq_ignore_ascii_case("null") {
         return None;
     }
@@ -2518,4 +2584,60 @@ mod column_of_tests {
 #[must_use]
 pub fn sqlite_lookup_type(sql_type: &str) -> Option<&'static str> {
     super::dump::sqlite_type_name(sql_type)
+}
+
+/// Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other
+/// integer type reports no limit of its own. `None` for a type with no limit.
+#[must_use]
+pub fn sqlite_lookup_limit(sql_type: &str) -> Option<u32> {
+    let lower = sql_type.trim().to_ascii_lowercase();
+    (sqlite_lookup_type(sql_type) == Some("integer") && lower.starts_with("bigint")).then_some(8)
+}
+
+/// Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)`
+/// column: the float read as a decimal at the declared scale (`decimal(2)` has scale 0, so `2.1` casts to `2`).
+/// `None` when the declared type is not a decimal.
+#[must_use]
+pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::Decimal> {
+    if sqlite_lookup_type(sql_type) != Some("decimal") {
+        return None;
+    }
+    let scale = sql_type
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split(')').next())
+        .and_then(|args| args.split(',').nth(1))
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(0);
+    let exact = crate::types::Decimal::try_from(value).ok()?;
+    Some(exact.round_dp(scale))
+}
+
+/// Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`]).
+#[must_use]
+pub fn rails_type_of(sql_type: &str) -> String {
+    let t = sql_type.to_ascii_lowercase();
+    let base = t.split('(').next().unwrap_or(&t).trim();
+    let base = base.trim_matches('"');
+    let word = match base {
+        "character varying" | "varchar" | "character" | "char" | "bpchar" | "name" | "nvarchar"
+        | "nchar" => "string",
+        "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
+        "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
+        | "bigserial" => "integer",
+        "numeric" | "decimal" => "decimal",
+        "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
+        "boolean" | "bool" => "boolean",
+        "date" => "date",
+        "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
+        "timestamp"
+        | "timestamp without time zone"
+        | "timestamp with time zone"
+        | "timestamptz"
+        | "datetime" => "datetime",
+        "bytea" | "blob" | "binary" | "varbinary" => "binary",
+        "bit varying" | "varbit" => "bit_varying",
+        "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
+        other => other,
+    };
+    word.to_owned()
 }

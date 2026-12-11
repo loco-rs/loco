@@ -94,8 +94,7 @@ area = "persistence"
 ruby = "test_touching_through_nested_attributes_without_before_committed_on_all_records"
 class = "TouchLaterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D407"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]

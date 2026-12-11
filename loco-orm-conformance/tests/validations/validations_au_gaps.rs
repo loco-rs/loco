@@ -94,6 +94,21 @@ async fn validations__association_validation__test_validates_associated_marked_f
 }
 
 #[tokio::test]
+async fn validations__presence_validation__test_validates_presence_of_has_one() {
+    let _cx = Cx::new(&[]).await;
+    // `Boy.validates_presence_of(:face)`; `b = Boy.new`: no face is invalid, and "should only add one error".
+    let verdict = Graph::create(NqBoy::new()).validate_presence_of(NqBoy::face);
+    check("L27", &verdict.is_err());
+    check(
+        "L28",
+        &verdict
+            .as_ref()
+            .err()
+            .map_or(0, |e| e.on_relation(NqBoy::face).count()),
+    );
+}
+
+#[tokio::test]
 async fn validations__presence_validation__test_validates_presence_of_has_one_marked_for_destruction(
 ) {
     let _cx = Cx::new(&[]).await;

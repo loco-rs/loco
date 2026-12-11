@@ -1,0 +1,16 @@
+error[E0599]: no method named `attributes_before_type_cast` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_read_attributes_before_type_cast_on_a_boolean.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `attributes_before_type_cast` not found for this struct
+...
+13 |     let _ = topic.attributes_before_type_cast();
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `attribute_for_inspect` with a similar name, but with different arguments
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | /     fn attribute_for_inspect<C: Column<Model = Self>>(&self, column: C) -> String
+   | |     where
+   | |         C::Type: Debug,
+   | |_______________________^

@@ -1752,3 +1752,267 @@ async fn adapters__postgresql__schema__test_default_containing_quote_and_colons(
     check("L809", &row.get(DomainDefault::string_col));
     drop_domain_defaults(&m).await;
 }
+
+// ---- `DumpSchemasTest`, `SchemaForeignKeyTest` ----------------------------------------------------------------------
+
+use loco_orm::migrate::{DumpOptions, DumpSchemas};
+
+async fn dump_schemas_setup() -> Mig {
+    let m = Mig::new().await;
+    for sql in [
+        "DROP SCHEMA IF EXISTS test_schema CASCADE",
+        "DROP SCHEMA IF EXISTS test_schema2 CASCADE",
+        "DROP TYPE IF EXISTS public.test_enum_in_public",
+        "DROP TABLE IF EXISTS public.authors",
+        "DROP TABLE IF EXISTS public.author_addresses",
+        "CREATE SCHEMA test_schema",
+        "CREATE SCHEMA test_schema2",
+        "CREATE TYPE test_schema.test_enum_in_test_schema AS ENUM ('foo', 'bar')",
+        "CREATE TYPE public.test_enum_in_public AS ENUM ('foo', 'bar')",
+        "CREATE TABLE test_schema.test_table (id bigserial PRIMARY KEY)",
+        "CREATE TABLE test_schema.test_table2 (id bigserial PRIMARY KEY, test_table_id integer, FOREIGN KEY (test_table_id) REFERENCES test_schema.test_table (id))",
+        "CREATE TABLE test_schema2.referenced_table (id bigserial PRIMARY KEY)",
+        "CREATE TABLE test_schema.cross_schema_fk_table (id bigserial PRIMARY KEY, referenced_table_id integer, FOREIGN KEY (referenced_table_id) REFERENCES test_schema2.referenced_table (id))",
+        // The tables the Rails run finds in `public` (its fixtures).
+        "CREATE TABLE public.author_addresses (id bigserial PRIMARY KEY)",
+        "CREATE TABLE public.authors (id bigserial PRIMARY KEY, author_address_id bigint, FOREIGN KEY (author_address_id) REFERENCES public.author_addresses (id))",
+    ] {
+        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    m
+}
+
+async fn dump_schemas_teardown(m: &Mig) {
+    for sql in [
+        "DROP SCHEMA IF EXISTS test_schema CASCADE",
+        "DROP SCHEMA IF EXISTS test_schema2 CASCADE",
+        "DROP TYPE IF EXISTS public.test_enum_in_public",
+        "DROP TABLE IF EXISTS public.authors",
+        "DROP TABLE IF EXISTS public.author_addresses",
+    ] {
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+}
+
+async fn dump_with(db: &Db, schemas: DumpSchemas) -> String {
+    db.dump_schema(&DumpOptions::new().schemas(schemas))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dumping_schemas() {
+    if rails_skipped() {
+        return;
+    }
+    let m = dump_schemas_setup().await;
+    let output = dump_with(
+        m.db(),
+        DumpSchemas::Named(vec![
+            "test_schema".into(),
+            "test_schema2".into(),
+            "public".into(),
+        ]),
+    )
+    .await;
+    check_match("L566", &output, r#"create_schema\("public"\)"#);
+    check_match("L567", &output, r#"create_schema\("test_schema"\)"#);
+    check_match("L568", &output, r#"create_schema\("test_schema2"\)"#);
+    dump_schemas_teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_all() {
+    if rails_skipped() {
+        return;
+    }
+    let m = dump_schemas_setup().await;
+    let output = dump_with(m.db(), DumpSchemas::All).await;
+    check_match("L1049", &output, r#"create_schema\("test_schema"\)"#);
+    check_match("L1050", &output, r#"create_schema\("public"\)"#);
+    check_match(
+        "L1051",
+        &output,
+        r#"create_enum\("test_schema.test_enum_in_test_schema""#,
+    );
+    check_match(
+        "L1052",
+        &output,
+        r#"create_enum\("public.test_enum_in_public""#,
+    );
+    check_match(
+        "L1053",
+        &output,
+        r#"create_table\("test_schema.test_table""#,
+    );
+    check_match("L1054", &output, r#"create_table\("public.authors""#);
+    check_match(
+        "L1055",
+        &output,
+        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+    );
+    check_match(
+        "L1056",
+        &output,
+        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+    );
+    dump_schemas_teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_string() {
+    if rails_skipped() {
+        return;
+    }
+    let m = dump_schemas_setup().await;
+    let output = dump_with(m.db(), DumpSchemas::Named(vec!["test_schema".into()])).await;
+    check_match("L1064", &output, r#"create_schema\("test_schema"\)"#);
+    check_match("L1065", &output, r#"create_schema\("public"\)"#);
+    check_match(
+        "L1066",
+        &output,
+        r#"create_enum\("test_enum_in_test_schema""#,
+    );
+    check_match("L1067", &output, r#"test_enum_in_public"#);
+    check_match("L1068", &output, r#"create_table\("test_table""#);
+    check_match("L1069", &output, r#"create_table\("authors""#);
+    check_match(
+        "L1070",
+        &output,
+        r#"add_foreign_key\("test_table2", "[^"]*", "test_table""#,
+    );
+    check_match(
+        "L1071",
+        &output,
+        r#"add_foreign_key\("authors", "[^"]*", "author_addresses""#,
+    );
+    dump_schemas_teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_schema_search_path() {
+    if rails_skipped() {
+        return;
+    }
+    let m = dump_schemas_setup().await;
+    let db = with_path(&["test_schema2", "test_schema"]).await;
+    let output = dump_with(&db, DumpSchemas::SearchPath).await;
+    check_match("L1080", &output, r#"create_schema\("test_schema"\)"#);
+    check_match("L1081", &output, r#"create_schema\("test_schema2"\)"#);
+    check_match("L1082", &output, r#"create_schema\("public"\)"#);
+    check_match(
+        "L1083",
+        &output,
+        r#"create_enum\("test_schema.test_enum_in_test_schema""#,
+    );
+    check_match(
+        "L1084",
+        &output,
+        r#"create_enum\("public.test_enum_in_public""#,
+    );
+    check_match(
+        "L1085",
+        &output,
+        r#"create_table\("test_schema.test_table""#,
+    );
+    check_match("L1086", &output, r#"create_table\("public.authors""#);
+    check_match(
+        "L1087",
+        &output,
+        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+    );
+    check_match(
+        "L1088",
+        &output,
+        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+    );
+    dump_schemas_teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_dump_with_cross_schema_foreign_key() {
+    if rails_skipped() {
+        return;
+    }
+    let m = dump_schemas_setup().await;
+    let output = dump_with(m.db(), DumpSchemas::All).await;
+    check_match(
+        "L1097",
+        &output,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema2.referenced_table""#,
+    );
+    check_match(
+        "L1098",
+        &output,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema.test_schema2.referenced_table""#,
+    );
+    dump_schemas_teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_dump_foreign_key_targeting_different_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    for sql in [
+        "DROP SCHEMA IF EXISTS my_schema CASCADE",
+        "DROP TABLE IF EXISTS wagons",
+        "CREATE SCHEMA my_schema",
+        "CREATE TABLE my_schema.trains (id bigserial PRIMARY KEY, name varchar)",
+        "CREATE TABLE wagons (id bigserial PRIMARY KEY, train_id integer, FOREIGN KEY (train_id) REFERENCES my_schema.trains (id))",
+    ] {
+        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let output = m
+        .db()
+        .dump_schema(&DumpOptions::new().only(&["wagons"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    check_match(
+        "L642",
+        &output,
+        r#"add_foreign_key\("wagons", "[^"]*", "my_schema\.trains""#,
+    );
+    m.execute("DROP TABLE IF EXISTS wagons").await.unwrap();
+    m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_opclass_class_parsing_from_another_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    for sql in [
+        "DROP SCHEMA IF EXISTS test_schema CASCADE",
+        "DROP EXTENSION IF EXISTS pg_trgm CASCADE",
+        "CREATE SCHEMA test_schema",
+        "CREATE EXTENSION pg_trgm SCHEMA test_schema",
+        "CREATE INDEX trains_position ON trains USING gin(position test_schema.gin_trgm_ops)",
+    ] {
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    check_match(
+        "L723",
+        &dump_trains(&m).await,
+        r#"\.opclass\("position", "gin_trgm_ops"\)"#,
+    );
+    drop_trains(&m).await;
+    for sql in [
+        "DROP EXTENSION IF EXISTS pg_trgm CASCADE",
+        "DROP SCHEMA IF EXISTS test_schema CASCADE",
+    ] {
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+}

@@ -26,5 +26,7 @@ regex = "1"
 [dev-dependencies]
 # Compile-fail rows (tests/ui.rs).
 trybuild = "1.0.126"
+# Parses the dumped range literals as Rust (range_test.rb L734).
+syn = { version = "2", features = ["full"] }
 # Counts the warnings a batch walk logs (batches_test.rb L95).
 tracing = { workspace = true }

@@ -107,7 +107,7 @@ area = "querying"
 ruby = "test_invert_cannot_handle_nil"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "port"
+status = "na(R12)"
 decision = "D844"
 
 [[test]]
@@ -147,7 +147,7 @@ area = "querying"
 ruby = "test_ast_groups_its_predicates_with_AND"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -157,7 +157,7 @@ area = "querying"
 ruby = "test_ast_wraps_any_SQL_literals_in_parenthesis"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "compile-fail"
 decision = "D844"
 
 [[test]]
@@ -167,7 +167,7 @@ area = "querying"
 ruby = "test_ast_removes_any_empty_strings"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"
 
 [[test]]
@@ -227,5 +227,5 @@ area = "querying"
 ruby = "test_supports_hash_equality"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 decision = "D844"

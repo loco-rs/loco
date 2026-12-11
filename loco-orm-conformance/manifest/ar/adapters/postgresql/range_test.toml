@@ -583,8 +583,9 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_nil_bounds"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R10)"
-decision = "D2912"
+status = "port"
+decision = "D2735"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_infinity_date_range"
@@ -603,8 +604,9 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_nil_date_range"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R10)"
-decision = "D2912"
+status = "port"
+decision = "D2735"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_returns_valid_ruby"
@@ -613,5 +615,6 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_returns_valid_ruby"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "na(R10)"
-decision = "D2912"
+status = "port"
+decision = "D2735"
+dialects = ["postgres"]

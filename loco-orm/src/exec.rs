@@ -36,7 +36,7 @@ pub use log::{
     verbose_query_logs, SqlLogEntry,
 };
 mod signing;
-pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
+pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, SignedFamily, Signing};
 mod tx_options;
 pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
@@ -1259,7 +1259,42 @@ fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     }
 }
 
+/// The statement of a transaction a test makes fail.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TxStep {
+    /// `BEGIN`, failing after it went out: the connection is discarded.
+    Begin,
+    /// `COMMIT`: the transaction is rolled back and the error raised.
+    Commit,
+    /// `ROLLBACK`: the connection is discarded.
+    Rollback,
+}
+
+/// Armed failures and the pool slots they fired on.
+#[derive(Default)]
+struct TxFaults {
+    armed: StdMutex<Vec<(TxStep, String)>>,
+    fired: StdMutex<Vec<(TxStep, u64)>>,
+    notify: tokio::sync::Notify,
+}
+
+impl TxFaults {
+    fn take(&self, step: TxStep) -> Option<String> {
+        let mut armed = lock(&self.armed);
+        let at = armed.iter().position(|(s, _)| *s == step)?;
+        Some(armed.remove(at).1)
+    }
+
+    fn fire(&self, step: TxStep, slot: u64) {
+        lock(&self.fired).push((step, slot));
+        self.notify.notify_waiters();
+    }
+}
+
 struct DbInner {
+    /// One-shot failures armed by `Db::fail_next_tx` (Rails stubs `begin_db_transaction` and friends).
+    tx_faults: TxFaults,
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
@@ -1342,6 +1377,19 @@ impl GuardSet {
 pub(crate) struct Guards {
     no_touch: GuardSet,
     suppress: GuardSet,
+    /// The databases of the application ([`Db::routed_by`]): a polymorphic preload reads each
+    /// target model from the database the model declares.
+    routes: Routes,
+}
+
+/// A [`Registry`] a handle routes by (no `Debug` of its own).
+#[derive(Clone, Default)]
+pub(crate) struct Routes(Option<Registry>);
+
+impl std::fmt::Debug for Routes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Routes")
+    }
 }
 
 /// One caller counted as waiting for a connection while it lives.
@@ -1853,6 +1901,7 @@ impl Db {
             query_context: None,
             guards: None,
             inner: Arc::new(DbInner {
+                tx_faults: TxFaults::default(),
                 pool,
                 replica,
                 async_destroyer: options.async_destroyer,
@@ -1873,6 +1922,29 @@ impl Db {
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         Ok(db)
+    }
+
+    /// Make the next `step` of a transaction on this pool fail with `message`, once (Rails stubs the
+    /// connection's `begin_db_transaction`, `commit_db_transaction` or `rollback_db_transaction` to
+    /// raise). Armed faults that never fire stay for the next transaction.
+    #[doc(hidden)]
+    pub fn fail_next_tx(&self, step: TxStep, message: &str) {
+        lock(&self.inner.tx_faults.armed).push((step, message.to_owned()));
+    }
+
+    /// The pool slot the fault of `step` fired on (waits until it has).
+    #[doc(hidden)]
+    pub async fn tx_fault_fired(&self, step: TxStep) -> u64 {
+        loop {
+            let waiting = self.inner.tx_faults.notify.notified();
+            if let Some((_, slot)) = lock(&self.inner.tx_faults.fired)
+                .iter()
+                .find(|(s, _)| *s == step)
+            {
+                return *slot;
+            }
+            waiting.await;
+        }
     }
 
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the
@@ -2288,6 +2360,30 @@ impl Db {
 
     /// A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
     /// `tables` (or all of them): the transactions it opens keep the guard.
+    /// This handle, routing model reads that name another database (`#[model(database = "..")]`) by
+    /// `registry`: a polymorphic `preload` reads each target from the database its model declares
+    /// (Rails: each class has its own connection, so `Dog` and `OtherDog` are two queries).
+    #[must_use]
+    pub fn routed_by(&self, registry: Registry) -> Db {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        guards.routes = Routes(Some(registry));
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: Some(Arc::new(guards)),
+        }
+    }
+
+    /// The database `M` is read from when this handle routes by a registry; `None` otherwise.
+    pub(crate) fn routed_database(&self, base: Base) -> Option<Db> {
+        let registry = self.guards.as_deref()?.routes.0.as_ref()?;
+        registry
+            .route(base, &Scope::new())
+            .ok()
+            .map(|routed| routed.db().clone())
+    }
+
     pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
         let set = if touch {
@@ -3913,6 +4009,11 @@ impl TxCore {
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
             instrument::opened(traced, tx.materialize(begin).await)?;
+            if let Some(message) = self.pool.inner.tx_faults.take(TxStep::Begin) {
+                self.pool.inner.tx_faults.fire(TxStep::Begin, tx.slot_id());
+                tx.throw_away();
+                return Err(Error::Configuration(message));
+            }
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -4483,7 +4584,20 @@ impl Transaction<'_> {
                 let text = open.control_text("COMMIT");
                 let rollback = open.control_text("ROLLBACK");
                 let (hooks, dialect) = (open.hooks.clone(), open.dialect);
-                let committed = open.close(&text.clone(), tx.commit_with(text)).await;
+                let faults = &pool.inner.tx_faults;
+                let committed = if let Some(message) = faults.take(TxStep::Commit) {
+                    // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
+                    if let Some(rolled) = faults.take(TxStep::Rollback) {
+                        faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                        Err(Error::Configuration(rolled))
+                    } else {
+                        tx.rollback().await.ok();
+                        Err(Error::Configuration(message))
+                    }
+                } else {
+                    open.close(&text.clone(), tx.commit_with(text)).await
+                };
                 if committed.is_err()
                     && let Some(p) = hooks.start_control(&rollback, dialect)
                 {
@@ -4497,7 +4611,12 @@ impl Transaction<'_> {
             Err(e) => {
                 if begun {
                     let text = open.control_text("ROLLBACK");
-                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    if pool.inner.tx_faults.take(TxStep::Rollback).is_some() {
+                        pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                    } else {
+                        open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    }
                 }
                 Err(e)
             }
@@ -4556,6 +4675,7 @@ impl Transaction<'_> {
             deferred,
             callback_error,
             events,
+            pool,
             state,
             plan,
             ..
@@ -4571,7 +4691,13 @@ impl Transaction<'_> {
             tx.rollback().await
         } else {
             let text = open.control_text("ROLLBACK");
-            open.close(&text.clone(), tx.rollback_with(text)).await
+            if let Some(message) = pool.inner.tx_faults.take(TxStep::Rollback) {
+                pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                tx.throw_away();
+                Err(Error::Configuration(message))
+            } else {
+                open.close(&text.clone(), tx.rollback_with(text)).await
+            }
         };
         events.close(
             0,

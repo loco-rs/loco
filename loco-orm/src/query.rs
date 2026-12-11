@@ -20,7 +20,9 @@ mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
+mod values;
 pub use scoping::Scoped;
+pub use values::QueryValues;
 
 pub use batches::{
     loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches,
@@ -369,6 +371,22 @@ pub struct Query<M, S = M, L = ()> {
     loads: L,
     create_with: Vec<(&'static str, Bind)>,
     _marker: PhantomData<fn() -> (M, S)>,
+}
+
+/// Rails `relation == other`: the same statement (the same model, conditions, order, joins, limits).
+impl<M, S, L> PartialEq for Query<M, S, L> {
+    fn eq(&self, other: &Self) -> bool {
+        self.ast == other.ast
+    }
+}
+
+impl<M, S, L> Eq for Query<M, S, L> {}
+
+/// Rails `relation.hash`: equal queries hash alike (the statement's structure is hashed through its `Debug` text).
+impl<M, S, L> std::hash::Hash for Query<M, S, L> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        format!("{:?}", self.ast).hash(state);
+    }
 }
 
 impl<M, S, L: Clone> Clone for Query<M, S, L> {
@@ -3446,6 +3464,19 @@ impl<S, M> Grouped<S, M> {
         Ok(!exists_rows::<E>(self.ast, false, db).await?)
     }
 
+    /// Rails `group_values`: the columns the query groups by, by name.
+    #[must_use]
+    pub fn group_values(&self) -> Vec<String> {
+        self.ast
+            .group_by
+            .iter()
+            .filter_map(|node| match node {
+                Node::Column { column, .. } => Some((*column).to_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
@@ -4160,6 +4191,32 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             stored.push(changes.update(db).await?);
         }
         Ok(stored)
+    }
+
+    /// [`update_each`](Self::update_each) without stopping at a failure (Rails `relation.update(attrs)`,
+    /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
+    /// would return: the row as stored when the write went through, the row with the new values
+    /// assigned but not saved when it did not.
+    ///
+    /// # Errors
+    /// The failure of the read.
+    pub async fn try_update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
+    where
+        M: crate::model::Record,
+        E: Executor + Suits<M::Write>,
+        F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
+        M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
+    {
+        let rows = self.all(db).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            let changes: crate::write::Changes<M, crate::write::OneRow> =
+                change(row.change()).into();
+            let attempted = changes.unsaved().unwrap_or(row);
+            let outcome = changes.update(db).await;
+            out.push((attempted, outcome));
+        }
+        Ok(out)
     }
 
     /// Update the rows with these keys, one `update` each, callbacks included (Rails

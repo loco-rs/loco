@@ -102,9 +102,8 @@ area = "attributes"
 ruby = "test_time_zone_aware_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R10)"
-decision = "D3027"
-tags = ["spec:12.20"]
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attributes__test_nonexistent_attribute"
@@ -316,9 +315,8 @@ area = "attributes"
 ruby = "test_attributes_not_backed_by_database_columns_properly_interact_with_mutation_and_dirty"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2142"
-tags = ["spec:12.8"]
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "attributes__test_attributes_not_backed_by_database_columns_appear_in_inspect"
@@ -358,9 +356,8 @@ area = "attributes"
 ruby = "test_unknown_type_error_is_raised"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:attribute-type"]
+status = "compile-fail"
+decision = "D2406"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_changes_schema_inference_for_string_columns"

@@ -11,8 +11,9 @@ area = "fixtures"
 ruby = "test_use_transactional_tests_defaults_to_true"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
+decision = "D3052"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_can_be_overridden"
@@ -71,8 +72,9 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_explicitly_disabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
+decision = "D3052"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_fixtures__test_run_successfully_2"
@@ -91,8 +93,9 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_explicitly_enabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
+decision = "D3052"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_fixtures__test_run_successfully_3"
@@ -111,8 +114,9 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_default_enabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
+decision = "D3052"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_fixtures__test_run_successfully_4"
@@ -131,8 +135,9 @@ area = "fixtures"
 ruby = "test_transactional_tests_per_db_default_disabled"
 class = "TestFixturesTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2706"
+status = "port"
+decision = "D3052"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "test_fixtures__test_run_successfully_5"

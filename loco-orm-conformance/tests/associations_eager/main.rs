@@ -15,7 +15,6 @@
 )]
 #![recursion_limit = "512"]
 
-/// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
 mod associations__cascaded_eager_loading;
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
 mod associations__eager;
@@ -44,4 +43,6 @@ mod common;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod ea;
 mod strict_loading;
+/// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
+mod xc_assoc;
 mod xd_has_many2;

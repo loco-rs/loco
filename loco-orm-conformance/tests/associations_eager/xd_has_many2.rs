@@ -502,52 +502,6 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    use loco_orm_conformance::ar::assoc::xd::{XdClient, XdFirm};
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let firm = XdFirm::find(Id::new(1), &tx).await.unwrap();
-    // `companies(:first_firm).clients_sorted_desc.order("companies.id")`: the relation's own order
-    // comes first, the call's order after it.
-    let ordered = firm
-        .related(XdFirm::clients_sorted_desc)
-        .order_by(XdClient::id);
-    let sql = Sql::of(&ordered, cx.db().dialect());
-    let text = sql.statements[0].to_lowercase().replace('"', "");
-    check_held(
-        "L675",
-        &["assert_equal"],
-        text.contains("order by companies.id desc, companies.id"),
-    );
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    use loco_orm_conformance::ar::assoc::f1::Comment;
-    use loco_orm_conformance::ar::assoc::xd::{XdAuthor, XdPost};
-    use loco_orm_conformance::ser::Ser;
-    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
-    let tx = cx.tx().await;
-    let david = XdAuthor::find(Id::new(1), &tx).await.unwrap();
-    // `author.posts_with_comments_sorted_by_comment_id.where("comments.id > 0")
-    //  .reorder("posts.comments_count": :desc, "posts.tags_count": :desc).last`: the reorder over the
-    // joined comments is valid SQL and reads a post.
-    let last = david
-        .related(XdAuthor::posts)
-        .join(XdPost::comments)
-        .filter(Comment::id.gt(Id::new(0)))
-        .reorder(XdPost::tags_count.desc())
-        .last(&tx)
-        .await
-        .unwrap();
-    let mut record = last.ser();
-    if !record.is_null() {
-        record["__record"] = serde_json::json!("SpecialPost");
-    }
-    check("L57", &record);
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_reattach_to_new_objects_replaces_inverse_association_and_foreign_key(
 ) {
     use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};

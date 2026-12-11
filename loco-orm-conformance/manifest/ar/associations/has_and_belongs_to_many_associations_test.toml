@@ -113,7 +113,7 @@ area = "associations"
 ruby = "test_habtm_adding_before_save"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -123,7 +123,7 @@ area = "associations"
 ruby = "test_habtm_saving_multiple_relationships"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -143,7 +143,7 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -163,7 +163,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -183,7 +183,7 @@ area = "associations"
 ruby = "test_build_by_new_record"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -404,7 +404,7 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D231"
 
 [[test]]
@@ -414,7 +414,7 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:readonly-association-write"]
 
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_new_with_values_in_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -476,7 +476,7 @@ area = "associations"
 ruby = "test_replace_on_new_object"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -698,7 +698,7 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:port"]
 
@@ -759,7 +759,7 @@ area = "associations"
 ruby = "test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -779,7 +779,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_associations_on_new_records_use_null_relations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D128"
 
 [[test]]
@@ -837,7 +837,7 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D453"
 tags = ["was:port"]
 

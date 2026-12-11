@@ -80,6 +80,27 @@ impl ShardKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Base(pub &'static str);
 
+impl Base {
+    /// Rails `AbstractClass.table_name`: an abstract class has none.
+    #[must_use]
+    pub const fn table_name(self) -> Option<&'static str> {
+        None
+    }
+
+    /// Rails `AbstractClass.columns_hash`: `TableNotSpecified`, since there is no table to read.
+    ///
+    /// # Errors
+    /// Always [`Error::TableNotSpecified`].
+    pub async fn columns_hash(self, _db: &Db) -> Result<Vec<String>> {
+        Err(Error::TableNotSpecified { class: self.0 })
+    }
+
+    /// Rails `AbstractClass.attribute_names`: the columns of its table, none when it has no table.
+    pub async fn attribute_names(self, db: &Db) -> Vec<String> {
+        self.columns_hash(db).await.unwrap_or_default()
+    }
+}
+
 /// The databases of an application, by base and shard.
 #[derive(Clone, Default)]
 pub struct Registry {

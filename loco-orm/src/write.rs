@@ -10,14 +10,14 @@ mod unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
     BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf, JoinHooks,
-    Joined, MorphVia, Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf,
-    ThroughSource,
+    Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
+    ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
-    IntoChild, Kid, Kids, Member, NestedError, NewValues, Owner, Parent, Pending, RawTarget,
-    SetIds, Through,
+    IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
+    RawTarget, SetIds, Sibling, SiblingMark, Through,
 };
 pub use nested::{
     __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
@@ -134,7 +134,7 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
 /// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
 /// and `delete_all` use for a joined query.
-fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+pub(crate) fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
     if scope.joins.is_empty() && scope.raw_joins.is_empty() {
         return scope.filter;
     }
@@ -709,6 +709,9 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     if draft.record().is_none() && !draft.__attached() {
         for name in M::PRESENT_RELATIONS {
             errors.push_named(name, crate::error::ErrorKind::Blank);
+        }
+        for name in M::REQUIRED_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Required);
         }
     }
     if errors.is_empty() {
@@ -2071,6 +2074,15 @@ pub struct InsertMany<M> {
     _model: PhantomData<fn() -> M>,
 }
 
+impl<M> InsertMany<M> {
+    /// Whether a conflicting row is skipped (`insert_all`, not `insert_all!`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn ignores_conflicts(&self) -> bool {
+        self.ignore_conflicts
+    }
+}
+
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
     /// whole records). `Post::insert_many` is this with the model fixed.
@@ -2263,6 +2275,8 @@ pub struct Changes<M, T> {
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<crate::load::Hop>,
+    /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
+    scope: Option<Node>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -2280,12 +2294,24 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
+            scope: self.scope.clone(),
             _target: PhantomData,
         }
     }
 }
 
 impl<M: Model, T> Changes<M, T> {
+    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this write's `WHERE` (Rails `scoping(all_queries: true)`
+    /// reaches the record's own `UPDATE`).
+    #[must_use]
+    pub fn within<S, L>(mut self, scoped: &crate::query::Scoped<M, S, L>) -> Self
+    where
+        L: Clone,
+    {
+        self.scope = scoped.all_queries_condition();
+        self
+    }
+
     /// Leave every `#[timestamp(updated)]` column alone, and the parents a
     /// `#[belongs_to(.., touch)]` would touch (Rails `save(touch: false)`).
     #[doc(hidden)]
@@ -2366,6 +2392,23 @@ impl<M: Model, T> Changes<M, T> {
             self = self.set(part.column, Node::Bind(part.bind));
         }
         self
+    }
+
+    /// The record with this changeset's values applied in memory, nothing written (Rails reading the
+    /// object after `assign_attributes`, or the one `update` hands back when a validation fails).
+    /// `None` for a changeset that is not over one record.
+    #[must_use]
+    pub fn unsaved(&self) -> Option<M> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
+        for (name, node) in &self.sets {
+            if let Node::Bind(bind) = node {
+                binds.push((*name, bind.clone()));
+            }
+        }
+        Some(record.__with_binds(&binds))
     }
 
     /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
@@ -2456,6 +2499,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -2904,6 +2948,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             forced,
             expect_lock,
             cascades,
+            scope,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -3022,7 +3067,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: Some(record_filter_expecting(&record, expect_lock)),
+            filter: Some(match scope {
+                Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
+                None => record_filter_expecting(&record, expect_lock),
+            }),
             returning: column_names::<M>(),
         };
         let statement = crate::render::update(&ast, db.dialect())?
@@ -3178,6 +3226,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -3462,6 +3511,30 @@ pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result
         Ok(row) => delete_mode::<M, E>(&row, db, false, Some(false)).await,
         Err(Error::NotFound { .. }) => Ok(()),
         Err(other) => Err(other),
+    }
+}
+
+/// `delete` of one row inside a scope that applies to all queries: one `DELETE .. WHERE key AND scope`, no callbacks (Rails `delete`).
+pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
+    record: &M,
+    scope: Option<Node>,
+    db: &E,
+) -> Result<()> {
+    let mut filter = record_filter(record);
+    if let Some(scope) = scope {
+        filter = filter.and(scope);
+    }
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: M::TABLE,
+            filter: Some(filter),
+        },
+        db.dialect(),
+    )?
+    .labelled(M::NAME, crate::ast::StatementKind::Destroy);
+    match db.__execute(statement).await? {
+        0 => Err(Error::not_found(M::NAME)),
+        _ => Ok(()),
     }
 }
 
