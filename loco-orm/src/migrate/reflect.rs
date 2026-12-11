@@ -870,6 +870,18 @@ impl<E: Executor> SchemaReader<'_, E> {
         }
     }
 
+    /// Rails `Model.sequence_name`: the sequence behind the model's key on PostgreSQL; `None` for a composite key
+    /// (Rails has no sequence for it) and on SQLite, which has none.
+    pub async fn sequence_name_of<M: crate::model::Keyed>(&self) -> Result<Option<String>> {
+        let [key] = M::KEY_COLUMNS else {
+            return Ok(None);
+        };
+        if !self.postgres() {
+            return Ok(None);
+        }
+        self.default_sequence_name(M::TABLE, key).await
+    }
+
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
     pub async fn current_schema(&self) -> Result<String> {
         if !self.postgres() {

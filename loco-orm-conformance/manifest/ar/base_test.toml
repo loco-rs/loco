@@ -1208,9 +1208,8 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D406"
-tags = ["was:deferred(table-name-config)"]
+status = "port"
+decision = "D2736"
 
 [[test]]
 id = "base__test_count_with_join"
@@ -1500,8 +1499,8 @@ area = "misc"
 ruby = "test_attribute_names_on_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "port"
+decision = "D2736"
 
 [[test]]
 id = "base__test_touch_should_raise_error_on_a_new_object"
