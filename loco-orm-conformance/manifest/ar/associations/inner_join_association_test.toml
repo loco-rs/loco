@@ -102,8 +102,9 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_hash"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port", "t1f:was:na(R04)"]
+status = "port"
+decision = "D3510"
+tags = ["t1e:was:port", "t1f:was:na(R04)", "d3510:was:na(R03)"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array"

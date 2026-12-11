@@ -899,3 +899,25 @@ async fn migration__command_recorder__test_bulk_invert_change_table() {
         .collect();
     check("L133", &commands);
 }
+
+#[tokio::test]
+async fn migration__command_recorder__test_inverse_of_raise_exception_on_unknown_commands() {
+    let _cx = Cx::new(&[]).await;
+    // `@recorder.inverse_of :execute, ["some sql"]`: a raw statement has no inverse.
+    let r = mig::check_reversible(|s| s.execute("some sql"));
+    check_err("L46", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_send_delegates_to_record() {
+    let _cx = Cx::new(&[]).await;
+    // `recorder.send(:create_table, :horses)`: `create_table` is a method of the recorder (so the
+    // `respond_to` check is the call compiling), and the command it records is `[:create_table, [:horses], nil]`.
+    let mut s = Schema::new();
+    s.create_table("horses", |t| {
+        t.id();
+    });
+    check("L30", &(s.operations().len() == 1));
+    let commands: Vec<_> = s.operations().iter().map(|o| mig::command(o)).collect();
+    check("L32", &commands);
+}
