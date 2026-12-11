@@ -21,9 +21,10 @@ area = "querying"
 ruby = "test_select_with_non_field_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
+status = "compile-fail"
+decision = "D3506"
 raw = true
-tags = ["t1e:was:port"]
+tags = ["t1e:was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_select_with_non_field_hash_values"
@@ -32,8 +33,9 @@ area = "querying"
 ruby = "test_select_with_non_field_hash_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+decision = "D3506"
+tags = ["t1e:was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument"
@@ -213,9 +215,9 @@ area = "querying"
 ruby = "test_aliased_select_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
-decision = "D401"
-tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)", "was:port"]
+status = "port"
+decision = "D3506"
+tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)", "was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_aliased_select_not_using_as_with_joins_and_includes"
@@ -224,9 +226,9 @@ area = "querying"
 ruby = "test_aliased_select_not_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
-decision = "D401"
-tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)", "was:port"]
+status = "port"
+decision = "D3506"
+tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)", "was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_star_select_with_joins_and_includes"
@@ -235,9 +237,9 @@ area = "querying"
 ruby = "test_star_select_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R11)"]
+status = "port"
+decision = "D3506"
+tags = ["was:na(R11)", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_enumerate_columns_in_select_statements"

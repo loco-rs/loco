@@ -3353,6 +3353,23 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
+    /// its alias, a SQL fragment by its text, anything else by `"?"`.
+    pub fn select_values(&self) -> Vec<String> {
+        fn name(node: &crate::ast::Node) -> String {
+            match node {
+                crate::ast::Node::Column { column, .. } => (*column).to_string(),
+                crate::ast::Node::Aliased(_, alias) => (*alias).to_string(),
+                crate::ast::Node::Fragment { text, .. } => text.clone(),
+                crate::ast::Node::Keyed(inner, _) => name(inner),
+                _ => "?".to_string(),
+            }
+        }
+        self.ast.columns.iter().map(name).collect()
+    }
+}
+
+impl<S, T> Select<S, T> {
     /// `LEFT JOIN` the target of a relation under a projection (Rails
     /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
     /// record to hold the loaded target, so the join only joins: the target's columns join the
