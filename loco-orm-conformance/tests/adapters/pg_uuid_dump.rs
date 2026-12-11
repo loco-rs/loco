@@ -1,0 +1,192 @@
+//! `adapters/postgresql/uuid_test.rb`, the column-default and schema-dump rows (D2721): a `uuid_data_type`
+//! column default, the shorthand dump, the uuid primary key's reflection and its dumped default.
+use loco_orm::raw;
+use loco_orm::reflect::DbDefault;
+use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::prelude::*;
+
+async fn run(cx: &Cx, sql: &str) {
+    raw::execute(sql)
+        .run(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
+
+/// `dump_table_schema table`.
+async fn dump_table(cx: &Cx, table: &str) -> String {
+    cx.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_uuid_column_default() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE uuid_data_type (id bigserial PRIMARY KEY, guid uuid)",
+    )
+    .await;
+    run(
+        &cx,
+        "ALTER TABLE uuid_data_type ADD COLUMN thingy uuid NOT NULL DEFAULT gen_random_uuid()",
+    )
+    .await;
+    let column = cx
+        .db()
+        .schema()
+        .column("uuid_data_type", "thingy")
+        .await
+        .unwrap()
+        .unwrap();
+    let function = match column.default {
+        Some(DbDefault::Expression(text)) => Some(text),
+        _ => None,
+    };
+    check("L52", &function);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dump_with_shorthand() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE uuid_data_type (id bigserial PRIMARY KEY, guid uuid)",
+    )
+    .await;
+    check_match(
+        "L192",
+        &dump_table(&cx, "uuid_data_type").await,
+        r#"t\.uuid\("guid"\)"#,
+    );
+}
+
+async fn pg_uuids(cx: &Cx) {
+    run(
+        cx,
+        "CREATE TABLE pg_uuids (id uuid PRIMARY KEY DEFAULT uuid_generate_v1(), name varchar, \
+         other_uuid uuid DEFAULT uuid_generate_v4())",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_pk_and_sequence_for_uuid_primary_key() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    pg_uuids(&cx).await;
+    let schema = cx.db().schema();
+    // A uuid key has a column and no sequence.
+    check(
+        "L271",
+        &schema
+            .primary_key("pg_uuids")
+            .await
+            .unwrap()
+            .into_iter()
+            .next(),
+    );
+    check(
+        "L272",
+        &schema
+            .pk_and_sequence_for("pg_uuids")
+            .await
+            .unwrap()
+            .map(|p| p.name),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    pg_uuids(&cx).await;
+    let out = dump_table(&cx, "pg_uuids").await;
+    check_match(
+        "L277",
+        &out,
+        r#"t\.uuid\("id"\)\.primary_key\(\)\.default_sql\("uuid_generate_v1\(\)"\)"#,
+    );
+    check_match(
+        "L278",
+        &out,
+        r#"t\.uuid\("other_uuid"\)\.null\(\)\.default_sql\("uuid_generate_v4\(\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_custom_default() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE FUNCTION my_uuid_generator() RETURNS uuid AS $$ SELECT * FROM uuid_generate_v4() $$ LANGUAGE SQL VOLATILE",
+    )
+    .await;
+    run(
+        &cx,
+        "CREATE TABLE pg_uuids_2 (id uuid PRIMARY KEY DEFAULT my_uuid_generator(), name varchar, \
+         other_uuid_2 uuid DEFAULT my_uuid_generator())",
+    )
+    .await;
+    let out = dump_table(&cx, "pg_uuids_2").await;
+    check_match(
+        "L283",
+        &out,
+        r#"t\.uuid\("id"\)\.primary_key\(\)\.default_sql\("my_uuid_generator\(\)"\)"#,
+    );
+    check_match(
+        "L284",
+        &out,
+        r#"t\.uuid\("other_uuid_2"\)\.null\(\)\.default_sql\("my_uuid_generator\(\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE pg_uuids_3 (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar)",
+    )
+    .await;
+    let out = dump_table(&cx, "pg_uuids_3").await;
+    check_match(
+        "L290",
+        &out,
+        r#"t\.uuid\("id"\)\.primary_key\(\)\.default_sql\("gen_random_uuid\(\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE pg_uuids (id uuid PRIMARY KEY, name varchar)",
+    )
+    .await;
+    let out = dump_table(&cx, "pg_uuids").await;
+    check_match("L345", &out, r#"t\.uuid\("id"\)\.primary_key\(\);"#);
+}

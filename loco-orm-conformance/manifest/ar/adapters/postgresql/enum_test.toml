@@ -86,7 +86,9 @@ area = "adapters"
 ruby = "test_schema_dump"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2722"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_renamed_enum"
@@ -95,7 +97,9 @@ area = "adapters"
 ruby = "test_schema_dump_renamed_enum"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2722"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_renamed_enum_with_to_option"
@@ -104,7 +108,9 @@ area = "adapters"
 ruby = "test_schema_dump_renamed_enum_with_to_option"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2722"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_added_enum_value"
@@ -113,7 +119,9 @@ area = "adapters"
 ruby = "test_schema_dump_added_enum_value"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2722"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_renamed_enum_value"
@@ -122,7 +130,9 @@ area = "adapters"
 ruby = "test_schema_dump_renamed_enum_value"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2722"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_load"
