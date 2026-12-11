@@ -24,4 +24,3 @@ mod type__unsigned_integer;
 mod type_map;
 mod type_registry;
 mod types;
-mod xf_unsigned_integer;
