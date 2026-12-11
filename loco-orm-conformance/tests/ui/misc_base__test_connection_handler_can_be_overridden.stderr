@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `set_connection_handler` found for struct `Base` in the current scope
+  --> tests/ui/misc_base__test_connection_handler_can_be_overridden.rs:13:21
+   |
+13 |     loco_orm::Base::set_connection_handler();
+   |                     ^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Base`

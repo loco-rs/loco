@@ -39,7 +39,7 @@ area = "associations"
 ruby = "test_eager_association_loading_grafts_stashed_associations_to_correct_parent"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_join_for_count"

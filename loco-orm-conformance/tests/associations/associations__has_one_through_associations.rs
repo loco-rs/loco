@@ -919,3 +919,186 @@ async fn associations__has_one_through_associations__test_has_one_through_belong
     check_held("L406", &["assert_predicate"], again != nil);
     check("L407", &again);
 }
+
+/// `book.order_agreement`, then `book.order = Cpk::Order.new`: the through key changed, so the loaded target is stale (`:478`);
+/// the next read finds no agreement.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_cpk_stale_target() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .set(KqBookWithOrderAgreements::order, &order);
+    let before = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    // `book.order = Cpk::Order.new`: the new order has no key yet, so the book's order key is nil.
+    let reassigned = KqBookWithOrderAgreements::new().author_id(1).id(2);
+    let after = reassigned
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L478",
+        &["assert_predicate"],
+        before.is_some() && after.is_none(),
+    );
+}
+
+/// `member_detail.member_type` after the detail is destroyed still reads (one statement) while the member exists, and is nil
+/// once the member is destroyed too (`:327`, `:329`, `:335`). The detail value keeps the keys it was read with.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_through_belongs_to_after_destroy() {
+    use loco_orm_conformance::fixtures::members::GROUCHO;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::find(GROUCHO, &tx).await.unwrap();
+    let detail = MemberDetail::new()
+        .member_id(member.id)
+        .extra_data("Extra")
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L327",
+        &detail
+            .related(MemberDetail::member_type)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    detail.clone().delete(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    // `assert_not_nil` inside the block: a miss counts as a statement count that cannot match.
+    check(
+        "L329",
+        &if reread.unwrap().is_some() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
+    member.clone().delete(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    check(
+        "L335",
+        &if reread.unwrap().is_none() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
+}
+
+/// `member.create_current_membership!`, then `member.build_club`: `member.club` is the club built through the join row (`:110`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_building_works_with_has_one_through_belongs_to(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Joe").create(&tx).await.unwrap();
+    member
+        .assoc(Na::current_membership)
+        .create(NaMembership::new(), &tx)
+        .await
+        .unwrap();
+    let club = NaClub::new().create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check("L110", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+/// The through reader is not cached when the join model has a default scope that reads state: the second account's carrier
+/// is its own, whatever the current customer was before (`:444`, `:457`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{
+        set_current_customer, XiCarrier, XiCustomer, XiCustomerCarrier, XiShopAccount,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let customer = XiCustomer::new().create(&tx).await.unwrap();
+    let carrier = XiCarrier::new().create(&tx).await.unwrap();
+    let join = XiCustomerCarrier::new()
+        .customer_id(*customer.id.get())
+        .carrier_id(carrier.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let account = XiShopAccount::new()
+        .customer_carrier_id(join.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    set_current_customer(Some(*customer.id.get()));
+    check(
+        "L444",
+        &account
+            .related(XiShopAccount::carrier)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    set_current_customer(None);
+    let other_carrier = XiCarrier::new().create(&tx).await.unwrap();
+    let other_customer = XiCustomer::new().create(&tx).await.unwrap();
+    let other_join = XiCustomerCarrier::new()
+        .customer_id(*other_customer.id.get())
+        .carrier_id(other_carrier.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let other_account = XiShopAccount::new()
+        .customer_carrier_id(other_join.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L457",
+        &other_account
+            .related(XiShopAccount::carrier)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    set_current_customer(None);
+}
+
+/// `MemberDetail.new(member_type: member_type)`: the detail's `member` is a new record, the through record built with the
+/// assignment (`:100`, `:102`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_building_multiple_associations_builds_through_record(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiMemberDetail, XiMemberType};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member_type = XiMemberType::new().create(&tx).await.unwrap();
+    let build = || {
+        Graph::create(XiMemberDetail::new())
+            .through_parent(XiMemberDetail::member_type, Graph::of(&member_type))
+    };
+    let one = build();
+    let through = one.targets(XiMemberDetail::member);
+    check_held(
+        "L100",
+        &["assert_predicate"],
+        through.len() == 1 && through[0].key_text().is_none(),
+    );
+    let two = build();
+    let through = two.targets(XiMemberDetail::member);
+    check_held(
+        "L102",
+        &["assert_predicate"],
+        through.len() == 1 && through[0].key_text().is_none(),
+    );
+}

@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `UnknownType` in this scope
+ --> tests/ui/attributes_attributes__test_unknown_type_error_is_raised.rs:7:20
+  |
+7 |     let _ = Attr::<UnknownType>::cast("x");
+  |                    ^^^^^^^^^^^ not found in this scope

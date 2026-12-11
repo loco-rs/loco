@@ -1265,3 +1265,26 @@ async fn associations__nested_through_associations__test_nested_has_many_through
             .order_by(Author::id)
     );
 }
+
+#[tokio::test]
+async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `c = Categorization.new; c.author = authors(:david)`: a new row whose author is David.
+    let shape = || Categorization::new().author_id(Id::new(1));
+    let read = |c: &Categorization| {
+        c.related(Categorization::post_taggings)
+            .order_by(PostTagging::id)
+            .all(&tx)
+    };
+    let before = shape()
+        .related(Categorization::post_taggings)
+        .order_by(PostTagging::id)
+        .all(&tx)
+        .await;
+    check("L606", &relation("Tagging", &before));
+    // `c.save`: only the categorization is written; the taggings are neither written nor changed.
+    let saved = shape().create(&tx).await.unwrap();
+    check("L608", &relation("Tagging", &read(&saved).await));
+}

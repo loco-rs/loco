@@ -266,3 +266,50 @@ fn wide(mut record: serde_json::Value) -> serde_json::Value {
     record["attributes"]["a".repeat(width)] = serde_json::Value::Null;
     record
 }
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_non_readonly_association() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    let firm = RrFirm::query()
+        .filter(RrFirm::id.eq(Id::new(1)))
+        .eager_load(RrFirm::account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1580", &firm.account().is_some_and(ReadonlyP::readonly_p));
+    let project = RrProject::query()
+        .filter(RrProject::id.eq(Id::new(2)))
+        .eager_load(RrProject::developers)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1584",
+        &project
+            .developers()
+            .first()
+            .is_some_and(ReadonlyP::readonly_p),
+    );
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .eager_load(RrAuthor::comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1588",
+        &david.comments().first().is_some_and(ReadonlyP::readonly_p),
+    );
+    let post = RrPost::query()
+        .filter(RrPost::id.eq(Id::new(1)))
+        .eager_load(RrPost::author)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1592", &post.author().is_some_and(ReadonlyP::readonly_p));
+}

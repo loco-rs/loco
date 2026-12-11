@@ -224,3 +224,79 @@ impl Ser for EgClient {
         company_row(self, "Client")
     }
 }
+
+// ---- `eager_test.rb:64`: `has_many :posts, inverse_of: :author` read through an eager load --------
+
+/// `Author` with `posts` declaring its inverse.
+#[model(table = "authors")]
+#[has_many(posts: EgInvPost, foreign_key = author_id, inverse_of = author)]
+pub struct EgInvAuthor {
+    pub id: Id<EgInvAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(EgInvAuthor);
+
+/// `Post` with `author` declaring its inverse, and `comments`.
+#[model(table = "posts")]
+#[belongs_to(author: EgInvAuthor, inverse_of = posts)]
+#[has_many(comments: EgInvComment, foreign_key = post_id)]
+pub struct EgInvPost {
+    pub id: Id<EgInvPost>,
+    pub author_id: Option<Id<EgInvAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(EgInvPost);
+
+/// `Comment` of an `EgInvPost`.
+#[model(table = "comments")]
+#[belongs_to(post: EgInvPost)]
+pub struct EgInvComment {
+    pub id: Id<EgInvComment>,
+    pub post_id: Id<EgInvPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(EgInvComment);

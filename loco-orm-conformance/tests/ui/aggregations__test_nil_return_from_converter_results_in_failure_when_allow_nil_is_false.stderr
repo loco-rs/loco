@@ -1,0 +1,13 @@
+error[E0053]: method `convert` has an incompatible type for trait
+  --> tests/ui/aggregations__test_nil_return_from_converter_results_in_failure_when_allow_nil_is_false.rs:40:32
+   |
+40 |     fn convert(input: &str) -> Option<Self> {
+   |                                ^^^^^^^^^^^^ expected `GpsLocation`, found `Option<GpsLocation>`
+   |
+   = note: expected signature `fn(&str) -> GpsLocation`
+              found signature `fn(&str) -> Option<GpsLocation>`
+help: change the output type to match the trait
+   |
+40 -     fn convert(input: &str) -> Option<Self> {
+40 +     fn convert(input: &str) -> GpsLocation {
+   |
