@@ -6,3 +6,4 @@ use loco_orm::types::Attr;
 fn main() {
     let _ = Attr::<UnknownType>::cast("x");
 }
+// probe-expects: E0425
