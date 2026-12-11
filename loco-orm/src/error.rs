@@ -759,6 +759,10 @@ pub enum MethodKind {
     Reload,
     /// `reset_tire`: the cached target forgotten (nothing is cached here, so the next read is a query).
     Reset,
+    /// `tire_changed?`: the association's link has pending changes.
+    Changed,
+    /// `tire_previously_changed?`: the last save changed the association's link.
+    PreviouslyChanged,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -799,6 +803,8 @@ impl AssociationUse {
                     MethodKind::NestedAttributes => format!("{name}_attributes="),
                     MethodKind::Reload => format!("reload_{name}"),
                     MethodKind::Reset => format!("reset_{name}"),
+                    MethodKind::Changed => format!("{name}_changed?"),
+                    MethodKind::PreviouslyChanged => format!("{name}_previously_changed?"),
                 };
                 format!("the method {method} was invoked")
             }
@@ -1089,6 +1095,9 @@ pub enum Error {
     Irreversible { version: i64, operation: String },
     /// Another process holds the migration lock.
     MigrationLocked,
+    /// Rails `ConcurrentMigrationError`: the migration lock could not be released, another process
+    /// took it.
+    ConcurrentMigration,
     /// A destructive task against a database whose stored environment is protected
     /// (Rails `ProtectedEnvironmentError`, D229).
     ProtectedEnvironment { environment: String },
@@ -1296,6 +1305,8 @@ impl Error {
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
+            // Rails raises `ConcurrentMigrationError` for a lock held elsewhere and for a lock that cannot be released.
+            Self::ConcurrentMigration => "migration_locked",
             Self::ProtectedEnvironment { .. } => "protected_environment",
             Self::EnvironmentMismatch { .. } => "environment_mismatch",
             Self::NoEnvironmentInSchema => "no_environment_in_schema",
@@ -1484,6 +1495,9 @@ impl fmt::Display for Error {
                 write!(f, "migration {version} cannot be reversed: {operation}")
             }
             Self::MigrationLocked => f.write_str("another process holds the migration lock"),
+            Self::ConcurrentMigration => {
+                f.write_str("\n\nFailed to release advisory lock\n\n")
+            }
             Self::ProtectedEnvironment { environment } => write!(
                 f,
                 "You are attempting to run a destructive action against your '{environment}' database"

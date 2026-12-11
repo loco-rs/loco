@@ -21,8 +21,8 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2937"
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config_with_shards_and_replica"
@@ -31,8 +31,8 @@ area = "adapters"
 ruby = "test_establish_connection_using_3_levels_config_with_shards_and_replica"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2937"
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config_with_integer_keys"
@@ -51,8 +51,8 @@ area = "adapters"
 ruby = "test_switching_connections_via_handler"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2937"
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_retrieves_proper_connection_with_nested_connected_to"

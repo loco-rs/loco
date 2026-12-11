@@ -76,3 +76,59 @@ async fn database_configurations__hash_config__test_default_schema_dump_value() 
         config.schema_dump == loco_orm::migrate::SchemaFile::Default,
     );
 }
+
+// ---- registration_test.rb (unit XN, D3304): `ConnectionAdapters.register` / `resolve`. -----------
+use loco_orm::database_url::AdapterRegistry;
+use loco_orm_conformance::oracle::check_match;
+
+/// The three rows share one body: `resolve("fake")` fails before the adapter is registered, with the
+/// message Rails gives, and answers its class after. (Rails' string and symbol keys are one `&str`.)
+fn resolve_fake(keys: [&str; 3]) {
+    let mut registry = AdapterRegistry::default();
+    let missing: loco_orm::Result<String> = registry.resolve("fake").map(str::to_owned);
+    check_err(keys[0], &missing);
+    let message = missing.err().map(|e| e.to_string()).unwrap_or_default();
+    check_match(
+        keys[1],
+        &message,
+        "Database configuration specifies nonexistent 'fake' adapter. Available adapters are:",
+    );
+    registry.register("fake", "FakeActiveRecordAdapter");
+    check(keys[2], &registry.resolve("fake").map(str::to_owned));
+}
+
+#[tokio::test]
+async fn connection_adapters__registration__test_register_registers_a_new_database_adapter_and_resolve_can_find_it_and_raises_if_it_cannot(
+) {
+    let _cx = Cx::new(&[]).await;
+    resolve_fake(["L19", "L23", "L30"]);
+}
+
+#[tokio::test]
+async fn connection_adapters__registration__test_register_allows_for_symbol_key() {
+    let _cx = Cx::new(&[]).await;
+    resolve_fake(["L34", "L38", "L45"]);
+}
+
+#[tokio::test]
+async fn connection_adapters__registration__test_resolve_allows_for_symbol_key() {
+    let _cx = Cx::new(&[]).await;
+    resolve_fake(["L49", "L53", "L60"]);
+}
+
+#[tokio::test]
+async fn connection_adapters__registration__test_resolve_raises_if_the_adapter_is_using_the_pre_7_2_adapter_registration_api(
+) {
+    let _cx = Cx::new(&[]).await;
+    // `fake` is registered (the support adapter loaded before this test); `fake_legacy`, which used the
+    // pre-7.2 registration API, is not, so it is a name nothing answers to.
+    let mut registry = AdapterRegistry::default();
+    registry.register("fake", "FakeActiveRecordAdapter");
+    let result: loco_orm::Result<String> = registry.resolve("fake_legacy").map(str::to_owned);
+    check_err("L72", &result);
+    let message = match result {
+        Err(loco_orm::Error::Configuration(message)) => message,
+        _ => String::new(),
+    };
+    check("L76", &message);
+}

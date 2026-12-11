@@ -2793,6 +2793,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .any(|c| columns.contains(&c.column().name()))
     }
 
+    /// [`association_changed`](Self::association_changed) as Rails' method call: a deprecated
+    /// association reports `tire_changed?` to `db`.
+    pub fn association_changed_on<R, E>(&self, relation: R, db: &E) -> Result<bool>
+    where
+        R: crate::load::Relation<Source = M>,
+        E: Executor,
+    {
+        db.__report(&crate::load::uses_of_type::<R>(
+            crate::ast::UseContext::Method(crate::ast::MethodKind::Changed),
+        ))?;
+        Ok(self.association_changed(relation))
+    }
+
     /// Whether the changeset changes the polymorphic reference `field` (Rails
     /// `author_changed?` of a `belongs_to :author, polymorphic: true`): its key columns or its
     /// kind column. Moving to another model with the same key still changes the kind.

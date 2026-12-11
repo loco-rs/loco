@@ -270,8 +270,7 @@ area = "persistence"
 ruby = "test_changed_attributes_should_be_preserved_if_save_failure"
 class = "DirtyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D278"
+status = "port"
 tags = ["spec:12.91", "spec-gap:12.8", "was:known_gap"]
 
 [[test]]

@@ -99,6 +99,7 @@ pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePasswo
 pub mod locale;
 pub mod messages;
 pub mod types;
+mod unprepared;
 pub mod upsert;
 pub mod validate;
 
