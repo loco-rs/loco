@@ -23,9 +23,16 @@ fn encryptor() -> Encryptor {
 
 #[test]
 fn a_custom_compressor_with_compress_off_is_a_configuration_error() {
-    let e = encryptor().try_with_compressor::<Custom>(false).err().unwrap();
+    let e = encryptor()
+        .try_with_compressor::<Custom>(false)
+        .err()
+        .unwrap();
     assert_eq!(e.kind(), ErrorKind::Configuration);
-    assert!(e.to_string().contains("compressor: can't be used with compress: false"), "{e}");
+    assert!(
+        e.to_string()
+            .contains("compressor: can't be used with compress: false"),
+        "{e}"
+    );
 }
 
 #[test]
