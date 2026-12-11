@@ -12,7 +12,6 @@ ruby = "test_Case #initialize sets case expression from first argument"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
 status = "na(R12)"
-decision = "D2226"
 
 [[test]]
 id = "arel__nodes__case__test_case_initialize_sets_default_case_from_second_argument"
@@ -22,7 +21,6 @@ ruby = "test_Case #initialize sets default case from second argument"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
 status = "na(R12)"
-decision = "D2226"
 
 [[test]]
 id = "arel__nodes__case__test_case_clone_clones_case_conditions_and_default"
@@ -42,6 +40,8 @@ ruby = "test_Case equality is equal with equal ivars"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
 status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_equality_is_not_equal_with_different_ivars"
@@ -51,6 +51,8 @@ ruby = "test_Case equality is not equal with different ivars"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
 status = "port"
+decision = "D3538"
+tags = ["d3538:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_as_allows_aliasing"
@@ -60,4 +62,3 @@ ruby = "test_Case #as allows aliasing"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
 status = "na(R12)"
-decision = "D2226"
