@@ -38,6 +38,7 @@ mod associations__has_many_h4;
 mod associations__has_many_hm;
 mod associations__has_many_xp;
 mod associations__misc_xp;
+mod associations__sti_build;
 mod associations__sx_unsaved;
 mod associations_a6;
 mod associations_a6_gaps;
