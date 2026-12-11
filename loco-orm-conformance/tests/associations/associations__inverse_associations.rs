@@ -874,3 +874,59 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         human.is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
     );
 }
+
+/// The polymorphic twin of `should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many`: `llama_wrangling` belongs to
+/// Gordon through `polymorphic_human`, and the copy `human.polymorphic_interests` holds is not the row changed (`:1004`).
+#[tokio::test]
+async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{PHuman, PInterest};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut interest = PInterest::find(
+        Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let humans = PHuman::query()
+        .filter(PHuman::name.eq("Gordon"))
+        .with(PHuman::polymorphic_interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let human_interests = humans[0].polymorphic_interests();
+    check_held("L1007", &["refute_nil"], !human_interests.is_empty());
+    let found = human_interests.iter().find(|i| i.id == interest.id);
+    check_held("L1009", &["refute_nil"], found.is_some());
+    let mut iz: PInterest = (**found.unwrap()).clone();
+    check("L1010", &iz.topic);
+    interest.topic = Some("Eating cheese with a spoon".to_owned());
+    check_held("L1012", &["refute_equal"], interest.topic != iz.topic);
+    iz.topic = Some("Cow tipping".to_owned());
+    check_held("L1014", &["refute_equal"], interest.topic != iz.topic);
+}
+
+/// `polymorphic_human_with_callbacks` read from an interest sets the inverse without running `after_add` (`:1032`).
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{CbPInterest, ADD_CALLED};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = ADD_CALLED.load(Ordering::SeqCst);
+    let interest = CbPInterest::query()
+        .with(CbPInterest::polymorphic_human)
+        .find(
+            Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
+            &tx,
+        )
+        .await
+        .unwrap();
+    check_held(
+        "L1035",
+        &["refute_predicate"],
+        interest.polymorphic_human().is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
+    );
+}
