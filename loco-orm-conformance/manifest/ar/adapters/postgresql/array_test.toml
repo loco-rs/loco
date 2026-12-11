@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_not_compatible_with_serialize_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D2619"
 
 [[test]]

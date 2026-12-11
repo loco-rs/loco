@@ -99,3 +99,18 @@ pub struct WireBinary {
     pub short_data: Option<Vec<u8>>,
     pub blob_data: Option<Vec<u8>>,
 }
+
+/// `serialize :payload, coder: JSON` over the `json` column of `json_data_type`.
+#[model(table = "json_data_type")]
+pub struct CodedJsonPayload {
+    pub id: Id<CodedJsonPayload>,
+    #[column(default)]
+    pub payload: Option<Coded<loco_orm::JsonText>>,
+}
+
+/// `serialize :tags, type: Array` over the `character varying[]` column of `pg_array_tags`.
+#[model(table = "pg_array_tags")]
+pub struct CodedArrayTags {
+    pub id: Id<CodedArrayTags>,
+    pub tags: Option<Coded<Yaml<Vec<String>>>>,
+}
