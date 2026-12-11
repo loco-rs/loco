@@ -8,12 +8,14 @@ D2713 14 PG `schema_test` rows; D2714 opclass dump; D2715 index NULLS order (`Db
 (`Reflect::serial_sequence`, `default_sequence_name`); D2717 11 schema_cache lookup rows (`Db::columns_hash_cached`); D2718 6 adapter_test
 reflection rows; D2719 10 type_lookup rows (SQLite only, `reflect::sqlite_lookup_type`; skip on PG with `rails_skipped()`); D2720 6 serial dump rows;
 D2721 7 uuid rows; D2722 5 enum dump rows (dump writes Rails' custom-types comment); D2723 `migrate::SchemaCache` (dump_to/load, gzip) + 8 rows;
-D2724 12 PG index rows; D2725 (in this push, see below) PG connection settings rows.
+D2724 12 PG index rows; D2725 PG connection settings rows.
 
-## In progress / uncommitted at handover
-See the last commit message. `Reflect::{collation, ctype, client_min_messages}` and the PG startup `client_min_messages=warning` (Rails
-`configure_connection`) are built; 5 rows of `adapters/postgresql/connection_test.rb` in `tests/adapters/pg_connection_settings.rs`.
-`DbIndex::valid` (pg_index.indisvalid) for `test_invalid_index` is requested by the coordinator and NOT done unless the log says so.
+## In progress at handover
+Nothing uncommitted. D2725 landed (5 PG `connection_test` rows; PG startup `client_min_messages=warning`; `type_lookup` rows skip on PG).
+Requested by the coordinator and NOT done: `DbIndex::valid` (pg_index.indisvalid, always true on SQLite) and the `test_invalid_index` port
+(`CREATE UNIQUE INDEX CONCURRENTLY` over duplicate rows raises RecordNotUnique and leaves an invalid index; then `index_exists?(.., valid: true/false)`); and,
+more generally, build the missing field/method for each R10 row instead of setting it aside. `client_min_messages=warning` is new at connect: if a PG test
+expected NOTICE output, that is why.
 
 ## Rows left (na(R10)) by file, my share
 - `adapters/postgresql/schema_test` 25: indexes/dump rows needing `dump_schemas`, domain/default rows, partitions, included columns, `schema_dump_*` ones.
