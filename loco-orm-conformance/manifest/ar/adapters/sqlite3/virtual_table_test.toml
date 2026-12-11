@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_schema_dump"
 class = "SQLite3VirtualTableTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_table__test_schema_dump_ignores_virtual_tables_in_ignore_tables"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_schema_dump_ignores_virtual_tables_in_ignore_tables"
 class = "SQLite3VirtualTableTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_table__test_schema_load"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_schema_load"
 class = "SQLite3VirtualTableTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_table__test_virtual_table_regex_matches_empty_parentheses"
@@ -38,4 +38,5 @@ area = "adapters"
 ruby = "test_virtual_table_regex_matches_empty_parentheses"
 class = "SQLite3VirtualTableTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+dialects = ["sqlite"]
