@@ -133,3 +133,10 @@ pub struct GroupTopic {
     #[column(name = "group")]
     pub group_: Option<Coded<Yaml<serde_json::Value>>>,
 }
+
+/// `Post` with `alias_attribute :text, :body` (`post.rb`): `Post.arel_table[:text]` is the `body` attribute.
+#[model(table = "posts", alias_attribute(text = "body"))]
+pub struct AliasPost {
+    pub id: Id<AliasPost>,
+    pub body: String,
+}
