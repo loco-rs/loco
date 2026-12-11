@@ -418,6 +418,21 @@ impl TimeWithZone {
         self.time_zone().offset_at(self.instant).local_minus_utc() / 3600
     }
 
+    /// `zone`: the zone's abbreviation at this instant (`PST`, `PDT`, `UTC`), as Rails' `Time#zone`.
+    #[must_use]
+    pub fn zone(&self) -> String {
+        match self.zone.0 {
+            Kind::Tz(tz) => {
+                use chrono_tz::OffsetName;
+                tz.offset_from_utc_datetime(&self.instant.naive_utc())
+                    .abbreviation()
+                    .unwrap_or_default()
+                    .to_owned()
+            }
+            Kind::Fixed(_) => String::new(),
+        }
+    }
+
     /// `to_s`: `2007-12-31 16:00:00 -0800`, or `... UTC` in UTC.
     #[must_use]
     pub fn to_rails_string(&self) -> String {
@@ -443,6 +458,21 @@ impl TimeWithZone {
             instant: self.instant,
             zone,
         }
+    }
+}
+
+impl crate::types::Precision for TimeWithZone {
+    fn truncated(self, digits: u32) -> Self {
+        Self {
+            instant: crate::types::Precision::truncated(self.instant, digits),
+            zone: self.zone,
+        }
+    }
+}
+
+impl<T: AttributeType<Value = TimeWithZone>> crate::types::Precision for Attr<T> {
+    fn truncated(self, digits: u32) -> Self {
+        Self(crate::types::Precision::truncated(self.0, digits))
     }
 }
 

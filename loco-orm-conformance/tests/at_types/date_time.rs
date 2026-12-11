@@ -49,3 +49,25 @@ async fn date_time__test_saves_both_date_and_time() {
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L42", &found.starting);
 }
+
+/// `tasks` with `starting` as an instant (a `Timestamp`, not a wall time).
+#[model(table = "tasks")]
+pub struct LocalTask {
+    pub id: Id<LocalTask>,
+    pub starting: Option<Timestamp>,
+}
+
+/// `DateTime.civil(2017, 3, 1, 12, 0, 0)` assigned under `default_timezone :local` is the same instant when read
+/// back from the draft and from the row (`Cx::in_zone` opens a `:local` connection in New York).
+#[tokio::test]
+async fn date_time__test_assign_in_local_timezone() {
+    let cx = Cx::in_zone(&[], "America/New_York").await;
+    let tx = cx.tx().await;
+    let now = chrono::NaiveDate::from_ymd_opt(2017, 3, 1)
+        .and_then(|d| d.and_hms_opt(12, 0, 0))
+        .unwrap_or_default()
+        .and_utc();
+    let task = LocalTask::new().starting(now).create(&tx).await.unwrap();
+    let reloaded = LocalTask::find(task.id, &tx).await.unwrap();
+    check("L79", &reloaded.starting);
+}
