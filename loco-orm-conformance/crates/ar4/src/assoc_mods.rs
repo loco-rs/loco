@@ -85,3 +85,7 @@ pub mod xi;
 /// Unit XG: virtual-attribute models of `dirty_test.rb` (`src/ar/assoc/xg.rs`).
 #[path = "../../../src/ar/assoc/xg.rs"]
 pub mod xg;
+
+/// Unit XC (D2226): raw SQL text inside association scopes (`src/ar/assoc/xc.rs`).
+#[path = "../../../src/ar/assoc/xc.rs"]
+pub mod xc;

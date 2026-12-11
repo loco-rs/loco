@@ -4,6 +4,7 @@ use loco_orm::raw;
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+use loco_orm_conformance::ar::assoc::xc::XcRating;
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
@@ -102,4 +103,49 @@ async fn associations__eager__test_preloading_associations_with_string_joins_and
     check("L1483/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { assert_equal 5, author.posts.size }`: the loaded accessor.
     check("L1486/0:assert_equal", &author.posts().len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_association_with_string_joins() {
+    let cx = Cx::new(&["ratings", "taggings", "tags", "comments", "posts"]).await;
+    let tx = cx.tx().await;
+    let rating = XcRating::query().first(&tx).await.unwrap().unwrap();
+    let related = rating
+        .related(XcRating::taggings_with_no_tag)
+        .all(&tx)
+        .await;
+    check(
+        "L113",
+        &crate::common::relation("Tagging", &related.map(crate::common::models_of)),
+    );
+    let preloaded = XcRating::query()
+        .with(XcRating::taggings_with_no_tag)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L116",
+        &crate::common::relation(
+            "Tagging",
+            &Ok::<_, loco_orm::Error>(crate::common::models_of(
+                preloaded.taggings_with_no_tag().to_vec(),
+            )),
+        ),
+    );
+    let eager = XcRating::query()
+        .eager_load(XcRating::taggings_with_no_tag)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L119",
+        &crate::common::relation(
+            "Tagging",
+            &Ok::<_, loco_orm::Error>(crate::common::models_of(
+                eager.taggings_with_no_tag().to_vec(),
+            )),
+        ),
+    );
 }
