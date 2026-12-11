@@ -30,7 +30,7 @@
         {
           "line": 16,
           "at": 16,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "refute_equal",
           "expected": -2085066614900735921,
           "value": -409335501463946178,

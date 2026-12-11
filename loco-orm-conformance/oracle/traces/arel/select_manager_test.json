@@ -89,7 +89,7 @@
         {
           "line": 492,
           "at": 492,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "foo",
@@ -244,7 +244,7 @@
         {
           "line": 505,
           "at": 505,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -253,7 +253,7 @@
         {
           "line": 506,
           "at": 506,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -322,7 +322,7 @@
         {
           "line": 513,
           "at": 513,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -331,7 +331,7 @@
         {
           "line": 514,
           "at": 514,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -400,7 +400,7 @@
         {
           "line": 521,
           "at": 521,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -409,7 +409,7 @@
         {
           "line": 522,
           "at": 522,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -478,7 +478,7 @@
         {
           "line": 529,
           "at": 529,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -487,7 +487,7 @@
         {
           "line": 530,
           "at": 530,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "bar",
           "value": "bar",
@@ -678,7 +678,7 @@
         {
           "line": 52,
           "at": 52,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::SelectStatement",
@@ -714,7 +714,7 @@
         {
           "line": 53,
           "at": 53,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -1831,7 +1831,7 @@
         {
           "line": 163,
           "at": 163,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT FROM \"users\" \"foo\"",
           "value": "SELECT FROM \"users\" \"foo\"",
@@ -2001,7 +2001,7 @@
         {
           "line": 1232,
           "at": 1232,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */ /* with */ /* comment */",
           "value": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */ /* with */ /* comment */",
@@ -2275,7 +2275,7 @@
         {
           "line": 1184,
           "at": 1184,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_nil",
           "value": null,
           "passed": true
@@ -2348,7 +2348,7 @@
         {
           "line": 1190,
           "at": 1190,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::SelectManager",
@@ -2453,7 +2453,7 @@
         {
           "line": 1203,
           "at": 1203,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_nil",
           "value": null,
           "passed": true
@@ -2575,7 +2575,7 @@
         {
           "line": 1211,
           "at": 1211,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::SelectManager",
@@ -3157,7 +3157,7 @@
         {
           "line": 1165,
           "at": 1165,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT \"users\".\"id\" FROM \"users\"",
           "value": "SELECT \"users\".\"id\" FROM \"users\"",
@@ -4754,7 +4754,7 @@
         {
           "line": 677,
           "at": 677,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
           "value": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
@@ -5096,7 +5096,7 @@
         {
           "line": 206,
           "at": 206,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT FROM \"users\"",
           "value": "SELECT FROM \"users\"",
@@ -6814,7 +6814,7 @@
         {
           "line": 1126,
           "at": 1126,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "refute_match",
           "expected": "LIMIT",
           "value": "SELECT",
