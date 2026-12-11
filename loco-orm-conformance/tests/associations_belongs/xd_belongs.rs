@@ -348,3 +348,21 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
         &class.map(|name| serde_json::json!({ "__class": name })),
     );
 }
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assigning_nil_on_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::b2::{BBook, BCitation};
+    let cx = Cx::new(&["books", "citations"]).await;
+    let tx = cx.tx().await;
+    let book = BBook::new().create(&tx).await.unwrap();
+    let citation = BCitation::new()
+        .book1_id(book.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `citation.book = nil; citation.save!` (with `has_many_inversing`): nothing raised, and the
+    // citation no longer reaches the book.
+    let cleared = citation.assoc(BCitation::book).clear(&tx).await;
+    check("L1314", &cleared.is_ok());
+}

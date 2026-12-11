@@ -374,3 +374,27 @@ pub struct XdBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(XdBulb);
+
+// ---- `find_should_append_to_association_order` (has_many_associations_test.rb:673) -------------------
+
+/// `Firm`: `has_many :clients_sorted_desc, -> { order("id DESC") }, class_name: "Client"`.
+#[model(table = "companies")]
+#[has_many(clients_sorted_desc: XdClient, foreign_key = client_of, scope = |q| q.order_by(XdClient::id.desc()))]
+pub struct XdFirm {
+    pub id: Id<XdFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdFirm);
+
+/// `Client` (`companies`).
+#[model(table = "companies")]
+pub struct XdClient {
+    pub id: Id<XdClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub client_of: Option<Id<XdFirm>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdClient);
