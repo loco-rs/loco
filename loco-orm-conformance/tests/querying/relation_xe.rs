@@ -29,8 +29,8 @@ async fn relation__test_initialize_single_values() {
     check("L29", &v.lock);
     check("L29", &v.readonly);
     check("L29", &v.reordering);
-    check("L29", &None::<bool>);
-    check("L29", &None::<bool>);
+    check("L29", &v.strict_loading);
+    check("L29", &v.reverse_order);
     check("L29", &v.distinct);
     check("L29", &v.skip_query_cache);
     // `create_with_value` is `{}`, frozen.
