@@ -949,6 +949,15 @@ pub enum Error {
     /// failed validation or a `before_*` hook that stopped it (Rails `RecordNotSaved`). The
     /// replacement is undone. Labelled `aborted`, like [`Error::Aborted`].
     ReplaceNotSaved { association: &'static str },
+    /// Assigning a `has_one` target (`pirate.ship = ship`) could not save the new record
+    /// (`Failed to save the new associated ship.`) or could not release the existing one
+    /// (`Failed to remove the existing associated ship. The record failed to save after its
+    /// foreign key was set to nil.`); Rails `RecordNotSaved`. The assignment is undone.
+    /// Labelled `aborted`.
+    HasOneNotSaved {
+        association: &'static str,
+        existing: bool,
+    },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed { model: &'static str, key: String },
@@ -1281,7 +1290,7 @@ impl Error {
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::Aborted { .. } => "aborted",
-            Self::ReplaceNotSaved { .. } => "aborted",
+            Self::ReplaceNotSaved { .. } | Self::HasOneNotSaved { .. } => "aborted",
             Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
@@ -1410,6 +1419,17 @@ impl fmt::Display for Error {
             Self::ReplaceNotSaved { association } => write!(
                 f,
                 "Failed to replace {association} because one or more of the new records could not be saved."
+            ),
+            Self::HasOneNotSaved {
+                association,
+                existing: false,
+            } => write!(f, "Failed to save the new associated {association}."),
+            Self::HasOneNotSaved {
+                association,
+                existing: true,
+            } => write!(
+                f,
+                "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
