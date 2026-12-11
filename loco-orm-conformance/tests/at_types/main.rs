@@ -21,6 +21,7 @@ mod r04;
 mod type__date_time;
 mod type__integer;
 mod type__string;
+mod type__time;
 mod type__unsigned_integer;
 mod type_map;
 mod type_registry;

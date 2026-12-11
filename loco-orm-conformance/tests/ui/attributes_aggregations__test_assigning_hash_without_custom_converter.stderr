@@ -1,0 +1,14 @@
+error[E0277]: the trait bound `loco_orm_conformance::ar::assoc::q3::Money: Convert<loco_orm_conformance::ar::assoc::q3::Customer, _>` is not satisfied
+  --> tests/ui/attributes_aggregations__test_assigning_hash_without_custom_converter.rs:11:46
+   |
+11 |     let _ = customer.change().compose_from::<Money, _>(("Barney", "Stinson"));
+   |                               ------------   ^^^^^ the trait `Convert<loco_orm_conformance::ar::assoc::q3::Customer, _>` is not implemented for `loco_orm_conformance::ar::assoc::q3::Money`
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+note: required by a bound in `loco_orm_conformance::ar::assoc::q3::CustomerChanges::<T>::compose_from`
+  --> crates/ar2/src/../../../src/ar/assoc/q3.rs
+   |
+   | #[model(table = "customers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomerChanges::<T>::compose_from`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

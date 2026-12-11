@@ -9355,6 +9355,15 @@ impl<'a> Generator<'a> {
                 let keys = &f.stored;
                 quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
             });
+        let store_checks = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let ty = &f.ty;
+                quote! { needs_store::<#ty>(); }
+            })
+            .collect::<Vec<_>>();
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -9819,6 +9828,10 @@ impl<'a> Generator<'a> {
                 /// The keys of every store column, by column field in declaration order (Rails
                 /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
                 pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
+                    // Rails raises `ConfigurationError` for `store_accessor` on a column that is neither
+                    // serialized nor a structured type: here the column's type must be a store document.
+                    fn needs_store<T: #krate::serialized::Stored>() {}
+                    #(#store_checks)*
                     ::std::vec![#(#stored_attrs),*]
                 }
 
