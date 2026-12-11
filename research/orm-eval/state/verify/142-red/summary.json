@@ -1,0 +1,38 @@
+{
+ "conformance-postgres": {
+  "passed": 271,
+  "failed": 5383
+ },
+ "conformance-sqlite-rev": {
+  "passed": 8654,
+  "failed": 160
+ },
+ "conformance-sqlite": {
+  "passed": 8656,
+  "failed": 158
+ },
+ "loco-orm-guide": {
+  "passed": 483,
+  "failed": 2
+ },
+ "loco-orm-macros-postgres": {
+  "passed": 9,
+  "failed": 0
+ },
+ "loco-orm-macros": {
+  "passed": 9,
+  "failed": 0
+ },
+ "loco-orm-postgres": {
+  "passed": 2703,
+  "failed": 10
+ },
+ "loco-orm-sqlite": {
+  "passed": 783,
+  "failed": 1
+ },
+ "loco_rs-sqlite": {
+  "passed": 0,
+  "failed": 0
+ }
+}
