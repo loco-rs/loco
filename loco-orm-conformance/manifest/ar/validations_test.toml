@@ -119,8 +119,7 @@ area = "validations"
 ruby = "test_validates_acceptance_of_with_non_existent_table"
 class = "ValidationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R10)", "r17:Ruby class reopening / undefine_attribute_methods has no typed equivalent"]
 
 [[test]]
@@ -140,8 +139,7 @@ area = "validations"
 ruby = "test_validates_acceptance_of_with_undefined_attribute_methods"
 class = "ValidationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R10)", "r17:Ruby class reopening / undefine_attribute_methods has no typed equivalent"]
 
 [[test]]
@@ -203,6 +201,5 @@ area = "validations"
 ruby = "test_acceptance_validator_doesnt_require_db_connection"
 class = "ValidationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["was:na(R10)", "r17:Ruby class reopening / undefine_attribute_methods has no typed equivalent", "t1f:was:na(R17)", "spec:type-guaranteed:validation-declared-at-compile-time"]

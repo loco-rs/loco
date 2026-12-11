@@ -122,6 +122,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3026 | XK | base_test default_timezone rows (5) ported with Cx::in_zone; see D3024 batch 3 | decisions/D3024.md |
 | D3027 | XK | date_time_precision zone rows (3) and date_time assign_in_local_timezone ported; TimeWithZone precision/zone() | decisions/D3024.md |
 | D3028 | XK | sqlite-rev: 3 more scan-order rows (typecasting_where_with_array, finding_with_subquery x2) | decisions/D3028.md |
+| D3029 | XK | adapters bind_parameter_test: 10 R17 rows + SQLite string row ported | decisions/D3029.md |
+| D3030 | XK | fixtures_test uses_writing_connection_for_fixtures re-recorded (fixture_database link): passes in Rails with L1698 | decisions/D3030.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2786,6 +2788,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2218 | XC | unsafe_raw_sql string/Arel.sql rows: raw_expr in order/select, RawCond::expr | decisions/D2218.md |
 | D2219 | XC | sanitize disallow_raw_sql! rows: compile-fail probe + raw_expr port | decisions/D2219.md |
 | D2220 | XC | Query::join_sql / from_text, IrreversibleOrderText; joins/from text rows | decisions/D2220.md |
+| D2221 | XC | order text across tables with eager_load, distinct text order columns, Select count under eager has_many, unscope with Arel.sql | decisions/D2221.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2827,9 +2830,11 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
 | D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |
+| D2008 | XA | STI kind on association build is typed: invalid/unrelated kind compile-fail (6 rows), implicit/explicit/subclass ported (9) | decisions/D2008.md |
 | D2934 | XJ | schema_authorization tables_in_current_schemas ported; tables() lists current_schemas(false); check_unordered absorbs masked entries | decisions/D2934.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source, benchmark, fallible subscribers and ensuring_owner_was built; 16 rows ported, 21 kept with reasons | decisions/D3303.md |
 | D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
 | D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |
 | D2142 | XB | na(R17) audit batch 2: 6 forbidden-attributes rows + update_columns_changing_id compile-fail; normalization-once port; reviewed keeps | decisions/D2142.md |
+| D2143 | XB | na(R17) audit batch 3: 4 attribute/validation rows that need no connection -> port | decisions/D2143.md |
