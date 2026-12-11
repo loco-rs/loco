@@ -727,12 +727,12 @@ impl Conn {
     /// The pool slot this connection is checked out of (Rails: the leased adapter object): stable while the slot
     /// is leased, and the same for any later lease of the same slot.
     pub(crate) fn slot_id(&self) -> u64 {
-        use slots::LeaseOps as _;
+        use crate::driver::slots::LeaseOps as _;
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.id(),
+            Self::Sqlite(conn) => slots::LeaseOps::id(conn),
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| c.id()),
+            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| slots::LeaseOps::id(c)),
         }
     }
 

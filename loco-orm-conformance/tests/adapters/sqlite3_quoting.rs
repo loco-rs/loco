@@ -175,3 +175,38 @@ async fn adapters__sqlite3__quoting__test_type_cast_binary_encoding_without_logg
         other => panic!("not text: {other:?}"),
     }
 }
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quote_string() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    check("L14", &quoting::quote_string("'"));
+}
+
+/// `[@conn, @conn.class].each`: one function serves the instance and the class.
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quote_column_name() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for _ in 0..2 {
+        check("L19", &quoting::quote_column_name("foo"));
+        check("L20", &quoting::quote_column_name("hel\"lo"));
+    }
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quote_table_name() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for _ in 0..2 {
+        check("L26", &quoting::quote_table_name("foo"));
+        check("L27", &quoting::quote_table_name("foo.bar"));
+        check("L28", &quoting::quote_column_name("hel\"lo.wol\\d"));
+    }
+}
