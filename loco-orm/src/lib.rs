@@ -277,7 +277,7 @@ pub mod __private {
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
+        Base, Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
     };
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns,

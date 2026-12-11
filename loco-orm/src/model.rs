@@ -74,6 +74,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// or by a bulk write unless that write says `.record_timestamps(true)` (Rails'
     /// `Model.record_timestamps = false`).
     const RECORD_TIMESTAMPS: bool = true;
+    /// `#[model(database = "name")]` (Rails `establish_connection` / `connects_to` on the class):
+    /// the [`Base`](crate::Base) whose database this model's queries go to. A model that names
+    /// none is on `Base("ActiveRecord::Base")`.
+    const DATABASE: crate::exec::Base = crate::exec::Base("ActiveRecord::Base");
     /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]
