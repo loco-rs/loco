@@ -7777,6 +7777,18 @@ impl<'a> Generator<'a> {
                 )]
                 pub trait __settable {}
 
+                /// The columns `will_change` may mark: the settable ones and the `#[transient]`
+                /// attributes (Rails `attribute_will_change!` of a virtual attribute).
+                #[doc(hidden)]
+                pub trait __willable {}
+
+                /// A `#[transient]` attribute: `FORCED` is the name a new record's draft files its
+                /// `will_change` under (`~~name`).
+                #[doc(hidden)]
+                pub trait __virtual {
+                    const FORCED: &'static str;
+                }
+
                 /// One loaded thing as a field of the serialized record (a relation by its
                 /// name); a value an `inverse_of` seeded is not written.
                 #[doc(hidden)]
@@ -10269,6 +10281,18 @@ impl<'a> Generator<'a> {
                     #p::new_record_changes::<#model>(&self.values)
                 }
 
+                /// Mark a `#[transient]` attribute changed whatever its value (Rails
+                /// `attribute_will_change!` of a virtual attribute of a new record): it is in
+                /// `changes`, and nothing of it is written.
+                #[must_use]
+                pub fn will_change<C: #p::Column<Model = #model> + #module::__virtual>(mut self, _column: C) -> Self {
+                    self.values.push((
+                        <C as #module::__virtual>::FORCED,
+                        #p::Bind::Null(<C::Type as #p::SqlType>::LOGICAL),
+                    ));
+                    self
+                }
+
                 /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
                 /// new record).
                 #[must_use]
@@ -10835,9 +10859,20 @@ impl<'a> Generator<'a> {
                 let ident = &f.ident;
                 quote! {
                     impl #module::__settable for #module::#ident {}
+                    impl #module::__willable for #module::#ident {}
                     impl #p::Assignable for #module::#ident {}
                 }
             })
+            .chain(self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let forced = format!("~~{}", f.ident.unraw());
+                quote! {
+                    impl #module::__willable for #module::#ident {}
+                    impl #module::__virtual for #module::#ident {
+                        const FORCED: &'static str = #forced;
+                    }
+                }
+            }))
             .collect();
         let update_all = self.writable.then(|| {
             quote! {
@@ -11108,7 +11143,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #module::__settable>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #module::__willable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 
