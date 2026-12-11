@@ -34,7 +34,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
 
 [[equivalent]]
 test = "arel__nodes__equality__test_or_makes_an_or_node"
-key = "L36#1"
+key = "L36"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 11'''
@@ -50,7 +50,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
 
 [[equivalent]]
 test = "arel__nodes__equality__test_and_makes_and_and_node"
-key = "L47#1"
+key = "L47"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 11'''
@@ -66,7 +66,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
 
 [[equivalent]]
 test = "arel__nodes__or__test_or_makes_an_or_node"
-key = "L15#1"
+key = "L15"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 11'''
@@ -74,7 +74,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
 
 [[equivalent]]
 test = "arel__nodes__or__test_or_makes_an_or_node"
-key = "L18#2"
+key = "L18"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''("users"."id" = 10 OR "users"."id" = 11)'''
@@ -82,7 +82,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE ("users"."id" = ? OR "users"."i
 
 [[equivalent]]
 test = "arel__nodes__or__test_or_makes_an_or_node"
-key = "L19#3"
+key = "L19"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 11'''
@@ -90,7 +90,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'''
 
 [[equivalent]]
 test = "arel__nodes__not__test_not_makes_a_not_node"
-key = "L14#1"
+key = "L14"
 dialect = "all"
 reason = "bind-vs-literal"
 rails = '''"users"."id" = 10'''

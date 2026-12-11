@@ -115,7 +115,7 @@ async fn arel__nodes__fragments__test_equality_can_be_joined_with_other_nodes() 
     let fragments = raw::Fragments::new([raw::condition("foo"), raw::condition("bar")]);
     let joined = fragments.clone() + raw::condition("SELECT");
     check("L25", &fragments.values());
-    check("L26#1", &joined.values());
+    check("L26", &joined.values());
 }
 
 /// `Arel.sql("SELECT *") + Arel.sql("FROM users")` is a `Fragments` of the two.
@@ -124,7 +124,7 @@ async fn arel__nodes__sql_literal__test_addition_generates_a_fragments_node() {
     let _cx = Cx::arel().await;
     let fragments = raw::condition("SELECT *") + raw::condition("FROM users");
     check_holds("L79", fragments.to_sql() == "SELECT * FROM users");
-    check("L80#1", &fragments.values());
+    check("L80", &fragments.values());
 }
 
 /// `table.project(Arel.star)` aliased `foo` as a common table: the name and the relation it reads.
@@ -135,7 +135,7 @@ async fn arel__nodes__table_alias__test_to_cte_returns_a_cte_node_using_the_tabl
     let relation = || User::query().select(raw_expr::<i64>("*"));
     let cte = relation().to_cte("foo").unwrap();
     check_holds("L34", cte.to_sql_with_binds().0.starts_with("\"foo\" AS ("));
-    check("L35#1", &loco_orm_conformance::mig::Sym::new(cte.name()));
+    check("L35", &loco_orm_conformance::mig::Sym::new(cte.name()));
     check_subject_sql(1, &Sql::of(&relation(), pg()));
 }
 
@@ -146,8 +146,8 @@ async fn arel__nodes__as__test_to_cte_returns_a_cte_node_using_the_lhs_s_name_an
     let _cx = Cx::arel().await;
     let cte = Cte::new("users", "foo");
     check_holds("L47", cte.to_sql_with_binds().0 == "\"users\" AS (foo)");
-    check("L48#1", &cte.name());
-    check("L49#2", &cte.relation_sql().0);
+    check("L48", &cte.name());
+    check("L49", &cte.relation_sql().0);
 }
 
 /// `Cte#to_cte` is the common table itself.
@@ -164,5 +164,5 @@ async fn arel__nodes__cte__test_to_table_returns_an_arel_table_using_the_cte_s_n
     let _cx = Cx::arel().await;
     let table = cte(None).to_table();
     check_subject_sql(0, &Sql::of(&table, pg()));
-    check("L41#1", &table.name());
+    check("L41", &table.name());
 }
