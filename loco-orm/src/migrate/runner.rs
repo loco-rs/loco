@@ -13,8 +13,16 @@ use crate::exec::{Connection, Db, Executor};
 use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
-const LOCK_KEY: &str =
-    "hashtext(current_database() || '.' || current_schema() || '.schema_migrations')";
+/// Rails' `Migrator::MIGRATOR_SALT`: the advisory lock id is `Zlib.crc32(current_database) *
+/// MIGRATOR_SALT`, the same in every Rails and Loco migrator so they exclude one another.
+pub const MIGRATOR_SALT: i64 = 2_053_462_845;
+
+/// Rails' `generate_migrator_advisory_lock_id` for a database name: `crc32(name) * MIGRATOR_SALT`,
+/// a positive integer of at most 63 bits.
+#[must_use]
+pub fn advisory_lock_id(database: &str) -> i64 {
+    i64::from(crate::fixtures::crc32(database.as_bytes())) * MIGRATOR_SALT
+}
 const POLL: Duration = Duration::from_millis(100);
 
 /// What `repair` records for a dirty migration.
@@ -199,6 +207,8 @@ struct Session {
     table: String,
     /// Set once the lock is released; a session dropped before that was cancelled mid-run.
     released: bool,
+    /// The advisory lock id this session took (PostgreSQL).
+    lock_id: i64,
 }
 
 impl Drop for Session {
@@ -419,7 +429,10 @@ impl Session {
         match self.dialect {
             Dialect::Postgres => {
                 let _ = self
-                    .fetch(format!("SELECT pg_advisory_unlock({LOCK_KEY})"), Vec::new())
+                    .fetch(
+                        format!("SELECT pg_advisory_unlock({})", self.lock_id),
+                        Vec::new(),
+                    )
                     .await;
             }
             _ => {
@@ -443,6 +456,18 @@ fn dirty_error(rows: &BTreeMap<i64, Recorded>) -> Result<()> {
 }
 
 impl<'a> Migrator<'a> {
+    /// Rails' `generate_migrator_advisory_lock_id`: the PostgreSQL advisory lock this migrator
+    /// takes, `crc32(current_database) * MIGRATOR_SALT` ([`advisory_lock_id`]).
+    ///
+    /// # Errors
+    /// A failed `SELECT current_database()`.
+    pub async fn advisory_lock_id(&self) -> Result<i64> {
+        let name: Vec<(String,)> = crate::raw::query("SELECT current_database()")
+            .all(self.db)
+            .await?;
+        Ok(advisory_lock_id(name.first().map_or("", |(n,)| n.as_str())))
+    }
+
     /// A runner for `migrations` on `db`.
     #[must_use]
     pub fn new(db: &'a Db, migrations: Migrations) -> Self {
@@ -634,17 +659,26 @@ impl<'a> Migrator<'a> {
             busy_timeout: None,
             table: self.ledger.clone(),
             released: false,
+            lock_id: 0,
         };
         let (dirty_default, applied_type) = match dialect {
             Dialect::Postgres => ("false", "timestamp(6)"),
             _ => ("0", "timestamp"),
         };
         if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
+            let rows = session
+                .fetch("SELECT current_database()".to_owned(), Vec::new())
+                .await?;
+            let name = match rows.first() {
+                Some(row) => row.get_string(0)?.unwrap_or_default(),
+                None => String::new(),
+            };
+            session.lock_id = advisory_lock_id(&name);
             let started = Instant::now();
             loop {
                 let rows = session
                     .fetch(
-                        format!("SELECT pg_try_advisory_lock({LOCK_KEY})"),
+                        format!("SELECT pg_try_advisory_lock({})", session.lock_id),
                         Vec::new(),
                     )
                     .await?;

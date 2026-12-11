@@ -609,12 +609,15 @@ async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
         .acquire()
         .await
         .unwrap_or_else(|e| panic!("acquire: {e}"));
-    raw::execute(
-        "SELECT pg_advisory_lock(hashtext(current_database() || '.' || current_schema() || '.schema_migrations'))",
-    )
-    .run(&holder)
-    .await
-    .unwrap_or_else(|e| panic!("lock: {e}"));
+    // The migrator's own lock id (Rails `crc32(current_database) * MIGRATOR_SALT`, D3613).
+    let lock_id = Migrator::new(m.db(), Migrations::new())
+        .advisory_lock_id()
+        .await
+        .unwrap_or_else(|e| panic!("lock id: {e}"));
+    raw::execute(&format!("SELECT pg_advisory_lock({lock_id})"))
+        .run(&holder)
+        .await
+        .unwrap_or_else(|e| panic!("lock: {e}"));
     let migrations =
         Migrations::new()
             .add(1, "people", people())

@@ -192,7 +192,7 @@ pub fn identify_uuid(label: &str) -> uuid::Uuid {
 }
 
 /// CRC-32 (IEEE), as zlib computes it.
-fn crc32(bytes: &[u8]) -> u32 {
+pub(crate) fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &byte in bytes {
         crc ^= u32::from(byte);

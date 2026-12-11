@@ -81,3 +81,4 @@ mod catx;
 mod tasks__database_tasks;
 /// `view_test.rb`: 21 manifest rows, 8 `port`.
 mod view;
+mod xq_lock_id;

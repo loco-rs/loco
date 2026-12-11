@@ -514,9 +514,9 @@ area = "migrations"
 ruby = "test_migrator_generates_valid_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R14)", "t1e:was:port"]
+status = "port"
+decision = "D3613"
+tags = ["d3600:was:na(R09)", "was:na(R14)", "t1e:was:port"]
 
 [[test]]
 id = "migration__test_generate_migrator_advisory_lock_id"
@@ -525,9 +525,9 @@ area = "migrations"
 ruby = "test_generate_migrator_advisory_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R14)", "t1e:was:port"]
+status = "port"
+decision = "D3613"
+tags = ["d3600:was:na(R09)", "was:na(R14)", "t1e:was:port"]
 
 [[test]]
 id = "migration__test_migrator_one_up_with_unavailable_lock"

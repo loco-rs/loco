@@ -59,7 +59,9 @@ pub use recorded::{
     JoinTableSpec, MorphSpec, RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec, UniqueSpec,
 };
 pub use recorder::{JoinTable, MorphBuilder};
-pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
+pub use runner::{
+    advisory_lock_id, Applied, Event, Mark, MigrationState, Migrator, Status, MIGRATOR_SALT,
+};
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
     set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
