@@ -6,11 +6,18 @@
 //! `"2004-04-15"`. A string longer than 50 characters is cut to 50 and `...` (`format_for_inspect`);
 //! a column a `filter_attributes` entry matches reads `[FILTERED]`.
 
+use std::any::TypeId;
 use std::fmt::Write as _;
+use std::marker::PhantomData;
+use std::sync::{Arc, RwLock};
 
+use crate::error::Result;
+use crate::exec::Executor;
 use crate::filter::Active;
-use crate::model::Model;
+use crate::migrate::reflect::{DbColumn, Reflect};
+use crate::model::{Column, Model};
 use crate::types::Bind;
+use crate::write::dirty::ColumnRef;
 
 /// Ruby's `String#inspect` of `text`.
 #[must_use]
@@ -177,15 +184,339 @@ pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
     }
 }
 
-/// Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, every column in table order.
+/// Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, the columns
+/// [`Model::attributes_for_inspect`] lists (every column in table order by default).
 #[must_use]
 pub fn record<M: Model>(binds: &[Bind]) -> String {
-    let list: Vec<String> = M::COLUMNS
+    text::<M>(&lines::<M>(binds, listed::<M>().as_deref(), &|_, shown| {
+        shown
+    }))
+}
+
+// ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`, D3601) ---------------------
+
+type Listed = Vec<(TypeId, Arc<[&'static str]>)>;
+static LISTED: RwLock<Listed> = RwLock::new(Vec::new());
+
+/// The column names `M`'s `attributes_for_inspect` lists, `None` for `:all`.
+#[doc(hidden)]
+#[must_use]
+pub fn listed<M: Model>() -> Option<Arc<[&'static str]>> {
+    LISTED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
-        .zip(binds)
-        .map(|(c, b)| format!("{}: {}", c.name, attribute::<M>(c.field, b)))
-        .collect();
+        .find(|(t, _)| *t == TypeId::of::<M>())
+        .map(|(_, names)| names.clone())
+}
+
+fn store<M: Model>(names: Option<Arc<[&'static str]>>) -> Option<Arc<[&'static str]>> {
+    let mut all = LISTED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let at = all.iter().position(|(t, _)| *t == TypeId::of::<M>());
+    let previous = at.map(|i| all.remove(i).1);
+    if let Some(names) = names {
+        all.push((TypeId::of::<M>(), names));
+    }
+    previous
+}
+
+/// The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that
+/// was set before.
+#[must_use = "dropping the guard restores the previous list; call `keep` to leave it set"]
+pub struct InspectList<M: Model> {
+    previous: Option<Option<Arc<[&'static str]>>>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> InspectList<M> {
+    pub(crate) fn set(names: Option<Vec<&'static str>>) -> Self {
+        let previous = store::<M>(names.map(Into::into));
+        Self {
+            previous: Some(previous),
+            _model: PhantomData,
+        }
+    }
+
+    /// Leave the list set for the rest of the process.
+    pub fn keep(mut self) {
+        self.previous = None;
+    }
+}
+
+impl<M: Model> Drop for InspectList<M> {
+    fn drop(&mut self) {
+        if let Some(previous) = self.previous.take() {
+            store::<M>(previous);
+        }
+    }
+}
+
+/// A column, or a tuple of columns, of `M`: what [`Model::set_attributes_for_inspect`] takes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of columns of `{M}`",
+    label = "`set_attributes_for_inspect` takes one column, or a tuple of columns, of `{M}`"
+)]
+#[doc(hidden)]
+pub trait InspectColumns<M: Model> {
+    #[doc(hidden)]
+    fn __names(&self) -> Vec<&'static str>;
+}
+
+impl<M: Model, C: Column<Model = M>> InspectColumns<M> for C {
+    fn __names(&self) -> Vec<&'static str> {
+        vec![C::NAME]
+    }
+}
+
+macro_rules! inspect_tuples {
+    ($(($($c:ident),+)),+ $(,)?) => {$(
+        impl<M: Model, $($c: Column<Model = M>),+> InspectColumns<M> for ($($c,)+) {
+            fn __names(&self) -> Vec<&'static str> {
+                vec![$($c::NAME),+]
+            }
+        }
+    )+};
+}
+inspect_tuples!(
+    (A),
+    (A, B),
+    (A, B, C),
+    (A, B, C, D),
+    (A, B, C, D, E),
+    (A, B, C, D, E, F),
+    (A, B, C, D, E, F, G),
+    (A, B, C, D, E, F, G, H)
+);
+
+// ---- the overridable parts (Rails overriding `attribute_for_inspect` / `inspect`) -------------
+
+/// What a model changes in its `inspect` text. `#[model(inspect)]` says the application writes
+/// `impl Inspect for Model`; every other model uses the defaults.
+///
+/// ```ignore
+/// #[model(table = "topics", inspect)]
+/// pub struct Topic { /* .. */ }
+///
+/// impl Inspect for Topic {
+///     // Rails: `def attribute_for_inspect(name) = name == "title" ? title.upcase.inspect : super`
+///     fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
+///         if column.is(Topic::title) {
+///             loco_orm::inspect::string(&self.title.clone().unwrap_or_default().to_uppercase())
+///         } else {
+///             shown
+///         }
+///     }
+/// }
+/// ```
+pub trait Inspect: Model {
+    /// The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails
+    /// `attribute_for_inspect`); `shown` is the default text.
+    fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
+        let _ = column;
+        shown
+    }
+
+    /// A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print`
+    /// then prints it as it is. `None` keeps the default.
+    fn inspect_override(&self) -> Option<String> {
+        None
+    }
+}
+
+/// One `name: value` pair per attribute listed (`only`, else every column), skipping a name the
+/// model has no column for (Rails `_has_attribute?`).
+#[doc(hidden)]
+pub fn lines<M: Model>(
+    binds: &[Bind],
+    only: Option<&[&'static str]>,
+    hook: &dyn Fn(ColumnRef<M>, String) -> String,
+) -> Vec<(&'static str, String)> {
+    let one = |at: usize| {
+        let c = &M::COLUMNS[at];
+        let shown = binds
+            .get(at)
+            .map_or_else(|| "nil".to_owned(), |b| attribute::<M>(c.field, b));
+        (c.name, hook(ColumnRef::named(c.name), shown))
+    };
+    match only {
+        None => (0..M::COLUMNS.len().min(binds.len())).map(one).collect(),
+        Some(names) => names
+            .iter()
+            .filter_map(|n| M::COLUMNS.iter().position(|c| c.name == *n))
+            .map(one)
+            .collect(),
+    }
+}
+
+/// `#<Topic id: 1, title: "..">`.
+#[doc(hidden)]
+#[must_use]
+pub fn text<M: Model>(lines: &[(&'static str, String)]) -> String {
+    let list: Vec<String> = lines.iter().map(|(n, v)| format!("{n}: {v}")).collect();
     format!("#<{} {}>", M::NAME, list.join(", "))
+}
+
+/// Ruby's `PP.pp(record)` output (`pretty_print`, width 79): `#<Topic:0x… id: 1>` on one line when
+/// it fits, else one attribute per line, each indented by one space; a value too long for its
+/// line moves to the next one, indented by two.
+#[doc(hidden)]
+#[must_use]
+pub fn pretty<M: Model>(address: usize, lines: &[(&'static str, String)]) -> String {
+    let mut out = pretty_at::<M>(address, lines, 0);
+    out.push('\n');
+    out
+}
+
+const WIDTH: usize = 79;
+
+/// [`pretty`] starting at column `indent` (an element of a list), without the final newline.
+#[doc(hidden)]
+#[must_use]
+pub fn pretty_at<M: Model>(
+    address: usize,
+    lines: &[(&'static str, String)],
+    indent: usize,
+) -> String {
+    let head = format!("#<{}:0x{address:016x}", M::NAME);
+    let flat: String = lines.iter().map(|(n, v)| format!(" {n}: {v},")).collect();
+    let flat = format!("{head}{}>", flat.strip_suffix(',').unwrap_or(&flat));
+    if indent + flat.chars().count() <= WIDTH {
+        return flat;
+    }
+    let pad = " ".repeat(indent);
+    let mut out = head;
+    for (i, (name, value)) in lines.iter().enumerate() {
+        let tail = if i + 1 == lines.len() { ">" } else { "," };
+        let line = format!(" {name}: {value}{tail}");
+        if indent + line.chars().count() <= WIDTH {
+            let _ = write!(out, "\n{pad}{line}");
+        } else {
+            let _ = write!(out, "\n{pad} {name}:\n{pad}  {value}{tail}");
+        }
+    }
+    if lines.is_empty() {
+        out.push('>');
+    }
+    out
+}
+
+/// An element of a relation's inspect: a record, or Rails' `"..."` for the rows past ten.
+#[doc(hidden)]
+pub enum Entry {
+    Record(String),
+    More,
+}
+
+/// The rows a relation's `inspect` / `pretty_print` reads: `min(limit, 11)` (Rails'
+/// `take([limit_value, 11].compact.min)`).
+#[doc(hidden)]
+#[must_use]
+pub fn take_for_inspect(limit: Option<u64>) -> u64 {
+    limit.map_or(11, |l| l.min(11))
+}
+
+/// Rails' `Relation#inspect` of the rows read: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ...]>`,
+/// the eleventh row written as `...`.
+#[doc(hidden)]
+#[must_use]
+pub fn relation_text(mut entries: Vec<String>) -> String {
+    if entries.len() == 11 {
+        entries[10] = "...".to_owned();
+    }
+    format!("#<ActiveRecord::Relation [{}]>", entries.join(", "))
+}
+
+/// Rails' `Relation#pretty_print` of the rows read (`PP.pp(entries)`): each element's pretty
+/// text, the eleventh row written as `"..."`, and a newline at the end.
+#[doc(hidden)]
+#[must_use]
+pub fn relation_pretty(mut entries: Vec<Entry>) -> String {
+    if entries.len() == 11 {
+        entries[10] = Entry::More;
+    }
+    let items: Vec<String> = entries
+        .into_iter()
+        .map(|e| match e {
+            Entry::Record(text) => text,
+            Entry::More => "\"...\"".to_owned(),
+        })
+        .collect();
+    let flat = format!("[{}]", items.join(", "));
+    let out = if !flat.contains('\n') && flat.chars().count() <= WIDTH {
+        flat
+    } else {
+        format!("[{}]", items.join(",\n "))
+    };
+    format!("{out}\n")
+}
+
+/// The loaded records of a relation, as Rails' `inspect` of a loaded relation writes them (no
+/// query).
+#[must_use]
+pub fn relation<M: Model>(records: &[M]) -> String {
+    relation_text(records.iter().take(11).map(Model::inspect).collect())
+}
+
+/// The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no
+/// query).
+#[must_use]
+pub fn relation_pretty_print<M: Model>(records: &[M]) -> String {
+    relation_pretty(
+        records
+            .iter()
+            .take(11)
+            .map(|r| Entry::Record(r.__pretty_at(1)))
+            .collect(),
+    )
+}
+
+// ---- Model.inspect (the class) -----------------------------------------------------------------
+
+/// Rails' `type.type` of a live column: `integer`, `string`, `text`, `datetime`, ...
+fn type_symbol(column: &DbColumn) -> String {
+    use crate::migrate::reflect::DbColumnType as T;
+    match column.ty {
+        T::SmallInt | T::Integer | T::BigInt => "integer".to_owned(),
+        T::Real | T::Double => "float".to_owned(),
+        T::Numeric => "decimal".to_owned(),
+        T::Varchar => "string".to_owned(),
+        T::LongText => "text".to_owned(),
+        T::Boolean => "boolean".to_owned(),
+        T::Day => "date".to_owned(),
+        T::TimeOfDay => "time".to_owned(),
+        T::Moment => "datetime".to_owned(),
+        T::MomentTz => "timestamptz".to_owned(),
+        T::Blob => "binary".to_owned(),
+        T::Guid => "uuid".to_owned(),
+        T::JsonPlain => "json".to_owned(),
+        T::JsonBinary => "jsonb".to_owned(),
+        T::Other => column
+            .sql_type
+            .split(['(', ' '])
+            .next()
+            .unwrap_or_default()
+            .to_lowercase(),
+    }
+}
+
+/// Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or
+/// `Topic(Table doesn't exist)`.
+///
+/// # Errors
+/// A failed catalog query.
+pub async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
+    let schema = db.schema();
+    if !schema.data_source_exists(M::TABLE).await? {
+        return Ok(format!("{}(Table doesn't exist)", M::NAME));
+    }
+    let columns = schema.columns(M::TABLE).await?;
+    let list: Vec<String> = columns
+        .iter()
+        .map(|c| format!("{}: {}", c.name, type_symbol(c)))
+        .collect();
+    Ok(format!("{}({})", M::NAME, list.join(", ")))
 }
 
 #[cfg(test)]
