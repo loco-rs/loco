@@ -1,0 +1,28 @@
+error[E0594]: cannot assign to `balance.amount`, as `balance` is not declared as mutable
+  --> tests/ui/attributes_aggregations__test_immutable_value_objects.rs:10:5
+   |
+10 |     balance.amount = 20;
+   |     ^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+help: consider changing this to be mutable
+   |
+ 9 | fn change(mut balance: Money) {
+   |           +++
+
+warning: variable `balance` is assigned to, but never used
+ --> tests/ui/attributes_aggregations__test_immutable_value_objects.rs:9:11
+  |
+9 | fn change(balance: Money) {
+  |           ^^^^^^^
+  |
+  = note: consider using `_balance` instead
+  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `balance` is never read
+  --> tests/ui/attributes_aggregations__test_immutable_value_objects.rs:10:5
+   |
+10 |     balance.amount = 20;
+   |     ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
