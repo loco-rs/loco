@@ -783,6 +783,7 @@ where
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
         if name == R::NAME {
             out.extend(self.drafts.iter().map(|d| RawTarget {
+                stored: None,
                 shape: Some(&d.values),
                 key: d.key.as_ref(),
                 marked: d.marked,
