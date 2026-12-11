@@ -29,7 +29,7 @@ area = "attributes"
 ruby = "test_numeric_fields_with_scale"
 class = "NumericDataTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]

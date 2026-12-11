@@ -99,3 +99,59 @@ async fn numeric_data__test_numeric_fields() {
     check("L41", &kind_of(big));
     check("L42", &big);
 }
+
+// A row that was `na(R04)` (unit XN, D3302): the float and the long decimal are cast by the
+// column's precision and scale (`DecimalAttr`) as they are assigned.
+#[tokio::test]
+async fn numeric_data__test_numeric_fields_with_scale() {
+    use loco_orm::types::cast::DecimalAttr;
+    use loco_orm::types::{AttributeInput, AttributeType};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let bank = DecimalAttr::<10, 2>::cast(AttributeInput::Float(1586.431_223_34))
+        .unwrap()
+        .unwrap();
+    let big = DecimalAttr::<15, 2>::cast(AttributeInput::Decimal(Decimal::new(
+        234_000_567_952_344,
+        6,
+    )))
+    .unwrap()
+    .unwrap();
+    let saved = NumericData::new()
+        .bank_balance(bank)
+        .big_bank_balance(big)
+        .world_population(Decimal::from(1_i64 << 62))
+        .my_house_population(Decimal::from(3))
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check(
+        "L52",
+        &(NumericData::filter(NumericData::id.eq(saved.id))
+            .count(&tx)
+            .await
+            .unwrap()
+            == 1),
+    );
+    // `find_by(bank_balance: 1586.43122334, big_bank_balance: BigDecimal("234000567.952344"))`:
+    // the same casts apply to the conditions.
+    let m1 = NumericData::find_by(
+        NumericData::bank_balance.eq(bank) & NumericData::big_bank_balance.eq(big),
+        &tx,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("find_by: {e}"))
+    .unwrap_or_else(|| panic!("no row"));
+    let world = m1.world_population.unwrap_or_default();
+    check("L59", &kind_of(world));
+    check("L60", &world.to_i64());
+    let house = m1.my_house_population.unwrap_or_default();
+    check("L62", &kind_of(house));
+    check("L63", &house.to_i64());
+    let balance = m1.bank_balance.unwrap_or_default();
+    check("L65", &kind_of(balance));
+    check("L66", &balance);
+    let big = m1.big_bank_balance.unwrap_or_default();
+    check("L68", &kind_of(big));
+    check("L69", &big);
+}

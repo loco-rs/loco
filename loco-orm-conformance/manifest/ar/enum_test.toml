@@ -121,7 +121,7 @@ area = "attributes"
 ruby = "test_find_via_where_should_be_type_casted"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
