@@ -11,6 +11,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Fragments"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Fragments"
+          },
+          "passed": true
+        },
+        {
+          "line": 80,
+          "at": 80,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            "SELECT *",
+            "FROM users"
+          ],
+          "value": [
+            "SELECT *",
+            "FROM users"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -32,6 +62,16 @@
           ],
           "error": "ArgumentError",
           "message": "Expected Arel node"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 85,
+          "at": 85,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
         }
       ]
     },
@@ -64,6 +104,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(*)",
+          "value": "COUNT(*)",
+          "passed": true
+        }
       ]
     },
     {
@@ -94,6 +145,17 @@
               "sql": "COUNT(DISTINCT *)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(DISTINCT *)",
+          "value": "COUNT(DISTINCT *)",
+          "passed": true
         }
       ]
     },
@@ -126,6 +188,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo = 1",
+          "value": "foo = 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -136,6 +209,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 44,
+          "at": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -146,6 +230,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -176,6 +271,17 @@
               "sql": "(foo = 1 AND foo = 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 63,
+          "at": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(foo = 1 AND foo = 2)",
+          "value": "(foo = 1 AND foo = 2)",
+          "passed": true
         }
       ]
     },
@@ -208,6 +314,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 56,
+          "at": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(foo = 1 OR foo = 2)",
+          "value": "(foo = 1 OR foo = 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -218,6 +335,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 70,
+          "at": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {

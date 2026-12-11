@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
       ]
     },
     {
@@ -42,6 +53,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -52,6 +74,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -83,6 +116,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 21,
+          "at": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CAST(zomg AS BINARY)",
+          "value": "CAST(zomg AS BINARY)",
+          "passed": true
+        }
       ]
     },
     {
@@ -93,6 +137,33 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__node": "Arel::Nodes::Bin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],

@@ -11,6 +11,42 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ],
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 1,
+          "kind": "refute_same",
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ],
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +57,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +78,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 33,
+          "at": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

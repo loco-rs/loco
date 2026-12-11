@@ -113,12 +113,43 @@ module Oracle
   end
 end
 
-# Plain value assertions (assert_equal, must_be_kind_of, ...): arel traces record SQL only, so these
-# land in a separate `assertions` list ({line, at, occurrence, kind, expected, value, passed}).
+# Value assertions (assert_equal, must_be_kind_of, ...): arel traces record SQL only, so these land
+# in a separate `assertions` list ({line, at, occurrence, kind, expected, value, passed}). An Arel
+# node, attribute, table or manager inside an argument is recorded as the SQL of the node, whole,
+# on every dialect ({"__node": class, "sql": {dialect: sql}}); an assertion holding one carries
+# `"observed": "node_sql"` so it is reported apart from Rails' own assertions.
 module Oracle
+  module NodeSer
+    def node_like?(v)
+      v.is_a?(Arel::Nodes::Node) || v.is_a?(Arel::Attributes::Attribute) || v.is_a?(Arel::Table) ||
+        v.is_a?(Arel::TreeManager)
+    end
+
+    def ser_other(v, depth)
+      return super unless Thread.current[:oracle_node_ser] && node_like?(v)
+
+      node = v.is_a?(Arel::TreeManager) ? v.ast : v
+      Thread.current[:oracle_arel_busy] = true
+      sql = Oracle::DIALECTS.transform_values { |k| Oracle.render_dialect(k, node) }
+      Thread.current[:oracle_saw_node] = true
+      { "__node" => v.class.name, "sql" => sql }
+    ensure
+      Thread.current[:oracle_arel_busy] = false
+    end
+  end
+  singleton_class.prepend(NodeSer)
+
   module ValueHook
-    { assert_equal: :eq, assert_same: :eq, assert_kind_of: :cls, assert_instance_of: :cls,
-      assert_nil: :one, refute_nil: :one }.each do |meth, shape|
+    SHAPES = {
+      assert_equal: :eq, refute_equal: :eq, assert_same: :eq, refute_same: :eq,
+      assert_kind_of: :cls, assert_instance_of: :cls, refute_kind_of: :cls,
+      assert_nil: :one, refute_nil: :one, assert: :one, refute: :one,
+      assert_empty: :one, refute_empty: :one,
+      assert_includes: :eq, refute_includes: :eq, assert_operator: :oper, refute_operator: :oper,
+      assert_match: :eq, refute_match: :eq,
+    }.freeze
+
+    SHAPES.each do |meth, shape|
       define_method(meth) do |*args, **kw, &blk|
         list = Oracle.asserted
         return super(*args, **kw, &blk) if list.nil? || Oracle.current.nil? || Thread.current[:oracle_value_busy]
@@ -127,18 +158,23 @@ module Oracle
         line, at = Oracle.call_site
         rec = { "line" => line, "at" => at, "occurrence" => list.size, "kind" => meth.to_s }
         begin
-          rec["expected"], rec["value"] =
-            case shape
-            when :eq then [Oracle.ser(args[0]), Oracle.ser(args[1])]
-            when :cls then [{ "__class" => args[0].name }, { "__class" => args[1].class.name }]
-            else [nil, Oracle.ser(args[0])]
-            end
+          Thread.current[:oracle_node_ser] = true
+          Thread.current[:oracle_saw_node] = false
+          case shape
+          when :eq then rec["expected"], rec["value"] = Oracle.ser(args[0]), Oracle.ser(args[1])
+          when :cls then rec["expected"], rec["value"] = { "__class" => args[0].name }, { "__class" => args[1].class.name }
+          when :oper then rec["value"], rec["expected"] = Oracle.ser(args[0]), [Oracle.ser(args[1]), Oracle.ser(args[2])]
+          else rec["value"] = Oracle.ser(args[0])
+          end
+          rec["observed"] = "node_sql" if Thread.current[:oracle_saw_node]
+          Thread.current[:oracle_node_ser] = false
           super(*args, **kw, &blk)
           rec["passed"] = true
         rescue Minitest::Assertion
           rec["passed"] = false
           raise
         ensure
+          Thread.current[:oracle_node_ser] = false
           Thread.current[:oracle_value_busy] = false
           list << rec
         end

@@ -11,6 +11,6287 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Cte"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::UnionAll"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 2,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Range"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 3,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 4,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::UnaryOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 5,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Nary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 6,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 7,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BoundSqlLiteral"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 8,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Window"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 9,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Rows"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 10,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::CurrentRow"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 11,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Preceding"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 12,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Following"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 13,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::When"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 14,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Else"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 15,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::FullOuterJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 16,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::RightOuterJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 17,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::LeadingJoin"
+            },
+            {
+              "__class": "Arel::Nodes::InnerJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 18,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::True"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 19,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::False"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 20,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::TableAlias"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 21,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Casted"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 22,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::InnerJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 23,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Quoted"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 24,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::StringJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 25,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::And"
+            },
+            {
+              "__class": "Arel::Nodes::Nary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 26,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::On"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 27,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Group"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 28,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Grouping"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 29,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NamedFunction"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 30,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Count"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 31,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Sum"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 32,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Max"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 33,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 34,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Min"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 35,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Avg"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 36,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Extract"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 37,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NotEqual"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 38,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Equality"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 39,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::IsNotDistinctFrom"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 40,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::IsDistinctFrom"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 41,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::JoinSource"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 42,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::SelectStatement"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 43,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Between"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 44,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::In"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 45,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NotIn"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 46,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Limit"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 47,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Matches"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 48,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::DoesNotMatch"
+            },
+            {
+              "__class": "Arel::Nodes::Matches"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 49,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NotRegexp"
+            },
+            {
+              "__class": "Arel::Nodes::Regexp"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 50,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::GreaterThanOrEqual"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 51,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Distinct"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 52,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::GreaterThan"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 53,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::LessThan"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 54,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::LessThanOrEqual"
+            },
+            {
+              "__class": "Arel::Nodes::FetchAttribute"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 55,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Case"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 56,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Concat"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 57,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Contains"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 58,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Overlaps"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 59,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Or"
+            },
+            {
+              "__class": "Arel::Nodes::Nary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 60,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Filter"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 61,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Regexp"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 62,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Over"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 63,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Multiplication"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 64,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Addition"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 65,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Subtraction"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 66,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Division"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 67,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseAnd"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 68,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseOr"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 69,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Offset"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 70,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseXor"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 71,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseShiftLeft"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 72,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::InsertStatement"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 73,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Lock"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 74,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::As"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 75,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseNot"
+            },
+            {
+              "__class": "Arel::Nodes::UnaryOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 76,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::ValuesList"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 77,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Ascending"
+            },
+            {
+              "__class": "Arel::Nodes::Ordering"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 78,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Descending"
+            },
+            {
+              "__class": "Arel::Nodes::Ordering"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 79,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::BitwiseShiftRight"
+            },
+            {
+              "__class": "Arel::Nodes::InfixOperation"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 80,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Exists"
+            },
+            {
+              "__class": "Arel::Nodes::Function"
+            },
+            {
+              "__class": "Arel::FilterPredications"
+            },
+            {
+              "__class": "Arel::WindowPredications"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 81,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::OuterJoin"
+            },
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 82,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Join"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 83,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NamedWindow"
+            },
+            {
+              "__class": "Arel::Nodes::Window"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 84,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::OptimizerHints"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 85,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::DistinctOn"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 86,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Intersect"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 87,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Except"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 88,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Lateral"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 89,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::With"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 90,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Comment"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 91,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::UpdateStatement"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 92,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Assignment"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 93,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::UnqualifiedColumn"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 94,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::DeleteStatement"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 95,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Not"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 96,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 97,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::SelectCore"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 98,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Fragments"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 99,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 100,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Union"
+            },
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 101,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Bin"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 102,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Cube"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 103,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::GroupingElement"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 104,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::GroupingSet"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 105,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::RollUp"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 106,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::HomogeneousIn"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 107,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Ordering"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 108,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NullsFirst"
+            },
+            {
+              "__class": "Arel::Nodes::Ordering"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 109,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::NullsLast"
+            },
+            {
+              "__class": "Arel::Nodes::Ordering"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 110,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::WithRecursive"
+            },
+            {
+              "__class": "Arel::Nodes::With"
+            },
+            {
+              "__class": "Arel::Nodes::Unary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        },
+        {
+          "line": 18,
+          "at": 14,
+          "occurrence": 111,
+          "kind": "assert_includes",
+          "expected": [
+            {
+              "__class": "Arel::Nodes::Binary"
+            },
+            {
+              "__class": "Arel::Nodes::NodeExpression"
+            },
+            {
+              "__class": "Arel::Math"
+            },
+            {
+              "__class": "Arel::OrderPredications"
+            },
+            {
+              "__class": "Arel::AliasPredication"
+            },
+            {
+              "__class": "Arel::Predications"
+            },
+            {
+              "__class": "Arel::Expressions"
+            },
+            {
+              "__class": "Arel::Nodes::Node"
+            },
+            {
+              "__class": "Arel::FactoryMethods"
+            },
+            {
+              "__class": "Object"
+            },
+            {
+              "__class": "ActiveSupport::Tryable"
+            },
+            {
+              "__class": "JSON::GeneratorMethods"
+            },
+            {
+              "__class": "Kernel"
+            },
+            {
+              "__class": "BasicObject"
+            }
+          ],
+          "value": {
+            "__class": "Arel::Nodes::Node"
+          },
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +6302,16 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 8,
+          "at": 8,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
       ]
     }
   ],

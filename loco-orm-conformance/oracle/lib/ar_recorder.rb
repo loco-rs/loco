@@ -118,7 +118,26 @@ module Oracle
       "<#{e.class}>"
     end
 
+    # A column definition as its comparable parts (`==` compares exactly these).
+    def column_parts(v)
+      parts = {
+        "name" => v.name, "sql_type" => v.sql_type, "type" => v.type.to_s, "null" => v.null,
+        "default" => ser(v.default), "default_function" => v.default_function,
+        "comment" => v.comment, "collation" => v.collation, "limit" => v.limit,
+        "precision" => v.precision, "scale" => v.scale, "auto_increment" => v.auto_increment?
+      }
+      parts["rowid"] = v.rowid if v.respond_to?(:rowid)
+      parts["generated_type"] = v.instance_variable_get(:@generated_type)&.to_s if v.is_a?(ActiveRecord::ConnectionAdapters::SQLite3::Column)
+      parts["virtual"] = v.virtual? if v.respond_to?(:virtual?)
+      parts["hidden"] = v.hidden? if v.respond_to?(:hidden?)
+      parts
+    end
+
     def ser_other(v, depth)
+      if defined?(ActiveRecord::ConnectionAdapters::Column) && v.is_a?(ActiveRecord::ConnectionAdapters::Column)
+        return { "__column" => v.class.name, "parts" => column_parts(v) }
+      end
+
       if defined?(ActiveRecord::Relation::WhereClause) && v.is_a?(ActiveRecord::Relation::WhereClause)
         return { "__where_clause" => where_clause_sql(v) }
       end
@@ -220,6 +239,10 @@ module Oracle
       when :act2
         rec["expected"] = quiet_ser(args[0])
         rec["value"] = quiet_ser(args[1])
+        # `a == b` as a boolean for column definitions (their `==` compares several attributes)
+        if args[0].is_a?(ActiveRecord::ConnectionAdapters::Column) && args[1].is_a?(ActiveRecord::ConnectionAdapters::Column)
+          rec["equal"] = (args[0] == args[1])
+        end
       when :act1
         rec["value"] = quiet_ser(args[0])
       when :incl

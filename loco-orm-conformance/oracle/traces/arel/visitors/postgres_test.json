@@ -32,6 +32,29 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "LIMIT 'omg'",
+            "options": 0
+          },
+          "value": "SELECT DISTINCT ON ORDER BY xyz LIMIT 'omg'",
+          "passed": true
+        },
+        {
+          "line": 40,
+          "at": 40,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -65,6 +88,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 46,
+          "at": 46,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "DISTINCT ON ( aaron )",
+          "value": "SELECT DISTINCT ON ( aaron )",
+          "passed": true
+        }
       ]
     },
     {
@@ -95,6 +129,17 @@
               "sql": "SELECT DISTINCT"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 52,
+          "at": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT DISTINCT",
+          "value": "SELECT DISTINCT",
+          "passed": true
         }
       ]
     },
@@ -129,6 +174,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 57,
+          "at": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')",
+          "value": "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')",
+          "passed": true
+        }
       ]
     },
     {
@@ -162,6 +218,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 64,
+          "at": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%') bar",
+          "value": "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%') bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -192,6 +259,17 @@
               "sql": "\"users\".\"name\" = ? AND \"users\".\"id\" = ?"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 196,
+          "at": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" = $1 AND \"users\".\"id\" = $2",
+          "value": "\"users\".\"name\" = $1 AND \"users\".\"id\" = $2",
+          "passed": true
         }
       ]
     },
@@ -226,6 +304,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 205,
+          "at": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CUBE( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "CUBE( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
+        }
       ]
     },
     {
@@ -258,6 +347,17 @@
               "message": "Cannot visit Arel::Nodes::Cube"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 213,
+          "at": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CUBE( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "CUBE( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
         }
       ]
     },
@@ -292,6 +392,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 222,
+          "at": 222,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CUBE( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "value": "CUBE( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "passed": true
+        }
       ]
     },
     {
@@ -322,6 +433,39 @@
               "sql": "\"users\".\"name\" NOT LIKE 'foo%'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 106,
+          "at": 106,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::DoesNotMatch"
+          },
+          "value": {
+            "__class": "Arel::Nodes::DoesNotMatch"
+          },
+          "passed": true
+        },
+        {
+          "line": 107,
+          "at": 107,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "passed": true
+        },
+        {
+          "line": 108,
+          "at": 108,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" NOT ILIKE 'foo%'",
+          "value": "\"users\".\"name\" NOT ILIKE 'foo%'",
+          "passed": true
         }
       ]
     },
@@ -354,6 +498,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 115,
+          "at": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 116,
+          "at": 116,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" NOT LIKE 'foo%'",
+          "value": "\"users\".\"name\" NOT LIKE 'foo%'",
+          "passed": true
+        }
       ]
     },
     {
@@ -385,6 +549,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 123,
+          "at": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" NOT ILIKE 'foo!%' ESCAPE '!'",
+          "value": "\"users\".\"name\" NOT ILIKE 'foo!%' ESCAPE '!'",
+          "passed": true
+        }
       ]
     },
     {
@@ -415,6 +590,17 @@
               "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT LIKE 'foo%')"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 131,
+          "at": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT ILIKE 'foo%')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT ILIKE 'foo%')",
+          "passed": true
         }
       ]
     },
@@ -449,6 +635,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 231,
+          "at": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GROUPING SETS( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "GROUPING SETS( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
+        }
       ]
     },
     {
@@ -481,6 +678,17 @@
               "message": "Cannot visit Arel::Nodes::GroupingSet"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 239,
+          "at": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GROUPING SETS( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "GROUPING SETS( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
         }
       ]
     },
@@ -515,6 +723,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 248,
+          "at": 248,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GROUPING SETS( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "value": "GROUPING SETS( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "passed": true
+        }
       ]
     },
     {
@@ -545,6 +764,17 @@
               "sql": "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 324,
+          "at": 324,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'",
+          "value": "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'",
+          "passed": true
         }
       ]
     },
@@ -577,6 +807,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 331,
+          "at": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"products\".\"tags\" && '{foo,bar,baz}'",
+          "value": "\"products\".\"tags\" && '{foo,bar,baz}'",
+          "passed": true
+        }
       ]
     },
     {
@@ -607,6 +848,17 @@
               "sql": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 306,
+          "at": 306,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS DISTINCT FROM \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS DISTINCT FROM \"users\".\"last_name\"",
+          "passed": true
         }
       ]
     },
@@ -639,6 +891,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 315,
+          "at": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS DISTINCT FROM NULL",
+          "value": "\"users\".\"name\" IS DISTINCT FROM NULL",
+          "passed": true
+        }
       ]
     },
     {
@@ -669,6 +932,17 @@
               "sql": "\"users\".\"name\" IS 'Aaron Patterson'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 283,
+          "at": 283,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NOT DISTINCT FROM 'Aaron Patterson'",
+          "value": "\"users\".\"name\" IS NOT DISTINCT FROM 'Aaron Patterson'",
+          "passed": true
         }
       ]
     },
@@ -701,6 +975,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 290,
+          "at": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NOT DISTINCT FROM \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS NOT DISTINCT FROM \"users\".\"last_name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -731,6 +1016,17 @@
               "sql": "\"users\".\"name\" IS NULL"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 299,
+          "at": 299,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NOT DISTINCT FROM NULL",
+          "value": "\"users\".\"name\" IS NOT DISTINCT FROM NULL",
+          "passed": true
         }
       ]
     },
@@ -763,6 +1059,39 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 72,
+          "at": 72,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Matches"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Matches"
+          },
+          "passed": true
+        },
+        {
+          "line": 73,
+          "at": 73,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "passed": true
+        },
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" ILIKE 'foo%'",
+          "value": "\"users\".\"name\" ILIKE 'foo%'",
+          "passed": true
+        }
       ]
     },
     {
@@ -793,6 +1122,26 @@
               "sql": "\"users\".\"name\" LIKE 'foo%'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 81,
+          "at": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 82,
+          "at": 82,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" LIKE 'foo%'",
+          "value": "\"users\".\"name\" LIKE 'foo%'",
+          "passed": true
         }
       ]
     },
@@ -825,6 +1174,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 89,
+          "at": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" ILIKE 'foo!%' ESCAPE '!'",
+          "value": "\"users\".\"name\" ILIKE 'foo!%' ESCAPE '!'",
+          "passed": true
+        }
       ]
     },
     {
@@ -855,6 +1215,17 @@
               "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" LIKE 'foo%')"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 97,
+          "at": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')",
+          "passed": true
         }
       ]
     },
@@ -888,6 +1259,39 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 168,
+          "at": 168,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::NotRegexp"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NotRegexp"
+          },
+          "passed": true
+        },
+        {
+          "line": 169,
+          "at": 169,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 170,
+          "at": 170,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" !~ 'foo.*'",
+          "value": "\"users\".\"name\" !~ 'foo.*'",
+          "passed": true
+        }
       ]
     },
     {
@@ -919,6 +1323,26 @@
               "message": "!~ not implemented for this db"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 177,
+          "at": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "passed": true
+        },
+        {
+          "line": 178,
+          "at": 178,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" !~* 'foo.*'",
+          "value": "\"users\".\"name\" !~* 'foo.*'",
+          "passed": true
         }
       ]
     },
@@ -952,6 +1376,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 186,
+          "at": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" !~ 'foo.*')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" !~ 'foo.*')",
+          "passed": true
+        }
       ]
     },
     {
@@ -983,6 +1418,39 @@
               "message": "~ not implemented for this db"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 140,
+          "at": 140,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "passed": true
+        },
+        {
+          "line": 141,
+          "at": 141,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 142,
+          "at": 142,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" ~ 'foo.*'",
+          "value": "\"users\".\"name\" ~ 'foo.*'",
+          "passed": true
         }
       ]
     },
@@ -1016,6 +1484,39 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 149,
+          "at": 149,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "passed": true
+        },
+        {
+          "line": 150,
+          "at": 150,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "passed": true
+        },
+        {
+          "line": 151,
+          "at": 151,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" ~* 'foo.*'",
+          "value": "\"users\".\"name\" ~* 'foo.*'",
+          "passed": true
+        }
       ]
     },
     {
@@ -1047,6 +1548,17 @@
               "message": "~ not implemented for this db"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 159,
+          "at": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ~ 'foo.*')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ~ 'foo.*')",
+          "passed": true
         }
       ]
     },
@@ -1081,6 +1593,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 257,
+          "at": 257,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ROLLUP( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "ROLLUP( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
+        }
       ]
     },
     {
@@ -1113,6 +1636,17 @@
               "message": "Cannot visit Arel::Nodes::RollUp"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 265,
+          "at": 265,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ROLLUP( \"users\".\"name\", \"users\".\"bool\" )",
+          "value": "ROLLUP( \"users\".\"name\", \"users\".\"bool\" )",
+          "passed": true
         }
       ]
     },
@@ -1147,6 +1681,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 274,
+          "at": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ROLLUP( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "value": "ROLLUP( ( \"users\".\"name\" ), ( \"users\".\"bool\", \"users\".\"created_at\" ) )",
+          "passed": true
+        }
       ]
     },
     {
@@ -1178,6 +1723,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FOR UPDATE",
+          "value": "FOR UPDATE",
+          "passed": true
+        }
       ]
     },
     {
@@ -1208,6 +1764,17 @@
               "sql": ""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FOR SHARE",
+          "value": "FOR SHARE",
+          "passed": true
         }
       ]
     }

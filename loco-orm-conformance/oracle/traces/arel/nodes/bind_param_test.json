@@ -11,6 +11,80 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +95,47 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 14,
+          "at": 14,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Node",
+            "sql": {
+              "postgresql": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              },
+              "mysql": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              },
+              "sqlite": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +146,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],
