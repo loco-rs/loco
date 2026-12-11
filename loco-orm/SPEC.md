@@ -3753,3 +3753,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+
+- D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.

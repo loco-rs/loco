@@ -22,6 +22,7 @@ mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
 mod pg_timestamp;
+mod pg_utils;
 mod pg_uuid;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
