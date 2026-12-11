@@ -133,7 +133,7 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
 /// and `delete_all` use for a joined query.
 fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
-    if scope.joins.is_empty() {
+    if scope.joins.is_empty() && scope.raw_joins.is_empty() {
         return scope.filter;
     }
     let keys: Vec<Node> = M::COLUMNS
@@ -3330,7 +3330,12 @@ fn bulk_filter<M: Model>(
         filtered(&asked, operation)?;
     }
     // An order says which row goes first: Rails keeps it in the key subselect (D394).
-    if !limited && !grouped && query.joins.is_empty() && query.order.is_empty() {
+    if !limited
+        && !grouped
+        && query.joins.is_empty()
+        && query.raw_joins.is_empty()
+        && query.order.is_empty()
+    {
         return Ok(query.filter);
     }
     // The key as one expression: the column, or the row value `(a, b)` of a composite key
