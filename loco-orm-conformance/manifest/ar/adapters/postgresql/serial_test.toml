@@ -29,7 +29,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlSerialTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_not_serial"
@@ -38,7 +40,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_not_serial"
 class = "PostgresqlSerialTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__serial__test_bigserial_column"
@@ -65,7 +69,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlBigSerialTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__serial__test_schema_dump_with_not_bigserial"
@@ -74,7 +80,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_not_bigserial"
 class = "PostgresqlBigSerialTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__serial__test_serial_columns"
@@ -92,7 +100,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_collided_sequence_name"
 class = "SequenceNameDetectionTestCases::CollidedSequenceNameTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__serial__test_serial_columns_2"
@@ -110,4 +120,6 @@ area = "adapters"
 ruby = "test_schema_dump_with_long_table_name"
 class = "SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2720"
+dialects = ["postgres"]

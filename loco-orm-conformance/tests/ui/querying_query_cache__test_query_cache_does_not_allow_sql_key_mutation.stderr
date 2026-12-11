@@ -1,0 +1,20 @@
+warning: variable does not need to be mutable
+ --> tests/ui/querying_query_cache__test_query_cache_does_not_allow_sql_key_mutation.rs:9:17
+  |
+9 |             let mut sql = e.sql();
+  |                 ----^^^
+  |                 |
+  |                 help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+error[E0596]: cannot borrow `*sql` as mutable, as it is behind a `&` reference
+  --> tests/ui/querying_query_cache__test_query_cache_does_not_allow_sql_key_mutation.rs:10:13
+   |
+10 |             sql.make_ascii_lowercase();
+   |             ^^^ `sql` is a `&` reference, so it cannot be borrowed as mutable
+   |
+help: consider specifying this binding's type
+   |
+ 9 |             let mut sql: &mut str = e.sql();
+   |                        ++++++++++

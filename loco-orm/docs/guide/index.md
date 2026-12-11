@@ -429,3 +429,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 586 | [Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)](models-and-types.md#586-asking-a-model-about-its-family-sti_name-base_class_name-xb-d2141) | models-and-types |
 | 587 | [`references` and `eager_loading?`: a `with(..)` that the query names becomes a join (XC, D2222)](associations-loading.md#587-references-and-eager_loading-a-with-that-the-query-names-becomes-a-join-xc-d2222) | associations-loading |
 | 588 | [Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)](associations-loading.md#588-raw-sql-text-in-order-joins-and-from-xc-d2216-d2218-d2220-d2221) | associations-loading |
+| 589 | [`unprepared_statement`: one scope without prepared statements (XB, D2146)](connections-and-schema.md#589-unprepared_statement-one-scope-without-prepared-statements-xb-d2146) | connections-and-schema |

@@ -1158,6 +1158,11 @@ impl SchemaDump {
             }
             out.push('\n');
         }
+        if !self.enums.is_empty() {
+            out.push_str(
+                "    // Custom types defined in this database.\n    // Note that some types may not work with other database engines. Be careful if changing database.\n",
+            );
+        }
         for e in &self.enums {
             let _ = writeln!(
                 out,

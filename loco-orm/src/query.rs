@@ -3108,6 +3108,32 @@ pub fn __projection_node<S, I, X: Projection<S, I>>(expr: X, out: &mut Projectio
     expr.nodes(out);
 }
 
+/// A `#[select(expr)]` field of a `#[projection]` struct: the expression is selected under the
+/// field's name (Rails `select("COUNT(*) AS total_posts")`: the record's attribute is
+/// `total_posts`, and `having("total_posts > 2")` can name it). A column read under its own name,
+/// or an expression already aliased, is left as it is.
+#[doc(hidden)]
+pub fn __projection_node_named<S, I, X: Projection<S, I>>(
+    expr: X,
+    name: &'static str,
+    out: &mut ProjectionNodes,
+) {
+    let mut nodes = Vec::new();
+    expr.nodes(&mut nodes);
+    if let [node] = nodes.as_slice() {
+        let keep = match node {
+            Node::Aliased(..) => true,
+            Node::Column { column, .. } => *column == name,
+            _ => false,
+        };
+        if !keep {
+            out.push(Node::Aliased(Box::new(node.clone()), name));
+            return;
+        }
+    }
+    out.extend(nodes);
+}
+
 /// One field of a `#[projection]` struct, read at the expression's own type (the macro's
 /// `__decode`); the struct's field type must equal it.
 #[doc(hidden)]

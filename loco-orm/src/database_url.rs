@@ -751,3 +751,237 @@ mod adapter_tests {
             .contains("abstract, fake, mysql2"));
     }
 }
+
+/// The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
+/// `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbConsoleCommand {
+    /// The command line program (`psql`, `sqlite3`, or the configured alternative such as `pgcli`).
+    pub program: String,
+    /// Its arguments.
+    pub args: Vec<String>,
+    /// The environment variables it needs (`PGUSER`, `PGHOST`, ..), in the order Rails sets them.
+    pub env: Vec<(String, String)>,
+}
+
+impl DbConsoleCommand {
+    /// The value of environment variable `name`.
+    #[must_use]
+    pub fn env(&self, name: &str) -> Option<&str> {
+        self.env
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// What `dbconsole(config, options)` takes.
+#[derive(Clone, Debug, Default)]
+pub struct DbConsoleOptions {
+    /// `include_password: true`: put the password in `PGPASSWORD`.
+    pub include_password: bool,
+    /// SQLite `mode: "html"`: `-html`.
+    pub mode: Option<String>,
+    /// SQLite `header: true`: `-header`.
+    pub header: bool,
+    /// The root a relative SQLite path is taken from (Rails `Rails.root`; the working directory without one).
+    pub root: Option<std::path::PathBuf>,
+    /// `ActiveRecord.database_cli[adapter]` / the config's `database_cli`: the program to run.
+    pub cli: Option<String>,
+}
+
+fn expand_path(path: &str, root: Option<&std::path::Path>) -> String {
+    use std::path::{Component, PathBuf};
+    let joined = if std::path::Path::new(path).is_absolute() {
+        PathBuf::from(path)
+    } else {
+        root.map(PathBuf::from)
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_default()
+            .join(path)
+    };
+    let mut out = PathBuf::new();
+    for part in joined.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out.to_string_lossy().into_owned()
+}
+
+impl EnvConfig {
+    /// The command `rails dbconsole` would run for this configuration.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the configuration names no database, or an adapter without a console.
+    pub fn dbconsole(&self, options: &DbConsoleOptions) -> Result<DbConsoleCommand> {
+        let database = self
+            .database()
+            .ok_or_else(|| bad("the configuration names no database"))?
+            .to_owned();
+        match self.url.dialect {
+            Some(Dialect::Postgres) => {
+                let param = |key: &str| self.url.param(key).map(str::to_owned);
+                let mut env: Vec<(String, String)> = Vec::new();
+                let mut set = |name: &str, value: Option<String>| {
+                    if let Some(value) = value {
+                        env.push((name.to_owned(), value));
+                    }
+                };
+                set("PGUSER", self.url.user.clone());
+                set("PGHOST", self.url.host.clone());
+                set("PGPORT", self.url.port.map(|p| p.to_string()));
+                set(
+                    "PGPASSWORD",
+                    self.url
+                        .password
+                        .clone()
+                        .filter(|_| options.include_password),
+                );
+                set("PGSSLMODE", param("sslmode"));
+                set("PGSSLCERT", param("sslcert"));
+                set("PGSSLKEY", param("sslkey"));
+                set("PGSSLROOTCERT", param("sslrootcert"));
+                if let Some((_, serde_json::Value::Object(variables))) =
+                    self.extra.iter().find(|(k, _)| k == "variables")
+                {
+                    let flags: Vec<String> = variables
+                        .iter()
+                        .filter_map(|(name, value)| {
+                            let text = match value {
+                                serde_json::Value::String(s) => s.clone(),
+                                other => other.to_string(),
+                            };
+                            (text != ":default").then(|| {
+                                let escaped: String = text
+                                    .chars()
+                                    .flat_map(|c| {
+                                        if c == ' ' || c == '\\' {
+                                            vec!['\\', c]
+                                        } else {
+                                            vec![c]
+                                        }
+                                    })
+                                    .collect();
+                                format!("-c {name}={escaped}")
+                            })
+                        })
+                        .collect();
+                    set("PGOPTIONS", Some(flags.join(" ")));
+                }
+                Ok(DbConsoleCommand {
+                    program: options.cli.clone().unwrap_or_else(|| "psql".to_owned()),
+                    args: vec![database],
+                    env,
+                })
+            }
+            Some(Dialect::Sqlite) => {
+                let mut args = Vec::new();
+                if let Some(mode) = &options.mode {
+                    args.push(format!("-{mode}"));
+                }
+                if options.header {
+                    args.push("-header".to_owned());
+                }
+                args.push(expand_path(&database, options.root.as_deref()));
+                Ok(DbConsoleCommand {
+                    program: options.cli.clone().unwrap_or_else(|| "sqlite3".to_owned()),
+                    args,
+                    env: Vec::new(),
+                })
+            }
+            None => Err(bad("this adapter has no database console")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod dbconsole_tests {
+    use super::*;
+
+    fn pg(url: &str) -> EnvConfig {
+        DatabaseConfigs::new()
+            .named("test", "primary", DatabaseUrl::parse(url).unwrap())
+            .configurations()
+            .remove(0)
+    }
+
+    #[test]
+    fn postgres_command_and_environment() {
+        let c = pg("postgres://user:q1w2e3@host:5432/db?sslmode=verify-full&sslrootcert=root.crt");
+        let cmd = c.dbconsole(&DbConsoleOptions::default()).unwrap();
+        assert_eq!(
+            (cmd.program.as_str(), cmd.args.as_slice()),
+            ("psql", ["db".to_owned()].as_slice())
+        );
+        assert_eq!(cmd.env("PGUSER"), Some("user"));
+        assert_eq!(cmd.env("PGHOST"), Some("host"));
+        assert_eq!(cmd.env("PGPORT"), Some("5432"));
+        assert_eq!(cmd.env("PGPASSWORD"), None);
+        assert_eq!(cmd.env("PGSSLMODE"), Some("verify-full"));
+        assert_eq!(cmd.env("PGSSLROOTCERT"), Some("root.crt"));
+        let with = c
+            .dbconsole(&DbConsoleOptions {
+                include_password: true,
+                ..DbConsoleOptions::default()
+            })
+            .unwrap();
+        assert_eq!(with.env("PGPASSWORD"), Some("q1w2e3"));
+    }
+
+    #[test]
+    fn postgres_variables_become_pgoptions() {
+        let mut c = pg("postgres:///db");
+        c.extra.push((
+            "variables".into(),
+            serde_json::json!({ "search_path": "my_schema, default, \\my_schema", "statement_timeout": 5000, "lock_timeout": ":default" }),
+        ));
+        let cmd = c.dbconsole(&DbConsoleOptions::default()).unwrap();
+        assert_eq!(
+            cmd.env("PGOPTIONS"),
+            Some("-c search_path=my_schema,\\ default,\\ \\\\my_schema -c statement_timeout=5000")
+        );
+    }
+
+    #[test]
+    fn sqlite_arguments() {
+        let c = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:/tmp/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
+        let o = DbConsoleOptions {
+            mode: Some("html".into()),
+            header: true,
+            ..DbConsoleOptions::default()
+        };
+        let cmd = c.dbconsole(&o).unwrap();
+        assert_eq!(cmd.program, "sqlite3");
+        assert_eq!(cmd.args, ["-html", "-header", "/tmp/db.sqlite3"]);
+        let rel = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:config/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
+        let o = DbConsoleOptions {
+            root: Some("/app/x/../y".into()),
+            cli: Some("sqlitecli".into()),
+            ..DbConsoleOptions::default()
+        };
+        let cmd = rel.dbconsole(&o).unwrap();
+        assert_eq!(
+            (cmd.program.as_str(), cmd.args),
+            ("sqlitecli", vec!["/app/y/config/db.sqlite3".to_owned()])
+        );
+    }
+}

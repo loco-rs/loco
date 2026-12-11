@@ -15,3 +15,11 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = "SELECT \"cpk_tags\".* FROM \"cpk_tags\" INNER JOIN \"cpk_posts_tags\" ON \"cpk_tags\".\"id\" = \"cpk_posts_tags\".\"tag_id\" WHERE \"cpk_posts_tags\".\"post_title\" = 'Welcome to the weblog' AND \"cpk_posts_tags\".\"post_author\" = 'David'"
 loco = 'SELECT "cpk_tags"."id", "cpk_tags"."name" FROM "cpk_tags" INNER JOIN "cpk_posts_tags" ON "cpk_tags"."id" = "cpk_posts_tags"."tag_id" WHERE "cpk_posts_tags"."post_title" = ? AND "cpk_posts_tags"."post_author" = ?'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_hash"
+key = "L106"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors"'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'

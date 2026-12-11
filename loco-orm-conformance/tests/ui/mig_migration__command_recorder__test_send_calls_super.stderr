@@ -1,0 +1,5 @@
+error[E0599]: no method named `non_existing_method` found for struct `Schema` in the current scope
+ --> tests/ui/mig_migration__command_recorder__test_send_calls_super.rs:8:7
+  |
+8 |     s.non_existing_method("horses");
+  |       ^^^^^^^^^^^^^^^^^^^ method not found in `Schema`
