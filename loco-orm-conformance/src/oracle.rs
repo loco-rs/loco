@@ -456,6 +456,10 @@ pub fn rails_skipped() -> bool {
         "rails_skipped": true,
         "failed": false,
     }));
+    // A port that asks after opening its `Cx` has been reported here: `end` writes nothing more.
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
     true
 }
 
@@ -543,6 +547,16 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
     let rel = trace_rel(row, dialect);
+    // A row the manifest declares for other dialects only (`dialects = ["postgres"]`) has no
+    // trace here: it is served as Rails' skip, so the port's `rails_skipped()` returns early.
+    if !row.dialects.is_empty() && !row.dialects.iter().any(|d| d == dialect.trace_dir()) {
+        let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
+        return (
+            arel,
+            json!({ "outcome": "skip", "line": row.line, "assertions": [] }),
+            file,
+        );
+    }
     let file = if arel {
         let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
         root().join(format!("oracle/traces/arel/{rel}.json"))
