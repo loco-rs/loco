@@ -148,4 +148,5 @@ mod relation_ds;
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_batches;
 mod xq_relation_inspect;
