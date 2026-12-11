@@ -3,6 +3,14 @@
 These sum up the coordinator's rulings so far. Where older briefs disagree, this page wins.
 
 ## SPRINT MODE (from 11 Dec 09:00, D1970) — this section wins over the rest of the page
+
+### FIX PHASE: split runs (owner's order, 11 Dec 16:40), wins over "test once"
+- Each unit runs ONLY the tests for its own files, on its own machine: the conformance test targets and crates that hold its modules, on SQLite and on PostgreSQL (`ORM_PG_URL`). Skip loco_rs and the reverse-order pass. Those run only in the coordinator's final full verify.
+- Loop: run your targets once, collect every failure, fix them all in one bulk pass, rerun your targets, repeat until green. Then push.
+- Also fix every row listed in `research/orm-eval/coord/sprint/<unit>.txt`, and any rows the coordinator sends from the full run.
+- A failure in another unit's file: leave it and tell the coordinator in one line.
+- Never two cargo jobs at once on your machine. Use `CARGO_BUILD_JOBS=2` if memory is tight.
+- When green, reply `FIX DONE <unit> <sha>` with your pass count on each database.
 The owner's order: implement every remaining test now, in batches, and keep going when a few fail. Fixing comes after.
 - **Scope:** every row in your area that is not a passing `port` or a justified `compile-fail`. That includes the `na` rows you or a predecessor kept. Build the missing feature and port the row. Stay `na` only for: a MySQL/Trilogy-only feature, Rust's types forbidding the input (then compile-fail), or Ruby-only machinery listed above (fork, Fiber, Marshal, ObjectSpace, autoloading, stubs of Rails internals, object_id identity).
 - **Batches:** about one Rails test file per commit. Push each batch as soon as it builds and the gates pass (fmt, manifest lint, layers, banned, oracle_lint, ui_probe_lint).
