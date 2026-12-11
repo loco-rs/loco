@@ -132,3 +132,41 @@ insert_row!(
     "L239",
     "insert into \"public\".\"postgresql_partitioned_table_parent\" DEFAULT VALUES"
 );
+
+// Rows that were `na(R04)` (unit XN, D3302): `decode_dates`. A date column read through a typed
+// row is a `NaiveDate` (decoding enabled); `select_all` reads it as the text the server sent
+// (decoding disabled).
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_date_decoding_enabled() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let (date,): (chrono::NaiveDate,) =
+        raw::query::<(chrono::NaiveDate,)>("select '2024-01-01'::date")
+            .one(cx.db())
+            .await
+            .unwrap();
+    check("L856", &date.to_string());
+    check("L857", &serde_json::json!({ "__class": "Date" }));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_date_decoding_disabled() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let result = raw::select_all("select '2024-01-01'::date")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let value = result.rows()[0][0].clone();
+    let (text, class) = match value {
+        raw::Cast::Text(text) => (text, "String"),
+        other => panic!("not text: {other:?}"),
+    };
+    check("L866", &text);
+    check("L867", &serde_json::json!({ "__class": class }));
+}

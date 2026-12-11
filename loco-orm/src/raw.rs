@@ -698,11 +698,18 @@ impl SelectAll {
                             v.map_or(Cast::Null, Cast::Int)
                         } else if let Ok(v) = row.get_f64(i) {
                             v.map_or(Cast::Null, Cast::Float)
+                        } else if let Ok(v) = row.get_string(i) {
+                            v.map_or(Cast::Null, Cast::Text)
+                        } else if let Ok(Some(v)) = row.get_date(i) {
+                            // A date, time or timestamp column the server does not send as
+                            // text: its ISO text (Rails with `decode_dates` off).
+                            Cast::Text(v.to_string())
+                        } else if let Ok(Some(v)) = row.get_naive_datetime(i) {
+                            Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
+                        } else if let Ok(Some(v)) = row.get_time(i) {
+                            Cast::Text(v.format("%H:%M:%S%.f").to_string())
                         } else {
-                            row.get_string(i)
-                                .ok()
-                                .flatten()
-                                .map_or(Cast::Null, Cast::Text)
+                            Cast::Null
                         }
                     })
                     .collect()
