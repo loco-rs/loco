@@ -325,9 +325,9 @@ area = "adapters"
 ruby = "test_datetime_with_timezone_awareness"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 tags = ["d1806:was:deferred(oracle-trace)"]
-decision = "D2928"
+decision = "D2933"
 
 [[test]]
 id = "adapters__postgresql__array__test_assigning_non_array_value"

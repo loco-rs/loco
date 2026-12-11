@@ -29,6 +29,7 @@ mod pg_uuid;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
 mod postgresql_array;
+mod postgresql_array_zone;
 mod postgresql_change_schema;
 mod postgresql_cidr;
 mod postgresql_citext;
@@ -62,6 +63,7 @@ mod sqlite3_quoting;
 // unit XM (D3203..)
 mod adapter_explain;
 mod adapter_query_cache;
+mod bind_parameter;
 mod pg_connection_logs;
 mod postgresql_range_schema;
 mod sqlite3_virtual_column;

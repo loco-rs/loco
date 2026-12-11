@@ -31,17 +31,16 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     check("L72", &aircraft.name);
     // The recorder reads `aircraft.name` after the later `replace("0")` mutated that very string, so
     // the recorded value is "0"; the assertion itself (expected "1") held.
-    loco_orm_conformance::oracle::check_held("L74", &["assert_equal"], aircraft.name.as_deref() == Some("1"));
+    loco_orm_conformance::oracle::check_held(
+        "L74",
+        &["assert_equal"],
+        aircraft.name.as_deref() == Some("1"),
+    );
     // `aircraft.name.replace("0")`: the loaded value changed in place, as a plain field write.
     let mut aircraft = aircraft;
     aircraft.name = Some("0".to_owned());
     check("L77", &aircraft.name);
     // `aircraft.save` writes the in-place change, normalized.
-    let saved = aircraft
-        .change()
-        .name("0")
-        .update(&tx)
-        .await
-        .unwrap();
+    let saved = aircraft.change().name("0").update(&tx).await.unwrap();
     check("L79", &saved.name);
 }
