@@ -444,3 +444,37 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
         held && verdict.is_ok(),
     );
 }
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    // Read three tables in reverse name order, then dump: every member lists its tables sorted.
+    let mut cache = SchemaCache::new();
+    for table in ["topics", "posts", "accounts"] {
+        cache.columns(db, table).await.unwrap();
+        cache.primary_keys(db, table).await.unwrap();
+        cache.indexes(db, table).await.unwrap();
+        cache.data_source_exists(db, table).await.unwrap();
+    }
+    let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
+    cache.dump_to(db, &path).await.unwrap();
+    let dumped: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let keys = |member: &str| -> Vec<String> {
+        dumped[member]
+            .as_object()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default()
+    };
+    for (line, member) in [
+        ("L482", "columns"),
+        ("L483", "primary_keys"),
+        ("L484", "data_sources"),
+        ("L485", "indexes"),
+    ] {
+        let mut sorted = keys(member);
+        sorted.sort();
+        loco_orm_conformance::oracle::check_pair_equal(line, &keys(member), &sorted);
+    }
+    check("L486", &dumped.get("version").is_some());
+}

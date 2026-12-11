@@ -297,4 +297,6 @@ area = "adapters"
 ruby = "test_#encode_with_sorts_members"
 class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2743"
+
