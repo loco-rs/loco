@@ -32,21 +32,28 @@ pub const ALL: &[(&str, Step)] = &[
 
 macro_rules! titles {
     ($q:expr, $db:expr $(,)?) => {
+        // Rails plucks `(:id, :title)`: the ordering column is selected too (a `distinct` query needs it on PostgreSQL).
         $q.order_by(Book::id)
-            .select(Book::title)
+            .select((Book::id, Book::title))
             .all($db)
             .await
             .unwrap()
+            .into_iter()
+            .map(|(_, title)| title)
+            .collect::<Vec<String>>()
     };
 }
 
 macro_rules! names {
     ($q:expr, $db:expr $(,)?) => {
         $q.order_by(Author::id)
-            .select(Author::name)
+            .select((Author::id, Author::name))
             .all($db)
             .await
             .unwrap()
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect::<Vec<String>>()
     };
 }
 

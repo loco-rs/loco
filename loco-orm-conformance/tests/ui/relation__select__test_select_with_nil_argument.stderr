@@ -1,0 +1,15 @@
+error[E0277]: the trait bound `Option<_>: Column` is not satisfied
+  --> tests/ui/relation__select__test_select_with_nil_argument.rs:24:27
+   |
+24 |     let _ = Post::query().select(None);
+   |                           ^^^^^^ the trait `Column` is not implemented for `Option<_>`
+   |
+   = help: the following other types implement trait `Column`:
+             account::credit_limit
+             account::id
+             developer::id
+             developer::name
+             post::id
+             post::title
+   = note: required for `Option<_>` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `Option<_>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`

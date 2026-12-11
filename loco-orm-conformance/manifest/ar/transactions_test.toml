@@ -94,6 +94,7 @@ ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -104,6 +105,7 @@ ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commi
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -114,6 +116,7 @@ ruby = "test_connection_removed_from_pool_when_commit_raises_and_rollback_raises
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -124,6 +127,7 @@ ruby = "test_connection_removed_from_pool_when_begin_raises_after_successfully_b
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -134,6 +138,7 @@ ruby = "test_connection_removed_from_pool_when_thread_killed_in_begin_after_succ
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -199,7 +204,7 @@ ruby = "test_raise_after_destroy"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
-decision = "D212"
+decision = "D3608"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
@@ -219,6 +224,7 @@ ruby = "test_add_to_null_transaction"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -229,6 +235,7 @@ ruby = "test_successful_with_return_outside_inner_transaction"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -276,6 +283,7 @@ ruby = "test_number_of_transactions_in_commit"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -554,6 +562,7 @@ ruby = "test_rollback_when_commit_raises"
 class = "TransactionTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -805,8 +814,9 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_committed"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "compile-fail"
+decision = "D3608"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_rolledback"
@@ -815,8 +825,9 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_rolledback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "compile-fail"
+decision = "D3608"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_nil"
@@ -825,8 +836,9 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_nil"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "compile-fail"
+decision = "D3608"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transaction_rollback_with_primarykeyless_tables"
@@ -976,6 +988,7 @@ ruby = "test_the_uuid_is_lazily_computed"
 class = "TransactionUUIDTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -985,8 +998,9 @@ area = "transactions"
 ruby = "test_the_uuid_for_regular_transactions_is_generated_and_memoized"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D3608"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_the_uuid_for_null_transactions_is_nil"
@@ -995,8 +1009,9 @@ area = "transactions"
 ruby = "test_the_uuid_for_null_transactions_is_nil"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D3608"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transaction_per_thread"

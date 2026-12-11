@@ -11,8 +11,7 @@ area = "persistence"
 ruby = "test_class_with_store_full_sti_class_returns_full_name"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_class_with_blank_sti_name"
@@ -31,8 +30,7 @@ area = "persistence"
 ruby = "test_class_without_store_full_sti_class_returns_demodulized_name"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_compute_type_success"
@@ -42,7 +40,7 @@ ruby = "test_compute_type_success"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_compute_type_nonexistent_constant"
@@ -52,7 +50,7 @@ ruby = "test_compute_type_nonexistent_constant"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_compute_type_no_method_error"
@@ -62,7 +60,7 @@ ruby = "test_compute_type_no_method_error"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_compute_type_on_undefined_method"
@@ -72,7 +70,7 @@ ruby = "test_compute_type_on_undefined_method"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_compute_type_argument_error"
@@ -82,7 +80,7 @@ ruby = "test_compute_type_argument_error"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_should_store_demodulized_class_name_with_store_full_sti_class_option_disabled"
@@ -91,8 +89,7 @@ area = "persistence"
 ruby = "test_should_store_demodulized_class_name_with_store_full_sti_class_option_disabled"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_should_store_full_class_name_with_store_full_sti_class_option_enabled"
@@ -101,8 +98,7 @@ area = "persistence"
 ruby = "test_should_store_full_class_name_with_store_full_sti_class_option_enabled"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option"
@@ -121,8 +117,7 @@ area = "persistence"
 ruby = "test_descends_from_active_record"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_company_descends_from_active_record"
@@ -131,8 +126,7 @@ area = "persistence"
 ruby = "test_company_descends_from_active_record"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_abstract_class"
@@ -142,7 +136,7 @@ ruby = "test_abstract_class"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_inheritance_base_class"
@@ -151,8 +145,7 @@ area = "persistence"
 ruby = "test_inheritance_base_class"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_abstract_inheritance_base_class"
@@ -162,7 +155,7 @@ ruby = "test_abstract_inheritance_base_class"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_base_class_activerecord_error"
@@ -172,7 +165,7 @@ ruby = "test_base_class_activerecord_error"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_a_bad_type_column"
@@ -352,7 +345,7 @@ ruby = "test_new_with_abstract_class"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_new_with_ar_base"
@@ -362,7 +355,7 @@ ruby = "test_new_with_ar_base"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_new_with_invalid_type"
@@ -461,8 +454,7 @@ area = "persistence"
 ruby = "test_new_with_complex_inheritance"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D165"
+status = "port"
 
 [[test]]
 id = "inheritance__test_new_without_storing_full_sti_class"
@@ -472,7 +464,7 @@ ruby = "test_new_without_storing_full_sti_class"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_new_with_autoload_paths"
@@ -482,7 +474,7 @@ ruby = "test_new_with_autoload_paths"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_inheritance_condition"
@@ -682,7 +674,7 @@ ruby = "test_instantiation_doesnt_try_to_require_corresponding_file"
 class = "InheritanceComputeTypeTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class"
@@ -712,7 +704,7 @@ ruby = "test_inheritance_new_with_subclass_after_adding_type_column_and_resettin
 class = "InheritanceComputeTypeTest"
 kind = "def"
 status = "na(R17)"
-decision = "D165"
+decision = "D2141"
 
 [[test]]
 id = "inheritance__test_inheritance_new_with_subclass_as_default_2"

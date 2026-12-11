@@ -74,8 +74,8 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_when_time_zone_aware"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -95,8 +95,8 @@ area = "attributes"
 ruby = "test_formatting_datetime_according_to_precision_when_time_zone_aware_using_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 dialects = ["postgres"]
 tags = ["spec:12.20"]
 
@@ -149,8 +149,8 @@ area = "attributes"
 ruby = "test_writing_a_time_with_zone_attribute_timestamptz"
 class = "DateTimePrecisionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 dialects = ["postgres"]
 tags = ["spec:12.20"]
 
