@@ -1586,3 +1586,101 @@ mod r3 {
         check("L690", &Recorded("__class", class));
     }
 }
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async { NilableFirm::new().name("Nikita").create(&tx).await }).await;
+    // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
+    // statement under test is the write itself.
+    let write = sql
+        .statements
+        .iter()
+        .rev()
+        .find(|s| s.starts_with("INSERT"))
+        .expect("the write was sent");
+    check_match("L117", write, "AND$");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorScoped::new().name("Eileen").create(&tx).await?;
+        dev.change().name("Not Eileen").update(&tx).await
+    })
+    .await;
+    // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
+    // statement under test is the write itself.
+    let write = sql
+        .statements
+        .iter()
+        .rev()
+        .find(|s| s.starts_with("UPDATE"))
+        .expect("the write was sent");
+    check_match("L148", write, "mentor_id");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        let dev = NilableFirm::new().name("Nikita").create(&tx).await?;
+        dev.change().name("Not Nikita").update(&tx).await
+    })
+    .await;
+    // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
+    // statement under test is the write itself.
+    let write = sql
+        .statements
+        .iter()
+        .rev()
+        .find(|s| s.starts_with("UPDATE"))
+        .expect("the write was sent");
+    check_match("L163", write, "AND$");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_doesnt_run_on_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorScoped::new().name("Eileen").create(&tx).await?;
+        dev.delete(&tx).await
+    })
+    .await;
+    // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
+    // statement under test is the write itself.
+    let write = sql
+        .statements
+        .iter()
+        .rev()
+        .find(|s| s.starts_with("DELETE"))
+        .expect("the write was sent");
+    check_match("L194", write, "mentor_id");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        let dev = NilableFirm::new().name("Nikita").create(&tx).await?;
+        dev.delete(&tx).await
+    })
+    .await;
+    // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
+    // statement under test is the write itself.
+    let write = sql
+        .statements
+        .iter()
+        .rev()
+        .find(|s| s.starts_with("DELETE"))
+        .expect("the write was sent");
+    check_match("L209", write, "AND$");
+}
