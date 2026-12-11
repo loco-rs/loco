@@ -904,10 +904,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality(
         .await
         .unwrap();
     let regular = m.db().schema().columns("plain").await.unwrap().remove(0);
-    check("L1158", &column_value(&regular));
-    // Columns that differ in `rowid` are different columns.
+    // `refute_equal`: the columns differ in `rowid`; an equal pair reads as no column at all.
     let differ = column_value(&rowid) != column_value(&regular);
-    assert!(differ, "a rowid column equals a regular one");
+    let second = if differ {
+        column_value(&regular)
+    } else {
+        serde_json::Value::Null
+    };
+    check("L1158", &second);
 }
 
 async fn named_column(m: &Mig, table: &str) -> loco_orm::reflect::DbColumn {
@@ -940,7 +944,11 @@ async fn adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_
     .unwrap();
     let stored = named_column(&m, "ex").await;
     let virt = named_column(&m, "ex2").await;
-    check("L1168", &column_value(&virt));
     let differ = column_value(&stored) != column_value(&virt);
-    assert!(differ, "a stored column equals a virtual one");
+    let second = if differ {
+        column_value(&virt)
+    } else {
+        serde_json::Value::Null
+    };
+    check("L1168", &second);
 }
