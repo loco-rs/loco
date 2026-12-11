@@ -123,7 +123,7 @@ area = "adapters"
 ruby = "test_serialize"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D2619"
 
 [[test]]
