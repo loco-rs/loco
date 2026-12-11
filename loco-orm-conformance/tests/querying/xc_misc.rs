@@ -108,11 +108,12 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
         .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
         .filter(raw::condition("comments.id > 0"))
         .reorder(loco_orm::sql::raw_expr::<i64>(
-            "posts.comments_count DESC, posts.tags_count DESC",
+            "posts.legacy_comments_count DESC, posts.tags_count DESC",
         ))
         .last(&tx)
         .await;
-    check_holds("L57", last.is_ok_and(|p| p.is_some()));
+    let last = last.unwrap_or_else(|e| panic!("reordered last: {e}"));
+    check_holds("L57", last.is_some());
 }
 
 /// `Comment.select("*").from(relation)` (and `"subquery.*"`, `from(relation, :a)`) over

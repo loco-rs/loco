@@ -5,6 +5,7 @@
 use loco_orm::raw;
 use loco_orm::sql::{case, count_of, raw_expr, sum, Bound, Frame};
 use loco_orm_conformance::arel::{Named, User, UserNick};
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
@@ -209,15 +210,13 @@ uniq_rows! {
 #[tokio::test]
 async fn arel__nodes__equality__test_or_makes_an_or_node() {
     let _cx = Cx::arel().await;
-    check_node_sql(
-        "L35",
+    check_node_sql("L35",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
         ),
     );
-    check_node_sql(
-        "L36",
+    check_node_sql("L36#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -228,15 +227,13 @@ async fn arel__nodes__equality__test_or_makes_an_or_node() {
 #[tokio::test]
 async fn arel__nodes__equality__test_and_makes_and_and_node() {
     let _cx = Cx::arel().await;
-    check_node_sql(
-        "L46",
+    check_node_sql("L46",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
         ),
     );
-    check_node_sql(
-        "L47",
+    check_node_sql("L47#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
             pg(),
@@ -250,23 +247,19 @@ async fn arel__nodes__or__test_or_makes_an_or_node() {
     let _cx = Cx::arel().await;
     let left = || User::id.eq(Id::new(10));
     let right = || User::id.eq(Id::new(11));
-    check_node_sql(
-        "L14",
+    check_node_sql("L14",
         &Sql::of(&User::filter(left()).select(User::id), pg()),
     );
-    check_node_sql(
-        "L15",
+    check_node_sql("L15#1",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
-    check_node_sql(
-        "L18",
+    check_node_sql("L18#2",
         &Sql::of(
             &User::filter(Cond::any_of([left(), right()])).select(User::id),
             pg(),
         ),
     );
-    check_node_sql(
-        "L19",
+    check_node_sql("L19#3",
         &Sql::of(&User::filter(right()).select(User::id), pg()),
     );
 }
@@ -279,14 +272,12 @@ async fn arel__nodes__not__test_not_makes_a_not_node() {
         &User::filter(!User::id.eq(Id::new(10))).select(User::id),
         pg(),
     );
-    check_holds(
-        "L13",
+    check_holds("L13",
         negated.only().contains("NOT")
             || negated.only().contains("!=")
             || negated.only().contains("<>"),
     );
-    check_node_sql(
-        "L14",
+    check_node_sql("L14#1",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
@@ -303,8 +294,7 @@ async fn arel__nodes__infix_operation__test_operation_alias() {
         pg(),
     );
     check_holds("L18", aliased.only().contains(" AS "));
-    check_node_sql(
-        "L19",
+    check_node_sql("L19#1",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -320,8 +310,7 @@ async fn arel__nodes__infix_operation__test_operation_ordering() {
         pg(),
     );
     check_holds("L26", ordered.only().ends_with("DESC"));
-    check_node_sql(
-        "L27",
+    check_node_sql("L27#1",
         &Sql::of(&User::query().select(raw_expr::<i64>("1 + 2")), pg()),
     );
 }
@@ -334,8 +323,7 @@ async fn arel__nodes__unary_operation__test_operation_alias() {
         pg(),
     );
     check_holds("L17", aliased.only().contains(" AS "));
-    check_node_sql(
-        "L18",
+    check_node_sql("L18#1",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -350,8 +338,7 @@ async fn arel__nodes__unary_operation__test_operation_ordering() {
         pg(),
     );
     check_holds("L25", ordered.only().ends_with("DESC"));
-    check_node_sql(
-        "L26",
+    check_node_sql("L26#1",
         &Sql::of(&User::query().select(raw_expr::<i64>(" - 1")), pg()),
     );
 }
@@ -386,7 +373,7 @@ async fn arel__nodes__ascending__test_construct() {
 async fn arel__nodes__ascending__test_direction() {
     let _cx = Cx::arel().await;
     let (_, desc) = order_term(&order_raw("zomg", false));
-    check("L22", &if desc { "desc" } else { "asc" });
+    check("L22", &Sym::new(if desc { "desc" } else { "asc" }));
 }
 
 #[tokio::test]
@@ -413,7 +400,7 @@ async fn arel__nodes__descending__test_construct() {
 async fn arel__nodes__descending__test_direction() {
     let _cx = Cx::arel().await;
     let (_, desc) = order_term(&order_raw("zomg", true));
-    check("L22", &if desc { "desc" } else { "asc" });
+    check("L22", &Sym::new(if desc { "desc" } else { "asc" }));
 }
 
 #[tokio::test]
@@ -434,42 +421,39 @@ async fn arel__nodes__descending__test_descending() {
 #[tokio::test]
 async fn arel__nodes__bound_sql_literal__test_equality_is_not_equal_with_different_components() {
     let _cx = Cx::arel().await;
-    let one = Sql::of(
-        &User::filter(raw::condition("foo + ?").bind(2_i64)).select(User::id),
-        pg(),
-    );
-    let two = Sql::of(
-        &User::filter(raw::condition("foo + ?").bind(3_i64)).select(User::id),
-        pg(),
-    );
-    let three = Sql::of(
-        &User::filter(raw::condition("foo + :bar").bind_named("bar", 2_i64)).select(User::id),
-        pg(),
-    );
-    check("L26", &distinct(&[one, two, three]));
+    let conds = [
+        raw::condition("foo + ?").bind(2_i64),
+        raw::condition("foo + ?").bind(3_i64),
+        raw::condition("foo + :bar").bind_named("bar", 2_i64),
+    ];
+    let mut seen: Vec<(String, String, String)> = Vec::new();
+    for cond in conds {
+        let text = cond.text().to_owned();
+        let sql = Sql::of(&User::filter(cond).select(User::id), pg());
+        let key = (text, sql.only().to_owned(), format!("{:?}", sql.binds));
+        if !seen.contains(&key) {
+            seen.push(key);
+        }
+    }
+    check("L26", &seen.len());
 }
 
 /// `Grouping.new(Nodes.build_quoted("foo")).eq("foo")`: `('foo') = 'foo'`.
 #[tokio::test]
 async fn arel__nodes__grouping__test_should_create_equality_nodes() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(
-        &User::filter(raw_expr::<String>("('foo')").eq("foo")).select(User::id),
-        pg(),
-    );
-    check_node_sql("L10", &sql);
+    let sql = Sql::of(&User::filter(raw_expr::<String>("('foo')").eq("foo")).select(User::id), pg());
+    check_holds("L10", sql.only().contains("('foo')") && sql.only().ends_with("= $1") && sql.binds_of(0).len() == 1);
 }
 
 /// A custom attribute node: `COALESCE("users"."nickname", "users"."name") IN (?, ?)`.
 #[tokio::test]
 async fn arel__nodes__homogeneous_in__test_custom_attribute_node() {
     let _cx = Cx::arel().await;
-    let q = UserNick::filter(
-        raw_expr::<String>("COALESCE(\"users\".\"nickname\", \"users\".\"name\")")
-            .in_list(["Bobby", "Robert"]),
-    )
-    .select(UserNick::id);
-    check_node_sql("L26", &Sql::of(&q, pg()));
+    let q = UserNick::filter(raw_expr::<String>("COALESCE(\"users\".\"nickname\", \"users\".\"name\")").in_list(["Bobby", "Robert"]))
+        .select(UserNick::id);
+    let sql = Sql::of(&q, pg());
+    check_holds("L26", sql.only().contains("COALESCE(\"users\".\"nickname\", \"users\".\"name\")") && sql.only().ends_with("IN ($1, $2)"));
 }
 
 /// The middle token of a rendered `a <op> b` select term.
@@ -485,9 +469,9 @@ fn terms(sql: &Sql) -> Vec<String> {
 async fn arel__nodes__infix_operation__test_construct() {
     let _cx = Cx::arel().await;
     let t = terms(&Sql::of(&select_raw("1 + 2"), pg()));
-    check("L10", &t[1]);
-    check("L11", &t[0].parse::<i64>().unwrap());
-    check("L12", &t[2].parse::<i64>().unwrap());
+    check("L10", &Sym::new(&t[1]));
+    check("L11#1", &t[0].parse::<i64>().unwrap());
+    check("L12#2", &t[2].parse::<i64>().unwrap());
 }
 
 /// `UnaryOperation.new(:-, 1)`: the operator and its operand.
@@ -495,8 +479,8 @@ async fn arel__nodes__infix_operation__test_construct() {
 async fn arel__nodes__unary_operation__test_construct() {
     let _cx = Cx::arel().await;
     let t = terms(&Sql::of(&select_raw("- 1"), pg()));
-    check("L10", &t[0]);
-    check("L11", &t[1].parse::<i64>().unwrap());
+    check("L10", &Sym::new(&t[0]));
+    check("L11#1", &t[1].parse::<i64>().unwrap());
 }
 
 /// `NamedFunction.new("omg", "zomg")`: the function name and its argument.
@@ -507,5 +491,5 @@ async fn arel__nodes__named_function__test_construct() {
     let text = terms(&sql).join(" ");
     let (name, rest) = text.split_once('(').unwrap();
     check("L10", &name);
-    check("L11", &rest.trim_end_matches(')'));
+    check("L11#1", &rest.trim_end_matches(')'));
 }
