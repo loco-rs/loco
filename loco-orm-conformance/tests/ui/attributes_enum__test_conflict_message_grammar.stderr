@@ -1,0 +1,11 @@
+error: You tried to define an enum named "logger" on the model "Book", but this will generate an instance method "logger", which is already defined by Loco.
+ --> tests/ui/attributes_enum__test_conflict_message_grammar.rs:6:25
+  |
+6 | #[db_enum(int, on(Book::logger))]
+  |                         ^^^^^^
+
+error[E0425]: cannot find type `Kind` in this scope
+  --> tests/ui/attributes_enum__test_conflict_message_grammar.rs:15:24
+   |
+15 |     pub logger: Option<Kind>,
+   |                        ^^^^ not found in this scope
