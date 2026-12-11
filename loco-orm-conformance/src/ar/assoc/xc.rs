@@ -87,3 +87,66 @@ pub struct XcAuthor {
     pub published_author_id: Option<i32>,
 }
 crate::ser_model!(XcAuthor);
+
+/// `VerySpecialComment < Comment`, read from `comments`.
+#[model(table = "comments")]
+#[belongs_to(post: XcPost)]
+pub struct XcVsComment {
+    pub id: Id<XcVsComment>,
+    pub post_id: Id<XcPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<chrono::NaiveDateTime>,
+    pub deleted_at: Option<chrono::NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(XcVsComment);
+
+/// `Post`: `has_one :very_special_comment_with_string_joins, -> { joins("JOIN posts AS p1 ON comments.post_id = p1.id")
+/// .where.not(p1: { id: 999999 }) }, class_name: "VerySpecialComment"`.
+#[model(table = "posts")]
+#[has_one(very_special_comment_with_string_joins: XcVsComment, foreign_key = post_id,
+    scope = |q| q.filter(XcVsComment::type_.eq("VerySpecialComment"))
+        .join_sql("JOIN posts AS p1 ON comments.post_id = p1.id")
+        .filter(loco_orm::raw::condition("p1.id != 999999")))]
+pub struct XcPost {
+    pub id: Id<XcPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<chrono::NaiveDateTime>,
+}
+crate::ser_model!(XcPost);
