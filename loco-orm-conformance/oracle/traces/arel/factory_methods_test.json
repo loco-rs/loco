@@ -44,7 +44,7 @@
         {
           "line": 83,
           "at": 83,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "CAST",
           "value": "CAST",
@@ -53,7 +53,7 @@
         {
           "line": 85,
           "at": 85,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_instance_of",
           "expected": {
             "__class": "Arel::Nodes::As"
@@ -81,7 +81,7 @@
         {
           "line": 86,
           "at": 86,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Attributes::Attribute",
@@ -117,7 +117,7 @@
         {
           "line": 87,
           "at": 87,
-          "occurrence": 4,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "boolean",
           "value": "boolean",
@@ -198,7 +198,7 @@
         {
           "line": 74,
           "at": 74,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "COALESCE",
           "value": "COALESCE",
@@ -207,7 +207,7 @@
         {
           "line": 75,
           "at": 75,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             {
@@ -324,7 +324,7 @@
         {
           "line": 31,
           "at": 31,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "foo",
@@ -422,7 +422,7 @@
         {
           "line": 19,
           "at": 19,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__sym": "two"
@@ -478,7 +478,7 @@
         {
           "line": 49,
           "at": 49,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__sym": "one"
@@ -534,7 +534,7 @@
         {
           "line": 37,
           "at": 37,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "foo",
           "value": "foo",
@@ -586,7 +586,7 @@
         {
           "line": 25,
           "at": 25,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__sym": "two"
@@ -682,7 +682,7 @@
         {
           "line": 43,
           "at": 43,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__sym": "one"
@@ -735,7 +735,7 @@
         {
           "line": 65,
           "at": 65,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "LOWER",
           "value": "LOWER",
@@ -744,7 +744,7 @@
         {
           "line": 66,
           "at": 66,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             {

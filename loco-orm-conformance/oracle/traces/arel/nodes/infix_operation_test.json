@@ -29,7 +29,7 @@
         {
           "line": 11,
           "at": 11,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": 1,
           "value": 1,
@@ -38,7 +38,7 @@
         {
           "line": 12,
           "at": 12,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": 2,
           "value": 2,
@@ -129,7 +129,7 @@
         {
           "line": 19,
           "at": 19,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::InfixOperation",
@@ -165,7 +165,7 @@
         {
           "line": 20,
           "at": 20,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "zomg",
           "value": "zomg",
@@ -214,7 +214,7 @@
         {
           "line": 27,
           "at": 27,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::InfixOperation",
@@ -250,7 +250,7 @@
         {
           "line": 28,
           "at": 28,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert",
           "value": true,
           "passed": true
@@ -258,7 +258,7 @@
         {
           "line": 28,
           "at": 28,
-          "occurrence": 3,
+          "occurrence": 1,
           "kind": "assert",
           "value": true,
           "passed": true
