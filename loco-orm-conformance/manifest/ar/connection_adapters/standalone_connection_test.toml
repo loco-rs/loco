@@ -32,8 +32,8 @@ area = "adapters"
 ruby = "test_async_fallback"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R13)"
-decision = "D2928"
+status = "port"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__standalone_connection__test_can_throw_away"

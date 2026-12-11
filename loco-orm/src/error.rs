@@ -1042,6 +1042,9 @@ pub enum Error {
     },
     /// The pool was closed.
     PoolClosed,
+    /// A `load_async` query was started inside an executor scope that has ended
+    /// ([`Db::with_executor`](crate::Db::with_executor)): Rails `FutureResult::Canceled`.
+    AsyncCanceled,
     /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
     Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
@@ -1325,6 +1328,7 @@ impl Error {
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::ExclusiveConnectionTimeout { .. } => "exclusive_connection_timeout",
             Self::PoolClosed => "pool_closed",
+            Self::AsyncCanceled => "async_canceled",
             Self::Warning(_) => "warning",
             Self::Configuration(_) | Self::ConnectionNotDefined { .. } => "configuration",
             Self::Io { .. } => "io",
@@ -1497,6 +1501,7 @@ impl fmt::Display for Error {
                 timeout.as_secs_f64()
             ),
             Self::PoolClosed => f.write_str("the pool is closed"),
+            Self::AsyncCanceled => f.write_str("the asynchronous query was canceled"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
             Self::ConnectionNotDefined {
                 connection_name,

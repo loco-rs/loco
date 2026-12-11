@@ -44,6 +44,9 @@ pub struct Loading<'a, T> {
     state: State<'a, T>,
     /// Loaded at the call, with no executor (Rails' null executor): `is_async` is false.
     foreground: bool,
+    /// The executor scope the query was started in ([`Db::with_executor`](crate::Db::with_executor)): once it ends the
+    /// query is cancelled (Rails `FutureResult::Canceled`).
+    session: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl<T> Loading<'_, T> {
@@ -82,6 +85,18 @@ impl<T> Loading<'_, T> {
     /// in the handle, so a second read sends nothing. An error is returned once; the handle
     /// is then reset.
     pub async fn get(&mut self) -> Result<&T> {
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|open| !open.load(std::sync::atomic::Ordering::Relaxed))
+            && !matches!(self.state, State::Ready(_))
+        {
+            if let State::Running(handle) = &self.state {
+                handle.abort();
+            }
+            self.state = State::Reset;
+            return Err(Error::AsyncCanceled);
+        }
         match std::mem::replace(&mut self.state, State::Reset) {
             State::Running(handle) => {
                 let result = match handle.await {
@@ -133,6 +148,7 @@ impl<'a, T: Send + 'a> Loading<'a, T> {
         Loading {
             state: State::Lazy(Box::pin(async move { self.wait().await.map(f) })),
             foreground,
+            session: None,
         }
     }
 }
@@ -173,6 +189,7 @@ macro_rules! spawn_or_lazy {
                     $body
                 })),
                 foreground: false,
+                session: crate::exec::session_of(db),
             },
             None => Loading {
                 state: State::Lazy(Box::pin(async move {
@@ -180,6 +197,7 @@ macro_rules! spawn_or_lazy {
                     $body
                 })),
                 foreground: false,
+                session: crate::exec::session_of(db),
             },
         }
     }};
@@ -206,6 +224,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(Loading {
             state: State::Ready(self.all(db).await?),
             foreground: true,
+            session: None,
         })
     }
 

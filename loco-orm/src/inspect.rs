@@ -530,7 +530,18 @@ fn type_symbol(column: &DbColumn) -> String {
 /// A failed catalog query.
 pub async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
     let schema = db.schema();
-    if !schema.data_source_exists(M::TABLE).await? {
+    let exists = match schema.data_source_exists(M::TABLE).await {
+        Ok(exists) => exists,
+        // A database that cannot be reached (Rails `Bird.inspect` on a model whose connection is invalid).
+        Err(e) if matches!(e.label(), "connection_lost" | "no_database") => {
+            return Ok(format!(
+                "{name} (call '{name}.load_schema' to load schema informations)",
+                name = M::NAME
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    if !exists {
         return Ok(format!("{}(Table doesn't exist)", M::NAME));
     }
     let columns = schema.columns(M::TABLE).await?;

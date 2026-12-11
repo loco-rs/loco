@@ -130,8 +130,8 @@ area = "adapters"
 ruby = "test_symbolized_configurations_assignment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_retrieve_connection"
@@ -190,8 +190,8 @@ area = "adapters"
 ruby = "test_a_class_using_custom_pool_and_switching_back_to_primary"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "compile-fail"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_connection_specification_name_should_fallback_to_parent"
@@ -200,8 +200,8 @@ area = "adapters"
 ruby = "test_connection_specification_name_should_fallback_to_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "compile-fail"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_remove_connection_should_not_remove_parent"
@@ -210,8 +210,8 @@ area = "adapters"
 ruby = "test_remove_connection_should_not_remove_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_default_handlers_are_writing_and_reading"

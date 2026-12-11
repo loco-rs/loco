@@ -2967,6 +2967,11 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2944 | XJ | Model-level `database = ..`, Registry::route_model, Error::connection_pool; multiple_db_test 5 ported, 1 compile-fail | decisions/D2944.md |
 | D2945 | XJ | StatementEvent::connection_pool; instrumentation 2 and migration_test 2 connection rows ported | decisions/D2945.md |
 | D2946 | XJ | Db::routed_by: polymorphic preload reads each target from its model's database; associations_test multi-db preload ported | decisions/D2946.md |
+| D2947 | XJ | PostgreSQL driver-stub rows (reconnection_error, bad_connection, check_version x2) ported on real failed connections | decisions/D2947.md |
+| D2948 | XJ | ShardSelector + Scope::shard_swapping_prohibited; shard_selector_test 5 rows ported | decisions/D2948.md |
+| D2949 | XJ | connection-handler rows: multi_pool_config, sharding tasks, leasing, pooled remove, standalone async fallback; two compile-fail | decisions/D2949.md |
+| D2950 | XJ | Db::with_executor (Executor.wrap with pool hooks); connection_management_test 8 ported | decisions/D2950.md |
+| D2951 | XJ | base_test class-level connects_to/connected_to rows and handler overrides are compile-fail | decisions/D2951.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3612 | XL | adapters/sqlite3 set-aside rows: SQLite index reader follows Rails' regexp, virtual tables honour ignore, quoting/virtual table/collation dump rows ported; 14 kept na with reasons | decisions/D3612.md |
 | D2313 | XD | Preload scheduling: `distinct` on the last hop of a through stays hop-by-hop; hop-mode includes expect their stages so sibling branches merge (ping_pong 4/12 -> 8 statements); scope-with-preload and scope inversing follow | decisions/D2313.md |

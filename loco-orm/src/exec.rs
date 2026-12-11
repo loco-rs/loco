@@ -53,7 +53,7 @@ pub use instrument::{
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{
     Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
-    Session, SessionStore, ShardKey,
+    Session, SessionStore, ShardKey, ShardSelector,
 };
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -763,6 +763,11 @@ pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clon
     db.__pool()
         .filter(|pool| pool.supports_concurrent_connections())
         .cloned()
+}
+
+/// The executor scope the current task is in ([`Db::with_executor`]), for a query started in it.
+pub(crate) fn session_of(db: &impl Executor) -> Option<Arc<AtomicBool>> {
+    db.__hooks()?.current_session()
 }
 
 /// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
@@ -2401,10 +2406,40 @@ impl Db {
             },
             _db: PhantomData,
         };
+        self.inner
+            .hooks
+            .note_transaction(tx.core.state.clone(), tx.core.joinable);
         if eager {
             tx.core.send_pending().await?;
         }
         Ok(tx)
+    }
+
+    /// Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the
+    /// task's leased connection back to the pool unless the task has a joinable transaction open, and cancel every
+    /// `load_async` query started inside. A nested call only runs its block.
+    pub async fn with_executor<T, Er>(
+        &self,
+        app: impl AsyncFnOnce() -> Result<T, Er>,
+    ) -> Result<T, Er> {
+        let Some(flag) = self.inner.hooks.open_session() else {
+            return app().await;
+        };
+        struct Scope<'a> {
+            db: &'a Db,
+            flag: Arc<AtomicBool>,
+        }
+        impl Drop for Scope<'_> {
+            fn drop(&mut self) {
+                self.db.inner.hooks.close_session(&self.flag);
+                let pool = self.db.connection_pool();
+                if pool.active_connection() && !self.db.inner.hooks.task_open_joinable_txn() {
+                    pool.release_connection();
+                }
+            }
+        }
+        let _scope = Scope { db: self, flag };
+        app().await
     }
 
     /// Run `f` in a transaction: `Ok` commits, `Err` rolls back. The block's error type
@@ -2662,6 +2697,29 @@ impl Db {
         } else {
             base
         }
+    }
+
+    /// Rails `adapter.lease`: take the slot `id` for the caller. A slot somebody holds is `ActiveRecordError` ("Cannot lease
+    /// connection, it is already leased"): a connection checked out of the pool is held already.
+    ///
+    /// # Errors
+    /// The slot is in use.
+    pub fn lease_slot(&self, id: u64) -> Result<()> {
+        let busy = self
+            .connection_pool()
+            .connections()
+            .into_iter()
+            .any(|c| c.id == id && c.in_use);
+        if busy {
+            return Err(Error::Database(crate::error::DatabaseError {
+                code: None,
+                message: "Cannot lease connection, it is already leased".to_owned(),
+                dialect: self.inner.dialect,
+                statement: None,
+                connection_pool: Some(self.pool_id(Role::Writing)),
+            }));
+        }
+        Ok(())
     }
 
     /// Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0.
