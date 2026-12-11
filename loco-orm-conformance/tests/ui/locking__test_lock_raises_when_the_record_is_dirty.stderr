@@ -1,0 +1,81 @@
+error[E0277]: the trait bound `PersonChanges<OneRow>: Keyed` is not satisfied
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:16:20
+   |
+16 |         .with_lock(&dirty, TxOptions::default(), async |_sp, _row| Ok(()))
+   |          --------- ^^^^^^ unsatisfied trait bound
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `Keyed` is not implemented for `PersonChanges<OneRow>`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `Keyed` is implemented for `Person`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `loco_orm::model::<impl loco_orm::Transaction<'_>>::with_lock`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     pub async fn with_lock<M, F, T, Er>(
+   |                  --------- required by a bound in this associated function
+...
+   |         M: Keyed + Send + Sync,
+   |            ^^^^^ required by this bound in `loco_orm::model::<impl Transaction<'_>>::with_lock`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `PersonChanges<OneRow>: Keyed` is not satisfied
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:15:32
+   |
+15 |       let _: Result<(), Error> = tx
+   |  ________________________________^
+16 | |         .with_lock(&dirty, TxOptions::default(), async |_sp, _row| Ok(()))
+   | |__________________________________________________________________________^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `PersonChanges<OneRow>`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `Keyed` is implemented for `Person`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `loco_orm::model::<impl loco_orm::Transaction<'_>>::with_lock`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     pub async fn with_lock<M, F, T, Er>(
+   |                  --------- required by a bound in this associated function
+...
+   |         M: Keyed + Send + Sync,
+   |            ^^^^^ required by this bound in `loco_orm::model::<impl Transaction<'_>>::with_lock`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `PersonChanges<OneRow>: Keyed` is not satisfied
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:17:10
+   |
+17 |         .await;
+   |          ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `PersonChanges<OneRow>`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `Keyed` is implemented for `Person`
+  --> tests/ui/locking__test_lock_raises_when_the_record_is_dirty.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `loco_orm::model::<impl loco_orm::Transaction<'_>>::with_lock`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     pub async fn with_lock<M, F, T, Er>(
+   |                  --------- required by a bound in this associated function
+...
+   |         M: Keyed + Send + Sync,
+   |            ^^^^^ required by this bound in `loco_orm::model::<impl Transaction<'_>>::with_lock`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -52,8 +52,8 @@ pub use instrument::{
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{
-    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
-    SessionStore, ShardKey,
+    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
+    Session, SessionStore, ShardKey,
 };
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
@@ -2133,11 +2133,19 @@ impl Db {
 
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
+        self.acquire_role(Role::Writing).await
+    }
+
+    /// [`Db::acquire`] from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary
+    /// otherwise). Rails `retrieve_connection(name, role: :reading)`.
+    pub async fn acquire_role(&self, role: Role) -> Result<Connection> {
+        let replica = role == Role::Reading && self.inner.replica.is_some();
         let conn = {
             let _wait = Waiting::enter(&self.inner.waiting);
-            self.inner.pool.acquire().await?
+            self.pool_of(replica).acquire().await?
         };
         Ok(Connection {
+            replica,
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
@@ -2146,7 +2154,16 @@ impl Db {
             home: self.clone(),
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
+            events: StdMutex::new(None),
         })
+    }
+
+    fn pool_of(&self, replica: bool) -> &driver::Pool {
+        if replica {
+            self.inner.replica.as_ref().unwrap_or(&self.inner.pool)
+        } else {
+            &self.inner.pool
+        }
     }
 
     /// Begin a transaction and return its guard. Dropping the guard rolls back. The `BEGIN`
@@ -2509,6 +2526,13 @@ impl Db {
         self.inner.hooks.prepares_statements()
     }
 
+    /// Rails `connection.unprepared_statement { .. }`: the statements `future` sends are not
+    /// prepared (their values are written into the SQL, as with `prepared_statements(false)`),
+    /// and `prepared_statements_enabled()` answers `false` inside it. Scopes nest.
+    pub async fn unprepared_statement<F: std::future::Future>(&self, future: F) -> F::Output {
+        crate::unprepared::scope(future).await
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.
@@ -2535,6 +2559,19 @@ impl Db {
             size,
             idle,
             waiting: self.inner.waiting.load(Ordering::Relaxed),
+        }
+    }
+
+    /// A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a
+    /// `replica_url` reads from its primary), two numbers when the reading role has a pool of its own. The conformance
+    /// stand-in for comparing Rails connection objects.
+    #[must_use]
+    pub fn pool_id(&self, role: Role) -> u64 {
+        let base = Arc::as_ptr(&self.inner) as usize as u64;
+        if role == Role::Reading && self.inner.replica.is_some() {
+            base + 1
+        } else {
+            base
         }
     }
 
@@ -2835,10 +2872,15 @@ pub struct Connection {
     context: Option<Arc<crate::query_logs::ContextSlot>>,
     /// The pool it came from, so `verify` can replace a dead connection.
     home: Db,
+    /// It came from the replica pool.
+    replica: bool,
     /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
     tx: StdMutex<ConnTx>,
+    /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
+    /// `Started`, and how it ends.
+    events: StdMutex<Option<Arc<TxEvents>>>,
 }
 
 /// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
@@ -2865,7 +2907,7 @@ impl Connection {
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         if was.open {
@@ -2940,6 +2982,7 @@ impl Connection {
             materialized: false,
             dirty: false,
         };
+        *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
     }
 
     /// Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not.
@@ -2965,6 +3008,9 @@ impl Connection {
         if pending {
             conn.execute(plain("BEGIN".to_owned())).await?;
             lock(&self.tx).materialized = true;
+            if let Some(events) = lock(&self.events).clone() {
+                events.statement("MATERIALIZE");
+            }
         }
         Ok(())
     }
@@ -3021,8 +3067,20 @@ impl Connection {
     async fn end_transaction(&self, verb: &str) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let t = std::mem::take(&mut *lock(&self.tx));
+        let events = lock(&self.events).take();
         if t.materialized {
-            conn.execute(plain(verb.to_owned())).await?;
+            let sent = conn.execute(plain(verb.to_owned())).await;
+            if let Some(events) = events {
+                events.close(
+                    0,
+                    match (&sent, verb) {
+                        (Err(_), _) => TransactionOutcome::Incomplete,
+                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(_), _) => TransactionOutcome::Rollback,
+                    },
+                );
+            }
+            sent?;
         }
         Ok(())
     }
@@ -3083,7 +3141,7 @@ impl Connection {
         }
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         Ok(())
@@ -3128,6 +3186,18 @@ impl Connection {
     async fn reconnect_with(&self, restore: bool) -> Result<()> {
         let mut conn = self.conn.lock().await;
         let was = std::mem::take(&mut *lock(&self.tx));
+        // The old transaction's event ends as a restart and the restored one begins a new event.
+        let old_events = lock(&self.events).take();
+        let restoring = restore && was.open;
+        if restoring
+            && was.materialized
+            && let Some(old) = &old_events
+        {
+            old.close(0, TransactionOutcome::Restart);
+        }
+        if restoring {
+            *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
+        }
         if self.dialect == Dialect::Sqlite {
             // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
             // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
@@ -3135,6 +3205,11 @@ impl Connection {
                 conn.execute(plain("ROLLBACK".to_owned())).await.ok();
             } else if restore {
                 *lock(&self.tx) = was;
+                if was.materialized
+                    && let Some(events) = lock(&self.events).clone()
+                {
+                    events.statement("MATERIALIZE");
+                }
             }
             self.disconnected
                 .store(false, std::sync::atomic::Ordering::Release);
@@ -3143,7 +3218,7 @@ impl Connection {
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
-            self.home.inner.pool.acquire().await?
+            self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
         self.disconnected

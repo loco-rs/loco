@@ -408,3 +408,20 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_resolve
     let c = DatabaseConfigs::new().env("not_production", config(Dialect::Postgres, "not_foo"));
     check_err("L113", &c.resolve("production", None).map(|_| ()));
 }
+
+// Rows that were `na(R14)` (unit XN, D3304): the adapter a scheme names, an adapter this crate does not have included.
+#[tokio::test]
+async fn connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used(
+) {
+    let _cx = Cx::new(&[]).await;
+    let got = DatabaseUrl::parse_any("mysql://localhost/exampledb", &Adapters::new()).unwrap();
+    check("L458", &rails_hash(got.adapter.as_deref().unwrap(), &got));
+}
+
+#[tokio::test]
+async fn connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_falls_through_if_non_found(
+) {
+    let _cx = Cx::new(&[]).await;
+    let got = DatabaseUrl::parse_any("unknown://localhost/exampledb", &Adapters::new()).unwrap();
+    check("L468", &rails_hash(got.adapter.as_deref().unwrap(), &got));
+}

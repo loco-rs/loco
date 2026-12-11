@@ -82,7 +82,7 @@ ruby = "test_overriding_a_read_accessor"
 class = "StoreTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 tags = ["at:was:port"]
 
 [[test]]
@@ -93,7 +93,7 @@ ruby = "test_overriding_a_read_accessor_using_super"
 class = "StoreTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 tags = ["at:was:port"]
 
 [[test]]
@@ -274,7 +274,7 @@ ruby = "test_overriding_a_write_accessor"
 class = "StoreTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 tags = ["at:was:port"]
 
 [[test]]
@@ -285,7 +285,7 @@ ruby = "test_overriding_a_write_accessor_using_super"
 class = "StoreTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 tags = ["at:was:port"]
 
 [[test]]
@@ -446,7 +446,7 @@ ruby = "test_dump,_load_and_dump_again_a_model"
 class = "StoreTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 
 [[test]]
 id = "store__test_read_store_attributes_through_accessors_with_default_suffix"

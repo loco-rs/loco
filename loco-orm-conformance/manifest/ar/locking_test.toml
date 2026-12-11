@@ -374,6 +374,7 @@ ruby = "test_yaml_dumping_with_lock_column"
 class = "OptimisticLockingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "locking__test_increment_counter_updates_name"
@@ -465,8 +466,7 @@ area = "persistence"
 ruby = "test_lock_raises_when_the_record_is_dirty"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D2142"
+status = "compile-fail"
 tags = ["spec-gap:12.8", "spec:12.8"]
 
 [[test]]

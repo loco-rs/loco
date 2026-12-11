@@ -11135,6 +11135,16 @@ impl<'a> Generator<'a> {
                         self.0.association_changed(relation)
                     }
 
+                    /// [`association_changed`](Self::association_changed) as Rails' method call: a
+                    /// deprecated association reports `parent_changed?` to `db`.
+                    pub fn association_changed_on<R: #p::Relation<Source = #model>, E: #p::Executor>(
+                        &self,
+                        relation: R,
+                        db: &E,
+                    ) -> #p::Result<bool> {
+                        self.0.association_changed_on(relation, db)
+                    }
+
                     /// Whether it changes the polymorphic reference `field` (`author_changed?`).
                     pub fn morph_changed<P: #p::Morph<Model = #model>>(&self, field: P) -> bool {
                         self.0.morph_changed(field)

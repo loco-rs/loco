@@ -99,6 +99,7 @@ pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePasswo
 pub mod locale;
 pub mod messages;
 pub mod types;
+mod unprepared;
 pub mod upsert;
 pub mod validate;
 
@@ -143,8 +144,8 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
-    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
-    SessionStore, ShardKey,
+    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
+    Session, SessionStore, ShardKey,
 };
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
