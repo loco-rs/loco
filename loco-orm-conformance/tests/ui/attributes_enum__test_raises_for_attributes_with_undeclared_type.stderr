@@ -1,0 +1,32 @@
+error[E0599]: no method named `typeless_genre` found for struct `BookChanges<T>` in the current scope
+  --> tests/ui/attributes_enum__test_raises_for_attributes_with_undeclared_type.rs:7:25
+   |
+ 7 | #[db_enum(int, on(Book::typeless_genre))]
+   |                         ^^^^^^^^^^^^^^ method not found in `BookChanges<OneRow>`
+...
+13 | #[model(table = "books")]
+   | ------------------------- method `typeless_genre` not found for this struct
+
+error[E0599]: no associated function or constant named `typeless_genre` found for struct `Book` in the current scope
+  --> tests/ui/attributes_enum__test_raises_for_attributes_with_undeclared_type.rs:7:25
+   |
+ 7 | #[db_enum(int, on(Book::typeless_genre))]
+   |                         ^^^^^^^^^^^^^^ associated function or constant not found in `Book`
+...
+14 | pub struct Book {
+   | --------------- associated function or constant `typeless_genre` not found for this struct
+   |
+help: there is an associated function `typeless_genre_enum_warnings` with a similar name
+  --> tests/ui/attributes_enum__test_raises_for_attributes_with_undeclared_type.rs:7:1
+   |
+ 7 | #[db_enum(int, on(Book::typeless_genre))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0609]: no field `typeless_genre` on type `&Book`
+ --> tests/ui/attributes_enum__test_raises_for_attributes_with_undeclared_type.rs:7:25
+  |
+7 | #[db_enum(int, on(Book::typeless_genre))]
+  |                         ^^^^^^^^^^^^^^ unknown field
+  |
+  = note: available field is: `id`
