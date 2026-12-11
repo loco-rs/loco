@@ -1134,7 +1134,7 @@ struct NestedDecl {
     limit_fn: Option<Expr>,
     /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
     limit_of: Option<Expr>,
-    /// `reject_if_of = path`: a `fn(&Owner, &Params) -> bool` (Rails' `reject_if: :method`).
+    /// `reject_if_of = path`: a `fn(Option<&Owner>, &Params) -> bool` (`None`: the owner is a new record) (Rails' `reject_if: :method`).
     reject_of: Option<Expr>,
     /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
     reject: Option<NestedReject>,
@@ -7669,7 +7669,7 @@ impl<'a> Generator<'a> {
                 };
                 let reject_of = match &nested.reject_of {
                     Some(f) => {
-                        quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);)
+                        quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);)
                     }
                     None => quote!(),
                 };
@@ -10500,14 +10500,23 @@ impl<'a> Generator<'a> {
         // (`key = (author_id, id)`) is that field, not a second one.
         let key_id =
             |f: &FieldInfo| f.ident == "id" && self.composite.iter().any(|k| k.ident == f.ident);
-        for field in self.fields.iter().filter(|f| {
-            !f.key
-                && !key_id(f)
-                && !f.managed
-                && !f.generated
-                && !f.lock_version
-                && matches!(f.kind, FieldKind::Plain)
-        }) {
+        // `#[transient]` attributes ride along in the params (Rails `attr_accessor` assigned from the
+        // hash) and are handed to the record, never written.
+        let mut assigns = Vec::new();
+        for (field, transient) in self
+            .fields
+            .iter()
+            .filter(|f| {
+                !f.key
+                    && !key_id(f)
+                    && !f.managed
+                    && !f.generated
+                    && !f.lock_version
+                    && matches!(f.kind, FieldKind::Plain)
+            })
+            .map(|f| (f, false))
+            .chain(self.transients.iter().map(|f| (f, true)))
+        {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
@@ -10523,17 +10532,25 @@ impl<'a> Generator<'a> {
                         self
                     }
                 });
-                values.push(quote! {
-                    match &self.#ident {
-                        ::core::option::Option::Some(::core::option::Option::Some(v)) => {
-                            out.push((#column, #p::SqlType::to_bind(v)));
+                if transient {
+                    assigns.push(quote! {
+                        if let ::core::option::Option::Some(v) = &params.#ident {
+                            record.#ident = v.clone();
                         }
-                        ::core::option::Option::Some(::core::option::Option::None) => {
-                            out.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                    });
+                } else {
+                    values.push(quote! {
+                        match &self.#ident {
+                            ::core::option::Option::Some(::core::option::Option::Some(v)) => {
+                                out.push((#column, #p::SqlType::to_bind(v)));
+                            }
+                            ::core::option::Option::Some(::core::option::Option::None) => {
+                                out.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                            }
+                            ::core::option::Option::None => {}
                         }
-                        ::core::option::Option::None => {}
-                    }
-                });
+                    });
+                }
             } else {
                 fields.push(quote! {
                     #[serde(default)]
@@ -10546,11 +10563,19 @@ impl<'a> Generator<'a> {
                         self
                     }
                 });
-                values.push(quote! {
-                    if let ::core::option::Option::Some(v) = &self.#ident {
-                        out.push((#column, #p::SqlType::to_bind(v)));
-                    }
-                });
+                if transient {
+                    assigns.push(quote! {
+                        if let ::core::option::Option::Some(v) = &params.#ident {
+                            record.#ident = v.clone();
+                        }
+                    });
+                } else {
+                    values.push(quote! {
+                        if let ::core::option::Option::Some(v) = &self.#ident {
+                            out.push((#column, #p::SqlType::to_bind(v)));
+                        }
+                    });
+                }
             }
         }
         // The record's own nested relations: `<relation>_attributes`, saved right after the record
@@ -10674,6 +10699,11 @@ impl<'a> Generator<'a> {
             impl #p::NestedModel for #model {
                 type Params = #name;
                 #children_fn
+
+                fn __assign_transients(params: &Self::Params, record: &mut Self) {
+                    let _ = (&params, &record);
+                    #(#assigns)*
+                }
             }
         }
     }

@@ -154,3 +154,138 @@ async fn nested_attributes__test_should_not_remove_scheduled_destroys_when_loadi
         .any(|t| t.key_text() == Some(child_1.id.get().to_string()) && t.marked_for_destruction());
     check_held("L720", &["assert_predicate"], marked);
 }
+
+// ---- owner-method reject_if, the numeric column, nested_attributes_target, a transient child --------
+
+use loco_orm_conformance::ar::assoc::xf;
+
+#[tokio::test]
+async fn nested_attributes__test_reject_if_method_without_arguments() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = xf::XfShip::query().count(&tx).await.unwrap();
+    // `reject_if: :new_record?`: a new pirate rejects the ship.
+    Graph::create(xf::XfPirate::new().catchphrase("Stop wastin' me time"))
+        .nested(
+            xf::XfPirate::ship_if_new,
+            xf::XfShipParams::new().name("Black Pearl"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L103",
+        &(xf::XfShip::query().count(&tx).await.unwrap() - before),
+    );
+}
+
+#[tokio::test]
+async fn nested_attributes__test_reject_if_method_with_arguments() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let attrs = || -> xf::XfShipParams {
+        serde_json::from_str(r#"{"name": "Red Pearl", "reject_me_if_new": true}"#).unwrap()
+    };
+    let before = xf::XfShip::query().count(&tx).await.unwrap();
+    let pirate = Graph::create(xf::XfPirate::new().catchphrase("Stop wastin' me time"))
+        .nested(xf::XfPirate::ship_on_create, attrs())
+        .save(&tx)
+        .await
+        .unwrap();
+    let mid = xf::XfShip::query().count(&tx).await.unwrap();
+    check("L111", &(mid - before));
+    // The method answers false for the saved pirate: the ship is built.
+    Graph::of(&pirate)
+        .nested(xf::XfPirate::ship_on_create, attrs())
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L116",
+        &(xf::XfShip::query().count(&tx).await.unwrap() - mid),
+    );
+}
+
+#[tokio::test]
+async fn nested_attributes__test_numeric_column_changes_from_zero_to_no_empty_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = xf::XfHuman::new().name("John").create(&tx).await.unwrap();
+    let interest = human
+        .assoc(xf::XfHuman::interests)
+        .create(xf::XfInterest::new().topic("bar").zine_id(0), &tx)
+        .await
+        .unwrap();
+    check("L890", &interest.change().update(&tx).await.is_ok());
+    // `interests_attributes: { id:, zine_id: "foo" }`: the params are typed, text is not a number.
+    let parsed = serde_json::from_str::<NestedMany<xf::XfInterestParams>>(&format!(
+        r#"{{"id": {}, "zine_id": "foo"}}"#,
+        interest.id.get()
+    ));
+    check("L891", &parsed.is_ok());
+}
+
+/// `@pirate.birds_attributes = params; @pirate.save`, then `nested_attributes_target`.
+async fn bird_target(tx: &Transaction<'_>, blank: bool) -> Vec<Option<Bird>> {
+    let (pirate, one, two) = pirate_with_birds(tx).await;
+    let mut list = vec![
+        BirdParams::new().id(one.id).name("Grace OMalley"),
+        BirdParams::new().id(two.id).name("Privateers Greed"),
+    ];
+    if blank {
+        list.insert(1, BirdParams::new());
+    }
+    let saved = Graph::of(&pirate)
+        .nested(Pirate::birds, list)
+        .save_saved(tx)
+        .await
+        .unwrap();
+    saved.nested_target(Pirate::birds)
+}
+
+#[tokio::test]
+async fn nested_attributes__test_assigning_nested_attributes_target() {
+    let cx = Cx::new(FIXTURES).await;
+    loco_orm_conformance::oracle::use_class("HasMany");
+    let tx = cx.tx().await;
+    check("L899", &bird_target(&tx, false).await);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    loco_orm_conformance::oracle::use_class("HasMany");
+    let tx = cx.tx().await;
+    check("L907", &bird_target(&tx, true).await);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_attr_accessor_of_child_should_be_value_provided_during_update() {
+    let cx = Cx::new(&["owners", "pets"]).await;
+    let tx = cx.tx().await;
+    xf::reset_pet_after_destroy_output();
+    let ashley = xf::XfOwner::query()
+        .filter(xf::XfOwner::name.eq("ashley"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let chew = xf::XfPet::query()
+        .filter(xf::XfPet::name.eq("chew"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let pets: NestedMany<xf::XfPetParams> = serde_json::from_str(&format!(
+        r#"{{"1": {{"id": {}, "name": "Foo2", "current_user": "John", "_destroy": true}}}}"#,
+        chew.pet_id.get()
+    ))
+    .unwrap();
+    Graph::of(&ashley)
+        .nested(xf::XfOwner::pets, pets)
+        .save(&tx)
+        .await
+        .unwrap();
+    check("L1055", &xf::pet_after_destroy_output());
+}
