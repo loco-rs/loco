@@ -120,6 +120,7 @@ ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::SqliteDBCollationTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 decision = "D3631"
 tags = ["was:na"]
 
