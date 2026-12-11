@@ -39,7 +39,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -161,9 +161,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_with_select"
@@ -172,9 +172,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_with_select"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_false"
@@ -183,9 +183,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_false"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_does_not_set_associations"

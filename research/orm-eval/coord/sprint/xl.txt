@@ -1,0 +1,6 @@
+column_definition__test_should_not_include_default_clause_when_default_is_null: fails on PG (Loco writes `character varying(20)`, Rails' dummy adapter `varchar(20)`); SQLite passes
+column_definition__test_should_include_default_clause_when_default_is_present: same
+column_definition__test_should_specify_not_null_if_null_option_is_false: same
+(not run, owner rule) enum_test reserved_enum_names/reserved_enum_values/reserved_enum_values_for_relation/conflict_message_grammar, named_scoping scopes_body_is_a_callable/scopes_name_is_relation_method/reserved_scope_names/spaces_in_scope_names, base_test table_name_for_base_class/abstract_class_table_name/attribute_names_on_abstract_class/set_table_name_with_inheritance: compile-fail probes need `.stderr` recorded (TRYBUILD=overwrite ORM_UI_ONLY=<name>)
+(not run, owner rule) all ports of D3116/D3117 (relation_xl2.rs, base_xl.rs, insert_all_up.rs, inverse_xl.rs): compile-checked only
+base__test_column_types_on_queries_on_sqlite, _on_postgresql, relation__mutation__test_regroup, _create_with: ported, compile-checked only (not run).

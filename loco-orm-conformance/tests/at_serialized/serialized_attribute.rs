@@ -1023,3 +1023,12 @@ async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_
         .unwrap();
     check("L335", &person.insures.0);
 }
+
+#[tokio::test]
+async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `Topic.serialize :content, coder: JSON`; `orig = Topic.new(content: { foo: :bar })`; `clone = orig.dup`.
+    let orig = AnyTopic::new().content(Json(json!({"foo": "bar"})));
+    let clone = orig.clone();
+    check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
+}

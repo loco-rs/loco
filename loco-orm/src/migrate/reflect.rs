@@ -492,6 +492,28 @@ pub trait Reflect: Executor + Sized {
 impl<E: Executor> Reflect for E {}
 
 impl<'e, E: Executor> SchemaReader<'e, E> {
+    /// Rails `serialize :attr` over a column the database already types as JSON or an array raises
+    /// `ColumnNotSerializableError` when the class is used. A `Coded<C>` field is a text column read through a
+    /// coder, so this checks every coded column of `M` against the table: one that is `json`, `jsonb` or an array
+    /// there is refused.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the column, and any error of reading the schema.
+    pub async fn check_coded_columns<M: crate::model::Model>(&self) -> Result<()> {
+        for column in M::COLUMNS.iter().filter(|c| c.inspect.is_some()) {
+            let Some(db) = self.column(M::TABLE, column.name).await? else {
+                continue;
+            };
+            if matches!(db.ty, DbColumnType::JsonPlain | DbColumnType::JsonBinary) || db.array {
+                return Err(Error::Configuration(format!(
+                    "ColumnNotSerializableError: Column `{}` of type {} does not support `serialize` feature. Usually it means that you are trying to use `serialize` on a column that already implements serialization natively.",
+                    column.name, db.sql_type
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
@@ -856,6 +878,26 @@ impl<E: Executor> SchemaReader<'_, E> {
             return Ok(None);
         }
         self.default_sequence_name(M::TABLE, key).await
+    }
+
+    /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
+    /// composite key (it has no single sequence).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
+        if !self.postgres() {
+            return Ok(None);
+        }
+        let keys: Vec<&str> = M::COLUMNS
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| c.name)
+            .collect();
+        match keys.as_slice() {
+            [key] => self.default_sequence_name(M::TABLE, key).await,
+            _ => Ok(None),
+        }
     }
 
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
@@ -2435,20 +2477,24 @@ fn hex_text(h: &str) -> Option<String> {
 /// back as the bytes' text.
 fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     let mut s = raw.trim();
-    while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        if !balanced(inner) {
+    // PostgreSQL wraps a literal in parentheses and casts (`('some text'::pg_catalog.text)::text`): peel both until
+    // neither is left.
+    loop {
+        while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+            if !balanced(inner) {
+                break;
+            }
+            s = inner.trim();
+        }
+        let Some(at) = s.rfind("::") else { break };
+        let head = s[..at].trim();
+        let wrapped = head.starts_with('\'') || (head.starts_with('(') && head.ends_with(')'));
+        if s[at..].contains('\'') || !(wrapped || !s.contains('(')) {
             break;
         }
-        s = inner.trim();
+        s = head;
     }
-    let mut cast_free = s;
-    if let Some(at) = s.rfind("::")
-        && !s[at..].contains('\'')
-        && (s.starts_with('\'') || !s.contains('('))
-    {
-        cast_free = &s[..at];
-    }
-    let s = cast_free.trim();
+    let s = s.trim();
     if s.eq_ignore_ascii_case("null") {
         return None;
     }

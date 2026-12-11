@@ -357,6 +357,12 @@ pub enum Cast {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CastType {
     Integer,
+    /// SQLite's integer column type (Rails `SQLite3Adapter::SQLite3Integer`).
+    Sqlite3Integer,
+    /// A `date` column.
+    Date,
+    /// A `datetime` / `timestamp` column.
+    DateTime,
     Float,
     /// The value, unchanged.
     Identity,
@@ -373,10 +379,10 @@ impl CastType {
             Cast::Text(t) => t.clone(),
         };
         match self {
-            Self::Identity => value.clone(),
+            Self::Identity | Self::Date | Self::DateTime => value.clone(),
             // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
             // `"abc"` is 0).
-            Self::Integer => {
+            Self::Integer | Self::Sqlite3Integer => {
                 let t = text.trim_start();
                 let (sign, digits) = match t.strip_prefix('-') {
                     Some(rest) => (-1, rest),
@@ -401,6 +407,8 @@ pub struct ResultSet {
     columns: Vec<String>,
     rows: Vec<Vec<Cast>>,
     types: Vec<Option<CastType>>,
+    /// The driver's declared type of each column (`INTEGER`, `DATE`, ..), empty when the result was built by hand.
+    declared: Vec<String>,
     affected_rows: Option<usize>,
 }
 
@@ -452,6 +460,7 @@ impl ResultSet {
             columns,
             rows,
             types,
+            declared: Vec::new(),
             affected_rows: None,
         }
     }
@@ -486,6 +495,27 @@ impl ResultSet {
             }
         }
         out
+    }
+
+    /// The type of the column the driver declared (Rails `result.column_types[name]`): `None` for an unknown column or one whose
+    /// declared type is none of `CastType`'s.
+    #[must_use]
+    pub fn declared_type(&self, name: &str) -> Option<CastType> {
+        let at = self.columns.iter().position(|c| c == name)?;
+        self.declared_type_at(at)
+    }
+
+    /// [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`).
+    #[must_use]
+    pub fn declared_type_at(&self, at: usize) -> Option<CastType> {
+        match self.declared.get(at)?.to_ascii_uppercase().as_str() {
+            "INTEGER" | "INT" => Some(CastType::Sqlite3Integer),
+            "INT2" | "INT4" | "INT8" | "SMALLINT" | "BIGINT" => Some(CastType::Integer),
+            "DATE" => Some(CastType::Date),
+            "DATETIME" | "TIMESTAMP" | "TIMESTAMPTZ" => Some(CastType::DateTime),
+            "REAL" | "FLOAT4" | "FLOAT8" | "DOUBLE" => Some(CastType::Float),
+            _ => None,
+        }
     }
 
     /// Column name to the type it was given; a column without one is left out (Rails' `{}`).
@@ -700,6 +730,10 @@ impl SelectAll {
                 binds: self.binds.clone(),
             })
             .await?;
+        let declared = rows
+            .first()
+            .map(|row| row.column_type_names())
+            .unwrap_or_default();
         let columns = match rows.first() {
             Some(row) => row.column_names(),
             None if reads(&self.sql) => probe_columns(db, &self.sql, &self.binds).await?,
@@ -746,6 +780,7 @@ impl SelectAll {
             columns,
             rows,
             types: Vec::new(),
+            declared,
             affected_rows: None,
         })
     }
@@ -1134,6 +1169,7 @@ pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
     rows: Vec<Vec<InsertValue>>,
+    select: Option<String>,
 }
 
 /// Start a raw `INSERT .. VALUES` into `table`:
@@ -1144,6 +1180,7 @@ pub fn insert_values(table: &str) -> RawInsertValues {
         table: table.into(),
         columns: Vec::new(),
         rows: Vec::new(),
+        select: None,
     }
 }
 
@@ -1152,6 +1189,14 @@ impl RawInsertValues {
     #[must_use]
     pub fn columns<'a>(mut self, names: impl IntoIterator<Item = &'a str>) -> Self {
         self.columns = names.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// Take the rows from a `SELECT` written as SQL text, in place of `VALUES` (Arel `InsertManager#select`):
+    /// `INSERT INTO t (cols) (SELECT ..)`.
+    #[must_use]
+    pub fn select_sql(mut self, text: &str) -> Self {
+        self.select = Some(text.to_owned());
         self
     }
 
@@ -1194,7 +1239,9 @@ impl RawInsertValues {
                 format!("({})", items.join(", "))
             })
             .collect();
-        if !rows.is_empty() {
+        if let Some(select) = &self.select {
+            sql.push_str(&format!(" ({select})"));
+        } else if !rows.is_empty() {
             sql.push_str(" VALUES ");
             sql.push_str(&rows.join(", "));
         }

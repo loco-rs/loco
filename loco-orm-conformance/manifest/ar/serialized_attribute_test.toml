@@ -81,8 +81,8 @@ area = "attributes"
 ruby = "test_serialized_attribute_calling_dup_method"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D2406"
 
 [[test]]
 id = "serialized_attribute__test_serialized_json_attribute_returns_unserialized_value"
@@ -502,7 +502,7 @@ area = "attributes"
 ruby = "test_serialized_attribute_works_under_concurrent_initial_access"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]

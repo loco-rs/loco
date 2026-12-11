@@ -231,7 +231,7 @@ area = "serialization"
 ruby = "test_not_compatible_with_serialize_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:type-guaranteed:json-column-no-serialize"]
 
@@ -242,7 +242,7 @@ area = "serialization"
 ruby = "test_not_compatible_with_serialize_active_record_coders_json"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D205"
 tags = ["spec:type-guaranteed:json-column-no-serialize"]
 

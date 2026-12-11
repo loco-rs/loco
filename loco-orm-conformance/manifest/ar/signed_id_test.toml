@@ -266,9 +266,9 @@ area = "persistence"
 ruby = "test_signed_id_verifier_is_ActiveRecord.message_verifiers['active_record/signed_id']_by_default"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2142"
-tags = ["was:na(R14)", "spec:12.32"]
+status = "port"
+decision = "D3051"
+tags = ["was:na(R14)", "spec:12.32", "was:na(R17)"]
 
 [[test]]
 id = "signed_id__test_signed_id_raises_when_activerecord_message_verifiers_has_not_been_set"
@@ -295,9 +295,9 @@ area = "persistence"
 ruby = "test_signed_id_verifier_behaves_as_class_attribute"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2142"
-tags = ["was:na(R14)", "spec:12.32"]
+status = "port"
+decision = "D3051"
+tags = ["was:na(R14)", "spec:12.32", "was:na(R17)"]
 
 [[test]]
 id = "signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_behaves_as_singleton_instance_variable"

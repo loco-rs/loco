@@ -1,7 +1,6 @@
-// enum_test.rb:550 `enum :status_0, [:new]` raises `ArgumentError` ("You tried to define an enum named .. on the model
-// .., but this will generate a class method \"new\", which is already defined by Active Record"). `#[db_enum(.., on(..))]`
-// generates the scope `Book::new()` next to the model's own constructor: the duplicate definition does not compile.
-// Names no method of the model uses (`valid`, `save`) are accepted (D3113).
+// enum_test.rb:548 `enum :status_0, [:new]` (and `valid`, `save`, `id`, `public`, `private`, `protected`, `name`, `superclass`) raises
+// `ArgumentError` ("You tried to define an enum named .. on the model .., but this will generate a class method \"new\", which is
+// already defined by Active Record"). `#[db_enum(.., on(..))]` refuses the same value names at compile time, with that sentence (D3116).
 
 use loco_orm::prelude::*;
 
@@ -18,4 +17,3 @@ pub struct Book {
 }
 
 fn main() {}
-// probe-expects: E0592

@@ -474,3 +474,62 @@ async fn associations__inner_join_association__test_eager_load_with_string_joins
         .unwrap();
     check("L92", &count);
 }
+
+/// `Person.joins(:agents).joins(<string join of agents_people>)`: the association is read under
+/// `agents_people_2` because the join text already holds `agents_people`.
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .join_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
+    let (rows, sql) = capture(async {
+        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    let _ = rows.unwrap();
+    check_sql("L49", &sql);
+}
+
+// ---- XA / sprint: `readonly?` of rows read through an implicit inner join ------------------------
+// A row is `Readonly<T>` only when the query says `readonly`; a join does not make it so.
+
+async fn joined_authors(db: &impl Executor) -> Vec<Author> {
+    Author::query().join(Author::posts).all(db).await.unwrap()
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly(
+) {
+    use loco_orm_conformance::ar::rr::ReadonlyP;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = joined_authors(&tx).await;
+    check("L137", &authors.is_empty());
+    check("L138", &!authors.iter().any(ReadonlyP::readonly_p));
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_with_select(
+) {
+    use loco_orm_conformance::ar::rr::ReadonlyP;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = joined_authors(&tx).await;
+    check("L143", &authors.is_empty());
+    check("L144", &authors.iter().all(|a| !a.readonly_p()));
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_false(
+) {
+    use loco_orm_conformance::ar::rr::ReadonlyP;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = joined_authors(&tx).await;
+    check("L149", &authors.is_empty());
+    check("L150", &authors.iter().all(|a| !a.readonly_p()));
+}

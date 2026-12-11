@@ -9,14 +9,15 @@ mod nested;
 mod unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, JoinHooks, Joined,
-    MorphVia, Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+    BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf, JoinHooks,
+    Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
+    ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
-    IntoChild, Kid, Kids, Member, NestedError, NewValues, Owner, Parent, Pending, RawTarget,
-    SetIds, Through,
+    IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
+    RawTarget, SetIds, Sibling, SiblingMark, Through,
 };
 pub use nested::{
     __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
@@ -133,7 +134,7 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
 /// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
 /// and `delete_all` use for a joined query.
-fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+pub(crate) fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
     if scope.joins.is_empty() && scope.raw_joins.is_empty() {
         return scope.filter;
     }
@@ -709,6 +710,9 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         for name in M::PRESENT_RELATIONS {
             errors.push_named(name, crate::error::ErrorKind::Blank);
         }
+        for name in M::REQUIRED_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Required);
+        }
     }
     if errors.is_empty() {
         Ok(())
@@ -1059,6 +1063,16 @@ fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
     })
 }
 
+/// Whether this transaction deleted the row (a parent destroyed earlier: Rails' loaded parent is
+/// not `persisted?`, so its child's `touch` sends nothing).
+fn destroyed_here<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    db.__destroyed().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(table, format!("{key:?}")))
+    })
+}
+
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
 /// clock's reading with `updated_at`.
 #[doc(hidden)]
@@ -1074,7 +1088,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        if being_deleted(db, P::TABLE, &key.to_bind()) {
+        if being_deleted(db, P::TABLE, &key.to_bind())
+            || destroyed_here(db, P::TABLE, &key.to_bind())
+        {
             continue;
         }
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
@@ -2058,6 +2074,15 @@ pub struct InsertMany<M> {
     _model: PhantomData<fn() -> M>,
 }
 
+impl<M> InsertMany<M> {
+    /// Whether a conflicting row is skipped (`insert_all`, not `insert_all!`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn ignores_conflicts(&self) -> bool {
+        self.ignore_conflicts
+    }
+}
+
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
     /// whole records). `Post::insert_many` is this with the model fixed.
@@ -2250,6 +2275,8 @@ pub struct Changes<M, T> {
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<crate::load::Hop>,
+    /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
+    scope: Option<Node>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -2267,12 +2294,24 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
+            scope: self.scope.clone(),
             _target: PhantomData,
         }
     }
 }
 
 impl<M: Model, T> Changes<M, T> {
+    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this write's `WHERE` (Rails `scoping(all_queries: true)`
+    /// reaches the record's own `UPDATE`).
+    #[must_use]
+    pub fn within<S, L>(mut self, scoped: &crate::query::Scoped<M, S, L>) -> Self
+    where
+        L: Clone,
+    {
+        self.scope = scoped.all_queries_condition();
+        self
+    }
+
     /// Leave every `#[timestamp(updated)]` column alone, and the parents a
     /// `#[belongs_to(.., touch)]` would touch (Rails `save(touch: false)`).
     #[doc(hidden)]
@@ -2460,6 +2499,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -2908,6 +2948,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             forced,
             expect_lock,
             cascades,
+            scope,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -3026,7 +3067,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: Some(record_filter_expecting(&record, expect_lock)),
+            filter: Some(match scope {
+                Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
+                None => record_filter_expecting(&record, expect_lock),
+            }),
             returning: column_names::<M>(),
         };
         let statement = crate::render::update(&ast, db.dialect())?
@@ -3182,6 +3226,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            scope: None,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -3469,6 +3514,30 @@ pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result
     }
 }
 
+/// `delete` of one row inside a scope that applies to all queries: one `DELETE .. WHERE key AND scope`, no callbacks (Rails `delete`).
+pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
+    record: &M,
+    scope: Option<Node>,
+    db: &E,
+) -> Result<()> {
+    let mut filter = record_filter(record);
+    if let Some(scope) = scope {
+        filter = filter.and(scope);
+    }
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: M::TABLE,
+            filter: Some(filter),
+        },
+        db.dialect(),
+    )?
+    .labelled(M::NAME, crate::ast::StatementKind::Destroy);
+    match db.__execute(statement).await? {
+        0 => Err(Error::not_found(M::NAME)),
+        _ => Ok(()),
+    }
+}
+
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     delete_mode::<M, E>(record, db, false, None).await
 }
@@ -3739,6 +3808,13 @@ async fn delete_body<M: Keyed, E: Executor>(
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
+            if soft.is_none()
+                && let Some(rows) = db.__destroyed()
+            {
+                rows.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((M::TABLE, format!("{:?}", record.key().to_bind())));
+            }
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
             if counted {

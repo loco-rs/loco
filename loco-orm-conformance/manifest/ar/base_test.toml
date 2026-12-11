@@ -11,7 +11,7 @@ area = "misc"
 ruby = "test_generated_association_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "misc"
 ruby = "test_generated_relation_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "misc"
 ruby = "test_no_anonymous_modules"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "misc"
 ruby = "test_arel_attribute_normalization"
 class = "BasicsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -201,7 +201,7 @@ area = "misc"
 ruby = "test_previously_changed_dup"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -274,7 +274,7 @@ area = "misc"
 ruby = "test_custom_mutator"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -424,7 +424,7 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D406"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
@@ -739,7 +739,7 @@ area = "misc"
 ruby = "test_respect_internal_encoding"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -866,7 +866,7 @@ area = "misc"
 ruby = "test_dup_with_aggregate_of_same_name_as_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3609"
 
 [[test]]
@@ -1186,7 +1186,7 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D406"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
@@ -1197,7 +1197,7 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D406"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
@@ -1208,8 +1208,9 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "port"
-decision = "D2736"
+status = "compile-fail"
+decision = "D406"
+tags = ["was:deferred(table-name-config)"]
 
 [[test]]
 id = "base__test_count_with_join"
@@ -1329,7 +1330,7 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D406"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
@@ -1499,8 +1500,8 @@ area = "misc"
 ruby = "test_attribute_names_on_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "port"
-decision = "D2736"
+status = "compile-fail"
+decision = "D255"
 
 [[test]]
 id = "base__test_touch_should_raise_error_on_a_new_object"
@@ -1549,7 +1550,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_postgresql"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -1559,7 +1560,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_sqlite"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -1599,7 +1600,7 @@ area = "misc"
 ruby = "test_connection_handler_can_be_overridden"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1609,7 +1610,7 @@ area = "misc"
 ruby = "test_new_threads_get_default_the_default_connection_handler"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1619,7 +1620,7 @@ area = "misc"
 ruby = "test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1670,7 +1671,7 @@ area = "misc"
 ruby = "test_.columns_hash_raises_an_error_if_the_record_has_an_empty_table_name"
 class = "BasicsTest"
 kind = "test"
-status = "na(R10)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -1820,7 +1821,7 @@ area = "misc"
 ruby = "test_#present?_and_#blank?_on_ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3609"
 
 [[test]]
@@ -1830,7 +1831,7 @@ area = "misc"
 ruby = "test_cannot_call_connects_to_on_non-abstract_or_non-ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1840,7 +1841,7 @@ area = "misc"
 ruby = "test_cannot_call_connected_to_with_role_and_shard_on_non-abstract_classes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1860,7 +1861,7 @@ area = "misc"
 ruby = "test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1900,7 +1901,7 @@ area = "misc"
 ruby = "test_#connected_to_many_cannot_be_called_on_anything_but_ActiveRecord::Base"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]
@@ -1910,7 +1911,7 @@ area = "misc"
 ruby = "test_#connected_to_many_cannot_be_called_with_classes_that_include_ActiveRecord::Base"
 class = "BasicsTest"
 kind = "test"
-status = "na(R07)"
+status = "compile-fail"
 decision = "D2938"
 
 [[test]]

@@ -56,6 +56,7 @@ crate::ser_model!(Author);
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
+#[has_many(special_comments: Comment, foreign_key = post_id, scope = |q| q.filter(Comment::type_.eq("SpecialComment")))]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(first_taggings: PostTagging, as = taggable, scope = |q| q.filter(PostTagging::comment.eq("first")))]

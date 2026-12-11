@@ -19,7 +19,6 @@ mod rr;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations;
-/// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies;
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
 mod associations__callbacks;
@@ -48,6 +47,8 @@ mod associations_y1;
 /// `delegated_type_test.rb` (unit DT, D235).
 mod delegated_type;
 mod kq;
+/// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
+mod xb_target;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
 /// `associations/extension_test.rb`: 12 manifest rows, 0 `port`.
 mod associations__extension {}
@@ -72,6 +73,7 @@ mod a3_gaps;
 mod associations__required;
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.
 mod habtm_destroy_order {}
+mod inverse_xl;
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
 /// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).

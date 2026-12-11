@@ -522,9 +522,8 @@ area = "attributes"
 ruby = "test_reserved_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3116"
 
 [[test]]
 id = "enum__test_reserved_enum_values"
@@ -534,7 +533,7 @@ ruby = "test_reserved_enum_values"
 class = "EnumTest"
 kind = "test"
 status = "compile-fail"
-decision = "D3113"
+decision = "D3116"
 
 [[test]]
 id = "enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix"
@@ -554,9 +553,8 @@ area = "attributes"
 ruby = "test_reserved_enum_values_for_relation"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3116"
 
 [[test]]
 id = "enum__test_conflict_message_grammar"
@@ -565,9 +563,8 @@ area = "attributes"
 ruby = "test_conflict_message_grammar"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3116"
 
 [[test]]
 id = "enum__test_overriding_enum_method_should_not_raise"

@@ -91,7 +91,7 @@ area = "serialization"
 ruby = "test_load_doesnt_handle_undefined_class_or_module"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "serialization"
 ruby = "test_yaml_column_permitted_classes_are_consumed_by_safe_load"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]
@@ -111,7 +111,7 @@ area = "serialization"
 ruby = "test_yaml_column_permitted_classes_are_consumed_by_safe_dump"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3611"
 
 [[test]]
@@ -121,7 +121,7 @@ area = "serialization"
 ruby = "test_yaml_column_permitted_classes_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]
@@ -131,7 +131,7 @@ area = "serialization"
 ruby = "test_yaml_column_unsafe_load_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]
@@ -141,7 +141,7 @@ area = "serialization"
 ruby = "test_yaml_column_override_unsafe_load_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"
 
 [[test]]
@@ -151,5 +151,5 @@ area = "serialization"
 ruby = "test_load_doesnt_handle_undefined_class_or_module"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D3611"

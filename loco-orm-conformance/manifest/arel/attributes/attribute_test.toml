@@ -456,7 +456,9 @@ area = "arel"
 ruby = "test_#count should take a distinct param"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_return_an_equality_node"
@@ -465,7 +467,9 @@ area = "arel"
 ruby = "test_#eq should return an equality node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_generate_in_sql"
@@ -804,9 +808,9 @@ area = "arel"
 ruby = "test_#between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -815,9 +819,9 @@ area = "arel"
 ruby = "test_#between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range"
@@ -848,9 +852,9 @@ area = "arel"
 ruby = "test_#in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3532"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_list"
@@ -889,7 +893,9 @@ area = "arel"
 ruby = "test_#in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_any_should_generate_ors_in_sql"
@@ -907,7 +913,9 @@ area = "arel"
 ruby = "test_#in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_all_should_generate_ands_in_sql"
@@ -1046,9 +1054,9 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -1057,9 +1065,9 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range"
@@ -1079,9 +1087,9 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3532"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
@@ -1130,7 +1138,9 @@ area = "arel"
 ruby = "test_#not_in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql"
@@ -1148,7 +1158,9 @@ area = "arel"
 ruby = "test_#not_in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3532"
+tags = ["d3532:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql"
@@ -1226,7 +1238,9 @@ area = "arel"
 ruby = "test_#contains should create a Contains node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_contains_should_generate_in_sql"
@@ -1245,7 +1259,9 @@ area = "arel"
 ruby = "test_#overlaps should create an Overlaps node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3533"
+tags = ["d3533:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_overlaps_should_generate_in_sql"
@@ -1285,8 +1301,9 @@ area = "arel"
 ruby = "test_type casting type casts when given an explicit caster"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+decision = "D3533"
+tags = ["g2:was:na(R12)", "d3533:was:na(R04)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"

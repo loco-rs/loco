@@ -121,8 +121,7 @@ area = "associations"
 ruby = "test_non_existent_columns_return_null_object"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -132,8 +131,7 @@ area = "associations"
 ruby = "test_non_existent_types_are_identity_types"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -308,8 +306,7 @@ area = "associations"
 ruby = "test_reflection_should_not_raise_error_when_compared_to_other_object"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:reflection-is-a-value"]
 
 [[test]]
@@ -319,8 +316,7 @@ area = "associations"
 ruby = "test_reflections_should_return_keys_as_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
@@ -568,8 +564,7 @@ area = "associations"
 ruby = "test_class_for_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -579,8 +574,7 @@ area = "associations"
 ruby = "test_class_for_source_type"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -643,7 +637,7 @@ area = "associations"
 ruby = "test_includes_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -664,8 +658,7 @@ area = "associations"
 ruby = "test_reflect_on_association_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
@@ -675,8 +668,7 @@ area = "associations"
 ruby = "test_reflect_on_missing_source_association"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:through-source-checked"]
 
 [[test]]
@@ -708,8 +700,7 @@ area = "associations"
 ruby = "test_automatic_inverse_suppresses_name_error_for_association"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "compile-fail"
 tags = ["was:na(R10)", "d212:was:compile-fail", "spec:type-guaranteed:relation-target-resolved-at-compile-time"]
 
 [[test]]

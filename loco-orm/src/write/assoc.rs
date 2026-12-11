@@ -12,7 +12,7 @@ use std::marker::PhantomData;
 use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
 use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
 use crate::error::{Error, Op, Result};
-use crate::exec::{Executor, Suits};
+use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
 use crate::query::{fetch_models, related_query, Query};
@@ -82,6 +82,15 @@ pub trait PartialRow<M: Model>: Sized {
 pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
     _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for Built<M> {
+    fn clone(&self) -> Self {
+        Self {
+            values: self.values.clone(),
+            _model: PhantomData,
+        }
+    }
 }
 
 impl<M: Model> Built<M> {
@@ -691,9 +700,78 @@ fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind)
 
 // ---- has_many ---------------------------------------------------------------------------------
 
+/// A member of a collection's target: a stored row, or a new record built into it.
+pub enum TargetMember<'a, M: Model> {
+    /// A row the database has.
+    Stored(&'a M),
+    /// A record built into the target and not saved.
+    Built(&'a Built<M>),
+}
+
 /// What `record.assoc(Rel)` answers for a `has_many` over one link.
 pub struct HasManyOf<'a, R: Relation> {
     owner: &'a R::Source,
+}
+
+impl<R: Relation> Clone for HasManyOf<'_, R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Relation> Copy for HasManyOf<'_, R> {}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for HasManyOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
+/// A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the
+/// association it came from (`proxy_association`).
+pub struct ScopedMany<'a, R: Relation> {
+    proxy: HasManyOf<'a, R>,
+    query: Query<R::Target>,
+}
+
+impl<'a, R: Relation> ScopedMany<'a, R> {
+    /// The narrowed query.
+    #[must_use]
+    pub fn into_query(self) -> Query<R::Target> {
+        self.query
+    }
+
+    /// Rails `proxy_association`: the association this scope came from.
+    #[must_use]
+    pub const fn proxy_association(&self) -> HasManyOf<'a, R> {
+        self.proxy
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R>
+where
+    R::Target: Keyed,
+{
+    /// `post.comments.where(..)`: the collection narrowed by `narrow`; it keeps its association.
+    pub fn scoped(
+        self,
+        narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
+    ) -> ScopedMany<'a, R> {
+        let key = R::source_key(self.owner).expect("an owner has a key");
+        ScopedMany {
+            proxy: self,
+            query: narrow(related_query::<R>(&key)),
+        }
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R> {
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub const fn proxy_association(&self) -> Self {
+        *self
+    }
 }
 
 impl<'a, R: Relation> HasManyOf<'a, R> {
@@ -1355,6 +1433,54 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         self.set_linked(target, db).await.map(|(stored, _)| stored)
+    }
+
+    /// `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the assignment): the changed
+    /// attributes are written in one `UPDATE`. A target already linked to this owner needs nothing else, so its foreign key is
+    /// not written again and no member is read; any other target is linked as [`set`](Self::set) does, after its own changes.
+    pub async fn set_tracked<E>(
+        &self,
+        target: &mut super::tracked::Tracked<R::Target>,
+        db: &E,
+    ) -> Result<()>
+    where
+        R::Target: Model + Clone,
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        let links = link_values::<R>(&one_hop::<R>(), &self.key());
+        let already = links.iter().all(|(column, bind)| {
+            super::tracked::read_attribute::<R::Target>(target, column).as_ref() == Some(bind)
+        });
+        let sets: Vec<(&'static str, Bind)> = target
+            .changes()
+            .into_iter()
+            .map(|(name, _, new)| (name, new))
+            .collect();
+        async fn run<R, E>(
+            record: &R::Target,
+            sets: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            if sets.is_empty() {
+                Ok(record.clone())
+            } else {
+                write_columns::<R::Target, E>(record, sets, false, db).await
+            }
+        }
+        // The changes are written against the record as it was read, so the `UPDATE` sees them as changes.
+        let record: R::Target = target.original().clone();
+        let written = in_tx!(db, run::<R, _>; &record, sets)?;
+        if !already {
+            self.set(&written, db).await?;
+        }
+        target.changes_applied();
+        Ok(())
     }
 
     /// [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count
@@ -2593,6 +2719,32 @@ where
 
 // ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
 
+/// One member of a collection's target: a stored row, or a new record built with
+/// [`Collection::build`] and not saved (Rails' target holds both).
+pub enum Entry<T: Model> {
+    /// A row the database holds.
+    Stored(T),
+    /// A shape that was built and not saved.
+    Built(Built<T>),
+}
+
+impl<T: Model> Entry<T> {
+    /// Whether this is a new record.
+    #[must_use]
+    pub const fn is_built(&self) -> bool {
+        matches!(self, Self::Built(_))
+    }
+
+    /// The stored row, if this is one.
+    #[must_use]
+    pub fn stored(&self) -> Option<&T> {
+        match self {
+            Self::Stored(row) => Some(row),
+            Self::Built(_) => None,
+        }
+    }
+}
+
 /// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
@@ -2738,6 +2890,49 @@ where
         Ok(self.as_slice())
     }
 
+    /// Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
+    /// or holds new records (see [`Collection::build`]) the target is loaded (one read, the collection
+    /// becomes loaded) and indexed, stored rows first and the new records after them; otherwise one
+    /// read answers and the collection stays unloaded. `n` counts from 0.
+    pub async fn nth<E: Executor>(&mut self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.into_iter().nth(n))
+    }
+
+    /// The last member of the target (Rails `last`); see [`Collection::nth`].
+    pub async fn last_entry<E: Executor>(&mut self, db: &E) -> Result<Option<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        Ok(self.entries(db).await?.pop())
+    }
+
+    /// The first `n` members of the target (Rails `take(n)`); see [`Collection::nth`].
+    pub async fn take<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let mut all = self.entries(db).await?;
+        all.truncate(n);
+        Ok(all)
+    }
+
+    async fn entries<E: Executor>(&mut self, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
+            self.load(db).await?.to_vec()
+        } else {
+            related_query::<R>(&self.key).all(db).await?
+        };
+        let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
+        out.extend(self.built.iter().cloned().map(Entry::Built));
+        Ok(out)
+    }
+
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
     /// `COUNT`.
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
@@ -2763,6 +2958,15 @@ where
         &self.built
     }
 
+    /// Every member of the target, stored rows first and then the new records (Rails walks the
+    /// loaded target and the in-memory new records together, `detect { .. }` over the proxy).
+    pub fn target(&self) -> impl Iterator<Item = TargetMember<'_, R::Target>> {
+        self.as_slice()
+            .iter()
+            .map(TargetMember::Stored)
+            .chain(self.built.iter().map(TargetMember::Built))
+    }
+
     /// Rails `ids_reader` of a collection with new records: a stored child's key, and `None`
     /// for each new record (`[nil]`).
     pub async fn ids_with_built<E: Executor>(
@@ -2785,19 +2989,85 @@ where
 
 impl<R> Collection<R>
 where
-    R: Owns,
+    R: Relation,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     /// `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
-    /// target and not written. No query runs and the collection does not become loaded.
+    /// target and not written. No query runs and the collection does not become loaded. A
+    /// `has_and_belongs_to_many` target has no key of the owner's to start with: the join row
+    /// is written when the record is saved.
     pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
         let mut values = new.__partial();
-        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        if R::hops().len() == 1 {
+            values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        }
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
         self.built.push(Built::new(values));
         self.built.last().expect("just pushed")
+    }
+
+    /// The shape of one row of a bulk write through this collection: the owner's key wins over one the row names.
+    fn bulk_shape<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+        let mut values = new.__partial();
+        values.extend(link_values::<R>(&one_hop::<R>(), &self.key));
+        Built::new(with_scope_defaults::<R>(values))
+    }
+
+    /// Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
+    /// keeps the collection's own state right (`loaded?` goes false; a target holding unsaved records is kept and reported).
+    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::write::InsertMany::new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many).
+    pub fn upsert_many<N, I>(
+        &self,
+        rows: I,
+    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::upsert::Upsert::__new(rows.into_iter().map(|row| self.bulk_shape(row)))
+    }
+
+    /// Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+    /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
+    /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
+    /// Rails reports (`ActiveRecord.deprecator`) comes back as [`Written::deprecation`].
+    ///
+    /// # Errors
+    /// What the write returns.
+    pub async fn write<E, W>(&mut self, write: W, db: &E) -> Result<Written<W::Output>>
+    where
+        E: Executor,
+        W: BulkWrite<R::Target, E>,
+    {
+        let unpersisted = self.built.len();
+        let method = write.method();
+        let output = write.run_on(db).await?;
+        let deprecation = if unpersisted == 0 {
+            self.reset();
+            None
+        } else {
+            let found = crate::error::Deprecation::BulkWriteWithUnpersisted {
+                model: R::Target::NAME,
+                method,
+                unpersisted,
+            };
+            tracing::warn!(target: "loco_orm::deprecation", "{}", found.message());
+            Some(found)
+        };
+        Ok(Written {
+            output,
+            deprecation,
+        })
     }
 
     /// Rails `include?` of a record added with `build`: it is in the target. Compared by the
@@ -2815,8 +3085,16 @@ where
     {
         let built = std::mem::take(&mut self.built);
         let count = built.len();
+        let hops = if R::hops().len() == 1 {
+            None
+        } else {
+            Some(through_hops::<R>(db.dialect())?)
+        };
         for shape in built {
             let row = shape.create(db).await?;
+            if let Some(hops) = &hops {
+                habtm_link(hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
+            }
             self.append(row);
         }
         Ok(count)
@@ -3686,5 +3964,58 @@ pub(super) fn key_text(bind: &crate::types::Bind) -> String {
 fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
     if let Some(chain) = M::__chain() {
         chain.__built(values);
+    }
+}
+
+/// The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would have reported.
+#[derive(Debug)]
+pub struct Written<T> {
+    /// What the write returned (the rows written for `insert_many(..).run`).
+    pub output: T,
+    /// Set when the collection held unsaved records.
+    pub deprecation: Option<crate::error::Deprecation>,
+}
+
+/// A bulk write [`Collection::write`] can send: `insert_many(..)` and `upsert_many(..).on_conflict(..)..`.
+#[allow(async_fn_in_trait)]
+pub trait BulkWrite<M, E> {
+    /// What the write answers.
+    type Output;
+    /// Rails' name of the method (`insert_all`, `insert_all!`, `upsert_all`).
+    fn method(&self) -> crate::error::BulkMethod;
+    /// Send it.
+    fn run_on(self, db: &E) -> impl Future<Output = Result<Self::Output>> + Send;
+}
+
+impl<M, E> BulkWrite<M, E> for crate::write::InsertMany<M>
+where
+    M: Writable,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        if self.ignores_conflicts() {
+            crate::error::BulkMethod::InsertAll
+        } else {
+            crate::error::BulkMethod::InsertAllBang
+        }
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
+    }
+}
+
+impl<M, S, E> BulkWrite<M, E> for crate::upsert::UpsertOn<M, S, crate::upsert::Bulk>
+where
+    M: Writable,
+    S: crate::upsert::Ready,
+    E: Executor + Suits<MultiStatement>,
+{
+    type Output = u64;
+    fn method(&self) -> crate::error::BulkMethod {
+        crate::error::BulkMethod::UpsertAll
+    }
+    fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
+        self.run(db)
     }
 }

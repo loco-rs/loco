@@ -41,8 +41,7 @@ area = "associations"
 ruby = "test_loading_the_association_target_should_keep_child_records_marked_for_destruction"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
 tags = ["was:na(R18)", "h3:was:deferred(autosave)", "was:port"]
 
 [[test]]
@@ -342,8 +341,7 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
 tags = ["t1e:was:port", "h3:was:deferred(association-writers)", "was:port"]
 
 [[test]]
@@ -700,8 +698,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -711,8 +708,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -722,8 +718,7 @@ area = "associations"
 ruby = "test_target_merging_recognizes_updated_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -733,8 +728,7 @@ area = "associations"
 ruby = "test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1188,8 +1182,7 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -1230,8 +1223,7 @@ area = "associations"
 ruby = "test_preload_loaded_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.6"]
 
 [[test]]
@@ -1269,8 +1261,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1280,8 +1271,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_with_composite_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -1291,8 +1281,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1302,8 +1291,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1313,8 +1301,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
