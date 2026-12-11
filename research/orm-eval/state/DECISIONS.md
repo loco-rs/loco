@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
 | D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
 | D3502 | XP | R03 audit: relations_test batch 1, 7 rows ported (from_query for select("*").from(rel), raw::condition where incidental, typed distinct/count); Grouped::exists / is_empty built | decisions/D3502.md |
 | D1992 | coord | mappings: ActiveRecord::AdapterNotSpecified = Error::Configuration (XB resolver row) | decisions/D1992.md |
