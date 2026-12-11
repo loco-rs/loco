@@ -7,7 +7,7 @@
 //! `tires=` is `assoc(..).replace`, `tire_ids` / `tire_ids=` are `assoc(..).ids` / `set_ids`,
 //! `create_bulb` is `assoc(..).create`. `reload_<assoc>` / `reset_<assoc>` are `reload` / `reset` (D2007; no
 //! association cache: a read is always a query), `<assoc>_changed?` (no association-level dirty
-//! API); `build_<assoc>` is a `known_gap` (`deprecated-build`: `build` is a pure value, it has no
+//! API: now `association_changed_on`, D2007); `build_<assoc>` is a `known_gap` (`deprecated-build`: `build` is a pure value, it has no
 //! handle to report to); the `dependent` of a `belongs_to` is a `known_gap` (`belongs-to-dependent`).
 use std::sync::{Arc, Mutex};
 
@@ -1162,4 +1162,65 @@ async fn associations__has_one_associations__test_reset_association_2() {
         .unwrap()
         .unwrap();
     check("L1126", &after.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_changed() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.clone()
+        .change()
+        .association_changed_on(Bulb::car, &tx)
+        .unwrap();
+    check("L2067", &reported(&drain(&uses), "Bulb", "car"));
+    let changed = bulb
+        .clone()
+        .change()
+        .association_changed_on(Bulb::deprecated_car, &tx)
+        .unwrap();
+    check(
+        "L2071",
+        &deprecated(
+            &drain(&uses),
+            "Bulb",
+            "deprecated_car",
+            UseContext::Method(loco_orm::MethodKind::Changed),
+        ),
+    );
+    check("L2072", &!changed);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_previously_changed() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    // `@car.create_bulb!(..)`: the save that gives the bulb its car.
+    let saved = Graph::create(
+        Bulb::new()
+            .name("for belongs_to deprecated test suite".to_owned())
+            .car_id(car.id),
+    )
+    .save_saved(&tx)
+    .await
+    .unwrap();
+    let uses = watch(&cx);
+    saved
+        .association_previously_changed_on(Bulb::car, &tx)
+        .unwrap();
+    check("L2077", &reported(&drain(&uses), "Bulb", "car"));
+    let previously = saved
+        .association_previously_changed_on(Bulb::deprecated_car, &tx)
+        .unwrap();
+    check(
+        "L2081",
+        &deprecated(
+            &drain(&uses),
+            "Bulb",
+            "deprecated_car",
+            UseContext::Method(loco_orm::MethodKind::PreviouslyChanged),
+        ),
+    );
+    check("L2082", &previously);
 }

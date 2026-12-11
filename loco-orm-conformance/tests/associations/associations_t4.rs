@@ -723,3 +723,41 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .await;
     check_err("L1068", &set);
 }
+
+/// `author.named_categories.build(name: "Primary")`, `author.save` (`has_many :named_categories, through: :categorizations`, the
+/// categorization's key to the category is its `name`, not its id): the category and the categorization row that names it are
+/// written, and the reloaded collection holds the category (`has_many_through_associations_test.rb:994`, unit XI, D2808).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_build_with_nonstandard_primary_key_on_belongs_to(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = t4::Author::find(Id::new(loco_orm_conformance::fixtures::authors::MARY), &tx)
+        .await
+        .unwrap();
+    Graph::of(&author)
+        .through(
+            t4::Author::named_categories,
+            t4::Category::new().name("Primary"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let exists = t4::Categorization::query()
+        .filter(t4::Categorization::author_id.eq(author.id))
+        .filter(t4::Categorization::named_category_name.eq("Primary"))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check_held("L998", &["assert"], exists);
+    let categories = author
+        .related(t4::Author::named_categories)
+        .all(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L999",
+        &["assert_includes"],
+        categories.iter().any(|c| c.name == "Primary"),
+    );
+}

@@ -30,3 +30,4 @@ ruby = "test_bidirectional_dependence_when_destroying_item_with_has_one_associat
 class = "BidirectionalDestroyDependenciesTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"

@@ -698,7 +698,7 @@ ruby = "test_name_error_from_incidental_code_is_not_converted_to_name_error_for_
 class = "ReflectionTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R10)", "t1e:was:compile-fail"]
 
 [[test]]
@@ -720,7 +720,7 @@ ruby = "test_automatic_inverse_does_not_suppress_name_error_from_incidental_code
 class = "ReflectionTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R10)", "t1e:was:compile-fail"]
 
 [[test]]

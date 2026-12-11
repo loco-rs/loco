@@ -3,7 +3,141 @@
   "ruby": "3.3.6",
   "activerecord": "8.1.4.1",
   "tests": [
-
+    {
+      "id": "test/cases/reload_models_test.rb::ReloadModelsTest#test_has_one_with_reload",
+      "class": "ReloadModelsTest",
+      "name": "test_has_one_with_reload",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": 2,
+              "name": "ashley",
+              "updated_at": "2026-12-11T05:05:41.764425Z",
+              "happy_at": null,
+              "essay_id": null
+            }
+          },
+          "value": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": 2,
+              "name": "ashley",
+              "updated_at": "2026-12-11T05:05:41.764425Z",
+              "happy_at": null,
+              "essay_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-11 05:05:41.764425', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-11 05:05:41.764425', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (2, 'chew', 2, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (3, 'mochi', 2, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207'), (4, 'bulbul', 1, NULL, '2026-12-11 05:05:41.781207', '2026-12-11 05:05:41.781207')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"name\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                "parrot",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"name\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                "ashley",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"name\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                "parrot",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"name\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                "ashley",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"name\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                "ashley",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    }
   ],
   "kind": "activerecord",
   "adapter": "sqlite3",

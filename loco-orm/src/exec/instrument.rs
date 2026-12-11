@@ -383,6 +383,7 @@ impl Hooks {
             .0
             .load(std::sync::atomic::Ordering::Relaxed)
             > 0
+            && !crate::unprepared::active()
     }
 
     /// Note that `sql` is being sent: it becomes the most recently used entry.

@@ -1299,7 +1299,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
         && (alias_target || target_alias.is_some())
-        && (alias_target || names.last().is_some_and(|last| *last != ast.table))
+        && (alias_target
+            || target_alias.is_some()
+            || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
             // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
@@ -3237,6 +3239,10 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     fn eager_many(&self) -> bool {
         false
     }
+    /// Turn a preload into an `eager_load` of the same relation, because the query refers to its table (Rails
+    /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
     /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
     #[doc(hidden)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
@@ -3292,6 +3298,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// How many relations this set loads.
     #[doc(hidden)]
     fn size(&self) -> usize;
+    /// [`Load::promote`] for every load of the set.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
     /// Plan the members that group (see [`Load::groups`]).
     #[doc(hidden)]
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
@@ -3457,6 +3466,10 @@ where
     }
     fn size(&self) -> usize {
         1 + self.1.size()
+    }
+    fn promote(&mut self, ast: &mut SelectAst) {
+        Load::promote(&mut self.0, ast);
+        self.1.promote(ast);
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
         // Oldest include first: the set nests the newest `with` at the head, and Rails reads in
@@ -4135,6 +4148,21 @@ where
         self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
     }
 
+    fn promote(&mut self, ast: &mut SelectAst) {
+        let plain = self.filter.is_none()
+            && self.order.is_empty()
+            && self.pool.is_empty()
+            && self.alias.is_none()
+            && self.nested.size() == 0
+            && !R::DISABLE_JOINS
+            && !R::OWNER_SCOPED
+            && !R::LINK_OWNER_SCOPED;
+        if !self.joined && plain && !self.hop_mode() {
+            self.joined = true;
+            self.eager_joins(ast, None);
+        }
+    }
+
     fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
         if self.joined && self.alias.is_none() {
             // Every level of the tree is a join: a filter, order or pool on it is not one, and a
@@ -4156,17 +4184,23 @@ where
             let hops = R::hops();
             // The alias candidate is `<plural_name>_<parent table>`, the parent being the table the
             // link starts from (`reflection.alias_candidate(parent.table_name)`), not a join
-            // table a `through` or habtm chain passes on the way. A root table that is read again
-            // is not aliased (typed columns name it), so it gets no candidate.
+            // table a `through` or habtm chain passes on the way. The root keeps its own name
+            // (typed columns name it); a nested load that reaches the root's table again reads
+            // it under the candidate (`Developer.includes(projects: :developers)`:
+            // `developers_projects_2`). A first-level load back to the root is a self-join,
+            // which `eager_load_as` names.
+            let nested = from.is_some();
             let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
                 let mut taken: Vec<&'static str> = vec![ast.table];
                 taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
-                (taken.contains(&last.to_table) && last.to_table != ast.table).then(|| {
-                    rails_alias(
-                        &format!("{}_{}", plural_name::<R>(), first.from_table),
-                        &taken,
-                    )
-                })
+                (taken.contains(&last.to_table) && (last.to_table != ast.table || nested)).then(
+                    || {
+                        rails_alias(
+                            &format!("{}_{}", plural_name::<R>(), first.from_table),
+                            &taken,
+                        )
+                    },
+                )
             });
             let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
             // Set once: the joins of a query are built once, when `eager_load` adds the include,

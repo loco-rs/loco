@@ -707,3 +707,118 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
     }
     check("L159", &read(&sub).await.unwrap().map(|b| b.id));
 }
+
+// ---- unit XI (D2808): not shared, and the collection a `has_many_inversing` keeps once ------------------------
+
+/// `human.interests.detect { .. }` is a copy of the interest, so changing one does not change the other, which is what
+/// the row asserts for a `has_many` whose inverse is not set (`:772`, and its polymorphic twin `:1004`). A loaded row is an owned value.
+async fn interest_is_not_shared(line_base: u32, label: i64, topic_one: &str) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut interest = Interest::find(Id::new(label), &tx).await.unwrap();
+    let human_id = interest.human_id.unwrap();
+    let humans = Human::query()
+        .filter(Human::id.eq(human_id))
+        .with(Human::interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let human_interests = humans[0].interests();
+    check_held(
+        &format!("L{}", line_base + 3),
+        &["refute_nil"],
+        !human_interests.is_empty(),
+    );
+    let found = human_interests.iter().find(|i| i.id == interest.id);
+    check_held(
+        &format!("L{}", line_base + 5),
+        &["refute_nil"],
+        found.is_some(),
+    );
+    // The interest the collection holds, as an owned copy to change (a loaded row cannot be assigned through).
+    let mut iz: Interest = (**found.unwrap()).clone();
+    check(&format!("L{}", line_base + 6), &iz.topic);
+    interest.topic = Some("Eating cheese with a spoon".to_owned());
+    check_held(
+        &format!("L{}", line_base + 8),
+        &["refute_equal"],
+        interest.topic != iz.topic,
+    );
+    iz.topic = Some("Cow tipping".to_owned());
+    check_held(
+        &format!("L{}", line_base + 10),
+        &["refute_equal"],
+        interest.topic != iz.topic,
+    );
+    let _ = topic_one;
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many(
+) {
+    interest_is_not_shared(
+        772,
+        loco_orm_conformance::fixtures::interests::TRAINSPOTTING,
+        "Trainspotting",
+    )
+    .await;
+}
+
+/// `with_has_many_inversing` (`Human.new`, `Interest.new(human: human)`, `human.interests << interest`): the draft owner's
+/// collection holds the interest once (`:819`).
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let graph = Graph::create(Human::new()).has_many(Human::interests, Interest::new());
+    let _ = &cx;
+    check("L824", &graph.attached(Human::interests));
+}
+
+/// A collection that is loaded, then `human.interests << Interest.new(human: human)`: the saved row is in it once (`:828`).
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_unsaved_duplicate_records_when_collection_is_loaded(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = Human::new().create(&tx).await.unwrap();
+    let humans = Human::query()
+        .filter(Human::id.eq(human.id))
+        .with(Human::interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let human = &humans[0];
+    human
+        .assoc(Human::interests)
+        .create(Interest::new(), &tx)
+        .await
+        .unwrap();
+    check(
+        "L834",
+        &human.related(Human::interests).count(&tx).await.unwrap(),
+    );
+}
+
+/// `Interest.create!(human: human)`, then `human.interests << interest`: the saved row is in the collection once (`:838`).
+#[tokio::test]
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_saved_duplicate_records_when_collection_is_loaded(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = Human::new().create(&tx).await.unwrap();
+    let interest = Interest::new()
+        .human_id(Some(human.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    human
+        .assoc(Human::interests)
+        .push(&interest, &tx)
+        .await
+        .unwrap();
+    check(
+        "L844",
+        &human.related(Human::interests).count(&tx).await.unwrap(),
+    );
+}

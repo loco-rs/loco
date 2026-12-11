@@ -266,6 +266,24 @@ mod rows {
         check("L34", &relation("Author", &by_category));
     }
 
+    // A row that was `na(R04)` (unit XN, D3302): the key given as text is cast before the call.
+    #[tokio::test]
+    async fn relation__where__test_type_casting_nested_joins() {
+        use loco_orm_conformance::ar::assoc::t3;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Comment.joins(post: :author).where(authors: { id: "2-foo" })`
+        let id = Id::<t3::Author>::new(loco_orm::types::cast::integer("2-foo").unwrap());
+        let found = t3::Comment::query()
+            .join(t3::Comment::post)
+            .join(t3::Post::author)
+            .filter(t3::Author::id.eq(id))
+            .order_by(t3::Comment::id)
+            .all(&tx)
+            .await;
+        check("L29", &relation("Comment", &found));
+    }
+
     #[tokio::test]
     async fn relation__where__test_where_with_tuple_syntax() {
         let cx = Cx::new(FIXTURES).await;

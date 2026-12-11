@@ -12,6 +12,7 @@ ruby = "test_respond_to_delegates"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "migration__command_recorder__test_send_calls_super"
@@ -21,6 +22,7 @@ ruby = "test_send_calls_super"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "migration__command_recorder__test_send_delegates_to_record"
@@ -30,6 +32,7 @@ ruby = "test_send_delegates_to_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 tags = ["g2:was:na(R09)", "g2a:was:port"]
 
 [[test]]
@@ -40,6 +43,7 @@ ruby = "test_unknown_commands_delegate"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "migration__command_recorder__test_inverse_of_raise_exception_on_unknown_commands"

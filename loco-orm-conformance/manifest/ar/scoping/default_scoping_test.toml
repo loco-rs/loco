@@ -738,8 +738,9 @@ area = "querying"
 ruby = "test_scope_composed_by_limit_and_then_offset_is_equal_to_scope_composed_by_offset_and_then_limit"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)", "t1e:was:port"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_merge"
