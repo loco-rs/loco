@@ -54,6 +54,7 @@ ruby = "test_validates_presence_doesnt_convert_to_array"
 class = "PresenceValidationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model"

@@ -123,7 +123,7 @@ ruby = "test_compute_type_can_infer_class_name_of_sibling_inside_module"
 class = "ModulesTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "modules__test_nested_models_should_not_raise_exception_when_using_delete_all_dependency_on_association"

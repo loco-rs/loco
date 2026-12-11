@@ -287,6 +287,7 @@ ruby = "test_has_one_through_proxy_should_not_respond_to_private_methods"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_proxy_should_respond_to_private_methods_via_send"
@@ -296,6 +297,7 @@ ruby = "test_has_one_through_proxy_should_respond_to_private_methods_via_send"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_to_has_one_through_preserves_decorated_join_record"

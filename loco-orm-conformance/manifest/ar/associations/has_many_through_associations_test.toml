@@ -23,6 +23,7 @@ ruby = "test_marshal_dump"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_through_associations__test_through_association_with_joins"
@@ -834,6 +835,7 @@ ruby = "test_association_proxy_transaction_method_starts_transaction_in_associat
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_uses_the_through_model_to_create_transactions"
