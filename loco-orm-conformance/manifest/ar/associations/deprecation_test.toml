@@ -44,7 +44,7 @@ area = "associations"
 ruby = "test_not_a_hash"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D131"
 tags = ["was:na(R14)"]
 
@@ -55,7 +55,7 @@ area = "associations"
 ruby = "test_invalid_keys"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D131"
 tags = ["was:na(R14)"]
 
@@ -66,7 +66,7 @@ area = "associations"
 ruby = "test_invalid_mode"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D131"
 tags = ["was:na(R14)"]
 
@@ -88,7 +88,7 @@ area = "associations"
 ruby = "test_invalid_values"
 class = "AssociationDeprecationTest::ModeWriterTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D131"
 tags = ["was:na(R14)"]
 
@@ -99,7 +99,7 @@ area = "associations"
 ruby = "test_the_backtrace_flag_becomes_a_true/false_singleton"
 class = "AssociationDeprecationTest::ModeWriterTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D131"
 tags = ["was:na(R14)"]
 

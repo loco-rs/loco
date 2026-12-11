@@ -111,5 +111,13 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
 - DONE D3601: core_test 13 inspect / pretty_print rows ported, `pretty_print_uninitialized` + attribute_methods
   `allocated_objects_can_be_inspected` compile-fail, `inspect_singleton_instance` stays R09.
 - DONE D3602: relations_test 9 inspect / pretty_print rows ported.
-- Next: core_test `inspect_relation_with_virtual_field`; associations_test 2 (collection inspect does not reload); attribute_methods
-  attribute_for_inspect 5 (+ PG array 2, attributes_test virtual attribute); then equality / hash / to_param / frozen / readonly rows.
+- DONE D3603: attribute_methods attribute_for_inspect 5, PG array 2, attributes_test virtual attribute 1 (coded columns inspect
+  their decoded value; `Yaml<T>` codec; `#[transient]` attributes listed).
+- DONE D3604: core composite equality / hash / set 3, base hashing 3 (`Unsaved: Eq + Hash`, `ByKey`, `PartialRow::new_record`).
+- Remaining in the inspect family: core_test `inspect_relation_with_virtual_field` (an aliased expression read into a partial row
+  needs a typed alias name); associations_test 2 (`CollectionProxy#inspect` of a new owner's built children: a new owner has no
+  `Collection` yet; also wants `#[model(attributes_for_inspect = [..])]` for `AuditLog`).
+- DONE D3605: aggregations gps equality 2 and dup `is_readonly` ported; 9 Ruby `freeze` rows stay R09 with D3605.
+- Left for the encryption owner (XM): encryptable_record `frozen_encryption` 2 (an encryption-context feature, not Ruby `freeze`).
+- Next by file: relation/mutation_test 15 (bang mutators), enum_test, batches_test enumerators, calculations block forms,
+  finder hash rows, cache_key_test, dirty_test in-place mutation, named_scoping, base_test, then the rest.

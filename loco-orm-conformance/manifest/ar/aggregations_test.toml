@@ -71,8 +71,9 @@ area = "attributes"
 ruby = "test_gps_equality"
 class = "AggregationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D397"
+status = "port"
+decision = "D3605"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "aggregations__test_gps_inequality"
@@ -81,8 +82,9 @@ area = "attributes"
 ruby = "test_gps_inequality"
 class = "AggregationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D397"
+status = "port"
+decision = "D3605"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "aggregations__test_allow_nil_gps_is_nil"

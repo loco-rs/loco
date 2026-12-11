@@ -91,3 +91,11 @@ pub struct XnWibble {
     #[validate(custom = at_least_97_18)]
     pub wibble: Decimal,
 }
+
+/// `foos(happened_at)` as a `timestamptz` (PostgreSQL `datetime_type = :timestamptz`).
+#[model(table = "foos")]
+pub struct XnFooTz {
+    pub id: Id<XnFooTz>,
+    pub happened_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+crate::ser_model!(XnFooTz);

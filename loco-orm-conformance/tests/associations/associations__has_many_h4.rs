@@ -1234,3 +1234,28 @@ async fn associations__has_many_associations__test_loading_association_in_valida
     let bulbs = car.related(HCar::bulbs).order_by(HBulb::id).all(&tx).await;
     check("L3173", &relation("Bulb", &bulbs));
 }
+
+// A row that was `na(R04)` (unit XN, D3302): the id given as text is cast to the key first.
+#[tokio::test]
+async fn associations__has_many_associations__test_destroying_by_string_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let loaded = clients.load(&tx).await.unwrap();
+    check("L1833", &(!loaded.is_empty()));
+    // `clients_of_firm.first.id.to_s`
+    let text = loaded.first().unwrap().id.get().to_string();
+    let id = Id::new(loco_orm::types::cast::integer(&text).unwrap());
+    let before = client_count(&tx).await;
+    let found = firm
+        .related(CFirm::dependent_clients_of_firm)
+        .find(id, &tx)
+        .await
+        .unwrap();
+    clients.destroy(&found, &tx).await.unwrap();
+    check("L1835", &(client_count(&tx).await - before));
+    let mut again = clients.collection();
+    check("L1839", &(again.size(&tx).await.unwrap() as i64));
+    check("L1840", &(again.reload(&tx).await.unwrap().len() as i64));
+}

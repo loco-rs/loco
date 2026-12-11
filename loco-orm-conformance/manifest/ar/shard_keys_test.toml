@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_connects_to_sets_shard_keys"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "shard_keys__test_connects_to_sets_shard_keys_for_descendents"
@@ -20,7 +21,8 @@ area = "adapters"
 ruby = "test_connects_to_sets_shard_keys_for_descendents"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "shard_keys__test_sharded"
@@ -29,7 +31,8 @@ area = "adapters"
 ruby = "test_sharded?"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "shard_keys__test_connected_to_all_shards"
@@ -38,7 +41,8 @@ area = "adapters"
 ruby = "test_connected_to_all_shards"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "shard_keys__test_connected_to_all_shards_can_switch_each_to_reading_role"
@@ -47,7 +51,8 @@ area = "adapters"
 ruby = "test_connected_to_all_shards_can_switch_each_to_reading_role"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "shard_keys__test_connected_to_all_shards_respects_preventing_writes"
@@ -56,4 +61,5 @@ area = "adapters"
 ruby = "test_connected_to_all_shards_respects_preventing_writes"
 class = "ActiveRecord::ShardsKeysTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]

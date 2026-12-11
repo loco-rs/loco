@@ -793,7 +793,8 @@ area = "fixtures"
 ruby = "test_transaction_created_on_connection_notification"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_notification_established_transactions_are_rolled_back"
@@ -812,7 +813,8 @@ area = "fixtures"
 ruby = "test_transaction_created_on_connection_notification_for_shard"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_raises_error"
@@ -1285,7 +1287,8 @@ area = "fixtures"
 ruby = "test_uses_writing_connection_for_fixtures"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_writing_and_reading_connections_are_the_same"
@@ -1294,7 +1297,8 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_writing_and_reading_connections_are_the_same_for_non_default_shards"
@@ -1303,7 +1307,8 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same_for_non_default_shards"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_only_existing_connections_are_replaced"
@@ -1312,7 +1317,8 @@ area = "fixtures"
 ruby = "test_only_existing_connections_are_replaced"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_only_existing_connections_are_restored"
@@ -1321,7 +1327,8 @@ area = "fixtures"
 ruby = "test_only_existing_connections_are_restored"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm_2"

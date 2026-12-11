@@ -339,6 +339,10 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// type's `changed?` decides (Rails `Type::Value#changed?`).
     #[doc(hidden)]
     const CHANGED: Option<ChangedFn> = None;
+    /// Set by a coded column (`Coded<C>`): the stored bind as the value Rails' `inspect` shows (the
+    /// decoded value, not the column text).
+    #[doc(hidden)]
+    const INSPECT: Option<InspectFn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -1651,6 +1655,24 @@ impl Eq for ChangedFn {}
 impl std::fmt::Debug for ChangedFn {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("ChangedFn")
+    }
+}
+
+/// A coded column's stored bind read back as the value `inspect` shows (`None`: show the bind).
+/// Two of these compare equal, as [`ChangedFn`]s do.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct InspectFn(pub fn(&Bind) -> Option<Bind>);
+
+impl PartialEq for InspectFn {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+impl Eq for InspectFn {}
+impl std::fmt::Debug for InspectFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InspectFn")
     }
 }
 

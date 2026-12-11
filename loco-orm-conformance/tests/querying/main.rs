@@ -39,6 +39,7 @@ mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
 mod calculations_tz;
+mod calculations_xp;
 mod finder_ep;
 mod finder_fc;
 mod finder_qr;

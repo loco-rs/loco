@@ -175,6 +175,15 @@ pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
     if Active::<M>::of().shown(field, &()).is_some() {
         return "[FILTERED]".to_owned();
     }
+    let decoded = M::COLUMNS
+        .iter()
+        .find(|c| c.field == field)
+        .and_then(|c| c.inspect)
+        .and_then(|f| (f.0)(bind));
+    let bind = decoded.as_ref().unwrap_or(bind);
+    if matches!(bind, Bind::Null(_)) {
+        return "nil".to_owned();
+    }
     match bind {
         Bind::Text(t) if t.chars().count() > 50 => {
             let cut: String = t.chars().take(50).collect();
@@ -188,9 +197,12 @@ pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
 /// [`Model::attributes_for_inspect`] lists (every column in table order by default).
 #[must_use]
 pub fn record<M: Model>(binds: &[Bind]) -> String {
-    text::<M>(&lines::<M>(binds, listed::<M>().as_deref(), &|_, shown| {
-        shown
-    }))
+    text::<M>(&lines::<M>(
+        binds,
+        &[],
+        listed::<M>().as_deref(),
+        &|_, shown| shown,
+    ))
 }
 
 // ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`, D3601) ---------------------
@@ -325,28 +337,38 @@ pub trait Inspect: Model {
     }
 }
 
-/// One `name: value` pair per attribute listed (`only`, else every column), skipping a name the
-/// model has no column for (Rails `_has_attribute?`).
+/// One `name: value` pair per attribute listed (`only`, else every column then every
+/// `#[transient]` attribute in `extra`), skipping a name the record does not hold (Rails
+/// `_has_attribute?`).
 #[doc(hidden)]
 pub fn lines<M: Model>(
     binds: &[Bind],
+    extra: &[(&'static str, Bind)],
     only: Option<&[&'static str]>,
     hook: &dyn Fn(ColumnRef<M>, String) -> String,
 ) -> Vec<(&'static str, String)> {
-    let one = |at: usize| {
-        let c = &M::COLUMNS[at];
-        let shown = binds
-            .get(at)
-            .map_or_else(|| "nil".to_owned(), |b| attribute::<M>(c.field, b));
-        (c.name, hook(ColumnRef::named(c.name), shown))
+    let one = |name: &str| -> Option<(&'static str, String)> {
+        let (name, shown) = if let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) {
+            let c = &M::COLUMNS[at];
+            let shown = binds
+                .get(at)
+                .map_or_else(|| "nil".to_owned(), |b| attribute::<M>(c.field, b));
+            (c.name, shown)
+        } else {
+            let (n, b) = extra.iter().find(|(n, _)| *n == name)?;
+            (*n, attribute::<M>(n, b))
+        };
+        Some((name, hook(ColumnRef::named(name), shown)))
     };
     match only {
-        None => (0..M::COLUMNS.len().min(binds.len())).map(one).collect(),
-        Some(names) => names
+        None => M::COLUMNS
             .iter()
-            .filter_map(|n| M::COLUMNS.iter().position(|c| c.name == *n))
-            .map(one)
+            .take(binds.len())
+            .map(|c| c.name)
+            .chain(extra.iter().map(|(n, _)| *n))
+            .filter_map(one)
             .collect(),
+        Some(names) => names.iter().filter_map(|n| one(n)).collect(),
     }
 }
 
