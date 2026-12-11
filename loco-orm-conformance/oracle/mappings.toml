@@ -142,3 +142,6 @@ Hash = "serde_json::Value | Json<T>"
 # D2628: a YAML column holding a document the codec's type does not allow (an undefined or unpermitted class): the model read fails to decode it
 # (coders/yaml_column_test.rb). ArgumentError also covers the undefined-class refusal.
 "Psych::DisallowedClass" = "Error::Decode"
+
+# D2632: an asynchronous query started inside a joinable transaction on a pool that runs statements concurrently (asynchronous_queries_test.rb).
+"ActiveRecord::AsynchronousQueryInsideTransactionError" = "Error::AsynchronousQueryInsideTransaction"
