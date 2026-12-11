@@ -11,4 +11,6 @@ area = "adapters"
 ruby = "test_schema_properly_respects_bigint_ranges"
 class = "PostgresqlIntegerTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
+decision = "D2732"
+dialects = ["postgres"]

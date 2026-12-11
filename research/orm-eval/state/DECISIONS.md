@@ -27,6 +27,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2726 | XH | DbIndex::valid (indisvalid); invalid_index + table_alias_length rows | decisions/D2726.md |
 | D2727 | XH | valid_type?/native_database_types; remove_index name+column check (Rails message); adapter_test 5 rows | decisions/D2727.md |
 | D2728 | XH | table options (PARTITION BY/INHERITS) create+reflect+dump; 9 PG schema_test dump rows | decisions/D2728.md |
+| D2729 | XH | 13 PG type schema-dump rows (array/bit/bytea/citext/collation/tsvector/ltree/network/xml/money/interval/virtual/unlogged) | decisions/D2729.md |
+| D2730 | XH | DbColumn::rails_type; 4 PG datatype_test column-type rows | decisions/D2730.md |
+| D2731 | XH | sqlite_lookup_limit, sqlite_cast_decimal; type_lookup bigint_limit + decimal_without_scale | decisions/D2731.md |
+| D2732 | XH | PG integer bigint default, numbers column type, partitions table_exists rows | decisions/D2732.md |
+| D2733 | XH | Migration[5.0] uuid_id default uuid_generate_v4, ColumnBuilder::no_default; 2 uuid legacy rows | decisions/D2733.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |

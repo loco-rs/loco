@@ -186,6 +186,38 @@ impl DbColumn {
         self.sql_type.strip_suffix("[]").unwrap_or(&self.sql_type)
     }
 
+    /// Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`, `:interval`, `:oid`,
+    /// `:binary`, ..); a type the map does not know is its own name (`:mood` for an enum is `:enum` when
+    /// [`DbColumn::enum_type`] says so, which this method cannot tell: it returns the type's name).
+    #[must_use]
+    pub fn rails_type(&self) -> String {
+        let t = self.rails_sql_type().to_ascii_lowercase();
+        let base = t.split('(').next().unwrap_or(&t).trim();
+        let base = base.trim_matches('"');
+        let word = match base {
+            "character varying" | "varchar" | "character" | "char" | "bpchar" | "name"
+            | "nvarchar" | "nchar" => "string",
+            "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
+            "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
+            | "bigserial" => "integer",
+            "numeric" | "decimal" => "decimal",
+            "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
+            "boolean" | "bool" => "boolean",
+            "date" => "date",
+            "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
+            "timestamp"
+            | "timestamp without time zone"
+            | "timestamp with time zone"
+            | "timestamptz"
+            | "datetime" => "datetime",
+            "bytea" | "blob" | "binary" | "varbinary" => "binary",
+            "bit varying" | "varbit" => "bit_varying",
+            "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
+            other => other,
+        };
+        word.to_owned()
+    }
+
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
     /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
     #[must_use]
@@ -2518,4 +2550,30 @@ mod column_of_tests {
 #[must_use]
 pub fn sqlite_lookup_type(sql_type: &str) -> Option<&'static str> {
     super::dump::sqlite_type_name(sql_type)
+}
+
+/// Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other
+/// integer type reports no limit of its own. `None` for a type with no limit.
+#[must_use]
+pub fn sqlite_lookup_limit(sql_type: &str) -> Option<u32> {
+    let lower = sql_type.trim().to_ascii_lowercase();
+    (sqlite_lookup_type(sql_type) == Some("integer") && lower.starts_with("bigint")).then_some(8)
+}
+
+/// Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)`
+/// column: the float read as a decimal at the declared scale (`decimal(2)` has scale 0, so `2.1` casts to `2`).
+/// `None` when the declared type is not a decimal.
+#[must_use]
+pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::Decimal> {
+    if sqlite_lookup_type(sql_type) != Some("decimal") {
+        return None;
+    }
+    let scale = sql_type
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split(')').next())
+        .and_then(|args| args.split(',').nth(1))
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(0);
+    let exact = crate::types::Decimal::try_from(value).ok()?;
+    Some(exact.round_dp(scale))
 }
