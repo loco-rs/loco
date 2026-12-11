@@ -218,7 +218,7 @@ loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name
 [[equivalent]]
 test = "associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy"
 key = "L958"
-dialect = "sqlite"
+dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "ratings".* FROM "ratings" INNER JOIN "comments" ON "comments"."id" = "ratings"."comment_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = 2'
 loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" INNER JOIN "comments" ON "comments"."id" = "ratings"."comment_id" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = ?'
