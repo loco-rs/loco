@@ -51,6 +51,7 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::MultiparameterAssignmentErrors" = "Error::MultiparameterAssignment"
 "ActiveRecord::PreparedStatementInvalid" = "Error::Configuration"
 "ActiveRecord::AdapterNotSpecified" = "Error::Configuration"
+"ActiveModel::MissingAttributeError" = "Error::MissingAttribute"
 "ActiveRecord::NoDatabaseError" = "Error::NoDatabase"
 "ActiveRecord::DatabaseConnectionError" = "Error::ConnectionLost"
 # D1957: a failed query assertion (assert_queries_count / _match, assertions/query_assertions_test.rb): the `Err` of loco_orm::query_assertions::check_*.
