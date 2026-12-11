@@ -1308,6 +1308,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         O: IntoOrder<S, I>,
     {
         order.into_orders(&mut self.ast.order);
+        dedup_order(&mut self.ast.order);
         self
     }
 
@@ -1319,6 +1320,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.order.clear();
         self.ast.reordering = true;
         order.into_orders(&mut self.ast.order);
+        dedup_order(&mut self.ast.order);
         self
     }
 
@@ -4591,3 +4593,14 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
 
 /// The scope `S` widened by one optional table `X`.
 type Added<S, X> = <S as crate::scope::Scope>::Plus<Opt<X>>;
+
+/// Rails `order_values |= args`: an order term already there is not added again.
+fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
+    let mut kept: Vec<crate::ast::OrderAst> = Vec::with_capacity(order.len());
+    for term in order.drain(..) {
+        if !kept.contains(&term) {
+            kept.push(term);
+        }
+    }
+    *order = kept;
+}

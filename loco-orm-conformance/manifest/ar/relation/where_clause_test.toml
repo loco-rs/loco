@@ -76,7 +76,7 @@ area = "querying"
 ruby = "test_merge_allows_for_columns_with_the_same_name_from_different_tables"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "na(R12)"
+status = "compile-fail"
 decision = "D844"
 
 [[test]]
