@@ -89,6 +89,10 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
         out.push(" ON ");
         expr::<D, S>(&join.on, out)?;
     }
+    for text in &ast.select.raw_joins {
+        out.push(" ");
+        out.push(text);
+    }
     if let Some(filter) = &ast.select.filter {
         out.push(" WHERE ");
         condition::<D, S>(filter, out)?;
