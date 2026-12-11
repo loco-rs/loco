@@ -265,6 +265,7 @@ pub mod sql {
         seconds_between, sum, sum_distinct, together, trim, typed_as, unqualified_column, upper,
         val, Bound, Frame, GroupingElement, Window,
     };
+    pub use crate::query::compose::{Cte, TableName};
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
 }
