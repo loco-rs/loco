@@ -126,6 +126,24 @@ impl Renders for loco_orm::raw::RawSelect {
     }
 }
 
+impl Renders for loco_orm::sql::Cte {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok(self.to_sql_with_binds())
+    }
+}
+
+impl Renders for loco_orm::sql::TableName {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
+impl Renders for loco_orm::raw::Fragments {
+    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.to_sql(), Vec::new()))
+    }
+}
+
 impl<S, T> Renders for loco_orm::Select<S, T> {
     fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
         self.to_sql_with_binds(dialect)

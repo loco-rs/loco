@@ -442,9 +442,9 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_within_create_block_of_new_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_parent_instance_should_be_shared_within_build_block_of_new_child"
@@ -453,9 +453,9 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_within_build_block_of_new_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_parent_instance_should_be_shared_with_poked_in_child"
@@ -641,9 +641,9 @@ area = "associations"
 ruby = "test_changing_the_association_id_makes_the_inversed_association_target_stale"
 class = "InverseHasManyTests"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
 id = "associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find"
@@ -889,9 +889,9 @@ area = "associations"
 ruby = "test_inversed_instance_should_not_be_reloaded_after_stale_state_changed"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "na(R18)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R18)"]
 
 [[test]]
 id = "associations__inverse_associations__test_inversed_instance_should_not_be_reloaded_after_stale_state_changed_with_validation"
@@ -900,9 +900,9 @@ area = "associations"
 ruby = "test_inversed_instance_should_not_be_reloaded_after_stale_state_changed_with_validation"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "na(R18)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R18)"]
 
 [[test]]
 id = "associations__inverse_associations__test_inversed_instance_should_load_after_autosave_if_it_is_not_already_loaded"
@@ -911,9 +911,9 @@ area = "associations"
 ruby = "test_inversed_instance_should_load_after_autosave_if_it_is_not_already_loaded"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "na(R18)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2813"
+tags = ["was:na(R01)", "xi:was:na(R18)"]
 
 [[test]]
 id = "associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2"
