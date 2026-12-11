@@ -755,6 +755,10 @@ pub enum MethodKind {
     SetIds,
     /// The nested-attributes writer (`tires_attributes=`, D2807).
     NestedAttributes,
+    /// `reload_tire`: the target read again.
+    Reload,
+    /// `reset_tire`: the cached target forgotten (nothing is cached here, so the next read is a query).
+    Reset,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -793,6 +797,8 @@ impl AssociationUse {
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
                     MethodKind::NestedAttributes => format!("{name}_attributes="),
+                    MethodKind::Reload => format!("reload_{name}"),
+                    MethodKind::Reset => format!("reset_{name}"),
                 };
                 format!("the method {method} was invoked")
             }

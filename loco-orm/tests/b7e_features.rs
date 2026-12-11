@@ -594,8 +594,32 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn sqlite() -> Result<()> {
+/// Run `make` on a thread with a large stack: the checks are one long async function, and a debug
+/// build lays its whole state machine out on the test thread's 2 MiB stack.
+fn on_big_stack<Fut>(make: impl FnOnce() -> Fut + Send + 'static) -> Result<()>
+where
+    Fut: std::future::Future<Output = Result<()>>,
+{
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(make())
+        })
+        .expect("thread")
+        .join()
+        .expect("the checks panicked")
+}
+
+#[test]
+fn sqlite() -> Result<()> {
+    on_big_stack(sqlite_run)
+}
+
+async fn sqlite_run() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     every_check(&db, &SQLITE_DDL).await?;
     // SQLite numbers from MAX(rowid): the reset does nothing and the insert still works.
@@ -603,8 +627,12 @@ async fn sqlite() -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn postgres() -> Result<()> {
+#[test]
+fn postgres() -> Result<()> {
+    on_big_stack(postgres_run)
+}
+
+async fn postgres_run() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("b7e_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());

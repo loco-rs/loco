@@ -131,10 +131,10 @@ pub use exec::{
     Cached, CallbackPhase, Clock, ConnectOptions, Connection, Db, DefaultTimezone,
     DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
     FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
-    Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint,
-    SessionValue, Signing, StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed,
-    SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
-    TransactionOutcome, TransactionState,
+    Operation, PreventWrites, Primary, Purpose, QueryCacheSetting, QueuesCommit, Replica, Role,
+    RoleDb, Savepoint, SessionValue, Signing, StatementEvent, StrictLoadingAction,
+    StrictLoadingEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
+    TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{
     disable_prepared_statements, set_disable_prepared_statements, AsDbError, CreateOptions,
@@ -143,8 +143,8 @@ pub use exec::{
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
 pub use exec::{
-    Base, DatabaseSelector, On, Registry, Resolver, Routed, Scope, SelectorContext, Session,
-    SessionStore, ShardKey,
+    Base, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope, SelectorContext,
+    Session, SessionStore, ShardKey,
 };
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,

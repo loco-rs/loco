@@ -53,3 +53,31 @@ async fn binary__test_load_save() {
         check(&format!("L37#{n}"), &reloaded.data);
     }
 }
+
+// A row that was `na(R04)` (unit XN, D3302): a number given to a string column is its text.
+// The `Encoding` assertions (L49, L50, L57, L58, L64) name Ruby string encodings, which a Rust
+// `String` (UTF-8) and `Vec<u8>` (bytes) state by their type.
+#[tokio::test]
+async fn binary__test_unicode_input_casting() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Binary.new(name: 123, data: "text")`: `name` casts to "123"; the input stays 123.
+    let input = 123_i64;
+    let name = input.to_string();
+    check("L47", &name);
+    check("L48", &input);
+    let saved = Binary::new()
+        .name(name)
+        .data(b"text".to_vec())
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    // After `save!`, the attribute and its before-type-cast value are both the stored text.
+    check("L55", &saved.name);
+    check("L56", &saved.name);
+    let found = Binary::find(saved.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L62", &found.name);
+    check("L63", &found.name);
+}

@@ -74,6 +74,9 @@ macro_rules! guard {
             fn transaction_uuid(&self) -> Option<String> {
                 self.inner.transaction_uuid()
             }
+            fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+                self.inner.transaction_isolation()
+            }
             fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
                 self.inner.__tx_ref()
             }
@@ -187,6 +190,9 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
     fn transaction_uuid(&self) -> Option<String> {
         self.inner.transaction_uuid()
     }
+    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+        self.inner.transaction_isolation()
+    }
 
     fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
         self.inner.__tx_ref()
@@ -275,6 +281,9 @@ impl<E: Executor> Executor for AsPrimary<'_, E> {
     }
     fn transaction_uuid(&self) -> Option<String> {
         self.inner.transaction_uuid()
+    }
+    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+        self.inner.transaction_isolation()
     }
 
     fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
@@ -439,6 +448,9 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
     }
     fn transaction_uuid(&self) -> Option<String> {
         self.inner.transaction_uuid()
+    }
+    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+        self.inner.transaction_isolation()
     }
     fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
         self.inner.__tx_ref()

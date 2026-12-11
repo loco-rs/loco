@@ -7,8 +7,8 @@
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
 use loco_orm::migrate::{
-    DatabaseTasks, DbConfig, DumpOptions, InternalMetadata, MigrateOptions, Migrations, SchemaFile,
-    SchemaFormat,
+    AdapterTask, DatabaseTasks, DbConfig, DumpOptions, InternalMetadata, MigrateOptions,
+    Migrations, SchemaFile, SchemaFormat, TaskFuture,
 };
 use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::mig::{Mig, Step};
@@ -809,4 +809,236 @@ async fn tasks__database_tasks__test_drops_configurations_with_local_host() {
 async fn tasks__database_tasks__test_drops_configurations_with_blank_hosts() {
     let _cx = Cx::new(&[]).await;
     check("L868", &local_count(""));
+}
+
+/// Rails' mock task class: every call it gets, as `name(arguments)`.
+#[derive(Debug, Default, Clone)]
+struct Recording(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl Recording {
+    fn calls(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+    fn note(&self, call: String) -> TaskFuture<'_, ()> {
+        self.0.lock().unwrap().push(call);
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl AdapterTask for Recording {
+    fn create<'a>(&'a self, _: &'a DbConfig) -> TaskFuture<'a, ()> {
+        self.note("create".into())
+    }
+    fn drop_db<'a>(&'a self, _: &'a DbConfig) -> TaskFuture<'a, ()> {
+        self.note("drop".into())
+    }
+    fn purge<'a>(&'a self, _: &'a DbConfig) -> TaskFuture<'a, ()> {
+        self.note("purge".into())
+    }
+    fn charset<'a>(&'a self, _: &'a DbConfig) -> TaskFuture<'a, String> {
+        self.0.lock().unwrap().push("charset".into());
+        Box::pin(async { Ok("utf8".to_owned()) })
+    }
+    fn collation<'a>(&'a self, _: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        self.0.lock().unwrap().push("collation".into());
+        Box::pin(async { Ok(None) })
+    }
+    fn structure_dump<'a>(
+        &'a self,
+        _: &'a DbConfig,
+        filename: &'a str,
+        extra: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        self.note(format!("structure_dump({filename}, {extra:?})"))
+    }
+    fn structure_load<'a>(
+        &'a self,
+        _: &'a DbConfig,
+        filename: &'a str,
+        extra: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        self.note(format!("structure_load({filename}, {extra:?})"))
+    }
+}
+
+fn recording(pattern: &str) -> (DatabaseTasks, Recording) {
+    let mock = Recording::default();
+    let task: std::sync::Arc<dyn AdapterTask> = std::sync::Arc::new(mock.clone());
+    let tasks = DatabaseTasks::new("db").register_task(pattern, task);
+    (tasks, mock)
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_register_task() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("abstract");
+    let config = DbConfig::primary("abstract://awesome");
+    tasks
+        .structure_dump(&config, "awesome-file.sql", None)
+        .await
+        .unwrap_or_else(|e| panic!("structure_dump: {e}"));
+    check(
+        "L276",
+        &(mock.calls() == ["structure_dump(awesome-file.sql, None)"]),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_register_task_precedence() {
+    let _cx = Cx::new(&[]).await;
+    // `custom_mysql` also matches the built-in `mysql` pattern; the later registration wins.
+    let (tasks, mock) = recording("custom_mysql");
+    let config = DbConfig::primary("custom_mysql://awesome");
+    tasks
+        .structure_dump(&config, "awesome-file.sql", None)
+        .await
+        .unwrap_or_else(|e| panic!("structure_dump: {e}"));
+    check(
+        "L291",
+        &(mock.calls() == ["structure_dump(awesome-file.sql, None)"]),
+    );
+}
+
+/// `ADAPTERS_TASKS.each { |k, v| define_method("test_#{k}_create") .. }`: the task registered
+/// for the adapter (`sqlite`) gets the call once.
+#[tokio::test]
+async fn tasks__database_tasks__test_k_create() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .create_with(&DbConfig::primary("sqlite://adapter"))
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check(
+        "L312",
+        &mock.calls().iter().filter(|c| *c == "create").count(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_drop() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .drop_with(&DbConfig::primary("sqlite://adapter"))
+        .await
+        .unwrap_or_else(|e| panic!("drop: {e}"));
+    check(
+        "L791",
+        &mock.calls().iter().filter(|c| *c == "drop").count(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_purge() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .purge_with(&DbConfig::primary("sqlite://adapter"))
+        .await
+        .unwrap_or_else(|e| panic!("purge: {e}"));
+    check(
+        "L1266",
+        &mock.calls().iter().filter(|c| *c == "purge").count(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_charset() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .charset_with(&DbConfig::primary("sqlite://adapter"))
+        .await
+        .unwrap_or_else(|e| panic!("charset: {e}"));
+    check(
+        "L1483",
+        &mock.calls().iter().filter(|c| *c == "charset").count(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_collation() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .collation_with(&DbConfig::primary("sqlite://adapter"))
+        .await
+        .unwrap_or_else(|e| panic!("collation: {e}"));
+    check(
+        "L1516",
+        &mock.calls().iter().filter(|c| *c == "collation").count(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_structure_dump() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .structure_dump(
+            &DbConfig::primary("sqlite://adapter"),
+            "awesome-file.sql",
+            None,
+        )
+        .await
+        .unwrap_or_else(|e| panic!("structure_dump: {e}"));
+    check(
+        "L1657",
+        &(mock.calls() == ["structure_dump(awesome-file.sql, None)"]),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_k_structure_load() {
+    let _cx = Cx::new(&[]).await;
+    let (tasks, mock) = recording("sqlite");
+    tasks
+        .structure_load(
+            &DbConfig::primary("sqlite://adapter"),
+            "awesome-file.sql",
+            None,
+        )
+        .await
+        .unwrap_or_else(|e| panic!("structure_load: {e}"));
+    check(
+        "L1674",
+        &(mock.calls() == ["structure_load(awesome-file.sql, None)"]),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_migrate_raise_error_on_failed_check_target_version() {
+    let cx = Cx::new(&[]).await;
+    // `DatabaseTasks.stub(:check_target_version, -> { raise "foo" })`.
+    let tasks = DatabaseTasks::new("db")
+        .version_check(|_| Err(loco_orm::Error::Configuration("foo".to_owned())));
+    let r = tasks
+        .migrate(cx.db(), &Migrations::new(), &MigrateOptions::default())
+        .await;
+    check_err("L1248", &r);
+    let message = match r {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => panic!("expected the stubbed error, got {other:?}"),
+    };
+    check("L1249", &message);
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_migrate_clears_schema_cache_afterward() {
+    let m = Mig::new().await;
+    // `assert_called(schema_cache, :clear!)`: what the pool had read for itself is gone.
+    m.db()
+        .load_schema_cache(r#"{"indexes":{"zz_probe":[]},"defaults":{"zz_probe":[]}}"#)
+        .unwrap_or_else(|e| panic!("load_schema_cache: {e}"));
+    let warm = m.db().dump_schema_cache().contains("zz_probe");
+    DatabaseTasks::new("db")
+        .migrate(m.db(), &Migrations::new(), &MigrateOptions::default())
+        .await
+        .unwrap_or_else(|e| panic!("migrate: {e}"));
+    // Rails counts the `clear!` calls: one, once the warm cache is empty.
+    check(
+        "L1254",
+        &usize::from(warm && !m.db().dump_schema_cache().contains("zz_probe")),
+    );
 }
