@@ -1387,10 +1387,7 @@ impl fmt::Display for Error {
                 model,
                 association,
                 target,
-            } => write!(
-                f,
-                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
-            ),
+            } => f.write_str(&strict_loading_message(model, association, target)),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::PoolTimeout { timeout, waited } => write!(
@@ -1824,3 +1821,10 @@ impl fmt::Display for MultiparameterErrors {
 }
 
 impl std::error::Error for MultiparameterErrors {}
+
+/// The text of Rails' `StrictLoadingViolationError`, for the error and for the log a `:log` action writes (D2807).
+pub(crate) fn strict_loading_message(model: &str, association: &str, target: &str) -> String {
+    format!(
+        "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
+    )
+}

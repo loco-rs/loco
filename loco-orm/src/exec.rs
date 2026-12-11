@@ -1812,6 +1812,16 @@ impl Db {
             .set_strict_log(action == StrictLoadingAction::Log);
     }
 
+    /// `ActiveRecord.action_on_strict_loading_violation` (D2807).
+    #[must_use]
+    pub fn action_on_strict_loading_violation(&self) -> StrictLoadingAction {
+        if self.inner.hooks.strict_log() {
+            StrictLoadingAction::Log
+        } else {
+            StrictLoadingAction::Raise
+        }
+    }
+
     /// Call `hook` for every lazy read on a strict row that ran because the action is `Log`
     /// (Rails `strict_loading_violation.active_record`: `owner`, `reflection`).
     pub fn on_strict_loading_violation<F>(&self, hook: F)
@@ -4182,10 +4192,10 @@ pub(crate) fn strict_checked<'a, E: Executor>(
     ast: &'a crate::ast::SelectAst,
     db: &E,
 ) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
-    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
+    if let (Some((owner, association, target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
     {
         if hooks.strict_log() {
-            hooks.strict_violated(owner, association);
+            hooks.strict_violated(owner, association, target);
             let mut quiet = ast.clone();
             quiet.strict_violation = None;
             return std::borrow::Cow::Owned(quiet);

@@ -2975,7 +2975,8 @@ strict as a plain record too (`Tag::find(id, db)?.is_strict_loading()`). Corpus 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `with(Author::books)` preload
 reads as usual, and the books it loads are not marked (Rails `strict_loading: true` on an association is not a
-mark on its records). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
+mark on a preload's records). An `eager_load(Author::books)` does mark the rows its join reads, as Rails'
+`JoinDependency` does (`model.strict_loading! if node.strict_loading?`, D2807). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
 strict whichever way it was loaded (D1345, D1907).
 
 ```rust

@@ -611,8 +611,17 @@ impl Hooks {
     }
 
     /// Report a lazy read on a strict row that ran because the action is `:log`.
-    pub fn strict_violated(&self, owner: &'static str, association: &'static str) {
-        let event = StrictLoadingEvent { owner, association };
+    pub fn strict_violated(
+        &self,
+        owner: &'static str,
+        association: &'static str,
+        target: &'static str,
+    ) {
+        let event = StrictLoadingEvent {
+            owner,
+            association,
+            target,
+        };
         let list = match self.strict_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
@@ -969,6 +978,7 @@ pub enum Operation {
 pub struct StrictLoadingEvent<'a> {
     owner: &'a str,
     association: &'a str,
+    target: &'a str,
 }
 
 impl StrictLoadingEvent<'_> {
@@ -982,6 +992,19 @@ impl StrictLoadingEvent<'_> {
     #[must_use]
     pub const fn association(&self) -> &str {
         self.association
+    }
+
+    /// The model the association reaches.
+    #[must_use]
+    pub const fn target(&self) -> &str {
+        self.target
+    }
+
+    /// The text Rails logs for it (`StrictLoadingViolationError#message`):
+    /// "`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded."
+    #[must_use]
+    pub fn message(&self) -> String {
+        crate::error::strict_loading_message(self.owner, self.association, self.target)
     }
 }
 

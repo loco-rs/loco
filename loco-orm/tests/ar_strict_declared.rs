@@ -77,6 +77,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!note.is_strict_loading());
     assert!(note.related(Note::author).one(db).await.is_ok());
 
+    // An `eager_load` joins the rows and marks them (Rails `join_dependency.rb`: `model.strict_loading! if
+    // node.strict_loading?`, D2807); the owner and the undeclared `notes` stay plain.
+    let authors = Author::query()
+        .eager_load(Author::books)
+        .eager_load(Author::notes)
+        .all(db)
+        .await?;
+    assert!(!authors[0].is_strict_loading());
+    assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+    assert!(authors[0].notes().iter().all(|n| !n.is_strict_loading()));
+
     // Relation-level, lazy path: reading the declared relation of a plain record is refused and sends
     // no statement; the undeclared relation reads as usual.
     let ann_row = Author::query().find(ann.id, db).await?;
