@@ -36,6 +36,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2734 | XH | schema_cache cached? and gzip identical rows; oracle check_pair_equal | decisions/D2734.md |
 | D2735 | XH | range type_cast_for_schema nil bounds + valid literal rows | decisions/D2735.md |
 | D2736 | XH | Reflect::sequence_name_of; Base::attribute_names/columns_hash, Error::TableNotSpecified | decisions/D2736.md |
+| D2737 | XH | SchemaCache::load reads Rails YAML dumps; 2 schema_cache rows | decisions/D2737.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |

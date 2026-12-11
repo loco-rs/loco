@@ -326,8 +326,12 @@ impl SchemaCache {
         } else {
             raw
         };
-        let file: CacheFile = serde_json::from_slice(&text)
-            .map_err(|e| crate::error::Error::Configuration(format!("schema cache: {e}")))?;
+        let file: CacheFile = if text.starts_with(b"---") {
+            rails_yaml(&text)?
+        } else {
+            serde_json::from_slice(&text)
+                .map_err(|e| crate::error::Error::Configuration(format!("schema cache: {e}")))?
+        };
         Ok(Self {
             file,
             ignored: BTreeSet::new(),
@@ -349,4 +353,112 @@ fn cached_column(c: super::reflect::DbColumn) -> CachedColumn {
         }),
         primary_key: c.primary_key,
     }
+}
+
+/// A dump Rails wrote as YAML (`!ruby/object:ActiveRecord::ConnectionAdapters::SchemaCache`): the object tags are
+/// dropped and the members read as plain data. `columns_hash` and `version` are ignored (a 5.1 dump has no indexes;
+/// that table then misses the cache and is read from the database).
+fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
+    use serde_yaml::Value;
+    fn plain(v: Value) -> Value {
+        match v {
+            Value::Tagged(t) => plain(t.value),
+            Value::Sequence(items) => Value::Sequence(items.into_iter().map(plain).collect()),
+            Value::Mapping(m) => {
+                Value::Mapping(m.into_iter().map(|(k, v)| (plain(k), plain(v))).collect())
+            }
+            other => other,
+        }
+    }
+    fn text_of(v: Option<&Value>) -> Option<String> {
+        match v {
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(Value::Number(n)) => Some(n.to_string()),
+            Some(Value::Bool(b)) => Some(b.to_string()),
+            _ => None,
+        }
+    }
+    let bad = |e: String| crate::error::Error::Configuration(format!("schema cache: {e}"));
+    let root: Value = serde_yaml::from_slice(text).map_err(|e| bad(e.to_string()))?;
+    let root = plain(root);
+    let member = |name: &str| {
+        root.get(name)
+            .and_then(Value::as_mapping)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let mut file = CacheFile::default();
+    file.version = 1;
+    for (table, v) in member("primary_keys") {
+        let Some(table) = text_of(Some(&table)) else {
+            continue;
+        };
+        file.primary_keys
+            .insert(table, text_of(Some(&v)).map(|k| vec![k]));
+    }
+    for (table, v) in member("data_sources") {
+        if let Some(table) = text_of(Some(&table)) {
+            file.data_sources
+                .insert(table, v.as_bool().unwrap_or(false));
+        }
+    }
+    for (table, v) in member("columns") {
+        let Some(table) = text_of(Some(&table)) else {
+            continue;
+        };
+        let key = file
+            .primary_keys
+            .get(&table)
+            .cloned()
+            .flatten()
+            .unwrap_or_default();
+        let columns = v
+            .as_sequence()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|c| {
+                        let name = text_of(c.get("name"))?;
+                        Some(CachedColumn {
+                            primary_key: key.contains(&name),
+                            sql_type: text_of(
+                                c.get("sql_type_metadata").and_then(|m| m.get("sql_type")),
+                            )
+                            .unwrap_or_default(),
+                            null: c.get("null").and_then(Value::as_bool).unwrap_or(true),
+                            default: text_of(c.get("default")),
+                            name,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        file.columns.insert(table, columns);
+    }
+    for (table, v) in member("indexes") {
+        let Some(table) = text_of(Some(&table)) else {
+            continue;
+        };
+        let indexes = v
+            .as_sequence()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|i| {
+                        Some(CachedIndex {
+                            name: text_of(i.get("name"))?,
+                            unique: i.get("unique").and_then(Value::as_bool).unwrap_or(false),
+                            columns: i
+                                .get("columns")
+                                .and_then(Value::as_sequence)
+                                .map(|cs| cs.iter().filter_map(|c| text_of(Some(c))).collect())
+                                .unwrap_or_default(),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        file.indexes.insert(table, indexes);
+    }
+    Ok(file)
 }

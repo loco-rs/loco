@@ -368,3 +368,55 @@ async fn connection_adapters__schema_cache__test_gzip_dumps_identical() {
     cache.dump_to(cx.db(), &b).await.unwrap();
     loco_orm_conformance::oracle::check_pair_equal("L380", &file_bytes(&a), &file_bytes(&b));
 }
+
+// ---- dumps Rails wrote as YAML (D2737) ---------------------------------------------------------------------
+
+fn asset(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/assets")
+        .join(name)
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
+    let db = cx.db();
+    let (answers, verdict) = check_queries_count(db, Some(0), false, async {
+        (
+            cache.columns(db, "posts").await.unwrap().len(),
+            cache.data_source_exists(db, "posts").await.unwrap(),
+            cache
+                .primary_keys(db, "posts")
+                .await
+                .unwrap()
+                .and_then(|k| k.into_iter().next()),
+        )
+    })
+    .await;
+    // The 11 columns, the data source and the key `id` the YAML holds, with no statement sent.
+    let held = answers.0 == 11 && answers.1 == Some(true) && answers.2.as_deref() == Some("id");
+    check(
+        "L167",
+        &if held {
+            queries_sent(0, &verdict)
+        } else {
+            usize::MAX
+        },
+    );
+}
+
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_indexes_still_queries_for_indexes(
+) {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
+    let db = cx.db();
+    let (indexes, verdict) = check_queries_count(db, None, true, async {
+        cache.indexes(db, "courses").await.unwrap().len()
+    })
+    .await;
+    // The dump holds no indexes: the one index of `courses` is read from the database (at least one statement).
+    let sent = queries_sent(0, &verdict);
+    check("L178", &(indexes == 1 && sent >= 1).then_some(true));
+}
