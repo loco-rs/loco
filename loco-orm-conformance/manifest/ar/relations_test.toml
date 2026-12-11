@@ -625,8 +625,9 @@ area = "querying"
 ruby = "test_finding_with_cross_table_order_and_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_complex_order_and_limit"
@@ -635,8 +636,9 @@ area = "querying"
 ruby = "test_finding_with_complex_order_and_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_complex_order"
@@ -645,8 +647,9 @@ area = "querying"
 ruby = "test_finding_with_complex_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_sanitized_order"
@@ -655,8 +658,9 @@ area = "querying"
 ruby = "test_finding_with_sanitized_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_arel_sql_order"
@@ -665,8 +669,9 @@ area = "querying"
 ruby = "test_finding_with_arel_sql_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_order_limit_and_offset"
@@ -1251,8 +1256,9 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_select_and_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_order_and_distinct"
@@ -2712,9 +2718,9 @@ area = "querying"
 ruby = "test_unscope_with_arel_sql"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D162"
-tags = ["spec-gap:11:unscope", "spec:11:string-column"]
+status = "port"
+decision = "D2221"
+tags = ["was:na(R03)", "spec-gap:11:unscope", "spec:11:string-column"]
 
 [[test]]
 id = "relations__test_unscope_grouped_where"

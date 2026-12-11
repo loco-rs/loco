@@ -1087,8 +1087,7 @@ area = "attributes"
 ruby = "test_#define_attribute_methods_doesn't_connect_to_the_database_when_schema_cache_is_present"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.1"]
 
 [[test]]
@@ -1205,7 +1204,7 @@ ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2143"
 tags = ["spec:12.1"]
 
 [[test]]

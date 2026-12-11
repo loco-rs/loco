@@ -34,3 +34,4 @@ mod validations__presence_validation;
 /// `validations/uniqueness_validation_test.rb`: 55 manifest rows, 30 `port`.
 mod validations__uniqueness_validation;
 mod validations_au_gaps;
+mod xb_acceptance;
