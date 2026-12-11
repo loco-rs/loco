@@ -113,6 +113,7 @@ ruby = "test_legacy_migrations_raises_exception_when_inherited"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "na(R16)"
+decision = "Ruby rule: a class may not inherit from the legacy `Migration[x]` base; loco migrations are values built with `Schema`, there is no class to inherit (D3104)"
 
 [[test]]
 id = "migration__compatibility__test_legacy_migrations_not_raise_exception_on_reverting_transaction"
@@ -372,7 +373,7 @@ area = "migrations"
 ruby = "test_remove_foreign_key_on_8_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "migration__compatibility__test_remove_foreign_key_on_7_0"
@@ -390,7 +391,7 @@ area = "migrations"
 ruby = "test_options_are_not_validated"
 class = "NoOptionValidationTestCases"
 kind = "def"
-status = "na(R16)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_change_table"
@@ -561,6 +562,7 @@ ruby = "test_legacy_bigint_primary_key_should_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
 status = "na(R16)"
+decision = "only recorded on the MySQL branch (not in the SQLite or PostgreSQL traces); no PG/SQLite behaviour to compare (D3104)"
 
 [[test]]
 id = "migration__compatibility__test_legacy_bigint_primary_key_should_not_be_auto_incremented"
@@ -569,4 +571,4 @@ area = "migrations"
 ruby = "test_legacy_bigint_primary_key_should_not_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"

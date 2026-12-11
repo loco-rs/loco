@@ -2285,6 +2285,17 @@ pub trait Record: Keyed {
     fn is_strict_loading(&self) -> bool {
         Self::STRICT_BY_DEFAULT
     }
+
+    /// Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record
+    /// is strict (D2807). [`NPlusOneRecord`] and a model with `strict_loading_mode = "n_plus_one_only"` answer `false`.
+    fn is_strict_loading_all(&self) -> bool {
+        true
+    }
+
+    /// Rails `strict_loading_n_plus_one_only?` (D2807).
+    fn is_strict_loading_n_plus_one_only(&self) -> bool {
+        false
+    }
 }
 
 /// A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). It may lazy-load any
@@ -2309,6 +2320,18 @@ where
     /// The record is strict-loading (Rails `strict_loading?`) though its own reads are allowed.
     #[must_use]
     pub const fn is_strict_loading(&self) -> bool {
+        true
+    }
+
+    /// Rails `strict_loading_all?`: not the mode of this record.
+    #[must_use]
+    pub const fn is_strict_loading_all(&self) -> bool {
+        false
+    }
+
+    /// Rails `strict_loading_n_plus_one_only?`: the mode of this record.
+    #[must_use]
+    pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
         true
     }
 
@@ -2346,7 +2369,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
-        if strict || R::STRICT_LAZY {
+        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
@@ -2373,7 +2396,7 @@ where
         None => Query::<R::Target>::new().none(),
     };
     R::Card::rows_in::<R>(
-        if strict || R::STRICT_LAZY {
+        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query

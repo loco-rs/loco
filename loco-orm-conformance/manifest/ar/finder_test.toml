@@ -795,8 +795,7 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
@@ -816,8 +815,7 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D180"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
@@ -1427,9 +1425,9 @@ area = "querying"
 ruby = "test_last_with_irreversible_order_value"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "was:port"]
 
 [[test]]
 id = "finder__test_last_on_relation_with_limit_and_offset"
@@ -2200,8 +2198,9 @@ area = "querying"
 ruby = "test_joins_dont_clobber_id"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_joins_with_string_array"
@@ -2210,8 +2209,9 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_id_with_conditions_with_or"

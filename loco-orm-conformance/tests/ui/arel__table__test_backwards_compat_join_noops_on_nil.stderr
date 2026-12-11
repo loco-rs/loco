@@ -1,0 +1,20 @@
+error[E0277]: `Option<_>` is not a relation
+ --> tests/ui/arel__table__test_backwards_compat_join_noops_on_nil.rs:8:27
+  |
+8 |     let _ = User::query().join(None);
+  |                           ^^^^ not a relation constant
+  |
+  = help: the trait `loco_orm::Relation` is not implemented for `Option<_>`
+  = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+  = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+  = help: the following other types implement trait `loco_orm::Relation`:
+            account_using_foreign_and_primary_keys
+            account_with_select
+            agents_of_agents
+            agents_posts
+            all_bulbs
+            all_bulbs2
+            articles
+            author_address_extra_with_address
+          and $N others
+  = note: required for `Option<_>` to implement `loco_orm::query::JoinArg<loco_orm_conformance::arel::User, loco_orm::query::JoinRel<_>>`
