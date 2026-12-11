@@ -562,7 +562,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &[])?;
-        crate::write::run_asts(asts, db).await
+        crate::write::run_asts(asts, db, (M::NAME, crate::ast::StatementKind::BulkUpsert)).await
     }
 
     /// Send the rows and return the rows the database stored, in input order. A row a
@@ -577,7 +577,13 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names::<M>();
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &columns)?;
-        crate::write::fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
+        crate::write::fetch_asts(
+            asts,
+            db,
+            (M::NAME, crate::ast::StatementKind::BulkUpsert),
+            |row| M::__from_row(row, 0),
+        )
+        .await
     }
 }
 
@@ -594,7 +600,12 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         let dialect = db.dialect();
         let mut written = 0;
         for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
-            written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
+            written += db
+                .__execute(
+                    crate::render::insert(&ast, dialect)?
+                        .labelled(M::NAME, crate::ast::StatementKind::Upsert),
+                )
+                .await?;
         }
         Ok(written)
     }
@@ -614,7 +625,10 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         let mut stored = None;
         for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
             if let Some(row) = db
-                .__fetch(crate::render::insert(&ast, dialect)?)
+                .__fetch(
+                    crate::render::insert(&ast, dialect)?
+                        .labelled(M::NAME, crate::ast::StatementKind::Upsert),
+                )
                 .await?
                 .first()
             {

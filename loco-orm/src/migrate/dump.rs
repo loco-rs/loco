@@ -496,7 +496,8 @@ fn range_literal(kind: &str, body: &str) -> Option<String> {
     };
     let inner = body.get(1..body.len() - 1)?;
     let (lo, hi) = split_bounds(inner)?;
-    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange");
+    // `numrange` takes infinite bounds too (PostgreSQL 14+; `Infinitable<Decimal>`).
+    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange" | "numrange");
     let infinite = |t: &str| matches!(t, "infinity" | "-infinity");
     let wrap = temporal
         && [&lo, &hi]

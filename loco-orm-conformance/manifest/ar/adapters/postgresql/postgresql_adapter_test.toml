@@ -561,6 +561,7 @@ ruby = "test_ignores_warnings_when_behavior_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log"
@@ -570,6 +571,7 @@ ruby = "test_logs_warnings_when_behavior_log"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raises_warnings_when_behavior_raise"

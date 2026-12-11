@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_type.cast"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "attributes"
 ruby = "test_type.serialize"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "attributes"
 ruby = "test_find_via_where_with_values.to_s"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -403,7 +403,7 @@ area = "attributes"
 ruby = "test_assign_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -413,7 +413,7 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_not_boolean"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -423,7 +423,7 @@ area = "attributes"
 ruby = "test_assign_false_value_to_a_field_defined_as_boolean"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -433,7 +433,7 @@ area = "attributes"
 ruby = "test_assign_long_empty_string_value"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -473,7 +473,7 @@ area = "attributes"
 ruby = "test_attribute_before_type_cast"
 class = "EnumTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
