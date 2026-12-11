@@ -200,6 +200,12 @@ impl PoolHandle {
         self.ops().set_automatic_reconnect(on);
     }
 
+    /// Rails `pool.automatic_reconnect`.
+    #[must_use]
+    pub fn automatic_reconnect(&self) -> bool {
+        self.ops().settings().automatic_reconnect
+    }
+
     /// Rails `pool.size` (`max_connections`); `None` is unlimited.
     #[must_use]
     pub fn size(&self) -> Option<usize> {
@@ -417,11 +423,39 @@ impl PoolConnection {
         }
     }
 
-    /// Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it.
-    pub fn remove(mut self) {
-        if let Some(mut lease) = self.lease.take() {
-            lease.discard();
-        }
+    /// Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it. The connection stays with its
+    /// holder (`in_use?` is still true) until [`RemovedConnection::close`].
+    pub fn remove(mut self) -> RemovedConnection {
+        let lease = self.lease.take().map(|mut lease| {
+            lease.detach();
+            lease
+        });
+        RemovedConnection { lease }
+    }
+}
+
+/// A connection taken out of the pool with [`PoolConnection::remove`]: nobody can check it out, but whoever removed
+/// it still holds it.
+pub struct RemovedConnection {
+    lease: Option<Box<dyn LeaseOps>>,
+}
+
+impl RemovedConnection {
+    /// Rails `connection.in_use?` of a removed connection: held until closed.
+    #[must_use]
+    pub fn in_use(&self) -> bool {
+        self.lease.is_some()
+    }
+
+    /// Rails `connection.close` of a removed connection: the holder lets it go, and it is closed.
+    pub fn close(&mut self) {
+        self.lease = None;
+    }
+}
+
+impl Drop for RemovedConnection {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 

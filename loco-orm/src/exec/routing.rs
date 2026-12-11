@@ -33,6 +33,15 @@ const fn role_name(role: Role) -> &'static str {
     }
 }
 
+/// What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's name and database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleConfig {
+    /// The configuration's name (`primary`, `readonly`, ..).
+    pub name: String,
+    /// The database it names.
+    pub database: Option<String>,
+}
+
 /// A shard name (Rails `shard: :shard_one`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ShardKey(pub &'static str);
@@ -51,8 +60,11 @@ pub struct Base(pub &'static str);
 #[derive(Clone, Default)]
 pub struct Registry {
     databases: Arc<BTreeMap<(Base, ShardKey), Db>>,
+    caches: crate::exec::CacheGroup,
     /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
     writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
+    /// The configuration each role of a `(base, shard)` was opened from (Rails `pool.db_config`).
+    configs: Arc<BTreeMap<(Base, ShardKey, bool), RoleConfig>>,
 }
 
 impl Registry {
@@ -70,6 +82,20 @@ impl Registry {
         self
     }
 
+    /// The group of query caches of the application: a cache put in it with
+    /// [`Cached::in_group`](crate::Cached::in_group) is emptied by a write through any other
+    /// (Rails clears the query cache of every pool when one writes).
+    #[must_use]
+    pub const fn cache_group(&self) -> &crate::exec::CacheGroup {
+        &self.caches
+    }
+
+    /// Every database registered, in base and shard order (Rails `connection_pool_list(:all)`).
+    #[must_use]
+    pub fn pools(&self) -> Vec<&Db> {
+        self.databases.values().collect()
+    }
+
     /// [`Registry::connect`] with a writing role only: routing to the reading role of that shard is
     /// `Error::ConnectionNotDefined` (Rails `connects_to shards: { two: { writing: :default } }`).
     #[must_use]
@@ -77,6 +103,42 @@ impl Registry {
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self
+    }
+
+    /// Record the configuration `role` of `(base, shard)` was opened from (Rails `retrieve_connection_pool(..).db_config`).
+    #[must_use]
+    pub fn with_config(
+        mut self,
+        base: Base,
+        shard: ShardKey,
+        role: Role,
+        config: RoleConfig,
+    ) -> Self {
+        Arc::make_mut(&mut self.configs).insert((base, shard, role == Role::Reading), config);
+        self
+    }
+
+    /// Rails `connection_pool_list(role)`: the identity of every pool that serves `role` (`None` is every role: the writing
+    /// pools, then the reading ones), in registration order of base and shard. A reading role that shares the writing pool
+    /// has no pool of its own and is not listed twice.
+    #[must_use]
+    pub fn pool_ids(&self, role: Option<Role>) -> Vec<u64> {
+        let mut out = Vec::new();
+        for ((base, shard), db) in self.databases.iter() {
+            let reading_listed = !self.writing_only.contains(&(*base, *shard));
+            for r in [Role::Writing, Role::Reading] {
+                if role.is_some_and(|want| want != r) {
+                    continue;
+                }
+                if r == Role::Reading
+                    && (!reading_listed || db.pool_id(r) == db.pool_id(Role::Writing))
+                {
+                    continue;
+                }
+                out.push(db.pool_id(r));
+            }
+        }
+        out
     }
 
     /// The shards registered for `base`, in name order.
@@ -331,6 +393,21 @@ impl Routed {
     #[must_use]
     pub const fn role(&self) -> Role {
         self.role
+    }
+
+    /// The configuration this role was registered with ([`Registry::with_config`]).
+    #[must_use]
+    pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
+        registry
+            .configs
+            .get(&(self.base, self.shard, self.role == Role::Reading))
+            .cloned()
+    }
+
+    /// The identity of the pool this executor sends to ([`Db::pool_id`] for its role).
+    #[must_use]
+    pub fn pool_id(&self) -> u64 {
+        self.db.pool_id(self.role)
     }
 
     /// `base:shard:role`, what Rails shows as `connection_pool.db_config.name`.
