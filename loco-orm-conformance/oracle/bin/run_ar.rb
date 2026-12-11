@@ -6,6 +6,21 @@
 require "cases/helper"            # connects (ARCONN) and loads test/schema/schema.rb
 require_relative "../lib/ar_recorder"
 
+# ORACLE_REVERSE_UNORDERED=1: record with `PRAGMA reverse_unordered_selects = ON`, the pragma of the
+# verify's reverse run, for rows whose Rails result depends on scan order (traces/sqlite-rev, D3025).
+if ENV["ORACLE_REVERSE_UNORDERED"] == "1" && ENV["ARCONN"] == "sqlite3"
+  ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(Module.new do
+    def configure_connection
+      super
+      raw_execute("PRAGMA reverse_unordered_selects = ON", "SCHEMA")
+    end
+  end)
+  # The helper already opened its connections: set the pragma on them too.
+  ActiveRecord::Base.connection_handler.connection_pool_list(:all).each do |pool|
+    pool.connections.each { |c| c.execute("PRAGMA reverse_unordered_selects = ON", "SCHEMA") }
+  end
+end
+
 seed = ARGV.shift || "1"
 require File.join(Oracle::AR_ROOT, Oracle::FILE)
 # ORACLE_ONLY: a minitest `-n` pattern; bin/record_isolated.sh records just those tests on a clean database.

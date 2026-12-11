@@ -249,7 +249,7 @@ area = "misc"
 ruby = "test_quoting_classes"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -300,7 +300,7 @@ area = "misc"
 ruby = "test_type_cast_symbol"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -330,7 +330,7 @@ area = "misc"
 ruby = "test_type_cast_numeric"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -340,7 +340,7 @@ area = "misc"
 ruby = "test_type_cast_nil"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -371,7 +371,7 @@ ruby = "test_quote_returns_frozen_string"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3605"
 
 [[test]]
 id = "quoting__test_type_cast_returns_frozen_value"
@@ -381,4 +381,4 @@ ruby = "test_type_cast_returns_frozen_value"
 class = "ActiveRecord::ConnectionAdapters::QuoteBooleanTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3605"

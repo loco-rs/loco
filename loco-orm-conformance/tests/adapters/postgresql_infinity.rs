@@ -170,7 +170,8 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
         return;
     }
     let m = with_table().await;
-    let today = chrono::Utc::now().date_naive();
+    // `Date.current`: the day the trace was recorded, so the record compares equal on any later day.
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
     let r = PostgresqlInfinity::new()
         .date(Some(Infinitable::Finite(today)))
         .create(m.db())

@@ -512,6 +512,53 @@ impl<E: Executor> SchemaReader<'_, E> {
             .await
     }
 
+    /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
+    /// (`160016` for 16.16); on SQLite `major * 10000 + minor * 100 + patch` (`3.45.1` is `34501`).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn database_version(&self) -> Result<u32> {
+        let postgres = self.postgres();
+        let sql = if postgres {
+            "SHOW server_version_num"
+        } else {
+            "SELECT sqlite_version()"
+        };
+        let rows = self
+            .exec
+            .__fetch(Statement {
+                local: false,
+                sql: sql.into(),
+                binds: Vec::new(),
+                skip_cache: true,
+                asynchronous: false,
+                internal: self.internal,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Schema,
+                )),
+                reports: Vec::new(),
+            })
+            .await?;
+        let text = rows
+            .first()
+            .map(|r| st(r, 0))
+            .transpose()?
+            .unwrap_or_default();
+        if postgres {
+            return text
+                .parse()
+                .map_err(|_| Error::Configuration(format!("server_version_num `{text}`")));
+        }
+        let mut parts = text.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+        let (a, b, c) = (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        );
+        Ok(a * 10_000 + b * 100 + c)
+    }
+
     /// Every table, by name.
     pub async fn tables(&self) -> Result<Vec<String>> {
         self.rows(Read::Tables, &[None])
@@ -533,11 +580,28 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// Rails' `table_exists?`.
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
         // `schema.table` (PostgreSQL) names the schema instead of the current one.
-        if let (true, Some((schema, name))) = (self.postgres(), table.split_once('.')) {
-            return Ok(!self
-                .rows(Read::HasTableIn, &[Some(schema), Some(name)])
-                .await?
-                .is_empty());
+        if self.postgres() {
+            // `schema.table`, `"schema"."table"`, `schema."t.u"`: Rails' `extract_schema_qualified_name`.
+            match crate::render::ddl::split_table_name(table) {
+                (Some(schema), name) => {
+                    return Ok(!self
+                        .rows(Read::HasTableIn, &[Some(&schema), Some(&name)])
+                        .await?
+                        .is_empty());
+                }
+                // A quoted table whose name holds a dot (`"things.table"`) on the search path: the
+                // catalog statements split on the first `.`, so ask the server to resolve it.
+                (None, name) if name.contains('.') => {
+                    return Ok(crate::raw::query::<(i32,)>(
+                        "SELECT 1 FROM pg_class WHERE oid = to_regclass($1::text) AND relkind IN ('r', 'p')",
+                    )
+                    .bind(crate::render::ddl::quote_table(table))
+                    .first(self.exec)
+                    .await?
+                    .is_some());
+                }
+                (None, _) => {}
+            }
         }
         Ok(!self.rows(Read::HasTable, &[Some(table)]).await?.is_empty())
     }
@@ -655,6 +719,35 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
+    /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
+    pub async fn current_schema(&self) -> Result<String> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "schemas",
+                dialect: self.exec.dialect(),
+            });
+        }
+        crate::raw::query::<(String,)>("SELECT current_schema()::text")
+            .first(self.exec)
+            .await?
+            .map(|(name,)| name)
+            .ok_or_else(|| Error::Configuration("current_schema returned nothing".to_owned()))
+    }
+
+    /// Rails `schema_exists?(name)` (PostgreSQL; `false` elsewhere).
+    pub async fn schema_exists(&self, name: &str) -> Result<bool> {
+        if !self.postgres() {
+            return Ok(false);
+        }
+        Ok(
+            crate::raw::query::<(i32,)>("SELECT 1 FROM pg_namespace WHERE nspname = $1")
+                .bind(name.to_owned())
+                .first(self.exec)
+                .await?
+                .is_some(),
+        )
+    }
+
     /// Rails `current_database` (PostgreSQL).
     pub async fn current_database(&self) -> Result<String> {
         self.pg_scalar(Read::CurrentDatabase, "current_database")
@@ -760,6 +853,12 @@ impl<E: Executor> SchemaReader<'_, E> {
                 .await?;
         }
         Ok(())
+    }
+
+    /// Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
+    /// included), defaults, keys and indexes, and `from`'s rows. PostgreSQL is `Unsupported`.
+    pub async fn copy_table(&self, from: &str, to: &str, options: &super::CopyTable) -> Result<()> {
+        super::copy::copy_table(self.exec, from, to, options).await
     }
 
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.
@@ -996,10 +1095,16 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The primary key's columns in key order; empty for a table or view without one.
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
+        // The map is keyed by the bare table name; a PostgreSQL name may be `schema."table"` as Rails takes it.
+        let key = if self.postgres() {
+            crate::render::ddl::split_table_name(table).1
+        } else {
+            table.to_owned()
+        };
         Ok(self
             .load_primary_keys(Some(table))
             .await?
-            .remove(table)
+            .remove(&key)
             .unwrap_or_default())
     }
 

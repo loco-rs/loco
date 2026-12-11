@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_can_query"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2923"
 
 [[test]]
 id = "connection_adapters__standalone_connection__test_database_version_with_null_pool"
@@ -20,7 +21,9 @@ area = "adapters"
 ruby = "test_database_version_with_null_pool"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2930"
+tags = ["was:na(R07)", "unit:XJ"]
 
 [[test]]
 id = "connection_adapters__standalone_connection__test_async_fallback"
@@ -29,7 +32,8 @@ area = "adapters"
 ruby = "test_async_fallback"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R13)"
+decision = "D2928"
 
 [[test]]
 id = "connection_adapters__standalone_connection__test_can_throw_away"
@@ -38,7 +42,8 @@ area = "adapters"
 ruby = "test_can_throw_away"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2923"
 
 [[test]]
 id = "connection_adapters__standalone_connection__test_can_close"
@@ -47,4 +52,5 @@ area = "adapters"
 ruby = "test_can_close"
 class = "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2923"

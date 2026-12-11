@@ -159,3 +159,24 @@ impl SchemaMigration {
         Ok(rows.into_iter().map(|r| r.0).collect())
     }
 }
+
+/// `schema_migration.normalize_migration_number(number)` (`ActiveRecord::Schema`): the number read
+/// as an integer (Ruby's `String#to_i`: leading zeros and a stray suffix dropped) and written with at
+/// least three digits (`"%.3d"`), so `"2"` is `"002"` and `"0000118"` is `"118"`.
+#[must_use]
+pub fn normalize_migration_number(number: &str) -> String {
+    let n = crate::types::cast::integer(number).unwrap_or(0);
+    format!("{n:03}")
+}
+
+#[cfg(test)]
+mod normalize_tests {
+    use super::normalize_migration_number as normalize;
+
+    #[test]
+    fn pads_to_three_and_keeps_long_versions() {
+        assert_eq!(normalize("0000118"), "118");
+        assert_eq!(normalize("2"), "002");
+        assert_eq!(normalize("20131219224947"), "20131219224947");
+    }
+}

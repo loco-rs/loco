@@ -1741,3 +1741,40 @@ async fn persistence__test_update_all() {
     let topic = Topic::find(Id::new(topics::FIRST), &tx).await;
     check("L979", &topic.map(|t| t.content));
 }
+
+// ---- unit XE (D2400): rows whose Ruby setup (a singleton setter, a new record given an id) has no counterpart;
+// the observable is the stored value.
+
+#[tokio::test]
+async fn persistence__test_update_column_should_not_use_setter_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A column write goes straight to the column: there is no setter to double the value.
+    let dev = Developer::find(Id::new(1), &tx).await.unwrap();
+    let dev = dev.change().salary(Some(80000)).update(&tx).await.unwrap();
+    check("L1194", &dev.salary);
+    let dev = dev.reload(&tx).await.unwrap();
+    check("L1197", &dev.salary);
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_should_not_use_setter_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = Developer::find(Id::new(1), &tx).await.unwrap();
+    let dev = dev.change().salary(Some(80000)).update(&tx).await.unwrap();
+    check("L1332", &dev.salary);
+    let dev = dev.reload(&tx).await.unwrap();
+    check("L1335", &dev.salary);
+}
+
+#[tokio::test]
+async fn persistence__test_find_via_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.new; post.id = 1; post.reload`: a key names the row, the row is read; a new record has no counterpart.
+    let post = loco_orm_conformance::models::Post::find(Id::new(1), &tx)
+        .await
+        .unwrap();
+    check("L1617", &post.title);
+}

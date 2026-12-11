@@ -143,3 +143,75 @@ dialect = "postgres"
 reason = "array-cast+bind-vs-literal"
 rails = "\"products\".\"tags\" && '{foo,bar,baz}'"
 loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) && CAST(? AS TEXT[])"
+
+[[equivalent]]
+test = "base__test_find_by_slug_with_range"
+key = "L598"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" BETWEEN 1 AND 2"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" WHERE \"topics\".\"id\" BETWEEN ? AND ?"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L407"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L408"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L409"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L410"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L412"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L413"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L414"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_support_upper_and_lower_case_directions"
+key = "L415"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\".* FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"
+loco = "SELECT \"topics\".\"id\", \"topics\".\"title\", \"topics\".\"author_name\", \"topics\".\"author_email_address\", \"topics\".\"written_on\", \"topics\".\"bonus_time\", \"topics\".\"last_read\", \"topics\".\"content\", \"topics\".\"important\", \"topics\".\"binary_content\", \"topics\".\"approved\", \"topics\".\"replies_count\", \"topics\".\"unique_replies_count\", \"topics\".\"parent_id\", \"topics\".\"parent_title\", \"topics\".\"type\", \"topics\".\"group\", \"topics\".\"created_at\", \"topics\".\"updated_at\" FROM \"topics\" ORDER BY \"topics\".\"id\" DESC"

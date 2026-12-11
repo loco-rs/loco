@@ -1,0 +1,74 @@
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:27
+   |
+11 |     let _ = Edge::query().first(db).await;
+   |                           ^^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `Query::<M, S, L>::first`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+   |                  ----- required by a bound in this associated function
+...
+   |         M: Ordered,
+   |            ^^^^^^^ required by this bound in `Query::<M, S, L>::first`
+
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:13
+   |
+11 |     let _ = Edge::query().first(db).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `Query::<M, S, L>::first`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+   |                  ----- required by a bound in this associated function
+...
+   |         M: Ordered,
+   |            ^^^^^^^ required by this bound in `Query::<M, S, L>::first`
+
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:37
+   |
+11 |     let _ = Edge::query().first(db).await;
+   |                                     ^^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `Query::<M, S, L>::first`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+   |                  ----- required by a bound in this associated function
+...
+   |         M: Ordered,
+   |            ^^^^^^^ required by this bound in `Query::<M, S, L>::first`

@@ -165,3 +165,39 @@ async fn enum__test_attribute_before_type_cast() {
     check("L419", &typed.before_type_cast());
     check("L420", &typed.value().map(|s| s.name()));
 }
+
+#[tokio::test]
+async fn enum__test_find_via_where_should_be_type_casted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Book.enabled.create!`: the `enabled` boolean status.
+    let book = EBook::new().boolean_status(true).create(&tx).await.unwrap();
+    check("L148", &(book.boolean_status == Some(true)));
+    // `where(boolean_status: "true")`: the text is cast to the boolean.
+    let enabled = cast::boolean(&true.to_string()).unwrap();
+    check(
+        "L151",
+        &EBook::filter(EBook::boolean_status.eq(enabled))
+            .order_by(EBook::id.desc())
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    // `where(cover: "soft")` / `where.not(cover: "hard")`: the label is cast to the value.
+    let soft = Cover::from_name("soft").unwrap();
+    let hard = Cover::from_name("hard").unwrap();
+    check(
+        "L152",
+        &EBook::filter(EBook::cover.eq(soft))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L153",
+        &EBook::filter(EBook::cover.ne(hard))
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+}

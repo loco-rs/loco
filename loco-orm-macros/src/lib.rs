@@ -4362,6 +4362,7 @@ impl<'a> Generator<'a> {
                             generated: #generated_col,
                             encryption: <#ty as #p::SqlType>::ENCRYPTION,
                             changed: <#ty as #p::SqlType>::CHANGED,
+                            inspect: <#ty as #p::SqlType>::INSPECT,
                         }
                     });
                     let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
@@ -4455,6 +4456,7 @@ impl<'a> Generator<'a> {
                                 generated: false,
                                 encryption: ::core::option::Option::None,
                                 changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -4474,6 +4476,7 @@ impl<'a> Generator<'a> {
                                     generated: false,
                                     encryption: ::core::option::Option::None,
                                 changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
                                 }
                             });
                         }
@@ -5955,6 +5958,30 @@ impl<'a> Generator<'a> {
             }
         });
         let record_ts = !self.no_record_timestamps;
+        // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
+        // columns). Only a model that has one gets the method.
+        let transient_binds = (!self.transients.is_empty()).then(|| {
+            let pairs = self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let ty = &f.ty;
+                let name = f.column.as_str();
+                if f.nullable {
+                    quote! {
+                        (#name, match &self.#ident {
+                            ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        })
+                    }
+                } else {
+                    quote! { (#name, #p::SqlType::to_bind(&self.#ident)) }
+                }
+            });
+            quote! {
+                fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    ::std::vec![#(#pairs,)*]
+                }
+            }
+        });
         let inspect_hooks = self.inspect.then(|| {
             quote! {
                 fn __inspect_attribute(
@@ -6230,6 +6257,8 @@ impl<'a> Generator<'a> {
                 fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
                     ::std::vec![#(#binds,)*]
                 }
+
+                #transient_binds
             }
 
             #keyed

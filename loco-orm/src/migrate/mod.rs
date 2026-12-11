@@ -21,6 +21,8 @@ mod catalog;
 mod data;
 mod drift;
 mod dump;
+pub use dump::range_schema_literal;
+mod copy;
 mod files;
 mod internal_metadata;
 mod live;
@@ -43,6 +45,7 @@ use crate::error::{Dialect, Error, Result};
 pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
+pub use copy::CopyTable;
 pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, SchemaDump};
@@ -60,14 +63,14 @@ pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
     set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
-    ColumnBuilder, Columns, DatetimeType, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
-    IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema, SelectSource, TableBuilder,
-    UniqueBuilder,
+    ColumnBuilder, Columns, Compat, DatetimeType, DefaultValue, ExclusionBuilder,
+    ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema,
+    SelectSource, TableBuilder, UniqueBuilder,
 };
-pub use schema_migration::SchemaMigration;
+pub use schema_migration::{normalize_migration_number, SchemaMigration};
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome, SchemaFile,
-    SchemaFormat, TaskMessage,
+    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome,
+    QueryCacheSetting, SchemaFile, SchemaFormat, TaskMessage,
 };
 
 use probe::{Probe, TableState};
@@ -112,6 +115,12 @@ pub trait Change: Send + Sync + 'static {
         s.revert(|s| self.change(s));
     }
 
+    /// The Rails release this migration was written for (`ActiveRecord::Migration[5.2]`, D3104):
+    /// the schema DSL applies that release's defaults while it runs. The current release by default.
+    fn compat(&self) -> Compat {
+        Compat::Current
+    }
+
     /// `false` runs the migration outside a transaction, recording progress in
     /// `schema_migrations` (the dirty state, §10.4).
     fn transactional(&self) -> bool {
@@ -145,6 +154,7 @@ impl Entry {
     /// The body recorded with `probe` answering `column_exists` / `index_exists` (D2011).
     fn record_with(&self, direction: Direction, probe: Probe) -> Result<Vec<Op>> {
         let mut s = Schema::with_probe(probe);
+        s.compat(self.migration.compat());
         match direction {
             Direction::Up => self.migration.up(&mut s),
             Direction::Down => self.migration.down(&mut s),
@@ -510,13 +520,15 @@ fn plan_entry(
                 }
                 _ => step,
             };
-            let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
-                Error::Configuration(message) => Error::Configuration(format!(
-                    "migration {} {}: {message}",
-                    entry.version, entry.name
-                )),
-                other => other,
-            })?;
+            let resolved = catalog
+                .resolve_names(step, dialect, op.long_names)
+                .map_err(|e| match e {
+                    Error::Configuration(message) => Error::Configuration(format!(
+                        "migration {} {}: {message}",
+                        entry.version, entry.name
+                    )),
+                    other => other,
+                })?;
             for step in &resolved {
                 rebuild |= matches!(step, DdlOp::Rebuild { .. });
                 statements.extend(crate::render::ddl::render(step, dialect)?);

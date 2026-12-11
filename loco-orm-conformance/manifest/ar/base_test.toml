@@ -297,7 +297,7 @@ area = "misc"
 ruby = "test_initialize_with_invalid_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -468,7 +468,7 @@ area = "misc"
 ruby = "test_utc_as_time_zone_and_new"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -528,7 +528,7 @@ area = "misc"
 ruby = "test_find_by_slug_with_range"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -608,8 +608,9 @@ area = "misc"
 ruby = "test_hashing"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_successful_comparison_of_like_class_records"
@@ -802,8 +803,8 @@ area = "misc"
 ruby = "test_new_record_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "port"
+decision = "D3023"
 tags = ["was:port", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -813,8 +814,8 @@ area = "misc"
 ruby = "test_previously_new_record_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3023"
 tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -824,8 +825,8 @@ area = "misc"
 ruby = "test_previously_new_record_on_destroyed_record"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3023"
 tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -835,8 +836,8 @@ area = "misc"
 ruby = "test_previously_persisted_returns_boolean"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3023"
 tags = ["spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -1632,8 +1633,9 @@ area = "misc"
 ruby = "test_records_without_an_id_have_unique_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_records_of_different_classes_have_different_hashes"
@@ -1642,8 +1644,9 @@ area = "misc"
 ruby = "test_records_of_different_classes_have_different_hashes"
 class = "BasicsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3604"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_resetting_column_information_doesn_t_remove_attribute_methods"

@@ -3466,3 +3466,11 @@ A statement hook sees the model and the verb of a bulk write, as Rails' `payload
 `Book::insert_many(rows)` is `Book Bulk Insert`, `Book::insert_many([row]).single()` (Rails `insert`) is `Book Insert`, `Book::upsert(row)` is
 `Book Upsert` and `Book::upsert_many(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/xk_statement_names.rs` runs it on SQLite
 and PostgreSQL.
+
+## 581. Time zones: `Time.zone`, `TimeWithZone` and zone-aware columns (XK, D3024)
+
+`loco_orm::zone` is Rails' `Time.zone` and `ActiveSupport::TimeWithZone`. `TimeZone::named("Pacific Time (US & Canada)")` takes Rails' friendly names (all 152 of `TimeZone::MAPPING`) and IANA names;
+`TimeZone::hours(1)` is Rails' `TimeZone[1]` (the first named zone at that standard offset). `with_zone(zone, async { .. })` is `Time.use_zone`: inside it `zone::current()` is the zone, else UTC.
+A column typed `Attr<ZonedAttr>` (or `Attr<ZonedTimeAttr>` for a `time` column) is a time-zone-aware attribute: assigning `cast("2012-02-20 10:00")` reads the string in the current zone (a blank or invalid one is nil, a string with an
+offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone()`, `to_rails_string()`), equal to any value at the same instant. A plain `Timestamp` field is the unaware attribute. `tests/xk_zone.rs` runs it;
+`tests/at_attribute_methods/zone.rs` ports the Rails rows.

@@ -39,9 +39,9 @@ area = "querying"
 ruby = "test_should_count_with_group_by_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D846"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3504"
+tags = ["d3504:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "calculations__test_should_average_field"
@@ -416,9 +416,9 @@ area = "querying"
 ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D846"
-tags = ["t1e:was:compile-fail"]
+status = "port"
+decision = "D3504"
+tags = ["d3504:was:na(R03)", "t1e:was:compile-fail"]
 
 [[test]]
 id = "calculations__test_apply_distinct_in_count"
@@ -686,9 +686,9 @@ area = "querying"
 ruby = "test_should_calculate_grouped_with_longer_field"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D846"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3504"
+tags = ["d3504:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "calculations__test_should_calculate_with_invalid_field"
@@ -768,6 +768,7 @@ ruby = "test_should_not_overshadow_enumerable_sum"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field"
@@ -1091,6 +1092,7 @@ ruby = "test_count_with_block"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_count_with_empty_in"
@@ -1971,9 +1973,9 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D3504"
+tags = ["d3504:was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_aliased_attribute"
@@ -2041,9 +2043,9 @@ area = "querying"
 ruby = "test_pick_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D3504"
+tags = ["d3504:was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_aliased_attribute"
@@ -2092,7 +2094,7 @@ ruby = "test_sum_uses_enumerable_version_when_block_is_given"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3606"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2114,6 +2116,7 @@ ruby = "test_count_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:na(R04)"]
 
 [[test]]
@@ -2124,6 +2127,7 @@ ruby = "test_sum_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:na(R04)"]
 
 [[test]]
@@ -2220,6 +2224,7 @@ ruby = "test_count_with_block_and_column_name_raises_an_error"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3606"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]

@@ -101,8 +101,9 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_date"
@@ -111,8 +112,9 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_date"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_an_array"
@@ -121,8 +123,9 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_an_array"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_long_array"
@@ -131,8 +134,9 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_long_array"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attribute_methods__test_attribute_for_inspect_with_a_non_primary_key_id_attribute"
@@ -141,8 +145,9 @@ area = "attributes"
 ruby = "test_attribute_for_inspect_with_a_non-primary_key_id_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R09)"
-decision = "D254"
+status = "port"
+decision = "D3603"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "attribute_methods__test_attribute_present"
@@ -718,7 +723,7 @@ ruby = "test_should_unserialize_attributes_for_frozen_records"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3605"
 
 [[test]]
 id = "attribute_methods__test_typecast_attribute_from_select_to_false"
@@ -787,8 +792,8 @@ area = "attributes"
 ruby = "test_time_attributes_are_retrieved_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -798,8 +803,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_to_UTC"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -809,8 +814,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_in_other_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -820,8 +825,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_read_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -831,8 +836,8 @@ area = "attributes"
 ruby = "test_setting_time_zone-aware_attribute_with_a_string"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -842,8 +847,8 @@ area = "attributes"
 ruby = "test_time_zone-aware_attribute_saved"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -863,8 +868,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_interprets_time_zone-unaware_string_in_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -874,8 +879,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_datetime_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -895,8 +900,8 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_time_in_the_current_time_zone"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -927,8 +932,8 @@ area = "attributes"
 ruby = "test_removing_time_zone-aware_types"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]

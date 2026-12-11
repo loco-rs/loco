@@ -8,6 +8,7 @@ ADAPTER="$1"; FILE="$2"; WORKER="${3:-0}"
 RAILS_DIR="${RAILS_DIR:?set RAILS_DIR to the rails v8.1.4.1 checkout}"
 AR="$RAILS_DIR/activerecord"
 case "$ADAPTER" in sqlite3) TDIR=sqlite;; postgresql) TDIR=postgres;; trilogy) TDIR=mysql;; *) echo "bad adapter"; exit 2;; esac
+[ "${ORACLE_REVERSE_UNORDERED:-}" = 1 ] && [ "$TDIR" = sqlite ] && TDIR=sqlite-rev
 REL="${FILE#test/cases/}"
 OUT="$HERE/traces/$TDIR/${REL%.rb}.json"
 WORK="${ORACLE_WORK:-$HERE/scratch}/ar-$TDIR-w$WORKER"

@@ -1,0 +1,39 @@
+error[E0277]: the trait bound `(Clause, {integer}): loco_orm::Unscope` is not satisfied
+  --> tests/ui/querying_scoping__default_scoping__test_unscope_errors_with_non_where_hash_keys.rs:16:15
+   |
+16 |     q.unscope((Clause::Limit, 4)).unscope((Clause::Where, Topic::title, 1))
+   |       ------- ^^^^^^^^^^^^^^^^^^ the trait `loco_orm::Unscope` is not implemented for `(Clause, {integer})`
+   |       |
+   |       required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `loco_orm::Unscope`:
+             ()
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A,)
+note: required by a bound in `loco_orm::Query::<M, S, L>::unscope`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+   |                       ^^^^^^^ required by this bound in `Query::<M, S, L>::unscope`
+
+error[E0277]: the trait bound `(Clause, topic::title, {integer}): loco_orm::Unscope` is not satisfied
+  --> tests/ui/querying_scoping__default_scoping__test_unscope_errors_with_non_where_hash_keys.rs:16:43
+   |
+16 |     q.unscope((Clause::Limit, 4)).unscope((Clause::Where, Topic::title, 1))
+   |                                   ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::Unscope` is not implemented for `(Clause, topic::title, {integer})`
+   |                                   |
+   |                                   required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `loco_orm::Unscope`:
+             ()
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A,)
+note: required by a bound in `loco_orm::Query::<M, S, L>::unscope`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+   |                       ^^^^^^^ required by this bound in `Query::<M, S, L>::unscope`

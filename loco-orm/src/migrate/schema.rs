@@ -132,6 +132,9 @@ pub struct Op {
     /// The inverse of an operation that has none: running it fails before any
     /// statement with `Error::Irreversible`.
     pub irreversible: bool,
+    /// `Migration[7.0]` and older: the table name is not held to the identifier limit
+    /// (`_uses_legacy_table_name`); the database truncates or accepts it.
+    pub long_names: bool,
     /// Only on this dialect (`Schema::on`).
     pub only: Option<Dialect>,
     /// The Rust closures the `DdlOp::Data` steps of `steps` and of `inverse` name.
@@ -151,6 +154,7 @@ impl Op {
             steps,
             inverse,
             irreversible: false,
+            long_names: false,
             only: None,
             data: Vec::new(),
         }
@@ -168,6 +172,7 @@ impl Op {
                 steps: steps.clone(),
                 inverse: Some((self.recorded.clone(), self.steps.clone())),
                 irreversible: false,
+                long_names: self.long_names,
                 only: self.only,
                 data: self.data.clone(),
             },
@@ -180,6 +185,7 @@ impl Op {
                 steps: Vec::new(),
                 inverse: None,
                 irreversible: true,
+                long_names: self.long_names,
                 only: self.only,
                 data: self.data.clone(),
             },
@@ -726,6 +732,8 @@ impl ColumnBuilder {
 pub struct IndexBuilder {
     def: IndexDef,
     named: bool,
+    /// `Migration[7.0]` and older: the default name is not shortened (`legacy_index_name`).
+    legacy_name: bool,
 }
 
 impl IndexBuilder {
@@ -752,6 +760,7 @@ impl IndexBuilder {
                 undo: false,
             },
             named: false,
+            legacy_name: false,
         }
     }
 
@@ -877,7 +886,15 @@ impl IndexBuilder {
             }
         }
         if !self.named {
-            def.name = default_index_name(&def.table, &def);
+            def.name = if self.legacy_name {
+                super::catalog::legacy_index_name(
+                    &def.table,
+                    &def.columns,
+                    def.expression.as_deref(),
+                )
+            } else {
+                default_index_name(&def.table, &def)
+            };
         } else if let (Some(index_schema), Some(table_schema)) = (
             crate::render::ddl::split_table_name(&def.name).0,
             crate::render::ddl::split_table_name(&def.table).0,
@@ -902,6 +919,8 @@ pub struct ForeignKeyBuilder {
     named: bool,
     /// No columns given: `<referenced table, singular>_<key column>` for each.
     inferred: bool,
+    /// `Migration[7.0]` and older: `deferrable: true` is `:immediate`, not `:deferred`.
+    legacy_deferrable: bool,
 }
 
 impl ForeignKeyBuilder {
@@ -924,6 +943,7 @@ impl ForeignKeyBuilder {
             },
             named: false,
             inferred: false,
+            legacy_deferrable: false,
         }
     }
 
@@ -993,7 +1013,7 @@ impl ForeignKeyBuilder {
     /// adding one to an existing table rebuilds the table, like any foreign key.
     pub const fn deferrable(&mut self) -> &mut Self {
         self.def.deferrable = true;
-        self.def.immediate = false;
+        self.def.immediate = self.legacy_deferrable;
         self
     }
 
@@ -1640,6 +1660,23 @@ fn datetime_col() -> ColType {
 }
 
 impl ColumnBuilder {
+    /// `Migration[6.1]` and older: a datetime column that names no precision has none (Rails'
+    /// `options[:precision] ||= nil`, `compatibility.rb`); later releases give it six digits.
+    pub(super) fn legacy_precision(&mut self, compat: Compat) {
+        // `Migration[5.0]` and older: `add_column :id, :primary_key` is `serial`, not `bigserial`.
+        if compat <= Compat::V5_0 && matches!(&self.def.ty, ColType::Raw(t) if t == "bigserial") {
+            self.def.ty = ColType::Raw("serial".to_owned());
+        }
+        if compat <= Compat::V6_1
+            && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
+            && self.def.precision == Precision::Default
+        {
+            self.def.precision = Precision::Unset;
+        }
+    }
+}
+
+impl ColumnBuilder {
     /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
     pub fn timestamp_naive(&mut self) -> &mut Self {
         self.set_type(ColType::DateTime)
@@ -1702,6 +1739,7 @@ pub struct TableBuilder {
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    compat: Compat,
     probe: Probe,
     /// What the migration recorded before this block (probes see its effects).
     prior: Vec<Op>,
@@ -1906,6 +1944,7 @@ impl TableBuilder {
     fn new(name: &str, change: bool) -> Self {
         Self {
             key_prefix: PrimaryKeyPrefix::Id,
+            compat: Compat::Current,
             name: name.to_owned(),
             change,
             columns: Vec::new(),
@@ -1931,14 +1970,18 @@ impl TableBuilder {
 
     fn push_column(&mut self, name: &str, ty: ColType) -> &mut ColumnBuilder {
         let at = self.columns.len();
-        self.columns.push(ColumnBuilder::new(name, ty));
+        let mut column = ColumnBuilder::new(name, ty);
+        column.legacy_precision(self.compat);
+        self.columns.push(column);
         self.items.push(TableItem::Column(at));
         &mut self.columns[at]
     }
 
     fn push_index(&mut self, columns: Vec<String>, remove: bool) -> &mut IndexBuilder {
         let at = self.indexes.len();
-        self.indexes.push(IndexBuilder::new(&self.name, columns));
+        let mut index = IndexBuilder::new(&self.name, columns);
+        index.legacy_name = !remove && self.compat <= Compat::V7_0;
+        self.indexes.push(index);
         self.items.push(if remove {
             TableItem::RemoveIndex(at)
         } else {
@@ -1951,7 +1994,13 @@ impl TableBuilder {
     /// `.identity()` on it for `GENERATED BY DEFAULT AS IDENTITY`.
     pub fn id(&mut self) -> &mut ColumnBuilder {
         let key = self.key_prefix.column(&self.name);
-        let column = self.push_column(&key, ColType::BigInt);
+        // `Migration[5.0]` and older: `serial` / `integer`, not `bigserial` / `bigint`.
+        let ty = if self.compat <= Compat::V5_0 {
+            ColType::Integer
+        } else {
+            ColType::BigInt
+        };
+        let column = self.push_column(&key, ty);
         column.def.primary_key = true;
         column.def.identity = true;
         column.def.serial = true;
@@ -1978,7 +2027,15 @@ impl TableBuilder {
     /// `t.timestamps().null().precision(3)` changes both.
     pub fn timestamps(&mut self) -> &mut TimestampsBuilder {
         let at = self.timestamps.len();
-        self.timestamps.push(TimestampsBuilder::new());
+        let mut stamps = TimestampsBuilder::new();
+        // `Migration[4.2]` makes them nullable, `Migration[5.2]` and older give them no precision.
+        if self.compat <= Compat::V4_2 {
+            stamps.null();
+        }
+        if self.compat <= Compat::V5_2 {
+            stamps.precision(None);
+        }
+        self.timestamps.push(stamps);
         self.items.push(TableItem::Timestamps(at));
         &mut self.timestamps[at]
     }
@@ -2066,8 +2123,16 @@ impl TableBuilder {
     /// A reference column `name` to `table(id)`, with an index and a foreign key.
     pub fn references(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
         let at = self.references.len();
-        self.references
-            .push(ReferenceBuilder::new(&self.name, name, table));
+        let mut reference = ReferenceBuilder::new(&self.name, name, table);
+        // `Migration[4.2]`: a reference adds no index unless asked.
+        if self.compat <= Compat::V4_2 {
+            reference.index(false);
+        }
+        // `Migration[5.0]` and older: an integer column, not bigint.
+        if self.compat <= Compat::V5_0 {
+            reference.column.def.ty = ColType::Integer;
+        }
+        self.references.push(reference);
         self.items.push(TableItem::Reference(at));
         &mut self.references[at]
     }
@@ -2138,12 +2203,13 @@ impl TableBuilder {
         ref_table: &str,
         ref_columns: impl Columns,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             &self.name,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, false)
     }
 
@@ -2161,12 +2227,13 @@ impl TableBuilder {
         ref_table: &str,
         ref_columns: impl Columns,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             &self.name,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, true)
     }
 
@@ -2310,7 +2377,7 @@ impl TableBuilder {
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
         self.changes
-            .push(ChangeColumnBuilder::new(&self.name, name, f));
+            .push(ChangeColumnBuilder::new(&self.name, name, self.compat, f));
         self.items.push(TableItem::Change(at));
         &mut self.changes[at]
     }
@@ -2422,6 +2489,18 @@ impl TableBuilder {
                     ));
                 }
             }
+        }
+        // `Migration[5.2]` and older do not raise for a column defined twice (`raise_on_duplicate_column`
+        // is a no-op there): the later definition replaces the earlier one in its place.
+        if self.compat <= Compat::V5_2 {
+            let mut unique: Vec<ColumnDef> = Vec::new();
+            for column in def.columns.drain(..) {
+                match unique.iter().position(|c| c.name == column.name) {
+                    Some(at) => unique[at] = column,
+                    None => unique.push(column),
+                }
+            }
+            def.columns = unique;
         }
         // Rails raises ArgumentError for a column defined twice, before any SQL.
         for (at, column) in def.columns.iter().enumerate() {
@@ -3054,7 +3133,9 @@ mod select_source {
     impl<S, T> Sealed for crate::query::Select<S, T> {}
 }
 
-impl<M: crate::model::Model, S, L> SelectSource for crate::query::Query<M, S, L> {
+impl<M: crate::model::Model, S, L: crate::load::LoadSet<M>> SelectSource
+    for crate::query::Query<M, S, L>
+{
     fn select_sql(&self, dialect: Dialect) -> crate::error::Result<String> {
         self.to_sql_inline(dialect)
     }
@@ -3227,6 +3308,7 @@ fn change_default_op(
 #[derive(Clone, Debug)]
 pub struct ChangeColumnBuilder {
     table: String,
+    compat: Compat,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
     using: Option<String>,
@@ -3234,10 +3316,12 @@ pub struct ChangeColumnBuilder {
 }
 
 impl ChangeColumnBuilder {
-    fn new(table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
+    fn new(table: &str, name: &str, compat: Compat, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
         let mut to = ColumnBuilder::untyped(name);
         f(&mut to);
+        to.legacy_precision(compat);
         Self {
+            compat,
             table: table.to_owned(),
             to,
             from: None,
@@ -3303,6 +3387,44 @@ impl ChangeColumnBuilder {
                 }],
             )
         });
+        let mut steps = Vec::new();
+        // `Migration[5.1]` and older: `change_column(.., null: false, default: x)` changes the
+        // type and default, sets the rows that are NULL to the default, then adds NOT NULL
+        // (Rails' `change_column_null(.., default)`, `compatibility.rb` V5_1).
+        let backfill = match &to.default {
+            Some(DefaultDef::Value(value))
+                if self.compat <= Compat::V5_1 && !to.null && self.to.null_given =>
+            {
+                Some(value.clone())
+            }
+            _ => None,
+        };
+        if let Some(value) = backfill {
+            let (table, column) = (self.table.clone(), to.name.clone());
+            let mut first = to;
+            first.keep_null = true;
+            steps.push(DdlOp::ChangeColumn {
+                table: table.clone(),
+                column: first,
+                using: self.using.clone(),
+            });
+            steps.push(DdlOp::Backfill {
+                table: table.clone(),
+                column: column.clone(),
+                value,
+            });
+            steps.push(DdlOp::ChangeNull {
+                table,
+                column,
+                null: false,
+            });
+        } else {
+            steps.push(DdlOp::ChangeColumn {
+                table: self.table.clone(),
+                column: to,
+                using: self.using.clone(),
+            });
+        }
         Op::new(
             RecordedOp::ChangeColumn {
                 table: self.table.clone(),
@@ -3310,11 +3432,7 @@ impl ChangeColumnBuilder {
                 from: from_spec,
             },
             target,
-            vec![DdlOp::ChangeColumn {
-                table: self.table.clone(),
-                column: to,
-                using: self.using.clone(),
-            }],
+            steps,
             inverse,
         )
     }
@@ -3400,6 +3518,71 @@ enum Item {
     Null(usize),
 }
 
+/// The Rails release a migration was written for (`ActiveRecord::Migration[x.y]`, D3104): the DSL
+/// applies that release's defaults so an old migration keeps the meaning it had
+/// (`activerecord/lib/active_record/migration/compatibility.rb`). Each level also applies the
+/// behaviours of the older ones. [`Compat::Current`] is the release this crate follows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Compat {
+    /// `Migration[4.2]`: `references` adds no index, `timestamps` are nullable.
+    V4_2,
+    /// `Migration[5.0]`: integer primary keys and references.
+    V5_0,
+    /// `Migration[5.1]`.
+    V5_1,
+    /// `Migration[5.2]`: `timestamps` and datetime columns have no precision.
+    V5_2,
+    /// `Migration[6.0]`.
+    V6_0,
+    /// `Migration[6.1]`.
+    V6_1,
+    /// `Migration[7.0]`.
+    V7_0,
+    /// `Migration[7.1]`.
+    V7_1,
+    /// `Migration[7.2]`.
+    V7_2,
+    /// `Migration[8.0]`.
+    V8_0,
+    /// `Migration[8.1]`, the current release.
+    #[default]
+    Current,
+}
+
+impl Compat {
+    /// Rails' `Migration[version]`: `"5.2"` is [`Compat::V5_2`]; an unknown version is the
+    /// `ArgumentError` Rails raises ("Unknown migration version "1.0"; expected one of ...").
+    ///
+    /// # Errors
+    /// The text of Rails' `ArgumentError`.
+    pub fn find(version: &str) -> std::result::Result<Self, String> {
+        const ALL: [(&str, Compat); 11] = [
+            ("4.2", Compat::V4_2),
+            ("5.0", Compat::V5_0),
+            ("5.1", Compat::V5_1),
+            ("5.2", Compat::V5_2),
+            ("6.0", Compat::V6_0),
+            ("6.1", Compat::V6_1),
+            ("7.0", Compat::V7_0),
+            ("7.1", Compat::V7_1),
+            ("7.2", Compat::V7_2),
+            ("8.0", Compat::V8_0),
+            ("8.1", Compat::Current),
+        ];
+        ALL.iter()
+            .find(|(v, _)| *v == version)
+            .map(|(_, c)| *c)
+            .ok_or_else(|| {
+                let mut names: Vec<String> = ALL.iter().map(|(v, _)| format!("{v:?}")).collect();
+                names.sort();
+                format!(
+                    "Unknown migration version {version:?}; expected one of {}",
+                    names.join(", ")
+                )
+            })
+    }
+}
+
 /// Rails' `ActiveRecord::Base.primary_key_prefix_type` (D239): what `t.id()` names the key
 /// column of a table made after [`Schema::primary_key_prefix`]. A name is the table's, singular.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -3439,6 +3622,7 @@ pub struct Schema {
     nulls: Vec<ChangeNullBuilder>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    pub(super) compat: Compat,
     pub(super) probe: Probe,
 }
 
@@ -3504,6 +3688,13 @@ impl Schema {
         self.items.push(Item::Op(Box::new(op)));
     }
 
+    /// [`push`](Self::push) for an operation `Migration[7.0]` and older do not hold to the
+    /// table-name limit (`create_table`, `rename_table`).
+    fn push_legacy(&mut self, mut op: Op) {
+        op.long_names = self.compat <= Compat::V7_0;
+        self.push(op);
+    }
+
     /// The operations `inner` recorded; its errors become this schema's.
     pub(super) fn absorb(&mut self, inner: &Self) -> Vec<Op> {
         let (ops, errors) = inner.finish();
@@ -3521,6 +3712,14 @@ impl Schema {
     /// column (`.primary_key("testing_id")`), as the default is `id`.
     pub const fn primary_key_prefix(&mut self, prefix: PrimaryKeyPrefix) {
         self.key_prefix = prefix;
+    }
+
+    /// The Rails release the operations after this call are written for (`Migration[5.2]`,
+    /// D3104): its defaults apply until the next call. A migration declares it once with
+    /// [`Change::compat`](super::Change::compat).
+    pub const fn compat(&mut self, compat: Compat) -> &mut Self {
+        self.compat = compat;
+        self
     }
 
     /// `create_table(name, |t| …)`; inverse `drop_table`.
@@ -3558,6 +3757,7 @@ impl Schema {
     ) {
         let mut t = TableBuilder::new(name, false);
         t.key_prefix = self.key_prefix;
+        t.compat = self.compat;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let mut spec = TableSpec::of(&def, &indexes);
@@ -3567,7 +3767,7 @@ impl Schema {
             comment: Some(text),
             alter: false,
         });
-        self.push(Op::new(
+        self.push_legacy(Op::new(
             RecordedOp::CreateTable(TableSpec {
                 if_not_exists: skip,
                 ..spec.clone()
@@ -3685,6 +3885,7 @@ impl Schema {
     fn drop_table_with_cond(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder), skip: bool) {
         let mut t = TableBuilder::new(name, false);
         t.key_prefix = self.key_prefix;
+        t.compat = self.compat;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let spec = TableSpec::of(&def, &indexes);
@@ -3712,7 +3913,7 @@ impl Schema {
 
     /// Rename a table; inverse swapped.
     pub fn rename_table(&mut self, from: &str, to: &str) {
-        self.push(Op::new(
+        self.push_legacy(Op::new(
             RecordedOp::RenameTable {
                 from: from.to_owned(),
                 to: to.to_owned(),
@@ -3739,6 +3940,7 @@ impl Schema {
     /// recorded as its own operation.
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.compat = self.compat;
         t.probe = self.probe.clone();
         t.prior = self.finish().0;
         f(&mut t);
@@ -3754,6 +3956,7 @@ impl Schema {
     /// in reverse order.
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.compat = self.compat;
         t.probe = self.probe.clone();
         t.prior = self.finish().0;
         f(&mut t);
@@ -3788,6 +3991,7 @@ impl Schema {
     pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, false));
     }
@@ -3802,6 +4006,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, true));
     }
@@ -3826,6 +4031,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        c.legacy_precision(self.compat);
         let (column, index) = c.finish(table, &mut self.errors);
         let mut op = add_column_op(table, column, index, false);
         op = op.invert();
@@ -3851,7 +4057,8 @@ impl Schema {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes.push(ChangeColumnBuilder::new(table, name, f));
+        self.changes
+            .push(ChangeColumnBuilder::new(table, name, self.compat, f));
         self.items.push(Item::Change(at));
         &mut self.changes[at]
     }
@@ -3906,8 +4113,9 @@ impl Schema {
 
     fn index_item(&mut self, table: &str, columns: impl Columns, add: bool) -> &mut IndexBuilder {
         let at = self.indexes.len();
-        self.indexes
-            .push(IndexBuilder::new(table, columns.__columns()));
+        let mut index = IndexBuilder::new(table, columns.__columns());
+        index.legacy_name = add && self.compat <= Compat::V7_0;
+        self.indexes.push(index);
         self.items.push(Item::Index(at, add));
         &mut self.indexes[at]
     }
@@ -3962,12 +4170,13 @@ impl Schema {
         ref_columns: impl Columns,
         add: bool,
     ) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::new(
+        let mut fk = ForeignKeyBuilder::new(
             table,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
         );
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, add)
     }
 
@@ -4052,6 +4261,7 @@ impl Schema {
     pub fn validate_foreign_key_named(&mut self, table: &str, name: &str) {
         let at = self.foreign_keys.len();
         let mut fk = ForeignKeyBuilder::new(table, Vec::new(), "", Vec::new());
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         fk.name(name);
         self.foreign_keys.push(fk);
         self.items.push(Item::ValidateForeignKey(at));
@@ -4192,8 +4402,14 @@ impl Schema {
         add: bool,
     ) -> &mut ReferenceBuilder {
         let at = self.references.len();
-        self.references
-            .push(ReferenceBuilder::new(table, name, ref_table));
+        let mut reference = ReferenceBuilder::new(table, name, ref_table);
+        if add && self.compat <= Compat::V4_2 {
+            reference.index(false);
+        }
+        if self.compat <= Compat::V5_0 {
+            reference.column.def.ty = ColType::Integer;
+        }
+        self.references.push(reference);
         self.items.push(Item::Reference(at, add));
         &mut self.references[at]
     }
@@ -4542,6 +4758,7 @@ impl Schema {
             steps: vec![DdlOp::Data { id: up.id }],
             inverse: None,
             irreversible: false,
+            long_names: false,
             only: None,
             data: vec![up],
         });
@@ -4571,6 +4788,7 @@ impl Schema {
                 vec![DdlOp::Data { id: down.id }],
             )),
             irreversible: false,
+            long_names: false,
             only: None,
             data: vec![up, down],
         });
@@ -4598,6 +4816,7 @@ impl Schema {
     /// Operations that run on one dialect only.
     pub fn on(&mut self, dialect: Dialect, f: impl FnOnce(&mut Self)) {
         let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = self.compat;
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
@@ -4611,6 +4830,7 @@ impl Schema {
     /// becomes a step that fails with `Error::Irreversible` before any statement runs.
     pub fn revert(&mut self, f: impl FnOnce(&mut Self)) {
         let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = self.compat;
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
@@ -4682,7 +4902,12 @@ impl Schema {
                 .iter()
                 .chain(op.inverse.iter().flat_map(|(_, s)| s))
             {
-                validate(step, MAX_IDENTIFIER, &mut errors);
+                let tables = if op.long_names {
+                    usize::MAX
+                } else {
+                    MAX_IDENTIFIER
+                };
+                validate_with(step, MAX_IDENTIFIER, tables, &mut errors);
             }
         }
         (ops, errors)
@@ -4932,8 +5157,8 @@ fn check_table_name(name: &str, limit: usize, errors: &mut Vec<String>) {
     }
 }
 
-fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
-    check_table_name(&def.name, limit, errors);
+fn check_table(def: &TableDef, limit: usize, table_limit: usize, errors: &mut Vec<String>) {
+    check_table_name(&def.name, table_limit, errors);
     for column in &def.columns {
         check_ident(&column.name, limit, errors);
     }
@@ -4945,11 +5170,23 @@ fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
 /// The names of one step, against `limit` bytes: `MAX_IDENTIFIER` while recording,
 /// the dialect's own (`catalog::identifier_limit`) when the step is resolved.
 pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
+    validate_with(step, limit, limit, errors);
+}
+
+/// [`validate`], the table names held to `table_limit` (`usize::MAX` for an operation of
+/// `Migration[7.0]` and older, whose table names are not checked).
+pub(super) fn validate_with(
+    step: &DdlOp,
+    limit: usize,
+    table_limit: usize,
+    errors: &mut Vec<String>,
+) {
     let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
-    let check_name = |name: &str, errors: &mut Vec<String>| check_table_name(name, limit, errors);
+    let check_name =
+        |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
     match step {
         DdlOp::CreateTable { def, indexes, .. } | DdlOp::Rebuild { def, indexes, .. } => {
-            check_table(def, limit, errors);
+            check_table(def, limit, table_limit, errors);
             for index in indexes {
                 check_ident(&index.name, errors);
             }

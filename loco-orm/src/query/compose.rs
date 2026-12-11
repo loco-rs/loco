@@ -56,7 +56,81 @@ fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
         }
     }
     let terms = std::mem::take(&mut ast.order);
-    ast.order = terms.into_iter().map(OrderAst::reversed).collect();
+    let mut reversed = Vec::with_capacity(terms.len());
+    for term in terms {
+        match reverse_text(&term) {
+            Some(Ok(parts)) => reversed.extend(parts),
+            Some(Err(())) => {
+                ast.irreversible = Some(
+                    ast.reverse_fallback
+                        .as_ref()
+                        .map_or("the model", |(m, _)| *m),
+                );
+                return;
+            }
+            None => reversed.push(term.reversed()),
+        }
+    }
+    ast.order = reversed;
+}
+
+/// Rails `reverse_sql_order` of a text term (`order("a, b DESC")`, `order(Arel.sql(..))`): the text is split at commas
+/// and each part has its trailing `ASC` / `DESC` swapped, or `DESC` appended. A text Rails cannot reverse (a function with
+/// several arguments, `NULLS FIRST` / `LAST`) is `Err`. `None` for a term that is not bare text.
+fn reverse_text(term: &OrderAst) -> Option<Result<Vec<OrderAst>, ()>> {
+    let Node::Fragment {
+        text,
+        binds,
+        retryable,
+    } = &term.expr
+    else {
+        return None;
+    };
+    if !term.bare || !binds.is_empty() {
+        return None;
+    }
+    let lower = text.to_ascii_lowercase();
+    let nulls_placed = lower.split_whitespace().any(|w| w == "nulls")
+        && lower
+            .split_whitespace()
+            .zip(lower.split_whitespace().skip(1))
+            .any(|(a, b)| {
+                let word = b.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
+                a == "nulls" && (word == "first" || word == "last")
+            });
+    let several_arguments = text.contains(',')
+        && text
+            .split(',')
+            .any(|part| part.matches('(').count() != part.matches(')').count());
+    if nulls_placed || several_arguments {
+        return Some(Err(()));
+    }
+    let parts = text
+        .split(',')
+        .map(|part| {
+            let part = part.trim();
+            let swapped = match part.rsplit_once(char::is_whitespace) {
+                Some((head, last)) if last.eq_ignore_ascii_case("asc") => {
+                    format!("{} DESC", head.trim_end())
+                }
+                Some((head, last)) if last.eq_ignore_ascii_case("desc") => {
+                    format!("{} ASC", head.trim_end())
+                }
+                _ => format!("{part} DESC"),
+            };
+            OrderAst {
+                expr: Node::Fragment {
+                    text: swapped,
+                    binds: Vec::new(),
+                    retryable: *retryable,
+                },
+                desc: false,
+                nulls: None,
+                bare: true,
+            }
+        })
+        .collect();
+    Some(Ok(parts))
 }
 
 /// Combine two selects with a set operator, keeping left-to-right meaning. SQL
@@ -107,14 +181,37 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// The SQL this query sends to `all`, for logs and tests. Binds stay
     /// placeholders. A construct the dialect lacks is `Error::Unsupported`.
-    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
-        sql_of(&self.ast, dialect)
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
+        sql_of(&self.sent(), dialect)
     }
 
     /// [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
     /// order: exactly what `all` sends.
-    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
-        sql_with_binds(&self.ast, dialect)
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)>
+    where
+        L: LoadSet<M>,
+    {
+        sql_with_binds(&self.sent(), dialect)
+    }
+
+    /// The statement `all` sends: with an `eager_load` the model's columns and the joined tables', each aliased
+    /// `tN_rM` as Rails does (`to_sql` of an eager-loading relation is that statement).
+    fn sent(&self) -> SelectAst
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.ast.clone();
+        let extra = self.loads.eager_columns();
+        if !extra.is_empty() {
+            let mut columns = model_columns::<M>();
+            columns.extend(extra);
+            ast.columns = columns;
+            ast.kind = crate::ast::StatementKind::EagerLoad;
+        }
+        ast
     }
 
     /// Rails `to_sql`: the SQL with every value written in place as a literal. For logs and
@@ -128,8 +225,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// A read of every column of the model is written `"table".*`, as Rails does, unless the
     /// model is `#[model(enumerate_columns)]`; any other select list is written out.
-    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
-        let mut ast = self.ast.clone();
+    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.sent();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
         if !M::ENUMERATE_COLUMNS
             && !M::IGNORED_COLUMNS
@@ -572,12 +672,18 @@ impl<M: Model, S, L> Locked<M, S, L> {
     }
 
     /// The SQL this locked query sends.
-    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
         self.query.to_sql(dialect)
     }
 
     /// The SQL this locked query sends, with the values bound to its placeholders.
-    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)>
+    where
+        L: LoadSet<M>,
+    {
         self.query.to_sql_with_binds(dialect)
     }
 

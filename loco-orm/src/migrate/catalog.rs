@@ -162,16 +162,8 @@ pub(super) fn sha256(data: &[u8]) -> [u32; 8] {
 /// the first ten hex digits of the long name's SHA-256.
 #[must_use]
 pub fn index_name(table: &str, columns: &[String], expression: Option<&str>) -> String {
-    let words: Vec<String> = match expression {
-        Some(expression) if columns.is_empty() => vec![expression
-            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("_")],
-        _ => columns.to_vec(),
-    };
-    let table = table.replace('"', "");
-    let name = format!("index_{table}_on_{}", words.join("_and_"));
+    let words = index_words(columns, expression);
+    let name = legacy_index_name(table, columns, expression);
     if name.len() <= MAX_INDEX_NAME {
         return name;
     }
@@ -183,6 +175,28 @@ pub fn index_name(table: &str, columns: &[String], expression: Option<&str>) -> 
         cut -= 1;
     }
     format!("{}_{}", &short[..cut], &hash[..10])
+}
+
+fn index_words(columns: &[String], expression: Option<&str>) -> Vec<String> {
+    match expression {
+        Some(expression) if columns.is_empty() => vec![expression
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("_")],
+        _ => columns.to_vec(),
+    }
+}
+
+/// `index_<table>_on_<columns>` whatever its length: the name `Migration[7.0]` and older give
+/// (Rails `legacy_index_name`), which is then held to the identifier limit instead of shortened.
+#[must_use]
+pub fn legacy_index_name(table: &str, columns: &[String], expression: Option<&str>) -> String {
+    let table = table.replace('"', "");
+    format!(
+        "index_{table}_on_{}",
+        index_words(columns, expression).join("_and_")
+    )
 }
 
 fn derived_name(index: &IndexDef) -> String {
@@ -249,6 +263,8 @@ pub struct Catalog {
     /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
     /// by object. Their inverse then does nothing either.
     skipped: BTreeSet<String>,
+    /// The operation being resolved is `Migration[7.0]` or older: a derived index name is not shortened.
+    legacy_names: bool,
 }
 
 /// The object an index, foreign key or check operation is about, whether the
@@ -426,7 +442,15 @@ impl Catalog {
                         let derived = index.name == derived_name(index);
                         to.clone_into(&mut index.table);
                         if derived {
-                            index.name = derived_name(index);
+                            index.name = if self.legacy_names {
+                                legacy_index_name(
+                                    &index.table,
+                                    &index.columns,
+                                    index.expression.as_deref(),
+                                )
+                            } else {
+                                derived_name(index)
+                            };
                         }
                     }
                     // A foreign key keeps its name through a rename: Rails hashes it when it is made.
@@ -739,10 +763,22 @@ impl Catalog {
     /// The operation as the dialect runs it, recorded into the catalog. On SQLite an
     /// operation `ALTER TABLE` cannot do becomes a table rebuild (§10.6).
     pub fn resolve(&mut self, op: &DdlOp, dialect: Dialect) -> Result<Vec<DdlOp>> {
+        self.resolve_names(op, dialect, false)
+    }
+
+    /// [`resolve`](Self::resolve); `long_names` leaves the table names out of the length check
+    /// (`Migration[7.0]` and older).
+    pub fn resolve_names(
+        &mut self,
+        op: &DdlOp,
+        dialect: Dialect,
+        long_names: bool,
+    ) -> Result<Vec<DdlOp>> {
+        self.legacy_names = long_names;
         if let DdlOp::Bulk { table, ops } = op {
             let mut inner = Vec::new();
             for step in ops {
-                inner.extend(self.resolve(step, dialect)?);
+                inner.extend(self.resolve_names(step, dialect, long_names)?);
             }
             return Ok(vec![DdlOp::Bulk {
                 table: table.clone(),
@@ -750,7 +786,9 @@ impl Catalog {
             }]);
         }
         let mut errors = Vec::new();
-        super::schema::validate(op, identifier_limit(dialect), &mut errors);
+        let limit = identifier_limit(dialect);
+        let tables = if long_names { usize::MAX } else { limit };
+        super::schema::validate_with(op, limit, tables, &mut errors);
         if !errors.is_empty() {
             return Err(Error::Configuration(errors.join("; ")));
         }
@@ -798,6 +836,21 @@ impl Catalog {
                         });
                     }
                 }
+            }
+        }
+        if long_names {
+            // The index names the rename derived are held to the limit (`Migration[7.0]`).
+            let mut errors = Vec::new();
+            for step in &out {
+                super::schema::validate_with(
+                    step,
+                    identifier_limit(dialect),
+                    usize::MAX,
+                    &mut errors,
+                );
+            }
+            if !errors.is_empty() {
+                return Err(Error::Configuration(errors.join("; ")));
             }
         }
         Ok(out)

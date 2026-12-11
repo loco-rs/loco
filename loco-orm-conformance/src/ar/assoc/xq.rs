@@ -138,3 +138,37 @@ pub enum AnyPost {
     ConditionalStiPost(ConditionalStiPost),
     SubConditionalStiPost(SubConditionalStiPost),
 }
+
+/// `Topic` with its `serialize :content` (YAML) and `alias_attribute :heading, :title`
+/// (`topic.rb`), for the `attribute_for_inspect` rows: the inspected `content` is the decoded
+/// value (`["some_value"]`), not the YAML text.
+#[model(table = "topics", alias_attribute(heading = "title"))]
+pub struct YamlTopic {
+    pub id: Id<YamlTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Coded<Yaml<serde_json::Value>>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i64>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
