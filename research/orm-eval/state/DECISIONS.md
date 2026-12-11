@@ -5,6 +5,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | # | Decision | Reason |
 |---|---|---|
 | D2714 | XH | three PG index-opclass dump rows ported; nulls order not in the dump (gap) | decisions/D2714.md |
+| D3503 | XP | R03 audit: finder_test 10 rows ported (raw where/find_by/having with binds as raw::condition, find_by! as take_required); RawCond keeps extra positional values so too many binds is an error | decisions/D3503.md |
 | D1994 | coord | mappings: NoDatabaseError = Error::NoDatabase, DatabaseConnectionError = Error::ConnectionLost (XJ D2922) | decisions/D1994.md |
 | D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
 | D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
