@@ -23,5 +23,17 @@ end
 
 seed = ARGV.shift || "1"
 require File.join(Oracle::AR_ROOT, Oracle::FILE)
+# ORACLE_NO_ISOLATION=1: a test that includes ActiveSupport::Testing::Isolation runs in a forked (or spawned) process,
+# whose recording is lost with the child. Run it in this process instead (its own setup/teardown restore what it changes).
+if ENV["ORACLE_NO_ISOLATION"] == "1" && defined?(ActiveSupport::Testing::Isolation)
+  in_process = Module.new do
+    def run_in_isolation
+      yield
+      [Struct.new(:success?).new(true), [Marshal.dump(Minitest::Result.from(self))].pack("m").unpack1("m")]
+    end
+  end
+  ActiveSupport::Testing::Isolation::Forking.prepend(in_process)
+  ActiveSupport::Testing::Isolation::Subprocess.prepend(in_process)
+end
 # ORACLE_ONLY: a minitest `-n` pattern; bin/record_isolated.sh records just those tests on a clean database.
 ARGV.replace(["--seed", seed] + (ENV["ORACLE_ONLY"] ? ["-n", ENV["ORACLE_ONLY"]] : []))
