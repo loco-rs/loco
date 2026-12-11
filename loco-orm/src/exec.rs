@@ -1259,7 +1259,42 @@ fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     }
 }
 
+/// The statement of a transaction a test makes fail.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TxStep {
+    /// `BEGIN`, failing after it went out: the connection is discarded.
+    Begin,
+    /// `COMMIT`: the transaction is rolled back and the error raised.
+    Commit,
+    /// `ROLLBACK`: the connection is discarded.
+    Rollback,
+}
+
+/// Armed failures and the pool slots they fired on.
+#[derive(Default)]
+struct TxFaults {
+    armed: StdMutex<Vec<(TxStep, String)>>,
+    fired: StdMutex<Vec<(TxStep, u64)>>,
+    notify: tokio::sync::Notify,
+}
+
+impl TxFaults {
+    fn take(&self, step: TxStep) -> Option<String> {
+        let mut armed = lock(&self.armed);
+        let at = armed.iter().position(|(s, _)| *s == step)?;
+        Some(armed.remove(at).1)
+    }
+
+    fn fire(&self, step: TxStep, slot: u64) {
+        lock(&self.fired).push((step, slot));
+        self.notify.notify_waiters();
+    }
+}
+
 struct DbInner {
+    /// One-shot failures armed by `Db::fail_next_tx` (Rails stubs `begin_db_transaction` and friends).
+    tx_faults: TxFaults,
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
@@ -1866,6 +1901,7 @@ impl Db {
             query_context: None,
             guards: None,
             inner: Arc::new(DbInner {
+                tx_faults: TxFaults::default(),
                 pool,
                 replica,
                 async_destroyer: options.async_destroyer,
@@ -1886,6 +1922,29 @@ impl Db {
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         Ok(db)
+    }
+
+    /// Make the next `step` of a transaction on this pool fail with `message`, once (Rails stubs the
+    /// connection's `begin_db_transaction`, `commit_db_transaction` or `rollback_db_transaction` to
+    /// raise). Armed faults that never fire stay for the next transaction.
+    #[doc(hidden)]
+    pub fn fail_next_tx(&self, step: TxStep, message: &str) {
+        lock(&self.inner.tx_faults.armed).push((step, message.to_owned()));
+    }
+
+    /// The pool slot the fault of `step` fired on (waits until it has).
+    #[doc(hidden)]
+    pub async fn tx_fault_fired(&self, step: TxStep) -> u64 {
+        loop {
+            let waiting = self.inner.tx_faults.notify.notified();
+            if let Some((_, slot)) = lock(&self.inner.tx_faults.fired)
+                .iter()
+                .find(|(s, _)| *s == step)
+            {
+                return *slot;
+            }
+            waiting.await;
+        }
     }
 
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the
@@ -3950,6 +4009,11 @@ impl TxCore {
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
             instrument::opened(traced, tx.materialize(begin).await)?;
+            if let Some(message) = self.pool.inner.tx_faults.take(TxStep::Begin) {
+                self.pool.inner.tx_faults.fire(TxStep::Begin, tx.slot_id());
+                tx.throw_away();
+                return Err(Error::Configuration(message));
+            }
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -4520,7 +4584,20 @@ impl Transaction<'_> {
                 let text = open.control_text("COMMIT");
                 let rollback = open.control_text("ROLLBACK");
                 let (hooks, dialect) = (open.hooks.clone(), open.dialect);
-                let committed = open.close(&text.clone(), tx.commit_with(text)).await;
+                let faults = &pool.inner.tx_faults;
+                let committed = if let Some(message) = faults.take(TxStep::Commit) {
+                    // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
+                    if let Some(rolled) = faults.take(TxStep::Rollback) {
+                        faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                        Err(Error::Configuration(rolled))
+                    } else {
+                        tx.rollback().await.ok();
+                        Err(Error::Configuration(message))
+                    }
+                } else {
+                    open.close(&text.clone(), tx.commit_with(text)).await
+                };
                 if committed.is_err()
                     && let Some(p) = hooks.start_control(&rollback, dialect)
                 {
@@ -4534,7 +4611,12 @@ impl Transaction<'_> {
             Err(e) => {
                 if begun {
                     let text = open.control_text("ROLLBACK");
-                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    if pool.inner.tx_faults.take(TxStep::Rollback).is_some() {
+                        pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                        tx.throw_away();
+                    } else {
+                        open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                    }
                 }
                 Err(e)
             }
@@ -4593,6 +4675,7 @@ impl Transaction<'_> {
             deferred,
             callback_error,
             events,
+            pool,
             state,
             plan,
             ..
@@ -4608,7 +4691,13 @@ impl Transaction<'_> {
             tx.rollback().await
         } else {
             let text = open.control_text("ROLLBACK");
-            open.close(&text.clone(), tx.rollback_with(text)).await
+            if let Some(message) = pool.inner.tx_faults.take(TxStep::Rollback) {
+                pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                tx.throw_away();
+                Err(Error::Configuration(message))
+            } else {
+                open.close(&text.clone(), tx.rollback_with(text)).await
+            }
         };
         events.close(
             0,

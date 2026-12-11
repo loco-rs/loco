@@ -1,5 +1,6 @@
 //! `transactions_test.rb` rows about the `COMMIT` statement (D3621): a block left early still
 //! commits; a `COMMIT` that fails rolls the transaction back.
+use loco_orm::exec::TxStep;
 use loco_orm::Db;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
@@ -100,4 +101,112 @@ async fn transactions__test_rollback_when_commit_raises() {
     for sql in ["DROP TABLE xq_cr_children", "DROP TABLE xq_cr_parents"] {
         loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
     }
+}
+
+// ---- a failing BEGIN / COMMIT / ROLLBACK (Rails stubs the connection's `*_db_transaction`) ----
+
+/// Whether the pool slot is still one of the pool's connections (Rails `connection_pool.connections.include?`).
+fn in_pool(db: &Db, slot: u64) -> bool {
+    db.connection_pool()
+        .connections()
+        .iter()
+        .any(|c| c.id == slot)
+}
+
+/// `topic.update(title: ..)` inside a transaction that is then rolled back (`raise ActiveRecord::Rollback`).
+async fn update_then_roll_back(db: &Db, title: &str) -> Result<()> {
+    db.transaction::<_, _, Error>(async |tx| {
+        approve_title(tx, title).await?;
+        tx.set_rollback_only();
+        Ok(())
+    })
+    .await
+}
+
+async fn approve_title(db: &impl Primary, title: &str) -> Result<()> {
+    Topic::find(Id::new(topics::FIFTH), db)
+        .await?
+        .change()
+        .title(Some(title.to_owned()))
+        .update(db)
+        .await?;
+    Ok(())
+}
+
+/// The message of the failure the fault raised.
+fn message<T>(outcome: &Result<T>) -> Option<String> {
+    match outcome {
+        Err(Error::Configuration(m)) => Some(m.clone()),
+        _ => None,
+    }
+}
+
+async fn fifth_title(db: &Db) -> Option<String> {
+    Topic::find(Id::new(topics::FIFTH), db).await.unwrap().title
+}
+
+#[tokio::test]
+async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool(
+) {
+    let cx = Cx::isolated_file(FIXTURES).await;
+    cx.db().fail_next_tx(TxStep::Rollback, "rollback failed");
+    let _ = update_then_roll_back(cx.db(), "Rails is broken").await;
+    let slot = cx.db().tx_fault_fired(TxStep::Rollback).await;
+    // `assert_not connection.active?` and `assert_not pool.connections.include?(connection)`.
+    check_held("L245", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L246", &["refute"], !in_pool(cx.db(), slot));
+}
+
+#[tokio::test]
+async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commit_transaction(
+) {
+    let cx = Cx::isolated_file(FIXTURES).await;
+    cx.db().fail_next_tx(TxStep::Rollback, "rollback failed");
+    let _ = update_then_roll_back(cx.db(), "Rails is broken").await;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            Topic::find(Id::new(topics::FIFTH), tx)
+                .await?
+                .change()
+                .content(Some("Ruby on Rails - modified".to_owned()))
+                .update(tx)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L268", &fifth_title(cx.db()).await);
+}
+
+#[tokio::test]
+async fn transactions__test_connection_removed_from_pool_when_commit_raises_and_rollback_raises() {
+    let cx = Cx::isolated_file(FIXTURES).await;
+    cx.db().fail_next_tx(TxStep::Commit, "commit failed");
+    cx.db().fail_next_tx(TxStep::Rollback, "rollback failed");
+    let outcome = cx
+        .db()
+        .transaction::<_, _, Error>(async |tx| approve_title(tx, "Updated title").await)
+        .await;
+    let slot = cx.db().tx_fault_fired(TxStep::Rollback).await;
+    check_held("L279", &["assert_raises"], outcome.is_err());
+    check("L288", &message(&outcome));
+    check_held("L289", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L290", &["refute"], !in_pool(cx.db(), slot));
+    check("L291", &fifth_title(cx.db()).await);
+}
+
+#[tokio::test]
+async fn transactions__test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction(
+) {
+    let cx = Cx::isolated_file(FIXTURES).await;
+    // `connection.disable_lazy_transactions!`: the BEGIN goes out before the first write.
+    let _ = cx.db().raw_connection();
+    cx.db().fail_next_tx(TxStep::Begin, "begin failed");
+    let outcome = cx.db().transaction::<_, _, Error>(async |_| Ok(())).await;
+    let slot = cx.db().tx_fault_fired(TxStep::Begin).await;
+    check_held("L302", &["assert_raises"], outcome.is_err());
+    check("L307", &message(&outcome));
+    check_held("L308", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L309", &["refute"], !in_pool(cx.db(), slot));
+    cx.db().enable_lazy_transactions();
 }
