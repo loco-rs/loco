@@ -790,15 +790,15 @@ async fn relation__merging__test_merging_with_order_with_binds() {
         .bind("%suffix".to_owned())
         .sanitized(cx.db().dialect())
         .unwrap();
-    let relation = Post::query().merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>(&text)));
+    let relation =
+        Post::query().merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>(&text)));
     check("L283", &order_terms(&relation, &cx));
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_with_order_without_binds() {
     let cx = Cx::new(FIXTURES).await;
-    let relation = Post::query().merge(
-        Post::query().order_by(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")),
-    );
+    let relation = Post::query()
+        .merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")));
     check("L288", &order_terms(&relation, &cx));
 }
