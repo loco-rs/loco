@@ -7,6 +7,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3513 | XP | arel R03: 15 SQL-literal argument rows ported (raw_expr / raw::condition / from_raw / sql::select; From<RawCond> for Cond<()>), 2 `SET foo = bar` rows compile-fail | decisions/D3513.md |
 | D3512 | XP | arel R03: sql_literal count/equality/any/all ported on raw_expr; 4 insert_manager SQL-literal values compile-fail | decisions/D3512.md |
 | D3511 | XP | arel R03: to_sql BoundSqlLiteral 6 rows ported on raw::condition (new RawCond::bind_items for value / bound-literal lists) | decisions/D3511.md |
+| D2312 | XD | Rails-shaped slot connection pool (lazy slots, LIFO/FIFO, group actions, leases, pinning, maintenance) replaces sqlx's pool; `loco_orm::connection_pool`; connection_pool_test 79 rows ported | decisions/D2312.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
 | D2721 | XH | PG uuid_test column-default and dump rows (7) ported | decisions/D2721.md |
 | D2720 | XH | PG serial_test schema-dump rows (6) ported over Db::dump_schema | decisions/D2720.md |
@@ -2885,3 +2886,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
 | D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
+| D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |

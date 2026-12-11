@@ -1,0 +1,11 @@
+error[E0599]: no method named `extending` found for struct `Query<M, S, L>` in the current scope
+ --> tests/ui/relation__mutation__test_extending_with_empty_args.rs:7:27
+  |
+7 |     let _ = Post::query().extending(());
+  |                           ^^^^^^^^^
+  |
+help: there is a method `excluding` with a similar name
+  |
+7 -     let _ = Post::query().extending(());
+7 +     let _ = Post::query().excluding(());
+  |

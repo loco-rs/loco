@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_nil_time"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -21,7 +21,7 @@ area = "adapters"
 ruby = "test_some_time"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -31,7 +31,7 @@ area = "adapters"
 ruby = "test_pool_has_reaper"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -41,7 +41,7 @@ area = "adapters"
 ruby = "test_reaping_frequency_configuration"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -51,7 +51,7 @@ area = "adapters"
 ruby = "test_connection_pool_starts_reaper"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -61,7 +61,7 @@ area = "adapters"
 ruby = "test_reaper_works_after_pool_discard"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -71,7 +71,7 @@ area = "adapters"
 ruby = "test_reap_flush_on_discarded_pool"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -81,7 +81,8 @@ area = "adapters"
 ruby = "test_connection_pool_starts_reaper_in_fork"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "na(R17)"
+decision = "D2312"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -91,7 +92,7 @@ area = "adapters"
 ruby = "test_reaper_does_not_reap_discarded_connection_pools"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -101,7 +102,7 @@ area = "adapters"
 ruby = "test_discard_pool_removes_pool_from_registry"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -111,7 +112,7 @@ area = "adapters"
 ruby = "test_discard_pool_kills_reaper_thread_when_no_pools_remain"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
 [[test]]
@@ -121,6 +122,6 @@ area = "adapters"
 ruby = "test_discard_pool_does_not_kill_thread_when_other_pools_remain"
 class = "ActiveRecord::ConnectionAdapters::ReaperTest"
 kind = "def"
-status = "deferred(pool-internals)"
+status = "port"
 tags = ["was:na(R07)", "unit:XO"]
 
