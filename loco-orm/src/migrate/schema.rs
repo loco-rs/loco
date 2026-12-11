@@ -1707,6 +1707,12 @@ impl ColumnBuilder {
 }
 
 impl TableBuilder {
+    /// The table this block changes or creates (Rails `t.name` inside `change_table`).
+    #[must_use]
+    pub fn table_name(&self) -> &str {
+        &self.name
+    }
+
     /// `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`).
     pub fn timestamp_naive(&mut self, name: &str) -> &mut ColumnBuilder {
         self.push_column(name, ColType::DateTime)

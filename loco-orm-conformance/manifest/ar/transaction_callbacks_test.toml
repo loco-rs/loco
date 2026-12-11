@@ -369,6 +369,7 @@ ruby = "test_after_commit_does_not_mutate_the_if_options_array"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callbacks_with_optimistic_locking"

@@ -43,7 +43,7 @@ ruby = "test_does_not_call_to_a_on_associations"
 class = "AbsenceValidationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]

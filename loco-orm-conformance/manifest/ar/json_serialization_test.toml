@@ -188,7 +188,7 @@ ruby = "test_should_not_call_methods_on_associations_that_dont_respond"
 class = "DatabaseConnectedJsonEncodingTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "json_serialization__test_should_allow_only_option_for_list_of_authors"

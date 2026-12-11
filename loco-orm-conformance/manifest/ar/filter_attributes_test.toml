@@ -62,7 +62,7 @@ ruby = "test_proc_filter_attributes_don't_prevent_marshal_dump"
 class = "FilterAttributesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_could_be_overwritten_by_models"
