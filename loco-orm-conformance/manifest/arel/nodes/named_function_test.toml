@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_construct"
 class = "Arel::Nodes::TestNamedFunction"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__named_function__test_equality_with_same_ivars"

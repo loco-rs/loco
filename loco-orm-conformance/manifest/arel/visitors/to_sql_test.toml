@@ -87,8 +87,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting named function"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -120,8 +119,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable if SQL literal is not retryable"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -131,8 +129,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting bound SQL literal"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -142,8 +139,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting insert statement node"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]
@@ -153,8 +149,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting update statement node"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:na(R13)"]
 
 [[test]]

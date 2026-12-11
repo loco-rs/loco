@@ -1,8 +1,0 @@
-error[E0599]: no associated function or constant named `non_existing_association` found for struct `Author` in the current scope
-  --> tests/ui/associations__eager__test_nested_loading_does_not_raise_exception_when_association_does_not_exist.rs:21:41
-   |
- 8 | pub struct Author {
-   | ----------------- associated function or constant `non_existing_association` not found for this struct
-...
-21 |         .with(Post::author.with(Author::non_existing_association))
-   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Author`

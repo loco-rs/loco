@@ -1,0 +1,28 @@
+error[E0592]: duplicate definitions with name `new`
+  --> tests/ui/querying_scoping__named_scoping__test_reserved_scope_names.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `new`
+...
+12 |     pub fn new() -> Query<Topic> {
+   |     ---------------------------- other definition for `new`
+   |
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0034]: multiple applicable items in scope
+  --> tests/ui/querying_scoping__named_scoping__test_reserved_scope_names.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `new` found
+   |
+note: candidate #1 is defined in an impl for the type `Topic`
+  --> tests/ui/querying_scoping__named_scoping__test_reserved_scope_names.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: candidate #2 is defined in an impl for the type `Topic`
+  --> tests/ui/querying_scoping__named_scoping__test_reserved_scope_names.rs:12:5
+   |
+12 |     pub fn new() -> Query<Topic> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

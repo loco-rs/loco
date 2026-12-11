@@ -12,6 +12,7 @@ ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::CteTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__cte__test_equality_is_not_equal_with_unequal_ivars"
@@ -21,6 +22,7 @@ ruby = "test_equality is not equal with unequal ivars"
 class = "Arel::Nodes::CteTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__cte__test_to_cte_returns_self"
@@ -30,6 +32,7 @@ ruby = "test_#to_cte returns self"
 class = "Arel::Nodes::CteTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__cte__test_to_table_returns_an_arel_table_using_the_cte_s_name"
@@ -39,3 +42,4 @@ ruby = "test_#to_table returns an Arel::Table using the Cte's name"
 class = "Arel::Nodes::CteTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"
