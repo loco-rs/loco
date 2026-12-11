@@ -16,6 +16,7 @@ mod connection_pool;
 mod database_statements;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
+mod postgresql_adapter_keys;
 mod pg_array;
 mod pg_bytea;
 mod pg_distinct;
