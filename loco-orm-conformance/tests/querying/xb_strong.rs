@@ -54,11 +54,19 @@ async fn finder__test_exists_with_strong_parameters() {
     // `Subscriber.exists?(ProtectedParams.new(nick: "foo").permit!)`
     check(
         "L258",
-        &Subscriber::query().filter(Subscriber::nick.eq("foo")).exists(&tx).await.unwrap(),
+        &Subscriber::query()
+            .filter(Subscriber::nick.eq("foo"))
+            .exists(&tx)
+            .await
+            .unwrap(),
     );
     Subscriber::new().nick("foo").create(&tx).await.unwrap();
     check(
         "L262",
-        &Subscriber::query().filter(Subscriber::nick.eq("foo")).exists(&tx).await.unwrap(),
+        &Subscriber::query()
+            .filter(Subscriber::nick.eq("foo"))
+            .exists(&tx)
+            .await
+            .unwrap(),
     );
 }
