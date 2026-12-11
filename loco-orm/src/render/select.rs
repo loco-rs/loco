@@ -85,7 +85,11 @@ fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char('"');
         }
         Node::Aliased(inner, name) => {
-            expr::<D, S>(inner, out)?;
+            if let Node::Fragment { text, binds, .. } = &**inner {
+                crate::render::expr::fragment_bare(text, binds, out)?;
+            } else {
+                expr::<D, S>(inner, out)?;
+            }
             out.push(" AS ");
             out.ident(name);
         }

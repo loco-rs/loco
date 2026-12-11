@@ -19,7 +19,9 @@ async fn validations__test_validates_acceptance_of_with_non_existent_table() {
     let _cx = Cx::new(&[]).await;
     // `IncorporealModel.validates_acceptance_of(:incorporeal_column)` with no table: the rule is the
     // type's, declared at compile time; running it on a built value touches no table.
-    let refused = Incorporeal::new().incorporeal_column(Some(false)).validate();
+    let refused = Incorporeal::new()
+        .incorporeal_column(Some(false))
+        .validate();
     check_held("L135", &["assert_nothing_raised"], refused.is_err());
 }
 
@@ -28,7 +30,11 @@ async fn validations__test_validates_acceptance_of_with_undefined_attribute_meth
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `klass.undefine_attribute_methods` has nothing to undefine: the accessors are the struct's.
-    let topic = RrAcceptedTopic::new().approved(true).create(&tx).await.unwrap();
+    let topic = RrAcceptedTopic::new()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap();
     check("L152", &topic.approved);
 }
 

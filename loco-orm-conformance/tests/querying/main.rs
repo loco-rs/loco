@@ -55,7 +55,6 @@ mod explain;
 mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
-mod xb_strong;
 mod finder_q3;
 mod finder_q4;
 mod finder_q5;
@@ -64,6 +63,7 @@ mod finder_sr;
 mod finder_st;
 mod finder_xp;
 mod q3_gaps;
+mod xb_strong;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
 mod dy;
@@ -117,6 +117,7 @@ mod relation__with;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_cw;
+mod relations_order_xc;
 mod relations_p03;
 mod relations_q3;
 mod relations_r03;
