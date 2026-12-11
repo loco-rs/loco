@@ -185,6 +185,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
+    configure_connection: Option<driver::ConfigureHook>,
     strict_strings: Option<bool>,
     read_only: bool,
     shared_cache: bool,
@@ -266,6 +267,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             session_variables: Vec::new(),
+            configure_connection: None,
             strict_strings: None,
             read_only: false,
             shared_cache: false,
@@ -519,6 +521,18 @@ impl ConnectOptions {
     pub fn schema_search_path_sql(mut self, path: &str) -> Self {
         self.session_variables
             .push(("search_path".to_owned(), path.to_owned()));
+        self
+    }
+
+    /// Rails `configure_connection`: `hook` runs on every new connection once it is open, after the session settings.
+    /// An error from it fails that checkout and the connection is not kept; the next checkout opens another.
+    #[must_use]
+    pub fn configure_connection<F, Fut>(mut self, hook: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = Result<()>> + Send + 'static,
+    {
+        self.configure_connection = Some(driver::ConfigureHook(Arc::new(move || Box::pin(hook()))));
         self
     }
 
@@ -1864,6 +1878,7 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
+            configure_connection: options.configure_connection,
             session_variables: options.session_variables,
             strict_strings: options
                 .strict_strings

@@ -753,8 +753,9 @@ area = "adapters"
 ruby = "test_disconnect_and_recover_on_#configure_connection_failure"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2928"
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapter__test_disconnect_and_recover_on_configure_connection_timeout"
@@ -763,8 +764,9 @@ area = "adapters"
 ruby = "test_disconnect_and_recover_on_#configure_connection_timeout"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R14)"
-decision = "D2928"
+status = "port"
+decision = "D3631"
+tags = ["was:na"]
 
 [[test]]
 id = "adapter__test_active_is_synchronized"

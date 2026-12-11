@@ -205,10 +205,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
         options = options.pragma(name.clone(), value.clone());
     }
     let strict = config.strict_strings;
+    let configure = config.configure_connection.clone();
     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
         let options = options.clone();
         std::sync::Arc::new(move || {
             let options = options.clone();
+            let configure = configure.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
                 let mut conn = sqlx::SqliteConnection::connect_with(&options)
@@ -222,6 +224,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
                     loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
                         Error::Configuration(format!("sqlite3_db_config failed: {code}"))
                     })?;
+                }
+                if let Some(hook) = &configure {
+                    (hook.0)().await?;
                 }
                 Ok(conn)
             })

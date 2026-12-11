@@ -639,3 +639,125 @@ async fn connection_adapters__standalone_connection__test_database_version_with_
     let v = db.schema().database_version().await.unwrap();
     check("L22", &DbVersion(db.dialect(), v));
 }
+
+/// The rows of a result as integers (`[[1]]`).
+fn rows_of_ints(result: &raw::ResultSet) -> Vec<Vec<i64>> {
+    result
+        .rows()
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| match cell {
+                    raw::Cast::Int(n) => *n,
+                    _ => -1,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// A pool of the suite's database whose connections run `configure_connection`, opened lazily so the first
+/// connection is made by the first query (Rails `connection_pool.send(:new_connection)` does not connect).
+async fn configured(
+    cx: &Cx,
+    armed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    hook: impl Fn() -> Option<std::time::Duration> + Send + Sync + 'static,
+    fail: std::sync::Arc<std::sync::Mutex<Vec<loco_orm::Error>>>,
+) -> loco_orm::Db {
+    let url = if cx.db().dialect() == loco_orm::Dialect::Postgres {
+        std::env::var("ORM_PG_URL").expect("ORM_PG_URL")
+    } else {
+        let path = std::env::temp_dir().join(format!("loco_orm_cc_{}.db", std::process::id()));
+        format!("sqlite://{}?mode=rwc", path.display())
+    };
+    let hook = std::sync::Arc::new(hook);
+    loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(&url)
+            .max_connections(1)
+            .configure_connection(move || {
+                let armed = armed.clone();
+                let hook = hook.clone();
+                let fail = fail.clone();
+                async move {
+                    if !armed.load(std::sync::atomic::Ordering::SeqCst) {
+                        return Ok(());
+                    }
+                    if let Some(sleep) = hook() {
+                        tokio::time::sleep(sleep).await;
+                    }
+                    match fail.lock().unwrap().pop() {
+                        Some(error) => Err(error),
+                        None => Ok(()),
+                    }
+                }
+            }),
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts"]).await;
+    let armed = Arc::new(AtomicBool::new(false));
+    let failures = Arc::new(Mutex::new(vec![
+        loco_orm::Error::ConnectionLost {
+            phase: loco_orm::error::Phase::BeforeSend,
+        },
+        loco_orm::Error::ConnectionLost {
+            phase: loco_orm::error::Phase::BeforeSend,
+        },
+    ]));
+    let db = configured(&cx, armed.clone(), || None, failures.clone()).await;
+    db.flush_idle(0).await;
+    armed.store(true, Ordering::SeqCst);
+    // `connection.exec_query("SELECT 1")`: the new connection's `configure_connection` fails.
+    let failed = raw::select_all("SELECT 1").run(&db).await;
+    loco_orm_conformance::oracle::check_raised(
+        "L922",
+        "ActiveRecord::ConnectionFailed",
+        failed.as_ref().err().map(loco_orm::Error::label),
+    );
+    // and the next query recovers on a fresh connection.
+    let again = raw::select_all("SELECT 1").run(&db).await;
+    check("L926", &again.ok().map(|r| rows_of_ints(&r)));
+    check("L927", &failures.lock().unwrap().len());
+}
+
+#[tokio::test]
+async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts"]).await;
+    let armed = Arc::new(AtomicBool::new(false));
+    let slow = Arc::new(Mutex::new(vec![Duration::from_secs(5)]));
+    let slow_hook = slow.clone();
+    let db = configured(
+        &cx,
+        armed.clone(),
+        move || slow_hook.lock().unwrap().pop(),
+        Arc::default(),
+    )
+    .await;
+    db.flush_idle(0).await;
+    armed.store(true, Ordering::SeqCst);
+    // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`
+    let timed_out = tokio::time::timeout(
+        Duration::from_millis(200),
+        raw::select_all("SELECT 1").run(&db),
+    )
+    .await
+    .is_err();
+    loco_orm_conformance::oracle::check_held("L943", &["assert_raises"], timed_out);
+    let again = raw::select_all("SELECT 1").run(&db).await;
+    check("L949", &again.ok().map(|r| rows_of_ints(&r)));
+    check("L950", &slow.lock().unwrap().len());
+}

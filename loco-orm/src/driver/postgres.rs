@@ -57,6 +57,7 @@ pub(super) async fn connect(
         }
     }
     let variables = config.session_variables.clone();
+    let configure = config.configure_connection.clone();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
@@ -66,6 +67,7 @@ pub(super) async fn connect(
         std::sync::Arc::new(move || {
             let options = options.clone();
             let variables = variables.clone();
+            let configure = configure.clone();
             let local_zone = local_zone.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
@@ -85,6 +87,9 @@ pub(super) async fn connect(
                         .execute(&mut conn)
                         .await
                         .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                }
+                if let Some(hook) = &configure {
+                    (hook.0)().await?;
                 }
                 Ok(conn)
             })

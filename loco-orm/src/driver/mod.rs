@@ -112,9 +112,28 @@ impl slots::SlotConn for sqlx::PgConnection {
     }
 }
 
+/// Rails' `configure_connection`: what runs on every new connection once it is open. Its error fails the
+/// checkout (`ConnectionFailed`); nothing of the connection is kept.
+#[derive(Clone)]
+pub struct ConfigureHook(
+    pub  std::sync::Arc<
+        dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send>>
+            + Send
+            + Sync,
+    >,
+);
+
+impl std::fmt::Debug for ConfigureHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ConfigureHook(..)")
+    }
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {
+    /// Rails `configure_connection`, run on every new connection.
+    pub configure_connection: Option<ConfigureHook>,
     pub url: String,
     pub max_connections: u32,
     pub min_connections: u32,
