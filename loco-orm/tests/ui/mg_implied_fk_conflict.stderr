@@ -4,9 +4,12 @@ error[E0277]: the trait bound `std::string::String: loco_orm::load::KeyField<loc
 10 | #[model]
    | ^^^^^^^^ the trait `loco_orm::load::KeyField<loco_orm::Id<Parent>>` is not implemented for `std::string::String`
    |
-help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+help: the following other types implement trait `loco_orm::load::KeyField<K>`
   --> src/load.rs
    |
    | impl<K: Clone> KeyField<K> for Option<K> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<K>` implements `loco_orm::load::KeyField<K>`
+...
+   | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
