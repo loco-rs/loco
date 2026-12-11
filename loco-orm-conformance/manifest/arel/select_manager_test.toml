@@ -449,7 +449,9 @@ area = "arel"
 ruby = "test_should create insert managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes"
@@ -1123,7 +1125,9 @@ area = "arel"
 ruby = "test_distinct_on sets the quantifier"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_distinct_on_chains"
@@ -1132,7 +1136,9 @@ area = "arel"
 ruby = "test_distinct_on chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_comment_chains"

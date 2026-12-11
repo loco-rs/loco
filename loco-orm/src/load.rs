@@ -630,6 +630,9 @@ pub struct HopScope {
     pub having: Option<Node>,
     /// The scope preloads (`-> { includes(:tagging) }`): planned once the link's rows are in.
     pub loads: Option<ScopeLoads>,
+    /// Tables the scope names with `references` (`-> { references(:foo) }`, D2814): carried to the
+    /// relation the link reads (Rails `firm.association_with_references.references_values`).
+    pub references: Vec<String>,
 }
 
 /// What a relation scope preloads, erased: given the rows its link read, it plans the
@@ -1001,6 +1004,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         group_by: ast.group_by,
         having: ast.having,
         loads: None,
+        references: ast.references,
     }
 }
 
@@ -1023,6 +1027,11 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         // scope) only; a link before it contributes where, order, joins and includes.
         if at + 1 == hops.len() {
             ast.distinct |= hop.scope.distinct;
+            for name in &hop.scope.references {
+                if !ast.references.contains(name) {
+                    ast.references.push(name.clone());
+                }
+            }
         }
         ast.group_by.extend(hop.scope.group_by.iter().cloned());
         if let Some(having) = &hop.scope.having {
@@ -3299,6 +3308,13 @@ pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
 #[doc(hidden)]
 pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
     R::association_primary_key()
+}
+
+/// How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`, D2814):
+/// a relation with the same name on another model has its own list, inherited from nothing.
+#[must_use]
+pub fn before_add_count<R: Relation>(_relation: R) -> usize {
+    R::BEFORE_ADD.len()
 }
 
 /// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).

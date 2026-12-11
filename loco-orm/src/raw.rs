@@ -1462,6 +1462,7 @@ pub struct RawSelect {
     offset: Option<u64>,
     lock: bool,
     distinct: bool,
+    distinct_on: Option<String>,
     comment: Option<String>,
 }
 
@@ -1556,6 +1557,13 @@ impl RawSelect {
         self
     }
 
+    /// `DISTINCT ON ( text )` (PostgreSQL; Arel `DistinctOn`), the text written as is.
+    #[must_use]
+    pub fn distinct_on_sql(mut self, text: &str) -> Self {
+        self.distinct_on = Some(text.to_owned());
+        self
+    }
+
     /// A trailing `/* comment */` after the select keyword (Arel `comment`).
     #[must_use]
     pub fn comment(mut self, text: &str) -> Self {
@@ -1577,7 +1585,9 @@ impl RawSelect {
         if let Some(comment) = &self.comment {
             sql.push_str(&format!(" /* {comment} */"));
         }
-        if self.distinct {
+        if let Some(on) = &self.distinct_on {
+            sql.push_str(&format!(" DISTINCT ON ( {on} )"));
+        } else if self.distinct {
             sql.push_str(" DISTINCT");
         }
         if !self.projections.is_empty() {

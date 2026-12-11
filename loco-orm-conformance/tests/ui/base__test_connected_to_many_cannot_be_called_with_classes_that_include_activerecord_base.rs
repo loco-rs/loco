@@ -8,6 +8,8 @@ pub struct Bird {
     pub id: Id<Bird>,
 }
 
-fn main() {
-    let _ = Scope::new().on(&[Bird]).role(loco_orm::Role::Writing);
+fn takes(bird: Bird) {
+    let _ = Scope::new().on(&[bird]).role(loco_orm::Role::Writing);
 }
+
+fn main() {}

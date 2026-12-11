@@ -155,10 +155,10 @@ pub use filter::{AttrFilter, DefaultFilters};
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use inspect::{Inspect, InspectList};
 pub use load::{
-    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse,
-    inverse_of, klass_of, CountAlias, Counted, Deleted, Extending, Group, Include, JoinSet,
-    LoadedRow, Nested, OverRows, Participant, Preloader, RelColumn, Relation, RelationInfo,
-    RelationOps, Row, ThroughScope, With,
+    before_add_count, foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table,
+    has_inverse, inverse_of, klass_of, CountAlias, Counted, Deleted, Extending, Group, Include,
+    JoinSet, LoadedRow, Nested, OverRows, Participant, Preloader, RelColumn, Relation,
+    RelationInfo, RelationOps, Row, ThroughScope, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;

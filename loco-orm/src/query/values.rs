@@ -37,6 +37,11 @@ pub struct QueryValues {
     pub reordering: Option<bool>,
     /// `skip_query_cache_value`.
     pub skip_query_cache: Option<bool>,
+    /// `strict_loading_value`: a query's strictness is a type marker (`Query::strict_loading`), so the snapshot of a
+    /// fresh or unmarked query reads `None`.
+    pub strict_loading: Option<bool>,
+    /// `reverse_order_value`: `Some(true)` once the query was reversed on its implicit order.
+    pub reverse_order: Option<bool>,
     /// `none`: the query matches nothing.
     pub none: bool,
     /// `table`: the name a `from_table` reads.
@@ -69,6 +74,8 @@ fn values_of(ast: &SelectAst) -> QueryValues {
         lock: ast.lock.as_ref().map(|_| true),
         reordering: ast.reordering.then_some(true),
         skip_query_cache: ast.skip_cache.then_some(true),
+        strict_loading: None,
+        reverse_order: ast.reverse_fallback.as_ref().map(|_| true),
         none: ast.none,
         table: ast.from_table,
     }

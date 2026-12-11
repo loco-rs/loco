@@ -106,8 +106,8 @@ area = "associations"
 ruby = "test_anonymous_has_many"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R10)", "r17:anonymous classes (Class.new) have no typed equivalent"]
 
 [[test]]
@@ -117,8 +117,8 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "was:port"]
 
 [[test]]
@@ -216,8 +216,8 @@ area = "associations"
 ruby = "test_build_from_association_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -820,8 +820,8 @@ area = "associations"
 ruby = "test_find_first_after_reset_scope"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -831,8 +831,8 @@ area = "associations"
 ruby = "test_find_first_after_reset"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -842,8 +842,8 @@ area = "associations"
 ruby = "test_find_first_after_reload"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2688,8 +2688,8 @@ area = "associations"
 ruby = "test_build_from_polymorphic_association_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
+decision = "D2814"
 tags = ["was:na(R18)"]
 
 [[test]]

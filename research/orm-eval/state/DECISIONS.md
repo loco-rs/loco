@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3539 | XP | sprint: scoping / predicate builder / serialized attribute / quoting / attributes / arel attributes + postgres rows (compile-checked) | decisions/D3539.md |
 | D3538 | XP | sprint: arel nodes case_test equality x2 on compiled SQL (window_test left to XC) | decisions/D3538.md |
 | D3537 | XP | sprint: 8 factory/crud rows on subject SQL, 3 joins-without-ON compile-fail probes | decisions/D3537.md |
 | D3536 | XP | sprint: 7 manager-state rows on subject SQL | decisions/D3536.md |
@@ -50,6 +51,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2738 | XH | SchemaReader::pg_type (PG type map by OID, array/range subtypes); 3 type_lookup rows | decisions/D2738.md |
 | D2739 | XH | Rails-guarded create_enum; multi-schema dump qualifies enum columns; 4 enum_test rows + base columns_hash row | decisions/D2739.md |
 | D2740 | XH | #[column(stored(..Parent, keys))]; store per-subclass row | decisions/D2740.md |
+| D2742 | XH | compile-fail probe: execute(nil) | decisions/D2742.md |
+| D2743 | XH | schema_cache encode_with sorts members row | decisions/D2743.md |
+| D2744 | XH | ConnectOptions schema_cache_path + lazily_load_schema_cache; Db::schema_cache_loaded/version; lazy load row | decisions/D2744.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -2945,6 +2949,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2811 | XI | has_one_through 383/398 stale_target ported as FK change + re-read | decisions/D2811.md |
 | D2812 | XI | belongs_to_associations_test 465/1541/1622/1631 ported | decisions/D2812.md |
 | D2813 | XI | inverse_associations 519/527/706/971/983/993 and inheritance 60/64/161/180 ported; compute_type, AbstractModel/Base, Instantiable (310/317 compile-fail) | decisions/D2813.md |
+| D2814 | XI | associations 136/146/751/759/767/774/781/788 and has_many 137/155/307/894/905/917/2662 ported; HopScope references, before_add_count, polymorphic inverse_loaded | decisions/D2814.md |
 | D2811 | XI | has_one_through stale_target/through rows ported, Graph::through_parent | decisions/D2811.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |
@@ -2979,6 +2984,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3053 | XK | token purposes keyed by base class; token_for finds-through-subclass ported | decisions/D3053.md |
 | D3054 | XK | R10/R13 second pass: pg enum schemas x4, schema_cache marshal/encode_with, deprecation warn-mode x2 ported | decisions/D3054.md |
 | D3056 | XK | arel select_manager/table/update_manager string-operand rows (12) as compile-fail probes | decisions/D3056.md |
+| D3057 | XK | last 8 arel R12 rows: 5 ported on node SQL, 3 compile-fail probes | decisions/D3057.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |

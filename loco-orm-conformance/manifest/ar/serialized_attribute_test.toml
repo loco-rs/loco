@@ -11,8 +11,9 @@ area = "attributes"
 ruby = "test_serialize_does_not_eagerly_load_columns"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R10)"
-decision = "D254"
+status = "port"
+decision = "D3539"
+tags = ["d3539:was:na(R10)"]
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute"
@@ -31,8 +32,9 @@ area = "attributes"
 ruby = "test_serialized_attribute_on_alias_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R19)"
-decision = "D426"
+status = "port"
+decision = "D3539"
+tags = ["d3539:was:na(R19)"]
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_with_default"
@@ -401,8 +403,8 @@ area = "attributes"
 ruby = "test_classes_without_no_arg_constructors_are_not_supported"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3539"
 tags = ["spec:type-guaranteed:no-arg-constructor"]
 
 [[test]]

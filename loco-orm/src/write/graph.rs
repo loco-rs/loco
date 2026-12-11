@@ -1099,11 +1099,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// Whether the records attached under a `has_one` / `has_many` have their parent set in
     /// memory (Rails `book.association(:order).loaded?` after `order.book = book`, the inverse
-    /// the declaration names): a record is attached, and the relation declares an inverse.
+    /// the declaration names): a record is attached, and the relation declares an inverse (an
+    /// `as =` relation has one, the target's polymorphic `belongs_to`, D2814).
     /// Nothing is read.
     #[must_use]
     pub fn inverse_loaded<R: Relation<Source = M>>(&self, relation: R) -> bool {
-        self.attached(relation) > 0 && crate::load::inverse_of(relation).is_some()
+        self.attached(relation) > 0 && crate::load::has_inverse(relation)
     }
 
     /// Whether `record` is attached under `relation` (Rails `firm.clients.include?(client)` on a

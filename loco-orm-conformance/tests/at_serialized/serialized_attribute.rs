@@ -1032,3 +1032,31 @@ async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
     let clone = orig.clone();
     check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
 }
+
+#[tokio::test]
+async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `Topic.serialize(:content)` is a declaration of the model's field type: loading the schema
+    // is not part of it, and building the typed write sends nothing.
+    let (_, sql) = capture(async {
+        let _ = MyTopic::new().content(Json(mine()));
+    })
+    .await;
+    check_held("L37", &["assert_no_queries"], sql.statements.is_empty());
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `alias_attribute :object, :content; serialize :object, type: MyObject`: the alias is another
+    // name for the same column, so the field is `content` itself.
+    let topic = MyTopic::new()
+        .content(Json(mine()))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L62", &members(&topic.content));
+    let topic = topic.reload(&tx).await.unwrap();
+    check("L65", &members(&topic.content));
+}

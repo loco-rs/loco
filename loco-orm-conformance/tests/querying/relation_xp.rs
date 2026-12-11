@@ -6,6 +6,7 @@
 use loco_orm::raw::condition;
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::f1::Edge;
+use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as T3Topic};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::prelude::*;
@@ -143,4 +144,68 @@ async fn relation__predicate_builder__test_does_not_mutate() {
         .unwrap();
     let after = defaults.to_sql(dialect).unwrap();
     check_held("L43", &["assert_equal"], before == after);
+}
+
+/// `to_sql` of a PostgreSQL-only text on either backend: Rails' regexp handler writes `~`, which
+/// SQLite has no operator for, so the statement is read on the PostgreSQL dialect.
+const PG: loco_orm::error::Dialect = loco_orm::error::Dialect::Postgres;
+
+/// A table named with its schema: `"schema"."table"`.
+#[loco_orm::model(table = "schema.table", key = none)]
+pub struct SchemaTable {
+    pub column: String,
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_registering_new_handlers() {
+    let _cx = Cx::new(&[]).await;
+    // `Topic.where(title: /rails/).to_sql`: the regexp is the `regexp` condition.
+    let sql = Topic::filter(Topic::title.regexp("rails"))
+        .to_sql_inline(PG)
+        .unwrap();
+    check_match("L19", &sql, r#""topics"\."title" ~ 'rails'"#);
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_registering_new_handlers_for_association() {
+    let _cx = Cx::new(&[]).await;
+    // `Reply.joins(:topic).where(topics: { title: /rails/ })`
+    let sql = Reply::query()
+        .join(Reply::topic)
+        .filter(T3Topic::title.regexp("rails"))
+        .to_sql_inline(PG)
+        .unwrap();
+    check_match("L23", &sql, r#""topics"\."title" ~ 'rails'"#);
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_registering_new_handlers_for_joins() {
+    let _cx = Cx::new(&[]).await;
+    // `Reply.belongs_to :regexp_topic, -> { where(title: /rails/) }`, then `Reply.joins(:regexp_topic)`:
+    // the association's own scope is the `scope =` of its declaration.
+    let sql = Reply::query()
+        .join(Reply::regexp_topic)
+        .to_sql_inline(PG)
+        .unwrap();
+    check_match("L29", &sql, r#""regexp_topic"\."title" ~ 'rails'"#);
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_references_with_schema() {
+    let _cx = Cx::new(&[]).await;
+    // `PredicateBuilder.references(%w{schema.table.column})`: the tables a condition on the
+    // schema-qualified column refers to.
+    let q = SchemaTable::filter(SchemaTable::column.eq("value"));
+    check("L33", &q.references_values());
+}
+
+#[tokio::test]
+async fn relation__predicate_builder__test_build_from_hash_with_schema() {
+    let _cx = Cx::new(&[]).await;
+    // `predicate_builder.build_from_hash("schema.table.column" => "value")`: a condition on the
+    // schema-qualified column, read as the statement it writes.
+    let sql = SchemaTable::filter(SchemaTable::column.eq("value"))
+        .to_sql(PG)
+        .unwrap();
+    check_match("L37", &sql, "schema.+table.+column");
 }
