@@ -1728,7 +1728,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: (
-                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone())),
+                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone()), owner),
                 self.loads,
             ),
             create_with: self.create_with,

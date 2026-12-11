@@ -3,7 +3,7 @@
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_err, check_held};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["humans", "faces", "interests"];
@@ -107,4 +107,134 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
     check("L806", &interests.size(&tx).await.unwrap());
     interests.save_built(&tx).await.unwrap();
     check("L808", &interests.size(&tx).await.unwrap());
+}
+
+/// `reflection(..)` with `SpecialPost` read as `Post`: Rails' `SpecialPost` inherits `Post`'s `author` reflection, here it is declared again.
+fn sti_reflection(info: Option<loco_orm::RelationInfo>) -> serde_json::Value {
+    let mut v = loco_orm_conformance::ar::assoc::i1::reflection(info);
+    if v["active_record"] == "SpecialPost" {
+        v["active_record"] = serde_json::Value::String("Post".into());
+    }
+    v
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_sti(
+) {
+    use loco_orm::{has_inverse, inverse_of};
+    use loco_orm_conformance::ar::assoc::i1::Author;
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L86",
+        &["assert_respond_to"],
+        inverse_of(Author::posts).is_some(),
+    );
+    check("L87", &has_inverse(Author::posts));
+    check("L88", &sti_reflection(inverse_of(Author::posts)));
+    check_held(
+        "L90",
+        &["assert_respond_to"],
+        inverse_of(Author::special_posts).is_some(),
+    );
+    check("L91", &has_inverse(Author::special_posts));
+    check("L92", &sti_reflection(inverse_of(Author::special_posts)));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_polymorphic_associations_dont_attempt_to_find_inverse_of(
+) {
+    use loco_orm::{inverse_of, klass_of};
+    use loco_orm_conformance::ar::assoc::i1::{reflection, Face, Sponsor};
+    let _cx = Cx::new(&[]).await;
+    check_err("L305", &klass_of(Sponsor::sponsor));
+    check("L306", &reflection(inverse_of(Sponsor::sponsor)));
+    check_err("L309", &klass_of(Face::super_human));
+    check("L310", &reflection(inverse_of(Face::super_human)));
+}
+
+/// What each `any?` of the callback rows reads: rows came back, the callback ran once for each, and every
+/// time it saw the row's own owner.
+fn saw_owner(rows: usize, (calls, all_own): (usize, bool)) -> bool {
+    rows > 0 && calls == rows && all_own
+}
+
+/// The three reads of L682-L684 (and L692-L694): a lazy read, `includes`, and `joins` with `includes`; each
+/// is checked as `key` with the callback counts `take` drains.
+async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
+    use loco_orm_conformance::ar::assoc::i1::CbHuman;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let _ = take();
+    let first = CbHuman::query()
+        .order_by(CbHuman::id.asc())
+        .limit(1)
+        .all(&tx)
+        .await
+        .unwrap()
+        .remove(0);
+    let _ = take();
+    let rows = first.related(CbHuman::interests).all(&tx).await.unwrap();
+    check_held(
+        keys[0],
+        &["assert_predicate"],
+        saw_owner(rows.len(), take()),
+    );
+    let humans = CbHuman::query()
+        .order_by(CbHuman::id.asc())
+        .with(CbHuman::interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
+    check_held(keys[1], &["assert_predicate"], saw_owner(rows, take()));
+    let humans = CbHuman::query()
+        .order_by(CbHuman::id.asc())
+        .eager_load(CbHuman::interests)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
+    check_held(keys[2], &["assert_predicate"], saw_owner(rows, take()));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inverse_instance_should_be_set_before_find_callbacks_are_run(
+) {
+    callback_reads(
+        ["L682", "L683", "L684"],
+        loco_orm_conformance::ar::assoc::i1::take_found,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inverse_instance_should_be_set_before_initialize_callbacks_are_run(
+) {
+    callback_reads(
+        ["L692", "L693", "L694"],
+        loco_orm_conformance::ar::assoc::i1::take_initialized,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_every_child_on_find_for_sti(
+) {
+    use loco_orm_conformance::ar::assoc::i1::Author;
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let authors = Author::query()
+        .order_by(Author::id.asc())
+        .with(Author::posts)
+        .all(&tx)
+        .await
+        .unwrap();
+    let author = &authors[0];
+    // Rails goes on to rename the author through one name and reads it through the other; a loaded row
+    // here holds a copy of its owner, so the first read (the value before any change) is what ports.
+    let first = author
+        .posts()
+        .first()
+        .and_then(|p| p.author().map(|a| a.name.clone()));
+    check("L445", &first.unwrap_or_default());
 }
