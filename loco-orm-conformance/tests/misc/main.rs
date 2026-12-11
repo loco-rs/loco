@@ -39,6 +39,7 @@ mod i18n;
 mod inherited;
 mod instrumentation;
 mod log_subscriber_format;
+mod named_roles;
 mod pg_database_tasks;
 mod pg_prevent_writes;
 mod pg_rake;

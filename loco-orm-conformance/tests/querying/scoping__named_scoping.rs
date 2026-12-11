@@ -947,3 +947,19 @@ mod r3 {
         check("L567", &newest);
     }
 }
+
+/// `Post.joins(join).joins(join).where("posts.id = 1").size`: the same join text twice is one join (Rails `joins_values |= args`).
+#[tokio::test]
+async fn scoping__named_scoping__test_chaining_with_duplicate_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let join = "INNER JOIN comments ON comments.post_id = posts.id";
+    let size = q2::Post::query()
+        .join_sql(join)
+        .join_sql(join)
+        .filter(loco_orm::raw::condition("posts.id = 1"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L451", &size);
+}

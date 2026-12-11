@@ -51,6 +51,7 @@ ruby = "test_mysql_rename_column_preserves_auto_increment"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
 status = "na(R15)"
+decision = "MySQL-only (rename keeps `AUTO_INCREMENT`); Rails records no test on SQLite or PostgreSQL (D3105)"
 
 [[test]]
 id = "migration__columns__test_rename_nonexistent_column"
@@ -298,6 +299,7 @@ ruby = "test_change_column_null_does_not_change_default_functions"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
 status = "na(R15)"
+decision = "guarded by an adapter feature (default functions on change_column_null) that Rails skips on SQLite and PostgreSQL: the recorded test makes no assertion (D3105)"
 
 [[test]]
 id = "migration__columns__test_remove_column_no_second_parameter_raises_exception"
@@ -336,6 +338,7 @@ ruby = "test_column_with_disabled_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)"
 
 [[test]]
 id = "migration__columns__test_add_column_without_column_name"
