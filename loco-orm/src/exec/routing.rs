@@ -33,6 +33,15 @@ const fn role_name(role: Role) -> &'static str {
     }
 }
 
+/// What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's name and database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleConfig {
+    /// The configuration's name (`primary`, `readonly`, ..).
+    pub name: String,
+    /// The database it names.
+    pub database: Option<String>,
+}
+
 /// A shard name (Rails `shard: :shard_one`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ShardKey(pub &'static str);
@@ -55,7 +64,7 @@ pub struct Registry {
     /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
     writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
     /// The configuration each role of a `(base, shard)` was opened from (Rails `pool.db_config`).
-    configs: Arc<BTreeMap<(Base, ShardKey, bool), crate::database_url::EnvConfig>>,
+    configs: Arc<BTreeMap<(Base, ShardKey, bool), RoleConfig>>,
 }
 
 impl Registry {
@@ -103,7 +112,7 @@ impl Registry {
         base: Base,
         shard: ShardKey,
         role: Role,
-        config: crate::database_url::EnvConfig,
+        config: RoleConfig,
     ) -> Self {
         Arc::make_mut(&mut self.configs).insert((base, shard, role == Role::Reading), config);
         self
@@ -388,7 +397,7 @@ impl Routed {
 
     /// The configuration this role was registered with ([`Registry::with_config`]).
     #[must_use]
-    pub fn db_config(&self, registry: &Registry) -> Option<crate::database_url::EnvConfig> {
+    pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
         registry
             .configs
             .get(&(self.base, self.shard, self.role == Role::Reading))

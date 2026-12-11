@@ -24,6 +24,13 @@ impl Ser for Conn {
     }
 }
 
+fn role_config(c: &EnvConfig) -> loco_orm::RoleConfig {
+    loco_orm::RoleConfig {
+        name: c.name.clone(),
+        database: c.database().map(str::to_owned),
+    }
+}
+
 fn db(database: &str) -> DatabaseUrl {
     DatabaseUrl {
         database: Some(database.to_owned()),
@@ -81,25 +88,29 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
     let reading = configs.find_db_config("readonly", "default_env").unwrap();
     let reg = Registry::new()
         .connect(BASE, ShardKey::DEFAULT, with_replica(&cx).await)
-        .with_config(BASE, ShardKey::DEFAULT, Role::Writing, writing)
-        .with_config(BASE, ShardKey::DEFAULT, Role::Reading, reading);
+        .with_config(
+            BASE,
+            ShardKey::DEFAULT,
+            Role::Writing,
+            role_config(&writing),
+        )
+        .with_config(
+            BASE,
+            ShardKey::DEFAULT,
+            Role::Reading,
+            role_config(&reading),
+        );
     let config = |role| {
         let routed = reg.route(BASE, &Scope::new().role(role)).unwrap();
         routed.db_config(&reg)
     };
-    let pool = |c: &Option<EnvConfig>| c.as_ref().map(|_| Pool);
+    let pool = |c: &Option<loco_orm::RoleConfig>| c.as_ref().map(|_| Pool);
     let (w, r) = (config(Role::Writing), config(Role::Reading));
     check("L103", &pool(&w));
-    check(
-        "L104",
-        &w.as_ref().and_then(|c| c.database().map(str::to_owned)),
-    );
+    check("L104", &w.as_ref().and_then(|c| c.database.clone()));
     check("L105", &w.as_ref().map(|c| c.name.clone()));
     check("L107", &pool(&r));
-    check(
-        "L108",
-        &r.as_ref().and_then(|c| c.database().map(str::to_owned)),
-    );
+    check("L108", &r.as_ref().and_then(|c| c.database.clone()));
     check("L109", &r.as_ref().map(|c| c.name.clone()));
 }
 
