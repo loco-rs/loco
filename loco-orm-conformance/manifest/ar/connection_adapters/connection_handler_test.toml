@@ -40,8 +40,8 @@ area = "adapters"
 ruby = "test_not_setting_writing_role_while_using_another_named_role_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2941"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_fixtures_dont_raise_if_theres_no_writing_pool_config"
@@ -60,8 +60,8 @@ area = "adapters"
 ruby = "test_setting_writing_role_while_using_another_named_role_does_not_raise"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "port"
+decision = "D2941"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_with_primary_works_without_deprecation"

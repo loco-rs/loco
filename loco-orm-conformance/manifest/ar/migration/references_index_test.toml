@@ -22,6 +22,7 @@ ruby = "test_creates_invisible_index"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled (invisible) indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)"
 
 [[test]]
 id = "migration__references_index__test_creates_index_by_default_even_if_index_option_is_not_passed"
