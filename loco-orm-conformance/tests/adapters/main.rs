@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod pg_uuid_dump;
 mod type_lookup;
 mod adapter_reflection;
 mod adapter_connection;

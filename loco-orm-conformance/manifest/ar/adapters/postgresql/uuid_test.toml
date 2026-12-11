@@ -11,7 +11,9 @@ area = "adapters"
 ruby = "test_uuid_column_default"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_change_column_default"
@@ -135,7 +137,9 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid"
@@ -188,7 +192,9 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_uuid_primary_key"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key"
@@ -197,7 +203,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_custom_default"
@@ -206,7 +214,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_custom_default"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default"
@@ -215,7 +225,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_default"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration"
@@ -244,7 +256,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil"
 class = "PostgresqlUUIDTestNilDefault"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2721"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration"
