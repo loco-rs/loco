@@ -12,6 +12,7 @@
 
 mod adapter;
 mod adapter_connection;
+mod connection_pool;
 mod database_statements;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
