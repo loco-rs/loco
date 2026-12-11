@@ -585,6 +585,73 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
     }
 }
 
+/// The same nine idempotent statements under `enable_query_cache!`: every miss is retryable.
+#[tokio::test]
+async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let hooked = cx.db().clone();
+    let tx = cx.tx().await;
+    let cached = loco_orm::Cached::new(&tx);
+    let db = &cached;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    hooked.on_statement(move |e| {
+        if e.name().as_deref() != Some("SCHEMA") {
+            log.lock().unwrap().push(e.allow_retry());
+        }
+    });
+    let a = loco_orm_conformance::models::Author::query()
+        .first(db)
+        .await
+        .unwrap();
+    check("L763", &a.clone().unwrap());
+    let p = Post::filter(Post::id.in_list([loco_orm::Id::new(1), loco_orm::Id::new(2)]))
+        .first(db)
+        .await
+        .unwrap();
+    check("L764", &p.unwrap());
+    let p = Post::filter(raw::condition("id IN (1,2)").retryable())
+        .first(db)
+        .await
+        .unwrap();
+    check("L765", &p.unwrap());
+    let p = Post::find(loco_orm::Id::new(1), db).await.unwrap();
+    check("L766", &p);
+    let p = Post::filter(Post::title.eq("Welcome to the weblog"))
+        .first(db)
+        .await
+        .unwrap();
+    check("L767", &p.unwrap());
+    check("L768", &Post::query().exists(db).await.unwrap());
+    let author = a.unwrap();
+    AuthorBook::filter(
+        AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
+    )
+    .all(db)
+    .await
+    .unwrap();
+    let _ = AuthorWithBooks::query()
+        .join(AuthorWithBooks::books)
+        .group_by(loco_orm::sql::unqualified_column::<String>("status"))
+        .select(loco_orm::sql::unqualified_column::<String>("status"))
+        .all(db)
+        .await;
+    loco_orm_conformance::models::Author::query()
+        .group_by(loco_orm_conformance::models::Author::name)
+        .select((
+            loco_orm_conformance::models::Author::name,
+            loco_orm::sql::count(),
+        ))
+        .all(db)
+        .await
+        .unwrap();
+    let flags = seen.lock().unwrap().clone();
+    check("L774", &n(flags.len()));
+    for f in flags {
+        check("L777", &f);
+    }
+}
+
 /// A raw SQL condition or select list is not retryable (`Post.where("1 = 1")`, `Post.select("title AS custom_title")`).
 #[tokio::test]
 async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {

@@ -1614,7 +1614,13 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
     if distinct {
         out.push("DISTINCT ");
     }
-    list_w(out, &args[..used], |o, arg| expr::<D, S>(arg, o))?;
+    let counts = matches!(func, Func::Count | Func::CountDistinct);
+    list_w(out, &args[..used], |o, arg| match arg {
+        // Rails counts a select value as written, `COUNT(credit_limit, firm_name)`: Arel puts
+        // a SQL literal into a function unparenthesised.
+        Node::Fragment { text, binds, .. } if counts => fragment_bare(text, binds, o),
+        _ => expr::<D, S>(arg, o),
+    })?;
     out.push_char(')');
     for arg in &args[used..] {
         check::<D>(arg)?;

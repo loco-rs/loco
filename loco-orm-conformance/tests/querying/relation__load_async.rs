@@ -557,6 +557,59 @@ async fn relation__load_async__test_empty_3() {
 
 // ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
 
+/// `OtherDog` (`arunit2`'s `dogs`): a model of the second database.
+#[loco_orm::model(table = "dogs")]
+pub struct OtherDog {
+    pub id: Id<OtherDog>,
+}
+loco_orm_conformance::ser_model!(OtherDog);
+
+/// `fixtures :other_dogs` in the second database: Lassie, id 1.
+async fn seed_other_dog(cx: &Cx) {
+    loco_orm::raw::execute("INSERT INTO dogs (id) VALUES (1)")
+        .run(cx.db2())
+        .await
+        .unwrap();
+}
+
+/// The mixed-executor class: `Post` (primary, async pool) runs the load in the background,
+/// `OtherDog` (second database, no async executor) loads in the foreground.
+#[tokio::test]
+async fn relation__load_async__test_scheduled_4() {
+    let cx = Cx::with_second(FIXTURES).await;
+    seed_other_dog(&cx).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L607", &posts.is_scheduled());
+    check("L608", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L610", &!posts.is_scheduled());
+
+    let dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
+        .load_now(cx.db2())
+        .await
+        .unwrap();
+    check("L613", &!dogs.is_scheduled());
+    check("L614", &dogs.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_4() {
+    let cx = Cx::with_second(FIXTURES).await;
+    seed_other_dog(&cx).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let mut dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
+        .load_now(cx.db2())
+        .await
+        .unwrap();
+    let post_rows = records(posts.get().await.unwrap());
+    check("L642", &post_rows);
+    check("L643", dogs.get().await.unwrap());
+    check("L645", &posts.is_async());
+    check("L646", &dogs.is_async());
+}
+
 // ---- unit DT (D235): the event of a `load_async` statement ----------------------------------------
 
 /// `assert_instance_of Float, status[:lock_wait]`: the class the oracle records.

@@ -88,3 +88,33 @@ async fn adapter__test_reset_table_with_non_integer_pk() {
         .await;
     check("L536", &saved.is_ok());
 }
+
+// ---- with the query cache on (`na(R13)` re-triaged to `port`) ---------------------------------
+
+use loco_orm::Cached;
+
+#[tokio::test]
+async fn adapter__test_truncate_with_query_cache() {
+    let cx = Cx::isolated(FIXTURES).await;
+    // `@connection.enable_query_cache!`
+    let cache = Cached::new(cx.db());
+    check("L479", &Post::query().count(&cache).await.unwrap());
+    cache.truncate(Post::TABLE).await.unwrap();
+    check("L483", &Post::query().count(&cache).await.unwrap());
+}
+
+#[tokio::test]
+async fn adapter__test_truncate_tables_with_query_cache() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let cache = Cached::new(cx.db());
+    check("L506", &Post::query().count(&cache).await.unwrap());
+    check("L507", &Author::query().count(&cache).await.unwrap());
+    check("L508", &AuthorAddress::query().count(&cache).await.unwrap());
+    cache
+        .truncate_tables(&[AuthorAddress::TABLE, Author::TABLE, Post::TABLE])
+        .await
+        .unwrap();
+    check("L512", &Post::query().count(&cache).await.unwrap());
+    check("L513", &Author::query().count(&cache).await.unwrap());
+    check("L514", &AuthorAddress::query().count(&cache).await.unwrap());
+}
