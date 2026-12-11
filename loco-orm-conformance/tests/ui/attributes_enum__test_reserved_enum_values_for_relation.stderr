@@ -1,0 +1,20 @@
+error: You tried to define an enum named "category" on the model "Book", but this will generate a class method "records", which is already defined by Query.
+  --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:10:5
+   |
+10 |     Records = 1,
+   |     ^^^^^^^
+
+error[E0425]: cannot find type `Category` in this scope
+  --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:17:26
+   |
+13 | #[model(table = "books")]
+   | ------------------------- similarly named struct `category` defined here
+...
+17 |     pub category: Option<Category>,
+   |                          ^^^^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+17 -     pub category: Option<Category>,
+17 +     pub category: Option<category>,
+   |

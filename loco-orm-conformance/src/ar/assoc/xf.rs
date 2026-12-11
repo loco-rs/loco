@@ -125,3 +125,27 @@ impl Callbacks for XfPet {
         });
     }
 }
+
+// ---- nested attributes that name a record by a text key (`stub(:id, "ABC1X")`) ---------------------
+
+/// A parent keyed on text, with a `has_one` and a `has_many` of text-keyed children.
+#[model(table = "xf_s_parents", params)]
+#[has_one(kid: XfSKid, foreign_key = parent_code, nested)]
+#[has_many(kids: XfSKid, foreign_key = parent_code, nested)]
+pub struct XfSParent {
+    #[key]
+    pub code: String,
+    pub name: Option<String>,
+}
+crate::ser_model!(XfSParent);
+
+/// A text-keyed child, with a nested `belongs_to` to a text-keyed parent.
+#[model(table = "xf_s_kids", params)]
+#[belongs_to(parent: XfSParent, foreign_key = parent_code, nested)]
+pub struct XfSKid {
+    #[key]
+    pub code: String,
+    pub name: Option<String>,
+    pub parent_code: Option<String>,
+}
+crate::ser_model!(XfSKid);

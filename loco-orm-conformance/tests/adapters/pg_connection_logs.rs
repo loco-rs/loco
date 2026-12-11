@@ -128,3 +128,45 @@ async fn adapters__postgresql__connection__test_schema_names_logs_name() {
         .await,
     );
 }
+
+/// `test_statement_key_is_logged`: the statement a bind sent was prepared under a name, and `EXPLAIN (FORMAT JSON)
+/// EXECUTE <name>(1)` over that name returns a plan. The name is read from `pg_prepared_statements` (the driver
+/// owns it); the transaction keeps all three statements on one connection.
+#[tokio::test]
+async fn adapters__postgresql__connection__test_statement_key_is_logged() {
+    use loco_orm::raw::{self, Cast};
+    use loco_orm_conformance::oracle::check_held;
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    raw::select_all("SELECT $1::integer")
+        .bind(1_i64)
+        .run(&tx)
+        .await
+        .unwrap();
+    let named = raw::select_all(
+        "SELECT name FROM pg_prepared_statements WHERE statement = 'SELECT $1::integer'",
+    )
+    .run(&tx)
+    .await
+    .unwrap();
+    let name = match named.rows().first().and_then(|r| r.first()) {
+        Some(Cast::Text(name)) => Some(name.clone()),
+        _ => None,
+    };
+    check_held("L136", &["refute_nil"], name.is_some());
+    let plan = raw::select_all(&format!(
+        "EXPLAIN (FORMAT JSON) EXECUTE \"{}\"(1)",
+        name.unwrap_or_default().replace('"', "\"\"")
+    ))
+    .run(&tx)
+    .await
+    .unwrap();
+    let json: serde_json::Value = match plan.rows().first().and_then(|r| r.first()) {
+        Some(Cast::Text(text)) => serde_json::from_str(text).unwrap_or_default(),
+        _ => serde_json::Value::Null,
+    };
+    check("L140", &json.as_array().map_or(0, Vec::len));
+}

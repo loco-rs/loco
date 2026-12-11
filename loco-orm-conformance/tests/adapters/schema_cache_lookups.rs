@@ -444,3 +444,32 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
         held && verdict.is_ok(),
     );
 }
+
+/// `Marshal.load(Marshal.dump(cache))`: a populated cache copied by value (the in-memory counterpart of the dump
+/// files above) answers `courses` with no statement sent.
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
+    let cx = Cx::new(&[]).await;
+    let mut cache = SchemaCache::new();
+    cache.add(cx.db(), "courses").await.unwrap();
+    let mut copy = cache.clone();
+    assert_answers_without_queries(cx.db(), &mut copy, "L263").await;
+}
+
+/// `#encode_with sorts members`: the dump lists the tables of every section in order, and carries a version.
+#[tokio::test]
+async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
+    let cx = Cx::new(&[]).await;
+    let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
+    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let sorted = |section: &str| {
+        let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
+        !keys.is_empty() && keys.windows(2).all(|pair| pair[0] <= pair[1])
+    };
+    loco_orm_conformance::oracle::check_passes("L482", sorted("columns"));
+    loco_orm_conformance::oracle::check_passes("L483", sorted("primary_keys"));
+    loco_orm_conformance::oracle::check_passes("L484", sorted("data_sources"));
+    loco_orm_conformance::oracle::check_passes("L485", sorted("indexes"));
+    loco_orm_conformance::oracle::check_passes("L486", dump.get("version").is_some());
+}
