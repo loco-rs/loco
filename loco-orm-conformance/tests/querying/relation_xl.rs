@@ -43,3 +43,87 @@ async fn relation__mutation__test_reverse_order() {
     check("L104", &order(&back).first().cloned());
     check("L105", &order(&back).last().cloned());
 }
+
+// ---- scoping/named_scoping_test.rb: Enumerable delegation of a relation ------------------------------------------
+
+mod named {
+    use loco_orm_conformance::ar::assoc::r3::RTopic as Topic;
+    use loco_orm_conformance::oracle::check_held;
+    use loco_orm_conformance::prelude::*;
+    use loco_orm_conformance::ser::Ser;
+    use loco_orm_conformance::sql::capture;
+
+    const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
+
+    struct Rel<'a, M>(&'a str, &'a [M]);
+
+    impl<M: Ser> Ser for Rel<'_, M> {
+        fn ser(&self) -> serde_json::Value {
+            serde_json::json!({
+                "__relation": self.0,
+                "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+            })
+        }
+    }
+
+    fn base() -> Query<Topic> {
+        Topic::query().order_by(Topic::id.asc())
+    }
+
+    /// `Topic.all` is not empty and equals `Topic.base`, its array, its first row and its `map { |i| i }`.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_implements_enumerable() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let all = base().all(&tx).await.unwrap();
+        check_held("L16", &["refute_empty"], !all.is_empty());
+        let scoped = base().all(&tx).await.unwrap();
+        check("L18", &Rel("Topic", &scoped));
+        check("L19", &scoped);
+        check("L20", &base().first(&tx).await.unwrap());
+        let mapped: Vec<_> = scoped.into_iter().collect();
+        check("L21", &mapped);
+    }
+
+    /// `topics.any? { true }` loads the relation once and asks the block of each row: one statement.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(async { base().all(&tx).await.unwrap().iter().any(|_| true) }).await;
+        check("L248", &sql.statements.len());
+    }
+
+    /// `topics.many? { true }`: one statement, the count of the rows the block accepts.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_many_should_call_proxy_found_if_using_a_block() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(async {
+            base()
+                .all(&tx)
+                .await
+                .unwrap()
+                .iter()
+                .filter(|_| true)
+                .count()
+                > 1
+        })
+        .await;
+        check("L278", &sql.statements.len());
+    }
+
+    /// `Topic.base.to_a.find_all(&:approved)` is the rows `select(&:approved)` keeps.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_find_all_should_behave_like_select() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = base().all(&tx).await.unwrap();
+        let found: Vec<Topic> = rows
+            .iter()
+            .filter(|t| t.approved == Some(true))
+            .cloned()
+            .collect();
+        check("L417", &found);
+    }
+}
