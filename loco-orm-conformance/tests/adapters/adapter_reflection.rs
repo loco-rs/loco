@@ -61,7 +61,10 @@ async fn adapter__test_data_source_exists() {
     let db = cx.db();
     check("L85", &data_source_exists(db, Some("accounts")).await);
     check("L86", &data_source_exists(db, Some("accounts")).await);
-    check("L87", &data_source_exists(db, Some("nonexistingtable")).await);
+    check(
+        "L87",
+        &data_source_exists(db, Some("nonexistingtable")).await,
+    );
     check("L88", &data_source_exists(db, Some("'")).await);
     check("L89", &data_source_exists(db, None).await);
 }
@@ -71,14 +74,23 @@ async fn adapter__test_indexes() {
     let cx = Cx::new(&["accounts"]).await;
     let db = cx.db();
     let schema = Reflect::schema(db);
-    let before: Vec<String> = schema.indexes("accounts").await.unwrap().into_iter().map(|i| i.name).collect();
+    let before: Vec<String> = schema
+        .indexes("accounts")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
     check("L96", &before);
     raw::execute("CREATE INDEX accounts_idx ON accounts (firm_id)")
         .run(db)
         .await
         .unwrap();
     let indexes = schema.indexes("accounts").await.unwrap();
-    raw::execute("DROP INDEX accounts_idx").run(db).await.unwrap();
+    raw::execute("DROP INDEX accounts_idx")
+        .run(db)
+        .await
+        .unwrap();
     let first = indexes.first().unwrap();
     check("L100", &first.table);
     check("L101", &first.name);

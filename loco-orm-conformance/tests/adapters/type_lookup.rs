@@ -20,7 +20,14 @@ async fn connection_adapters__type_lookup__test_boolean_types() {
 
 #[tokio::test]
 async fn connection_adapters__type_lookup__test_string_types() {
-    lookups(&["char", "varchar", "VARCHAR", "varchar(255)", "character varying"]).await;
+    lookups(&[
+        "char",
+        "varchar",
+        "VARCHAR",
+        "varchar(255)",
+        "character varying",
+    ])
+    .await;
 }
 
 #[tokio::test]
@@ -50,7 +57,18 @@ async fn connection_adapters__type_lookup__test_datetime_types() {
 
 #[tokio::test]
 async fn connection_adapters__type_lookup__test_decimal_types() {
-    lookups(&["decimal", "decimal(2,8)", "DECIMAL", "numeric", "numeric(2,8)", "NUMERIC", "number", "number(2,8)", "NUMBER"]).await;
+    lookups(&[
+        "decimal",
+        "decimal(2,8)",
+        "DECIMAL",
+        "numeric",
+        "numeric(2,8)",
+        "NUMERIC",
+        "number",
+        "number(2,8)",
+        "NUMBER",
+    ])
+    .await;
 }
 
 #[tokio::test]
