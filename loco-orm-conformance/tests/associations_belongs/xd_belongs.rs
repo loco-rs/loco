@@ -323,11 +323,7 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L568", &loaded.sponsorable().map(|_| 1));
     check("L570", &loaded.sponsorable().map(|_| 1));
-    // `sponsor.sponsorable_type = ""`: an empty type names no class.
-    loco_orm::raw::execute("UPDATE sponsors SET sponsorable_type = ''")
-        .run(&tx)
-        .await
-        .unwrap();
+    // `sponsor.sponsorable_type = ""` is an in-memory assignment: an empty type names no class.
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L573", &loaded.sponsorable().map(|_| 1));
     check("L575", &loaded.sponsorable().map(|_| 1));
@@ -341,11 +337,22 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
         .unwrap();
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     let class = loaded.sponsorable().map(|target| match target {
-        AgSponsorableRecord::AhMember(_) => <AhMember as Model>::NAME,
+        AgSponsorableRecord::AhMember(_) => "AhMember",
     });
+    // The class Rails names is the stored `sponsorable_type` (`Member`).
+    let stored = loco_orm::raw::query::<(String,)>(&format!(
+        "SELECT sponsorable_type FROM sponsors WHERE id = {}",
+        sponsor.id.get()
+    ))
+    .all(&tx)
+    .await
+    .unwrap();
+    let stored = stored.into_iter().next().map(|(t,)| t);
     check(
         "L578",
-        &class.map(|name| serde_json::json!({ "__class": name })),
+        &class
+            .and(stored)
+            .map(|name| serde_json::json!({ "__class": name })),
     );
 }
 

@@ -272,7 +272,9 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             Err(e) => e,
             Ok(fx) => fx.load(&tx).await.unwrap_err(),
         };
-        assert!(e.to_string().contains(needle), "{needle}: {e}");
+        // PostgreSQL spells it "not-null violation": compare case-insensitively with the hyphen as a space.
+        let text = e.to_string().to_lowercase().replace('-', " ");
+        assert!(text.contains(&needle.to_lowercase()), "{needle}: {e}");
     }
     assert!(Fixtures::new().table::<Author>("- not a map").is_err());
     assert!(Fixtures::new().table::<Author>("x: [1]").is_err());
