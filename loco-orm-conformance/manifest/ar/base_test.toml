@@ -201,7 +201,7 @@ area = "misc"
 ruby = "test_previously_changed_dup"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D3609"
 
 [[test]]
@@ -790,7 +790,7 @@ area = "misc"
 ruby = "test_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1197,7 +1197,7 @@ area = "misc"
 ruby = "test_sequence_name_with_abstract_class"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D406"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
@@ -1208,7 +1208,7 @@ area = "misc"
 ruby = "test_sequence_name_for_cpk_model"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D406"
 tags = ["was:deferred(table-name-config)"]
 
@@ -1550,7 +1550,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_postgresql"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1560,7 +1560,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_sqlite"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 decision = "D255"
 
 [[test]]
