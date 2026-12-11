@@ -1894,3 +1894,60 @@ async fn associations__belongs_to_associations__test_polymorphic_with_false() {
         info.kind == "belongs_to" && info.model == "Post",
     );
 }
+
+/// How many columns a statement selects: the width of the row it reads (Rails `attributes.size`).
+fn select_width(sql: &str) -> usize {
+    let head = sql.split(" FROM ").next().unwrap_or("");
+    head.matches(',').count() + 1
+}
+
+/// `Post.find(2).author_with_select`: the relation selects one column, so the row it reads is one attribute wide (`:598`, `:599`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_select() {
+    use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Post as F1Post};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = F1Post::find(2, &tx).await.unwrap();
+    let (_, sql) = loco_orm_conformance::sql::capture(
+        post.related(F1Post::author).select(F1Author::id).first(&tx),
+    )
+    .await;
+    let width = sql.statements.last().map_or(0, |s| select_width(s));
+    check("L598", &width);
+    let (_, sql) = loco_orm_conformance::sql::capture(
+        F1Post::query()
+            .filter(F1Post::id.eq(post.id))
+            .with(F1Post::author)
+            .first(&tx),
+    )
+    .await;
+    // The preload reads the author through the relation: the width of that statement.
+    let preload = sql.statements.last().map_or(0, |s| select_width(s));
+    check("L599", &preload);
+}
+
+/// `citation.book = nil; citation.save!` after `book.citations.create!` raises nothing (`:1312`, `:1314`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assigning_nil_on_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::b2::{BBook, BCitation};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let book = BBook::new().create(&tx).await.unwrap();
+    let citation = BCitation::new()
+        .book1_id(Some(book.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let read = citation
+        .related(BCitation::book)
+        .first(&tx)
+        .await
+        .unwrap()
+        .map(|b| b.id);
+    check_held("L1312", &["assert_same"], read == Some(book.id));
+    let cleared = Graph::update(citation.change().book1_id(None::<Id<BBook>>))
+        .save(&tx)
+        .await;
+    check_held("L1314", &["assert_nothing_raised"], cleared.is_ok());
+}

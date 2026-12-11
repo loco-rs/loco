@@ -568,8 +568,8 @@ area = "associations"
 ruby = "test_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D401"
+status = "port"
+decision = "D2812"
 tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
@@ -1131,8 +1131,8 @@ area = "associations"
 ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R01)"]
 
 [[test]]
