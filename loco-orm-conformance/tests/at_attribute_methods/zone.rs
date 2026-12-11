@@ -179,3 +179,50 @@ async fn attribute_methods__test_setting_a_time_zone_aware_time_in_the_current_t
     })
     .await;
 }
+
+#[model(table = "topics")]
+pub struct ZoneTopic {
+    pub id: Id<ZoneTopic>,
+    pub written_on: Option<Written>,
+}
+
+#[tokio::test]
+async fn attribute_methods__test_time_zone_aware_attribute_saved() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `in_time_zone 1`: `TimeZone[1]`.
+    with_zone(TimeZone::hours(1), async {
+        let record = ZoneTopic::new()
+            .written_on(Written::cast("2012-02-20 10:00").unwrap().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        record
+            .change()
+            .written_on(Written::cast("2012-02-20 09:00").unwrap().unwrap())
+            .update(&tx)
+            .await
+            .unwrap();
+        let reloaded = ZoneTopic::find(record.id, &tx).await.unwrap();
+        check("L859", &reloaded.written_on.map(|w| w.0.utc()));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_removing_time_zone_aware_types() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `with_time_zone_aware_types(:datetime)`: a `time` column is not aware, so it is a UTC time on 2000-01-01.
+    with_zone(pacific(), async {
+        let t = TimeZone::utc().parse_time_of_day("10:00:00").unwrap();
+        check("L954", &t.utc());
+        check("L955", &(t.time_zone() == TimeZone::utc()));
+    })
+    .await;
+}
