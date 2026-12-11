@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") OVER () AS foo",
+          "value": "COUNT(\"users\".\"id\") OVER () AS foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -42,6 +53,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 58,
+          "at": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -52,6 +74,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 66,
+          "at": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -82,6 +115,17 @@
               "sql": "COUNT(\"users\".\"id\") OVER foo"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") OVER foo",
+          "value": "COUNT(\"users\".\"id\") OVER foo",
+          "passed": true
         }
       ]
     },
@@ -114,6 +158,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 46,
+          "at": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")",
+          "value": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -145,6 +200,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") OVER \"foo\"",
+          "value": "COUNT(\"users\".\"id\") OVER \"foo\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -175,6 +241,17 @@
               "sql": "COUNT(\"users\".\"id\") OVER ()"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") OVER ()",
+          "value": "COUNT(\"users\".\"id\") OVER ()",
+          "passed": true
         }
       ]
     }

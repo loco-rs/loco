@@ -105,7 +105,13 @@ module Oracle
       when DateTime then v.to_time.getutc.iso8601(6)
       when Date then v.iso8601
       when Array then v.map { |x| ser(x, depth + 1) }
-      when Hash then v.each_with_object({}) { |(k, x), h| h[k.is_a?(String) ? k : k.inspect] = ser(x, depth + 1) }
+      when Hash
+        if v.keys.any? { |k| !k.is_a?(String) && k.inspect.match?(/0x\h{6,}/) }
+          # keys whose inspect holds an object address: ordered [key, value] pairs instead
+          { "__pairs" => v.map { |k, x| [ser(k, depth + 1), ser(x, depth + 1)] } }
+        else
+          v.each_with_object({}) { |(k, x), h| h[k.is_a?(String) ? k : k.inspect] = ser(x, depth + 1) }
+        end
       when Set then { "__set" => v.map { |x| ser(x, depth + 1) } }
       when Range then { "__range" => [ser(v.begin, depth + 1), ser(v.end, depth + 1), v.exclude_end?] }
       when Class, Module then { "__class" => v.name }

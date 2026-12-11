@@ -54,6 +54,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( TRUE UNION FALSE )",
+          "value": "( TRUE UNION FALSE )",
+          "passed": true
+        },
+        {
+          "line": 59,
+          "at": 59,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "( TRUE UNION FALSE )",
+          "value": "( TRUE UNION FALSE )",
+          "passed": true
+        }
       ]
     },
     {
@@ -64,6 +84,26 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 71,
+          "at": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "passed": true
+        },
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "passed": true
+        }
       ]
     }
   ],

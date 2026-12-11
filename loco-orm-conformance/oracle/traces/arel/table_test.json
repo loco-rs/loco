@@ -11,6 +11,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::InnerJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::InnerJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::InnerJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 14,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +72,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::FullOuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::FullOuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::FullOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 21,
+          "at": 21,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 22,
+          "at": 22,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +133,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::OuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::OuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::OuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 29,
+          "at": 29,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +194,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 34,
+          "at": 34,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::RightOuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::RightOuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::RightOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +255,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 178,
+          "at": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "users",
+          "value": "users",
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +276,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 185,
+          "at": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "passed": true
+        }
       ]
     },
     {
@@ -71,6 +297,53 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 109,
+          "at": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "users_2",
+          "value": "users_2",
+          "passed": true
+        },
+        {
+          "line": 110,
+          "at": 110,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::TableAlias",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\" \"users_2\""
+              },
+              "mysql": {
+                "sql": "\"users\" \"users_2\""
+              },
+              "sqlite": {
+                "sql": "\"users\" AS \"users_2\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::TableAlias",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\" \"users_2\""
+              },
+              "mysql": {
+                "sql": "\"users\" \"users_2\""
+              },
+              "sqlite": {
+                "sql": "\"users\" AS \"users_2\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -101,6 +374,17 @@
               "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 88,
+          "at": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -133,6 +417,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 60,
+          "at": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\"",
+          "value": "SELECT FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -154,6 +449,16 @@
           ],
           "error": "Arel::EmptyJoinError",
           "message": "Arel::EmptyJoinError"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 64,
+          "at": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
         }
       ]
     },
@@ -186,6 +491,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -196,6 +512,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 195,
+          "at": 195,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -206,6 +533,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 202,
+          "at": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     },
     {
@@ -236,6 +574,17 @@
               "sql": "SELECT FROM \"users\" GROUP BY \"users\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 100,
+          "at": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" GROUP BY \"users\".\"id\"",
+          "value": "SELECT FROM \"users\" GROUP BY \"users\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -268,6 +617,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10",
+          "value": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -278,6 +638,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 117,
+          "at": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -288,6 +659,16 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 122,
+          "at": 122,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "passed": true
+        }
       ]
     },
     {
@@ -319,6 +700,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 133,
+          "at": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::NamedFunction",
+            "sql": {
+              "postgresql": {
+                "sql": "generate_series(4, 2)"
+              },
+              "mysql": {
+                "sql": "generate_series(4, 2)"
+              },
+              "sqlite": {
+                "sql": "generate_series(4, 2)"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::NamedFunction",
+            "sql": {
+              "postgresql": {
+                "sql": "generate_series(4, 2)"
+              },
+              "mysql": {
+                "sql": "generate_series(4, 2)"
+              },
+              "sqlite": {
+                "sql": "generate_series(4, 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -349,6 +768,17 @@
               "sql": "SELECT FROM \"users\" ORDER BY foo"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 140,
+          "at": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" ORDER BY foo",
+          "value": "SELECT FROM \"users\" ORDER BY foo",
+          "passed": true
         }
       ]
     },
@@ -381,6 +811,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 155,
+          "at": 155,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\"",
+          "value": "SELECT * FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -411,6 +852,17 @@
               "sql": "SELECT *, * FROM \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 160,
+          "at": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT *, * FROM \"users\"",
+          "value": "SELECT *, * FROM \"users\"",
+          "passed": true
         }
       ]
     },
@@ -443,6 +895,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 42,
+          "at": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" OFFSET 2",
+          "value": "SELECT FROM \"users\" OFFSET 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -474,6 +937,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 148,
+          "at": 148,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" LIMIT 1",
+          "value": "SELECT * FROM \"users\" LIMIT 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -504,6 +978,45 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 168,
+          "at": 168,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::TreeManager"
+          },
+          "value": {
+            "__class": "Arel::SelectManager"
+          },
+          "subject": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 169,
+          "at": 169,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",
+          "passed": true
         }
       ]
     }

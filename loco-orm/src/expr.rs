@@ -2735,6 +2735,19 @@ pub fn max<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     Expr::from_node(Node::Func(Func::Max, vec![expr.into_node()]))
 }
 
+/// A function the caller names (Rails `Arel::Nodes::NamedFunction`): `function::<i64>("omg", [raw_expr::<i64>("*")])` is
+/// `omg(*)`. The name is written as given and is never request data; `T` is the type the caller says it returns.
+#[must_use]
+pub fn function<T: SqlType>(
+    name: &str,
+    args: impl IntoIterator<Item = Expr<(), T, Nullable>>,
+) -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Call(
+        name.to_owned(),
+        args.into_iter().map(Expr::into_node).collect(),
+    ))
+}
+
 /// `MIN(DISTINCT expr)`; NULL over no rows.
 pub fn min_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     Expr::from_node(Node::Func(Func::MinDistinct, vec![expr.into_node()]))

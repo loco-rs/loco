@@ -20,6 +20,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 chrono = "0.4.45"
 rust_decimal = "1.43"
 base64 = "0.22"
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 regex = "1"
 
 [dev-dependencies]

@@ -215,3 +215,43 @@ dialect = "all"
 reason = "redundant-parentheses+result-type-cast"
 rails = "AVG(DISTINCT *)"
 loco = "SELECT CAST((AVG(DISTINCT (*))) AS DOUBLE PRECISION)"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*)"
+loco = "SELECT omg((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predications_on_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "omg(*) = 2"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE omg((*)) = ?"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_handle_nil_with_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*) IS NULL"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE omg((*)) IS NULL"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_works_with_lists"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*, *)"
+loco = "SELECT omg((*), (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "\"users\".*"
+loco = "SELECT \"users\".\"id\", \"users\".\"name\", \"users\".\"bool\", \"users\".\"created_at\", \"users\".\"karma\", \"users\".\"income\", \"users\".\"first_name\", \"users\".\"last_name\", \"users\".\"age\" FROM \"users\""

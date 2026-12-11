@@ -70,6 +70,7 @@ pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
 pub mod structure;
+pub mod tracked;
 pub mod zone;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
@@ -259,7 +260,7 @@ pub mod sql {
     pub use crate::expr::{
         abs, add_days, aliased, as_db, avg, avg_decimal, avg_distinct, avg_interval, case, case_of,
         cast, coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct,
-        count_of, cube, date, date_trunc, days_between, dense_rank, extract, greatest,
+        count_of, cube, date, date_trunc, days_between, dense_rank, extract, function, greatest,
         grouping_sets, joined, json_text, lag, lead, least, length, lower, ltrim, max,
         max_distinct, min, min_distinct, null, rank, raw_expr, rollup, round, row_number, rtrim,
         seconds_between, sum, sum_distinct, together, trim, typed_as, unqualified_column, upper,

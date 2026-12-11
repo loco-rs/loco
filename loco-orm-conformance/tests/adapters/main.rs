@@ -56,6 +56,7 @@ mod postgresql_postgresql_adapter;
 mod postgresql_range;
 mod postgresql_schema;
 mod postgresql_schema_authorization;
+mod postgresql_schema_options;
 mod postgresql_serial;
 mod postgresql_timestamp;
 mod postgresql_timestamp_zone;

@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WHERE \"users\".\"age\" = hello AND \"users\".\"name\" = world",
+          "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = hello AND \"users\".\"name\" = world",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +73,17 @@
               "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 44,
+          "at": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WHERE \"users\".\"age\" = \"hello\" AND \"users\".\"name\" = \"world\"",
+          "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = \"hello\" AND \"users\".\"name\" = \"world\"",
+          "passed": true
         }
       ]
     }

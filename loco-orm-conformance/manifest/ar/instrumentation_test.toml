@@ -151,8 +151,8 @@ area = "misc"
 ruby = "test_payload_connection_with_query_cache_disabled"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2945"
 
 [[test]]
 id = "instrumentation__test_payload_connection_with_query_cache_enabled"
@@ -161,8 +161,8 @@ area = "misc"
 ruby = "test_payload_connection_with_query_cache_enabled"
 class = "ActiveRecord::InstrumentationTest"
 kind = "def"
-status = "na(R07)"
-decision = "D255"
+status = "port"
+decision = "D2945"
 
 [[test]]
 id = "instrumentation__test_payload_affected_rows"

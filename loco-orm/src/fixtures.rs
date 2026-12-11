@@ -1269,7 +1269,10 @@ impl Fixtures {
             .get(M::KEY_COLUMN)
             .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
-        M::find(Id::new(given.unwrap_or_else(|| identify(label))), db).await
+        // Rails: `model_class.unscoped { model_class.find(..) }`: a default scope does not hide a fixture.
+        M::unscoped()
+            .find(Id::new(given.unwrap_or_else(|| identify(label))), db)
+            .await
     }
 
     /// The key tuple of the composite-key row labelled `label`: each key column's value as the

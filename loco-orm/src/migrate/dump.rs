@@ -1241,6 +1241,9 @@ impl SchemaDump {
         if let Some(c) = table.comment.as_deref().filter(|c| !c.trim().is_empty()) {
             let _ = writeln!(out, "        t.comment({});", rust_str(c));
         }
+        if let Some(o) = table.options.as_deref() {
+            let _ = writeln!(out, "        t.options({});", rust_str(o));
+        }
         for column in &columns {
             let line = column.render(
                 sole,

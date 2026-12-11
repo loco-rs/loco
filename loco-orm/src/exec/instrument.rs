@@ -180,6 +180,8 @@ impl DynamicCallbacks {
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
+    /// The pool these hooks belong to ([`Db::pool_id`](crate::Db::pool_id)), named on every event.
+    pool: std::sync::atomic::AtomicU64,
     /// The query caches over this pool: a write through one empties them all.
     pub caches: crate::exec::cache::CacheGroup,
     /// Runtime-set callbacks (`set_callback` / `skip_callback`).
@@ -241,6 +243,14 @@ impl Default for Capacity {
 }
 
 impl Hooks {
+    pub(crate) fn set_pool(&self, id: u64) {
+        self.pool.store(id, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn pool(&self) -> u64 {
+        self.pool.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn set_verifiers(&self, verifiers: super::MessageVerifiers) {
         let verifiers = Arc::new(verifiers);
         match self.verifiers.write() {
@@ -846,6 +856,7 @@ impl Hooks {
             label: statement.label,
             cached: true,
             transaction: None,
+            pool: self.pool(),
         };
         for hook in hooks {
             hook(&event);
@@ -912,6 +923,7 @@ impl Pending {
             outcome,
             label: self.label,
             cached: false,
+            pool: self.hooks.pool(),
         };
         for hook in self.hooks.snapshot() {
             hook(&event);
@@ -1021,6 +1033,7 @@ pub struct StatementEvent<'a> {
     outcome: Outcome<'a>,
     label: Option<&'static crate::ast::Label>,
     cached: bool,
+    pool: u64,
 }
 
 /// The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
@@ -1163,6 +1176,13 @@ impl StatementEvent<'_> {
     #[must_use]
     pub fn allow_retry(&self) -> bool {
         self.operation() == Operation::Select && self.label.is_none_or(|l| l.retryable)
+    }
+
+    /// The pool the statement went to (Rails `payload[:connection]`, compared with
+    /// [`Db::pool_id`](crate::Db::pool_id)).
+    #[must_use]
+    pub const fn connection_pool(&self) -> u64 {
+        self.pool
     }
 
     /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.

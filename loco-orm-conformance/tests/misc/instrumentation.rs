@@ -14,6 +14,7 @@ use loco_orm_conformance::ar::as_::Author as AsAuthor;
 use loco_orm_conformance::ar::assoc::h1::Developer as DevH1;
 use loco_orm_conformance::ar::assoc::hb::{HbLesson, HbStudent};
 use loco_orm_conformance::models::Book;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// What one `sql.active_record` notification carried.
@@ -30,6 +31,8 @@ struct Seen {
     name: Option<String>,
     /// `payload[:cached]`.
     cached: bool,
+    /// `payload[:connection]`: the pool the statement went to.
+    pool: u64,
     /// The line the log subscriber writes for this statement; `None` when it ignores it.
     logged: Option<String>,
 }
@@ -53,6 +56,7 @@ fn subscribe(db: &Db) -> Log {
                 binds: event.binds().to_vec(),
                 name: event.name(),
                 cached: event.cached(),
+                pool: event.connection_pool(),
                 logged: event.log_line(),
             });
     });
@@ -415,6 +419,51 @@ async fn instrumentation__test_payload_row_count_on_cache() {
     check("L133", &seen.get(1).and_then(|s| s.cached.then_some(true)));
     check("L134", &seen.first().and_then(|s| s.returned));
     check("L135", &seen.get(1).and_then(|s| s.returned));
+}
+
+#[tokio::test]
+async fn instrumentation__test_payload_connection_with_query_cache_disabled() {
+    let cx = Cx::new(&[]).await;
+    let log = subscribe(cx.db());
+    Book::first(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    // `assert_notification("sql.active_record", connection: ClothingItem.lease_connection)`: an event
+    // whose connection is the model's pool.
+    let pool = cx.db().pool_id(loco_orm::Role::Writing);
+    let matching: Vec<Seen> = drain(&log).into_iter().filter(|s| s.pool == pool).collect();
+    check_held("L139", &["refute_empty"], !matching.is_empty());
+    check_held("L139", &["refute_nil"], matching.first().is_some());
+}
+
+#[tokio::test]
+async fn instrumentation__test_payload_connection_with_query_cache_enabled() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let log = subscribe(cx.db());
+    let cache = Cached::new(&tx);
+    Book::first(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    Book::first(&cache)
+        .await
+        .unwrap_or_else(|e| panic!("instrumentation: {e}"));
+    let pool = cx.db().pool_id(loco_orm::Role::Writing);
+    let seen: Vec<Seen> = drain(&log)
+        .into_iter()
+        .filter(|s| s.operation == Operation::Select)
+        .collect();
+    check("L154", &seen.len());
+    check_held(
+        "L155",
+        &["assert_equal"],
+        seen.first().is_some_and(|s| s.pool == pool),
+    );
+    check_held(
+        "L156",
+        &["assert_equal"],
+        seen.get(1).is_some_and(|s| s.pool == pool),
+    );
 }
 
 #[tokio::test]

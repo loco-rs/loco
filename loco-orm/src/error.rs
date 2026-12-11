@@ -949,6 +949,15 @@ pub enum Error {
     /// failed validation or a `before_*` hook that stopped it (Rails `RecordNotSaved`). The
     /// replacement is undone. Labelled `aborted`, like [`Error::Aborted`].
     ReplaceNotSaved { association: &'static str },
+    /// Assigning a `has_one` target (`pirate.ship = ship`) could not save the new record
+    /// (`Failed to save the new associated ship.`) or could not release the existing one
+    /// (`Failed to remove the existing associated ship. The record failed to save after its
+    /// foreign key was set to nil.`); Rails `RecordNotSaved`. The assignment is undone.
+    /// Labelled `aborted`.
+    HasOneNotSaved {
+        association: &'static str,
+        existing: bool,
+    },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed { model: &'static str, key: String },
@@ -1079,6 +1088,8 @@ pub enum Error {
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute { model: &'static str, name: String },
+    /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
+    NoMethod { model: &'static str, name: String },
     /// Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`).
     MultiparameterAssignment(MultiparameterErrors),
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
@@ -1281,7 +1292,7 @@ impl Error {
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::Aborted { .. } => "aborted",
-            Self::ReplaceNotSaved { .. } => "aborted",
+            Self::ReplaceNotSaved { .. } | Self::HasOneNotSaved { .. } => "aborted",
             Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
@@ -1321,6 +1332,7 @@ impl Error {
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
@@ -1410,6 +1422,17 @@ impl fmt::Display for Error {
             Self::ReplaceNotSaved { association } => write!(
                 f,
                 "Failed to replace {association} because one or more of the new records could not be saved."
+            ),
+            Self::HasOneNotSaved {
+                association,
+                existing: false,
+            } => write!(f, "Failed to save the new associated {association}."),
+            Self::HasOneNotSaved {
+                association,
+                existing: true,
+            } => write!(
+                f,
+                "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
@@ -1506,6 +1529,9 @@ impl fmt::Display for Error {
             Self::MultiparameterAssignment(errors) => write!(f, "{errors}"),
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
+            }
+            Self::NoMethod { model, name } => {
+                write!(f, "undefined method '{name}' for an instance of {model}")
             }
             Self::UnfilteredWrite { operation } => write!(
                 f,
