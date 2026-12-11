@@ -548,29 +548,10 @@ pub(super) fn get_timestamp(
             }
             let naive = parse_naive(index, &value)?;
             Ok(Some(if local {
-                local_instant(naive)
+                super::local_instant(naive)
             } else {
                 naive.and_utc()
             }))
-        }
-    }
-}
-
-/// A wall time in the process zone as an instant (Ruby `Time.local`): a time that happens twice
-/// (the clocks went back) is the later one, as Ruby's `Time.local` reads it; one that does not happen (the clocks went forward)
-/// is read with the offset in force before the change, so it lands an hour later on the clock.
-fn local_instant(naive: NaiveDateTime) -> Timestamp {
-    use chrono::{Offset, TimeZone};
-    match chrono::Local.from_local_datetime(&naive) {
-        chrono::LocalResult::Single(t) => t.with_timezone(&chrono::Utc),
-        chrono::LocalResult::Ambiguous(a, b) => a.max(b).with_timezone(&chrono::Utc),
-        chrono::LocalResult::None => {
-            let before = naive - chrono::Duration::hours(6);
-            let offset = chrono::Local
-                .from_local_datetime(&before)
-                .earliest()
-                .map_or(0, |t| t.offset().fix().local_minus_utc());
-            (naive - chrono::Duration::seconds(i64::from(offset))).and_utc()
         }
     }
 }

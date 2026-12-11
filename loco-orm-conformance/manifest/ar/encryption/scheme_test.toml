@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_validates_config_options_when_using_encrypted_attributes"
 class = "ActiveRecord::Encryption::SchemeTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "compile-fail"
 
 [[test]]
 id = "encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given"
