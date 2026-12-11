@@ -33,7 +33,7 @@ area = "querying"
 ruby = "test_reverse_order"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -79,7 +79,7 @@ area = "querying"
 ruby = "test_reverse_order_with_arel_attributes_and_strings"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -89,7 +89,7 @@ area = "querying"
 ruby = "test_double_reverse_order_produces_original_order"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -264,8 +264,7 @@ area = "querying"
 ruby = "test_scoped_find_joins"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -462,8 +461,7 @@ area = "querying"
 ruby = "test_scoping_applies_to_update_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -473,8 +471,7 @@ area = "querying"
 ruby = "test_scoping_applies_to_delete_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -484,8 +481,7 @@ area = "querying"
 ruby = "test_scoping_applies_to_reload_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -495,8 +491,7 @@ area = "querying"
 ruby = "test_nested_scoping_applies_with_all_queries_set"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -506,8 +501,7 @@ area = "querying"
 ruby = "test_raises_error_if_all_queries_is_set_to_false_while_nested"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -658,8 +652,7 @@ area = "querying"
 ruby = "test_scoping_applies_to_all_queries_on_has_many_when_set"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
