@@ -1282,7 +1282,12 @@ pub trait Compare: IntoExpr {
         let expr = self.into_node();
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         let node = match (range.start_bound(), range.end_bound()) {
-            (Bound::Unbounded, Bound::Unbounded) => Node::Const(true),
+            // Arel writes a range with no bounds `attribute.not_in([])`, `1=1`.
+            (Bound::Unbounded, Bound::Unbounded) => Node::In {
+                expr: Box::new(expr),
+                list: Vec::new(),
+                negated: true,
+            },
             // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
             (Bound::Included(lo), Bound::Included(hi))
                 if infinite_bind(&lo.clone().into_bind())
@@ -1294,6 +1299,12 @@ pub trait Compare: IntoExpr {
                     list: Vec::new(),
                     negated: true,
                 }
+            }
+            // Rails: a range whose ends are equal is an equality.
+            (Bound::Included(lo), Bound::Included(hi))
+                if lo.clone().into_bind() == hi.clone().into_bind() =>
+            {
+                expr.binary(BinOp::Eq, bind(lo))
             }
             (Bound::Included(lo), Bound::Included(hi)) => Node::Between {
                 expr: Box::new(expr),
@@ -1319,6 +1330,34 @@ pub trait Compare: IntoExpr {
             }
         };
         Cond::from_node(node)
+    }
+
+    /// Arel's `not_between`: the rows outside a Rust range. `a..=b` and `a..b` are `< a OR > b` / `< a OR >= b`,
+    /// `a..` is `< a`, `..=b` is `> b`, `..b` is `>= b`, and `..` has no row outside it (`1=0`).
+    fn not_in_range<R, V>(self, range: R) -> Cond<Self::Scope>
+    where
+        R: std::ops::RangeBounds<V>,
+        V: Clone + Value<Self, Self::Type>,
+    {
+        use std::ops::Bound;
+        let expr = self.into_node();
+        let bind = |v: &V| Node::Bind(v.clone().into_bind());
+        let mut parts = Vec::new();
+        match range.start_bound() {
+            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Lt, bind(v))),
+            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Le, bind(v))),
+            Bound::Unbounded => {}
+        }
+        match range.end_bound() {
+            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
+            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
+            Bound::Unbounded => {}
+        }
+        Cond::from_node(parts.into_iter().reduce(Node::or).unwrap_or(Node::In {
+            expr: Box::new(expr),
+            list: Vec::new(),
+            negated: false,
+        }))
     }
 
     /// `self IS NULL`.
