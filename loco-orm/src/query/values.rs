@@ -81,6 +81,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         values_of(&self.ast)
     }
 
+    /// Rails `create_with_value`: the column values a new row of this query starts with, by column name.
+    #[must_use]
+    pub fn create_with_values(&self) -> Vec<(&'static str, crate::types::Bind)> {
+        self.create_with.clone()
+    }
+
     /// Rails `empty_scope?`: the query has nothing the model's own scope does not.
     #[must_use]
     pub fn is_empty_scope(&self) -> bool {

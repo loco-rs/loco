@@ -3464,6 +3464,19 @@ impl<S, M> Grouped<S, M> {
         Ok(!exists_rows::<E>(self.ast, false, db).await?)
     }
 
+    /// Rails `group_values`: the columns the query groups by, by name.
+    #[must_use]
+    pub fn group_values(&self) -> Vec<String> {
+        self.ast
+            .group_by
+            .iter()
+            .filter_map(|node| match node {
+                Node::Column { column, .. } => Some((*column).to_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]

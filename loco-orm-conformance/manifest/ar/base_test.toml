@@ -1545,8 +1545,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_postgresql"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_column_types_on_queries_on_sqlite"
@@ -1555,8 +1554,7 @@ area = "misc"
 ruby = "test_column_types_on_queries_on_sqlite"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_typecasting_aliases"

@@ -89,3 +89,46 @@ async fn base__test_previously_changed_dup() {
         .unwrap();
     check_held("L251", &["refute_equal"], text(&again) != text(&t2));
 }
+
+#[tokio::test]
+async fn base__test_column_types_on_queries_on_sqlite() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["topics"]).await;
+    let result = loco_orm::raw::exec_query("SELECT id, last_read, created_at FROM topics")
+        .run(cx.db())
+        .await
+        .unwrap();
+    check("L1694", &result.declared_type("id").unwrap());
+    check("L1695", &result.declared_type("last_read").unwrap());
+    check("L1696", &result.declared_type("created_at").unwrap());
+    check_held(
+        "L1697",
+        &["assert_equal"],
+        result.declared_type_at(0) == result.declared_type("id"),
+    );
+    check_held(
+        "L1698",
+        &["assert_equal"],
+        result.declared_type_at(1) == result.declared_type("last_read"),
+    );
+    check_held(
+        "L1699",
+        &["assert_equal"],
+        result.declared_type_at(2) == result.declared_type("created_at"),
+    );
+}
+
+#[tokio::test]
+async fn base__test_column_types_on_queries_on_postgresql() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let result = loco_orm::raw::exec_query("SELECT 1 AS test")
+        .run(cx.db())
+        .await
+        .unwrap();
+    check("L1687", &result.declared_type("test").unwrap());
+}

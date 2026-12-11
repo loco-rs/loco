@@ -144,8 +144,7 @@ area = "querying"
 ruby = "test_create_with!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2527"
+status = "port"
 tags = ["spec-gap:12.7", "d217:was:deferred(create-with)"]
 
 [[test]]
@@ -217,6 +216,5 @@ area = "querying"
 ruby = "test_#regroup!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2527"
+status = "port"
 tags = ["spec-gap:11:regroup", "d217:was:deferred(regroup)"]

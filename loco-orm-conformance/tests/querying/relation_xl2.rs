@@ -256,3 +256,26 @@ mod named {
         check_holds("L581", !sql.statements.is_empty());
     }
 }
+
+// ---- more of relation/mutation_test.rb ------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__mutation__test_regroup() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query()
+        .group_by(FakeKlass::foo)
+        .regroup(FakeKlass::bar);
+    check("L147", &q.group_values());
+}
+
+#[tokio::test]
+async fn relation__mutation__test_create_with() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().create_with(FakeKlass::new().foo("bar"));
+    let values: serde_json::Map<String, serde_json::Value> = q
+        .create_with_values()
+        .into_iter()
+        .map(|(name, value)| (format!(":{name}"), loco_orm_conformance::ser::bind(&value)))
+        .collect();
+    check("L110", &serde_json::Value::Object(values));
+}
