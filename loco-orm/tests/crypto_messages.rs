@@ -172,13 +172,7 @@ fn serializer_does_not_load_classes_from_json() {
 
 #[test]
 fn serializer_detects_random_json_data() {
-    for text in [
-        "\"just a string\"",
-        "42",
-        "true",
-        "null",
-        "[1,2,3]",
-    ] {
+    for text in ["\"just a string\"", "42", "true", "null", "[1,2,3]"] {
         assert_eq!(
             kind(JsonSerializer::load(text)),
             ErrorKind::Decryption,
