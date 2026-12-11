@@ -24,6 +24,21 @@
           "value": {
             "__class": "Arel::Nodes::Ascending"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Ascending",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" ASC"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" ASC"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" ASC"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -91,6 +106,21 @@
           "value": {
             "__class": "Arel::Nodes::Avg"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Avg",
+            "sql": {
+              "postgresql": {
+                "sql": "AVG(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "AVG(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "AVG(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -157,15 +187,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               }
             }
           },
@@ -174,15 +207,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" BETWEEN 1 AND 3"
               }
             }
           },
@@ -211,15 +247,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               }
             }
           },
@@ -228,15 +267,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               }
             }
           },
@@ -265,15 +307,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               }
             }
           },
@@ -282,15 +327,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 3"
               }
             }
           },
@@ -319,15 +367,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               }
             }
           },
@@ -336,15 +387,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               }
             }
           },
@@ -373,15 +427,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               }
             }
           },
@@ -390,15 +447,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 3"
               }
             }
           },
@@ -523,15 +583,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -540,15 +603,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -577,15 +643,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               }
             }
           },
@@ -594,15 +663,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" <= 0"
               }
             }
           },
@@ -631,15 +703,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -648,15 +723,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -685,15 +763,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -702,15 +783,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -739,15 +823,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -756,15 +843,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0"
               }
             }
           },
@@ -889,15 +979,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               }
             }
           },
@@ -906,15 +999,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 0 AND \"users\".\"id\" < 3"
               }
             }
           },
@@ -943,15 +1039,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               }
             }
           },
@@ -960,15 +1059,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
               }
             }
           },
@@ -998,6 +1100,21 @@
           "value": {
             "__class": "Arel::Nodes::Contains"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Contains",
+            "sql": {
+              "postgresql": {
+                "sql": "\"products\".\"tags\" @> '[\"foo\", \"bar\"]'"
+              },
+              "mysql": {
+                "sql": "\"products\".\"tags\" @> '[\"foo\", \"bar\"]'"
+              },
+              "sqlite": {
+                "sql": "\"products\".\"tags\" @> '[\"foo\", \"bar\"]'"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1065,6 +1182,21 @@
           "value": {
             "__class": "Arel::Nodes::Count"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Count",
+            "sql": {
+              "postgresql": {
+                "sql": "COUNT(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "COUNT(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "COUNT(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1090,6 +1222,21 @@
           "value": {
             "__class": "Arel::Nodes::Count"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Count",
+            "sql": {
+              "postgresql": {
+                "sql": "COUNT(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "COUNT(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "COUNT(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -1123,6 +1270,21 @@
           "value": {
             "__class": "Arel::Nodes::Descending"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Descending",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" DESC"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" DESC"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" DESC"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1190,6 +1352,21 @@
           "value": {
             "__class": "Arel::Nodes::DoesNotMatch"
           },
+          "subject": {
+            "__node": "Arel::Nodes::DoesNotMatch",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" NOT ILIKE '%bacon%'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" NOT LIKE '%bacon%'"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"name\" NOT LIKE '%bacon%'"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1257,6 +1434,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%')"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1324,6 +1516,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"name\" NOT ILIKE '%chunky%' OR \"users\".\"name\" NOT ILIKE '%bacon%')"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1390,15 +1597,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               }
             }
           },
@@ -1407,15 +1617,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\""
               }
             }
           },
@@ -1442,6 +1655,27 @@
           "value": {
             "__class": "Arel::Nodes::Equality"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Equality",
+            "sql": {
+              "postgresql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "error": "NoMethodError",
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" = 1"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1551,6 +1785,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1576,6 +1825,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1712,6 +1976,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1806,6 +2085,21 @@
           "value": {
             "__class": "Arel::Nodes::GreaterThan"
           },
+          "subject": {
+            "__node": "Arel::Nodes::GreaterThan",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" > 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" > 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" > 10"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -1968,8 +2262,8 @@
           "at": 99,
           "occurrence": 1,
           "kind": "assert_match",
-          "expected": "\"users\".\"created_at\" > '2026-12-11 08:52:12 +0000'",
-          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-11 08:52:12 +0000'",
+          "expected": "\"users\".\"created_at\" > '2026-12-11 09:22:05 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-11 09:22:05 +0000'",
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -2000,6 +2294,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2067,6 +2376,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2134,6 +2458,21 @@
           "value": {
             "__class": "Arel::Nodes::GreaterThanOrEqual"
           },
+          "subject": {
+            "__node": "Arel::Nodes::GreaterThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" >= 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" >= 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" >= 10"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2254,8 +2593,8 @@
           "at": 158,
           "occurrence": 1,
           "kind": "assert_match",
-          "expected": "\"users\".\"created_at\" >= '2026-12-11 08:52:12 +0000'",
-          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-11 08:52:12 +0000'",
+          "expected": "\"users\".\"created_at\" >= '2026-12-11 09:22:05 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-11 09:22:05 +0000'",
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -2286,6 +2625,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2353,6 +2707,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2419,15 +2788,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%'))"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               }
             }
           },
@@ -2436,15 +2808,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%'))"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               }
             }
           },
@@ -2473,15 +2848,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               }
             }
           },
@@ -2490,15 +2868,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN (1, 2, 3)"
               }
             }
           },
@@ -2527,15 +2908,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d4b38>')"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d3e18>')"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d2c98>')"
               }
             }
           },
@@ -2544,20 +2928,32 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d20e0>')"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d1690>')"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" IN ('#<Object:0x00007f84aa7d0bc8>')"
               }
             }
           },
           "observed": "node_sql",
-          "passed": true
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected.sql.postgresql.bound_sql",
+            "expected.sql.mysql.bound_sql",
+            "expected.sql.sqlite.bound_sql",
+            "value.sql.postgresql.bound_sql",
+            "value.sql.mysql.bound_sql",
+            "value.sql.sqlite.bound_sql"
+          ]
         }
       ]
     },
@@ -2624,6 +3020,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" IN (1) AND \"users\".\"id\" IN (2))"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" IN (1) AND \"users\".\"id\" IN (2))"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" IN (1) AND \"users\".\"id\" IN (2))"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2691,6 +3102,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" IN (1) OR \"users\".\"id\" IN (2))"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" IN (1) OR \"users\".\"id\" IN (2))"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" IN (1) OR \"users\".\"id\" IN (2))"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2758,6 +3184,21 @@
           "value": {
             "__class": "Arel::Nodes::LessThan"
           },
+          "subject": {
+            "__node": "Arel::Nodes::LessThan",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" < 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" < 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" < 10"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2878,8 +3319,8 @@
           "at": 217,
           "occurrence": 1,
           "kind": "assert_match",
-          "expected": "\"users\".\"created_at\" < '2026-12-11 08:52:12 +0000'",
-          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-11 08:52:12 +0000'",
+          "expected": "\"users\".\"created_at\" < '2026-12-11 09:22:05 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-11 09:22:05 +0000'",
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -2910,6 +3351,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -2977,6 +3433,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3044,6 +3515,21 @@
           "value": {
             "__class": "Arel::Nodes::LessThanOrEqual"
           },
+          "subject": {
+            "__node": "Arel::Nodes::LessThanOrEqual",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" <= 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" <= 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" <= 10"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3164,8 +3650,8 @@
           "at": 276,
           "occurrence": 1,
           "kind": "assert_match",
-          "expected": "\"users\".\"created_at\" <= '2026-12-11 08:52:12 +0000'",
-          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-11 08:52:12 +0000'",
+          "expected": "\"users\".\"created_at\" <= '2026-12-11 09:22:05 +0000'",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-11 09:22:05 +0000'",
           "passed": true,
           "volatile": true,
           "volatile_paths": [
@@ -3196,6 +3682,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3263,6 +3764,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3330,6 +3846,21 @@
           "value": {
             "__class": "Arel::Nodes::Matches"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Matches",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" ILIKE '%bacon%'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" LIKE '%bacon%'"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"name\" LIKE '%bacon%'"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3397,6 +3928,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"name\" ILIKE '%chunky%' AND \"users\".\"name\" ILIKE '%bacon%')"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3464,6 +4010,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"name\" ILIKE '%chunky%' OR \"users\".\"name\" ILIKE '%bacon%')"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3531,6 +4092,21 @@
           "value": {
             "__class": "Arel::Nodes::Max"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Max",
+            "sql": {
+              "postgresql": {
+                "sql": "MAX(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "MAX(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "MAX(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3598,6 +4174,21 @@
           "value": {
             "__class": "Arel::Nodes::Min"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Min",
+            "sql": {
+              "postgresql": {
+                "sql": "MIN(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "MIN(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "MIN(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -3664,15 +4255,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               }
             }
           },
@@ -3681,15 +4275,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
               }
             }
           },
@@ -3718,15 +4315,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               }
             }
           },
@@ -3735,15 +4335,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               }
             }
           },
@@ -3772,15 +4375,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               }
             }
           },
@@ -3789,15 +4395,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 3"
               }
             }
           },
@@ -3826,15 +4435,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               }
             }
           },
@@ -3843,15 +4455,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               }
             }
           },
@@ -3880,15 +4495,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               }
             }
           },
@@ -3897,15 +4515,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" >= 3"
               }
             }
           },
@@ -4030,15 +4651,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4047,15 +4671,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4084,15 +4711,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               }
             }
           },
@@ -4101,15 +4731,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" > 0"
               }
             }
           },
@@ -4138,15 +4771,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4155,15 +4791,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4192,15 +4831,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4209,15 +4851,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" < 0"
               }
             }
           },
@@ -4342,15 +4987,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               }
             }
           },
@@ -4359,15 +5007,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "(\"users\".\"id\" < 0 OR \"users\".\"id\" >= 3)"
               }
             }
           },
@@ -4397,6 +5048,21 @@
           "value": {
             "__class": "Arel::Nodes::NotEqual"
           },
+          "subject": {
+            "__node": "Arel::Nodes::NotEqual",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"id\" != 10"
+              },
+              "mysql": {
+                "sql": "\"users\".\"id\" != 10"
+              },
+              "sqlite": {
+                "sql": "\"users\".\"id\" != 10"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -4506,6 +5172,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -4573,6 +5254,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -4639,15 +5335,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%'))"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               }
             }
           },
@@ -4656,15 +5355,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%'))"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%'))"
               }
             }
           },
@@ -4735,15 +5437,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               }
             }
           },
@@ -4752,15 +5457,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
               }
             }
           },
@@ -4789,15 +5497,18 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aa7dc158>')"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aa7db7a8>')"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aa7dae48>')"
               }
             }
           },
@@ -4806,20 +5517,32 @@
             "sql": {
               "postgresql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aa7da4e8>')"
               },
               "mysql": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aa7d9b88>')"
               },
               "sqlite": {
                 "error": "NoMethodError",
-                "message": "undefined method `table_alias' for nil"
+                "message": "undefined method `table_alias' for nil",
+                "bound_sql": "\"users\".\"id\" NOT IN ('#<Object:0x00007f84aaecfa00>')"
               }
             }
           },
           "observed": "node_sql",
-          "passed": true
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected.sql.postgresql.bound_sql",
+            "expected.sql.mysql.bound_sql",
+            "expected.sql.sqlite.bound_sql",
+            "value.sql.postgresql.bound_sql",
+            "value.sql.mysql.bound_sql",
+            "value.sql.sqlite.bound_sql"
+          ]
         }
       ]
     },
@@ -4886,6 +5609,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" NOT IN (1) AND \"users\".\"id\" NOT IN (2))"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" NOT IN (1) AND \"users\".\"id\" NOT IN (2))"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" NOT IN (1) AND \"users\".\"id\" NOT IN (2))"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -4953,6 +5691,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(\"users\".\"id\" NOT IN (1) OR \"users\".\"id\" NOT IN (2))"
+              },
+              "mysql": {
+                "sql": "(\"users\".\"id\" NOT IN (1) OR \"users\".\"id\" NOT IN (2))"
+              },
+              "sqlite": {
+                "sql": "(\"users\".\"id\" NOT IN (1) OR \"users\".\"id\" NOT IN (2))"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -5020,6 +5773,21 @@
           "value": {
             "__class": "Arel::Nodes::Overlaps"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Overlaps",
+            "sql": {
+              "postgresql": {
+                "sql": "\"products\".\"tags\" && '[\"foo\", \"bar\"]'"
+              },
+              "mysql": {
+                "sql": "\"products\".\"tags\" && '[\"foo\", \"bar\"]'"
+              },
+              "sqlite": {
+                "sql": "\"products\".\"tags\" && '[\"foo\", \"bar\"]'"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -5087,6 +5855,21 @@
           "value": {
             "__class": "Arel::Nodes::Sum"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Sum",
+            "sql": {
+              "postgresql": {
+                "sql": "SUM(\"users\".\"id\")"
+              },
+              "mysql": {
+                "sql": "SUM(\"users\".\"id\")"
+              },
+              "sqlite": {
+                "sql": "SUM(\"users\".\"id\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]

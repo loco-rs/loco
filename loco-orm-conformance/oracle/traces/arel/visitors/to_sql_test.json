@@ -1285,8 +1285,8 @@
           "at": 311,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "\"users\".\"created_at\" = '2026-12-11 08:52:12'",
-          "value": "\"users\".\"created_at\" = '2026-12-11 08:52:12'",
+          "expected": "\"users\".\"created_at\" = '2026-12-11 09:22:05'",
+          "value": "\"users\".\"created_at\" = '2026-12-11 09:22:05'",
           "passed": true,
           "volatile": true,
           "volatile_paths": [

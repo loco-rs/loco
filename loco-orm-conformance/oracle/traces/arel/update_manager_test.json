@@ -120,6 +120,21 @@
           "value": {
             "__class": "Arel::Nodes::Group"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Group",
+            "sql": {
+              "postgresql": {
+                "sql": "posts.id"
+              },
+              "mysql": {
+                "sql": "posts.id"
+              },
+              "sqlite": {
+                "sql": "posts.id"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -176,6 +191,21 @@
           "value": {
             "__class": "Arel::Nodes::Group"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Group",
+            "sql": {
+              "postgresql": {
+                "sql": "posts.id"
+              },
+              "mysql": {
+                "sql": "posts.id"
+              },
+              "sqlite": {
+                "sql": "posts.id"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

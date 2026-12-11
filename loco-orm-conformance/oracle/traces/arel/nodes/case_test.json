@@ -66,6 +66,7 @@
           "value": {
             "__class": "Arel::Nodes::SqlLiteral"
           },
+          "subject": "bar",
           "passed": true
         }
       ]

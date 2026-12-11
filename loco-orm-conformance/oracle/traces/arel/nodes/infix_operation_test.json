@@ -109,6 +109,21 @@
           "value": {
             "__class": "Arel::Nodes::As"
           },
+          "subject": {
+            "__node": "Arel::Nodes::As",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2 AS zomg"
+              },
+              "mysql": {
+                "sql": "1 + 2 AS zomg"
+              },
+              "sqlite": {
+                "sql": "1 + 2 AS zomg"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -179,6 +194,21 @@
           "value": {
             "__class": "Arel::Nodes::Descending"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Descending",
+            "sql": {
+              "postgresql": {
+                "sql": "1 + 2 DESC"
+              },
+              "mysql": {
+                "sql": "1 + 2 DESC"
+              },
+              "sqlite": {
+                "sql": "1 + 2 DESC"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

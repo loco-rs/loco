@@ -24,6 +24,21 @@
           "value": {
             "__class": "Arel::Nodes::Cte"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Cte",
+            "sql": {
+              "postgresql": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              },
+              "mysql": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              },
+              "sqlite": {
+                "sql": "\"foo\" AS (SELECT * FROM \"users\")"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

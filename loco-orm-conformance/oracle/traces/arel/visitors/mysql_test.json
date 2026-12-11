@@ -466,6 +466,22 @@
           "value": {
             "__class": "Arel::Nodes::NotRegexp"
           },
+          "subject": {
+            "__node": "Arel::Nodes::NotRegexp",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" !~ 'foo.*'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" NOT REGEXP 'foo.*'"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "!~ not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -733,6 +749,22 @@
           "value": {
             "__class": "Arel::Nodes::Regexp"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Regexp",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" ~ 'foo.*'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" REGEXP 'foo.*'"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "~ not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

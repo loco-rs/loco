@@ -14,6 +14,18 @@ require "active_support"
 require "arel"
 
 module Oracle
+  # While `Thread.current[:oracle_bind_nil]` is set, an attribute without a relation reads as
+  # `users`."id" so that a node built on `Attribute.new(nil, nil)` can be compiled.
+  module BindNilAttribute
+    def relation
+      super || (Thread.current[:oracle_bind_nil] ? (Thread.current[:oracle_bind_table] ||= Arel::Table.new(:users)) : nil)
+    end
+
+    def name
+      super || (Thread.current[:oracle_bind_nil] ? :id : nil)
+    end
+  end
+
   DIALECTS = {
     "postgresql" => "Arel::Visitors::PostgreSQL",
     "mysql" => "Arel::Visitors::MySQL",
@@ -48,11 +60,26 @@ module Oracle
     # LIMIT to an OFFSET-only select), so each dialect renders a deep copy, on
     # a pristine FakeRecord connection (tests may count calls on their own).
     def render_dialect(klass_name, node)
+      render_once(klass_name, node)
+    rescue StandardError, NotImplementedError => e
+      out = { "error" => e.class.name, "message" => e.message.to_s[0, 300] }
+      # An attribute built as `Attribute.new(nil, nil)` cannot compile: also record the node with
+      # such attributes bound to `Table.new(:users)` (name `id` when nil) as `bound_sql`.
+      begin
+        Thread.current[:oracle_bind_nil] = true
+        out["bound_sql"] = render_once(klass_name, node)["sql"]
+      rescue StandardError, NotImplementedError
+        nil
+      ensure
+        Thread.current[:oracle_bind_nil] = false
+      end
+      out
+    end
+
+    def render_once(klass_name, node)
       copy = deep_copy(node)
       visitor = Object.const_get(klass_name).new(FakeRecord::Connection.new)
       { "sql" => visitor.accept(copy, Arel::Collectors::SQLString.new).value }
-    rescue StandardError, NotImplementedError => e
-      { "error" => e.class.name, "message" => e.message.to_s[0, 300] }
     end
   end
 
@@ -162,7 +189,9 @@ module Oracle
           Thread.current[:oracle_saw_node] = false
           case shape
           when :eq then rec["expected"], rec["value"] = Oracle.ser(args[0]), Oracle.ser(args[1])
-          when :cls then rec["expected"], rec["value"] = { "__class" => args[0].name }, { "__class" => args[1].class.name }
+          when :cls
+            rec["expected"], rec["value"] = { "__class" => args[0].name }, { "__class" => args[1].class.name }
+            rec["subject"] = Oracle.ser(args[1])
           when :oper then rec["value"], rec["expected"] = Oracle.ser(args[0]), [Oracle.ser(args[1]), Oracle.ser(args[2])]
           else rec["value"] = Oracle.ser(args[0])
           end
@@ -183,6 +212,7 @@ module Oracle
   end
 end
 
+Arel::Attributes::Attribute.prepend(Oracle::BindNilAttribute)
 Arel::Visitors::Visitor.prepend(Oracle::AcceptHook)
 Minitest::Test.prepend(Oracle::ValueHook)
 Minitest::Test.prepend(Oracle::RaisesHook)

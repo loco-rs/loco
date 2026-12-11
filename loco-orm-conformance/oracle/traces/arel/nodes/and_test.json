@@ -66,6 +66,24 @@
           "value": {
             "__class": "Arel::Nodes::As"
           },
+          "subject": {
+            "__node": "Arel::Nodes::As",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -79,6 +97,7 @@
           "value": {
             "__class": "Arel::Nodes::SqlLiteral"
           },
+          "subject": "baz",
           "passed": true
         }
       ]

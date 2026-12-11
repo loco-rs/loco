@@ -108,6 +108,21 @@
           "value": {
             "__class": "Arel::Nodes::ValuesList"
           },
+          "subject": {
+            "__node": "Arel::Nodes::ValuesList",
+            "sql": {
+              "postgresql": {
+                "sql": "VALUES ('a', 'b'), ('c', 'd')"
+              },
+              "mysql": {
+                "sql": "VALUES ('a', 'b'), ('c', 'd')"
+              },
+              "sqlite": {
+                "sql": "VALUES ('a', 'b'), ('c', 'd')"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -434,8 +449,8 @@
           "at": 106,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 08:52:12 +0000')",
-          "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 08:52:12 +0000')",
+          "expected": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 09:22:05 +0000')",
+          "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-11 09:22:05 +0000')",
           "passed": true,
           "volatile": true,
           "volatile_paths": [
