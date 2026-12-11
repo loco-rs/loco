@@ -1,7 +1,7 @@
 //! `adapter_test.rb` (D2727): `valid_type?`, `remove_index` with a name and a wrong column, `current_database`.
 use loco_orm::raw::quoting::{native_database_types, valid_type};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_equals_configured, check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -59,7 +59,8 @@ async fn adapter__test_remove_index_when_name_and_wrong_column_name_specified() 
 }
 
 #[tokio::test]
-async fn adapter__test_remove_index_when_name_and_wrong_column_name_specified_positional_argument() {
+async fn adapter__test_remove_index_when_name_and_wrong_column_name_specified_positional_argument()
+{
     if rails_skipped() {
         return;
     }
@@ -80,5 +81,5 @@ async fn adapter__test_current_database() {
     }
     let cx = Cx::new(&[]).await;
     let name = cx.db().schema().current_database().await.unwrap();
-    check("L136", &name);
+    check_equals_configured("L136", &name, &loco_orm_conformance::db::pg_database_name());
 }

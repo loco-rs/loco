@@ -11,9 +11,9 @@
 )]
 
 mod adapter;
-mod adapter_schema_ops;
 mod adapter_connection;
 mod adapter_reflection;
+mod adapter_schema_ops;
 mod connection_pool;
 mod database_statements;
 mod dbconsole;
