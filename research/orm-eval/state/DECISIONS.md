@@ -2821,3 +2821,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
 | D2141 | XB | inheritance_test na(R17) rows reviewed one by one: 8 port (sti_name, base_class_name, is_base_class, descends_from_base), 14 stay with reasons | decisions/D2141.md |
+| D2934 | XJ | schema_authorization tables_in_current_schemas ported; tables() lists current_schemas(false); check_unordered absorbs masked entries | decisions/D2934.md |
