@@ -11,3 +11,4 @@
 )]
 
 mod serialization;
+mod yaml_serialization;

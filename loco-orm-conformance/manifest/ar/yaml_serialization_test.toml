@@ -11,7 +11,7 @@ area = "serialization"
 ruby = "test_to_yaml_with_time_with_zone_should_not_raise_exception"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "serialization"
 ruby = "test_roundtrip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "serialization"
 ruby = "test_roundtrip_serialized_column"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -41,7 +41,7 @@ area = "serialization"
 ruby = "test_psych_roundtrip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -61,7 +61,7 @@ area = "serialization"
 ruby = "test_active_record_relation_serialization"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "serialization"
 ruby = "test_raw_types_are_not_changed_on_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -81,7 +81,7 @@ area = "serialization"
 ruby = "test_cast_types_are_not_changed_on_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -91,7 +91,7 @@ area = "serialization"
 ruby = "test_new_records_remain_new_after_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -161,7 +161,7 @@ area = "serialization"
 ruby = "test_yaml_encoding_keeps_mutations"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -171,5 +171,5 @@ area = "serialization"
 ruby = "test_yaml_encoding_keeps_false_values"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
