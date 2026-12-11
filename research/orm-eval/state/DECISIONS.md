@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1994 | coord | mappings: NoDatabaseError = Error::NoDatabase, DatabaseConnectionError = Error::ConnectionLost (XJ D2922) | decisions/D1994.md |
 | D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
 | D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
 | D3502 | XP | R03 audit: relations_test batch 1, 7 rows ported (from_query for select("*").from(rel), raw::condition where incidental, typed distinct/count); Grouped::exists / is_empty built | decisions/D3502.md |
@@ -2772,6 +2773,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2132 | XB | scheme_test validates_config_options -> compile-fail (3 probes); try_with_compressor | decisions/D2132.md |
 | D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |
 | D3302 | XN | audit of na(R04): 47 rows ported (SQLite+PG), type.integer casting AR models compile-fail, cast::time and cast::datetime clock forms | decisions/D3302.md |
+| D2922 | XJ | Error::NoDatabase; unreachable server / refused login at connect is ConnectionLost(BeforeSend) | decisions/D2922.md |
 | D2133 | XB | R14 audit batch 1: PostgreSQL utils_test (7 rows) -> port via QualifiedName | decisions/D2133.md |
 | D2134 | XB | R14 audit batch 2: invalid adapter, hash_config validate/inspect, encryption config required keys (4 rows -> port); Debug of ConnectOptions/DatabaseUrl redacts the password | decisions/D2134.md |
 | D2135 | XB | R14 audit batch 3: DATABASE_URL merge/resolve rows (25 -> port); 3 stay R14 | decisions/D2135.md |
