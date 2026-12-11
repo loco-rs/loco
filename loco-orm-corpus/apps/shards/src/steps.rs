@@ -112,6 +112,7 @@ fn role_name(scope: &Scope) -> &'static str {
     match reg().route(APP, scope).expect("route").role() {
         Role::Writing => "writing",
         Role::Reading => "reading",
+        Role::Named(name) => name,
     }
 }
 
