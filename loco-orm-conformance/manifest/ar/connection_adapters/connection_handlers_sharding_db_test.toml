@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -61,7 +61,7 @@ area = "adapters"
 ruby = "test_retrieves_proper_connection_with_nested_connected_to"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -168,7 +168,7 @@ area = "adapters"
 ruby = "test_same_shards_across_clusters"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -178,7 +178,7 @@ area = "adapters"
 ruby = "test_sharding_separation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
