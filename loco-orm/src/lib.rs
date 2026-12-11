@@ -59,6 +59,7 @@ pub mod pg {
 }
 pub use types::cast;
 pub mod array_text;
+pub mod connection_pool;
 pub mod multiparameter;
 pub mod pool_settings;
 pub mod present;
@@ -292,14 +293,14 @@ pub mod __private {
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
-        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
-        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
-        LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe,
-        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
-        OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
-        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There,
-        ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CollectionMark, CountName,
+        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
+        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
+        Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded,
+        MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith,
+        NoInverse, One, OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached,
+        Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard,
+        StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

@@ -6125,6 +6125,12 @@ impl<'a> Generator<'a> {
                 };
             }
             let own = &kinds[0];
+            let base_name = match self.sti_within.first() {
+                Some(base) => quote!(::core::option::Option::Some(
+                    <#base as #p::Model>::NAME
+                )),
+                None => quote!(::core::option::Option::None),
+            };
             let column_name = self
                 .fields
                 .iter()
@@ -6141,6 +6147,9 @@ impl<'a> Generator<'a> {
                 const STI: bool = true;
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
+                }
+                fn __sti_base_name() -> ::core::option::Option<&'static str> {
+                    #base_name
                 }
                 fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                     ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))

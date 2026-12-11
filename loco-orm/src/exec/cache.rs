@@ -440,6 +440,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_transaction()
     }
 
+    fn transaction_uuid(&self) -> Option<String> {
+        self.inner.transaction_uuid()
+    }
+
     fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
         self.inner.__tx_ref()
     }

@@ -34,6 +34,9 @@ pub struct PoolSettings {
     pub min_threads: u32,
     /// Open `min_connections` while connecting (`preconnect: true`). Default false.
     pub preconnect: bool,
+    /// Rails `pool_jitter`: each slot's durations (`max_age`, `keepalive`) are shortened by a share of up to this
+    /// fraction, clamped to `0..=1`. Default 0.2.
+    pub pool_jitter: f64,
 }
 
 fn bad(message: String) -> Error {
@@ -140,8 +143,13 @@ impl PoolSettings {
             Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
         };
         let preconnect = matches!(get("preconnect").flatten(), Some("true" | "1"));
+        let pool_jitter = match get("pool_jitter").flatten() {
+            None => 0.2,
+            Some(text) => secs("pool_jitter", text)?.clamp(0.0, 1.0),
+        };
         Ok(Self {
             preconnect,
+            pool_jitter,
             threads,
             min_threads,
             max_connections,
@@ -168,8 +176,8 @@ impl PoolSettings {
     }
 
     /// Copy the settings onto `options`. An unlimited `max_connections` leaves the options'
-    /// own limit; a `keepalive` turns on `test_before_acquire` and a timer that pings idle
-    /// connections each `reaping_frequency` (`keepalive` when that is unset).
+    /// own limit (unless `unlimited`); `keepalive`, `reaping_frequency` and `pool_jitter` go to the pool's slots (the
+    /// reaper pings slots silent longer than `keepalive` each `reaping_frequency`).
     #[must_use]
     pub fn apply(&self, options: ConnectOptions) -> ConnectOptions {
         let mut options = options
@@ -181,11 +189,11 @@ impl PoolSettings {
         if let Some(max) = self.max_connections {
             options = options.max_connections(max);
         }
-        if let Some(keepalive) = self.keepalive {
-            options = options
-                .keepalive_interval(Some(self.reaping_frequency.unwrap_or(keepalive)))
-                .test_before_acquire(true);
-        }
+        options = options
+            .slot_keepalive(self.keepalive)
+            .reaping_frequency(self.reaping_frequency)
+            .max_age_jitter(self.pool_jitter)
+            .unlimited_connections(self.max_connections.is_none());
         options
     }
 }

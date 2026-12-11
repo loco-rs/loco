@@ -347,8 +347,7 @@ area = "persistence"
 ruby = "test_cannot_get_a_signed_ID_for_a_new_record"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R14)", "spec:type-guaranteed:signed-id-new-record"]
 
 [[test]]
