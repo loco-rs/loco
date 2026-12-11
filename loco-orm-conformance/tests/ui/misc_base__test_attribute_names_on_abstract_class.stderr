@@ -1,0 +1,16 @@
+error[E0599]: no associated function or constant named `attribute_names_of_abstract` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_attribute_names_on_abstract_class.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `attribute_names_of_abstract` not found for this struct
+...
+13 |     Topic::attribute_names_of_abstract();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is a method `attribute_for_inspect` with a similar name, but with different arguments
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | /     fn attribute_for_inspect<C: Column<Model = Self>>(&self, column: C) -> String
+   | |     where
+   | |         C::Type: Debug,
+   | |_______________________^

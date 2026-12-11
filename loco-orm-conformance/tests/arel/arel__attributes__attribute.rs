@@ -1260,3 +1260,199 @@ async fn arel__attributes__attribute__test_desc_should_create_a_descending_node(
     let q = User::query().order_by(User::id.desc()).select(User::id);
     check_node_sql("L1072", &Sql::of(&q, cx.db().dialect()));
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery() {
+    let cx = Cx::arel().await;
+    // `attribute.in(mgr)` with `mgr` selecting users.id where name does_not_match_all
+    let sub = User::filter(loco_orm::Cond::all_of([
+        User::name.not_like("%chunky%"),
+        User::name.not_like("%bacon%"),
+    ]))
+    .select(User::id);
+    let q = User::filter(User::id.in_query(sub)).select(User::id);
+    check_node_sql("L730", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery() {
+    let cx = Cx::arel().await;
+    // `attribute.not_in(mgr)`
+    let sub = User::filter(loco_orm::Cond::all_of([
+        User::name.not_like("%chunky%"),
+        User::name.not_like("%bacon%"),
+    ]))
+    .select(User::id);
+    let q = User::filter(User::id.not_in_query(sub)).select(User::id);
+    check_node_sql("L955", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_any_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::any_of([
+        User::id.in_values([Id::new(1)]),
+        User::id.in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L771",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_all_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::all_of([
+        User::id.in_values([Id::new(1)]),
+        User::id.in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L787",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_any_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::any_of([
+        User::id.not_in_values([Id::new(1)]),
+        User::id.not_in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L1008",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_all_should_create_a_grouping_node() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::all_of([
+        User::id.not_in_values([Id::new(1)]),
+        User::id.not_in_values([Id::new(2)]),
+    ]);
+    check_node_sql(
+        "L1024",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_count_should_take_a_distinct_param() {
+    let cx = Cx::arel().await;
+    // `relation[:id].count(nil)`: a plain count, no `distinct`
+    let q = User::query().select(count_of(User::id));
+    let sql = Sql::of(&q, cx.db().dialect());
+    check_node_sql("L385", &sql);
+    let distinct = sql.statements[0].contains("COUNT(DISTINCT").then_some(true);
+    check("L386", &distinct);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_eq_should_return_an_equality_node() {
+    let cx = Cx::arel().await;
+    // `attribute.eq 1`: the left side is the attribute, the right side is 1, the node is an equality
+    let q = User::filter(User::id.eq(Id::new(1))).select(User::id);
+    let sql = Sql::of(&q, cx.db().dialect());
+    check_node_sql(
+        "L394",
+        &Sql::of(&User::query().select(User::id), cx.db().dialect()),
+    );
+    let right = match &sql.binds_of(0)[0] {
+        loco_orm::Value::I64(n) => *n,
+        other => panic!("oracle: the bound value is {other:?}"),
+    };
+    check("L395", &right);
+    check_node_sql("L396", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_contains_should_create_a_contains_node() {
+    let cx = Cx::arel().await;
+    // `relation[:tags].contains(["foo", "bar"])` (PostgreSQL arrays)
+    let q = Product::filter(Product::tags.contains(vec!["foo".to_owned(), "bar".to_owned()]))
+        .select(Product::id);
+    check_node_sql("L1088", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_overlaps_should_create_an_overlaps_node() {
+    let cx = Cx::arel().await;
+    // `relation[:tags].overlaps(["foo", "bar"])` (PostgreSQL arrays)
+    let q = Product::filter(Product::tags.overlaps(vec!["foo".to_owned(), "bar".to_owned()]))
+        .select(Product::id);
+    check_node_sql("L1102", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_type_casting_type_casts_when_given_an_explicit_caster() {
+    let cx = Cx::arel().await;
+    // `Table.new(:foo, type_caster: caster)`: `id` is an integer column and takes `1` for "1"; `other_id` stays text
+    let q = Foo::filter(loco_orm::Cond::all_of([
+        Foo::id.eq(Id::new(1)),
+        Foo::other_id.eq("2"),
+    ]))
+    .select(Foo::id);
+    let sql = Sql::of(&q, cx.db().dialect());
+    check_held("L1144", &["assert"], sql.binds_of(0).len() == 2);
+    check_held(
+        "L1144",
+        &["assert"],
+        sql.statements[0].contains("\"foo\".\"id\" = "),
+    );
+    check_node_sql("L1145", &sql);
+}
+
+/// `Table.new(:foo)` of the type-casting rows: an integer `id` and a text `other_id`.
+#[model(table = "foo")]
+pub struct Foo {
+    pub id: Id<Foo>,
+    pub other_id: String,
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_endless_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.between(Float::INFINITY..)`: a range that starts at +Infinity holds no value
+    let q = FloatUser::filter(FloatUser::score.in_range(f64::INFINITY..)).select(FloatUser::id);
+    check_node_sql("L684", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.between(..-Float::INFINITY)`
+    let q =
+        FloatUser::filter(FloatUser::score.in_range(..=f64::NEG_INFINITY)).select(FloatUser::id);
+    check_node_sql("L691", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_endless_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.not_between(Float::INFINITY..)`
+    let q = FloatUser::filter(FloatUser::score.not_in_range(f64::INFINITY..)).select(FloatUser::id);
+    check_node_sql("L917", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.not_between(..-Float::INFINITY)`
+    let q = FloatUser::filter(FloatUser::score.not_in_range(..=f64::NEG_INFINITY))
+        .select(FloatUser::id);
+    check_node_sql("L924", &Sql::of(&q, cx.db().dialect()));
+}
+
+/// A float column for the rows whose range ends at `Float::INFINITY` (the statement is only compiled).
+#[model(table = "users")]
+pub struct FloatUser {
+    pub id: Id<FloatUser>,
+    pub score: f64,
+}

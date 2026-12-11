@@ -99,7 +99,7 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::ActiveRecordError" = "Error::Database | Error::Unsupported"
 "ActiveRecord::NestedAttributes::TooManyRecords" = "Error::TooManyRecords"
 "ActiveRecord::SubclassNotFound" = "Error::Decode"
-"ArgumentError" = "Error::Configuration"
+"ArgumentError" = "Error::Configuration | Error::Decode"
 # D3516: arel_test rows (assert_raises in the trace's `raises` list): BindError from BoundSqlLiteral.new, EmptyJoinError from join("").
 "Arel::BindError" = "Error::Configuration"
 "Arel::EmptyJoinError" = "Error::Configuration"
@@ -134,3 +134,10 @@ Hash = "serde_json::Value | Json<T>"
 # D2626: ActiveSupport::MessagePack raises MissingClassError for a record whose class is gone (message_pack_test.rb). (The base had
 # `Exception` twice, D3624 and D3110, a TOML parse error: the broader D3110 entry stays. `RuntimeError` is already Error::Configuration.)
 "ActiveSupport::MessagePack::MissingClassError" = "Error::Configuration"
+
+# D2627: `serialize` over a json or array column (json_shared_test_cases.rb, adapters/postgresql/array_test.rb): `Schema::check_coded_columns` refuses it.
+"ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError" = "Error::Configuration"
+
+# D2628: a YAML column holding a document the codec's type does not allow (an undefined or unpermitted class): the model read fails to decode it
+# (coders/yaml_column_test.rb). ArgumentError also covers the undefined-class refusal.
+"Psych::DisallowedClass" = "Error::Decode"

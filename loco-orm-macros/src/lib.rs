@@ -1085,6 +1085,9 @@ struct RelationDecl {
     validate: Option<bool>,
     /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
     presence: bool,
+    /// `required` on a `has_one` (Rails `has_one :x, required: true`): a new owner with none attached
+    /// is `must exist`.
+    required_one: bool,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
@@ -1232,6 +1235,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         presence: false,
+        required_one: false,
         required: None,
         optional: false,
         default: None,
@@ -1293,6 +1297,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }) => decl.optional = flag.value,
                 other => {
                     return Err(Error::new(other.span(), "`optional` is a flag: write `optional`"))
+                }
+            },
+            "required" if kind == RelationKind::HasOne => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required_one = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`required` is a flag: write `required`"))
                 }
             },
             "required" if kind == RelationKind::BelongsTo => match value {
@@ -4221,7 +4234,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence)
+                .any(|r| r.required.is_some() || r.presence || r.required_one)
             || self
                 .fields
                 .iter()
@@ -5661,9 +5674,16 @@ impl<'a> Generator<'a> {
                 .filter(|r| r.presence)
                 .map(|r| r.name.to_string())
                 .collect();
+            let required_one: Vec<String> = self
+                .relations
+                .iter()
+                .filter(|r| r.required_one)
+                .map(|r| r.name.to_string())
+                .collect();
             quote! {
                 const VALIDATED: bool = true;
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
+                const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
@@ -9335,6 +9355,15 @@ impl<'a> Generator<'a> {
                 let keys = &f.stored;
                 quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
             });
+        let store_checks = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let ty = &f.ty;
+                quote! { needs_store::<#ty>(); }
+            })
+            .collect::<Vec<_>>();
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -9799,6 +9828,10 @@ impl<'a> Generator<'a> {
                 /// The keys of every store column, by column field in declaration order (Rails
                 /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
                 pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
+                    // Rails raises `ConfigurationError` for `store_accessor` on a column that is neither
+                    // serialized nor a structured type: here the column's type must be a store document.
+                    fn needs_store<T: #krate::serialized::Stored>() {}
+                    #(#store_checks)*
                     ::std::vec![#(#stored_attrs),*]
                 }
 
@@ -10295,6 +10328,22 @@ impl<'a> Generator<'a> {
                 #[must_use]
                 pub fn predicate<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
                     #krate::Attribute::predicate(&self.attribute(column))
+                }
+
+                /// Every column's value as the draft holds it, in column order (Rails `attributes_for_database` of an
+                /// unsaved record): the one set, else the default `new()` holds, else NULL.
+                #[must_use]
+                pub fn attribute_binds(&self) -> ::std::vec::Vec<#p::Bind> {
+                    <#model as #p::Model>::COLUMNS
+                        .iter()
+                        .map(|__c| {
+                            self.values
+                                .iter()
+                                .rev()
+                                .find(|(__n, _)| *__n == __c.name)
+                                .map_or(#p::Bind::Null(__c.logical), |(_, __b)| __b.clone())
+                        })
+                        .collect()
                 }
 
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
@@ -11923,6 +11972,26 @@ fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
     Ok(out)
 }
 
+/// Rails' `detect_enum_conflict!`: the value names that would shadow what a model or its queries already answer to.
+const RESERVED_CLASS_METHODS: &[(&str, &str)] = &[
+    ("new", "Loco"),
+    ("public", "Loco"),
+    ("private", "Loco"),
+    ("protected", "Loco"),
+    ("name", "Loco"),
+    ("superclass", "Loco"),
+    ("query", "Loco"),
+    ("find", "Loco"),
+    ("filter", "Loco"),
+    ("records", "Query"),
+    ("to_ary", "Query"),
+    ("scope_for_create", "Query"),
+];
+const RESERVED_INSTANCE_METHODS: &[&str] = &["id", "valid", "save", "change", "reload", "delete"];
+/// Enum (column) names Rails refuses: `columns`, `logger` and `attributes` are methods of every model.
+const RESERVED_ENUM_NAMES: &[(&str, bool)] =
+    &[("column", true), ("logger", false), ("attributes", false)];
+
 /// The scopes, predicates and bang setters Rails' `enum` generates for one bound column.
 fn enum_methods(
     binding: &EnumBinding,
@@ -11930,7 +11999,7 @@ fn enum_methods(
     variants: &[syn::Ident],
     method_names: &[Option<String>],
     krate: &Tokens,
-) -> Tokens {
+) -> Result<Tokens> {
     let model = &binding.model;
     let column = &binding.column;
     let model_text = model
@@ -11938,6 +12007,54 @@ fn enum_methods(
         .last()
         .map(|s| s.ident.to_string())
         .unwrap_or_default();
+    let column_text = column.unraw().to_string();
+    let conflict = |what: &str, kind: &str, method: &str, source: &str, span: proc_macro2::Span| {
+        Error::new(
+            span,
+            format!(
+                "You tried to define an enum named \"{what}\" on the model \"{model_text}\", but this will generate {kind} method \"{method}\", which is already defined by {source}."
+            ),
+        )
+    };
+    for (reserved, class) in RESERVED_ENUM_NAMES {
+        if column_text == *reserved {
+            let (kind, method) = if *class {
+                ("a class", format!("{reserved}s"))
+            } else {
+                ("an instance", (*reserved).to_owned())
+            };
+            return Err(conflict(&column_text, kind, &method, "Loco", column.span()));
+        }
+    }
+    for (variant, given) in variants.iter().zip(method_names) {
+        let value = given
+            .clone()
+            .unwrap_or_else(|| snake_case(&variant.unraw().to_string()));
+        if binding.scopes && binding.prefix.is_none() && binding.suffix.is_none() {
+            if let Some((_, source)) = RESERVED_CLASS_METHODS.iter().find(|(m, _)| *m == value) {
+                return Err(conflict(
+                    &column_text,
+                    "a class",
+                    &value,
+                    source,
+                    variant.span(),
+                ));
+            }
+        }
+        if binding.instance_methods
+            && binding.prefix.is_none()
+            && binding.suffix.is_none()
+            && RESERVED_INSTANCE_METHODS.contains(&value.as_str())
+        {
+            return Err(conflict(
+                &column_text,
+                "an instance",
+                &value,
+                "Loco",
+                variant.span(),
+            ));
+        }
+    }
     let names: Vec<String> = variants
         .iter()
         .zip(method_names)
@@ -12013,7 +12130,7 @@ fn enum_methods(
         }
     }
     let warnings_fn = syn::Ident::new(&format!("{}_enum_warnings", column.unraw()), column.span());
-    quote! {
+    Ok(quote! {
         impl #model {
             #(#items)*
             /// What Rails logs when the enum's values clash with the generated negative scopes.
@@ -12021,7 +12138,7 @@ fn enum_methods(
                 ::std::vec![#(#warnings),*]
             }
         }
-    }
+    })
 }
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -12093,7 +12210,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let methods: Vec<Tokens> = bindings
         .iter()
         .map(|binding| enum_methods(binding, name, &idents, &method_names, &krate))
-        .collect();
+        .collect::<Result<_>>()?;
     Ok(quote! {
         #core
         #(#methods)*

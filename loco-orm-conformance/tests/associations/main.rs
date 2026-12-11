@@ -73,6 +73,7 @@ mod a3_gaps;
 mod associations__required;
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.
 mod habtm_destroy_order {}
+mod inverse_xl;
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
 /// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).

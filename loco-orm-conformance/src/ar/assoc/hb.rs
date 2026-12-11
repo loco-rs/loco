@@ -870,3 +870,51 @@ impl Callbacks for RClient {
         Ok(())
     }
 }
+
+/// The `with_content` block of `Post.comments` (`extension_test.rb`): `detect { |c| c.body == content }`
+/// over the target, the loaded rows and the new records built into it.
+#[allow(
+    async_fn_in_trait,
+    reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
+)]
+pub trait CommentsCollectionExtension {
+    async fn with_content<E: loco_orm::Executor>(
+        &mut self,
+        content: &str,
+        db: &E,
+    ) -> loco_orm::Result<Option<loco_orm::write::TargetMember<'_, F1Comment>>>;
+}
+
+impl<R: Relation<Target = F1Comment>> CommentsCollectionExtension for loco_orm::Collection<R> {
+    async fn with_content<E: loco_orm::Executor>(
+        &mut self,
+        content: &str,
+        db: &E,
+    ) -> loco_orm::Result<Option<loco_orm::write::TargetMember<'_, F1Comment>>> {
+        self.load(db).await?;
+        Ok(self.target().find(|member| match member {
+            loco_orm::write::TargetMember::Stored(c) => c.body == content,
+            loco_orm::write::TargetMember::Built(b) => {
+                b.get(F1Comment::body).as_deref() == Some(content)
+            }
+        }))
+    }
+}
+
+/// `the_association` of `Post.comments`: `proxy_association`, reached from the proxy or from a
+/// relation narrowed from it.
+pub trait CommentsAssociation<'a, R: Relation> {
+    fn the_association(&self) -> HasManyOf<'a, R>;
+}
+
+impl<'a, R: Relation> CommentsAssociation<'a, R> for HasManyOf<'a, R> {
+    fn the_association(&self) -> HasManyOf<'a, R> {
+        self.proxy_association()
+    }
+}
+
+impl<'a, R: Relation> CommentsAssociation<'a, R> for loco_orm::write::ScopedMany<'a, R> {
+    fn the_association(&self) -> HasManyOf<'a, R> {
+        self.proxy_association()
+    }
+}

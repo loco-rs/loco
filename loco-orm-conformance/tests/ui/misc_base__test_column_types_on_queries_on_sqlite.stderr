@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `column_types` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_column_types_on_queries_on_sqlite.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `column_types` not found for this struct
+...
+13 |     Topic::column_types();
+   |            ^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `column_named` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn column_named(name: &str) -> Option<DynColumn<Self>> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

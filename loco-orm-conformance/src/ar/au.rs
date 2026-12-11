@@ -270,6 +270,12 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
     before_add = bird_added_log
 )]
 #[has_many(
+    birds_with_add_load: AuBird,
+    foreign_key = pirate_id,
+    nested(allow_destroy),
+    before_add = bird_added_log
+)]
+#[has_many(
     birds_with_method_callbacks: AuBird,
     foreign_key = pirate_id,
     autosave,

@@ -64,9 +64,9 @@ area = "arel"
 ruby = "test_insert inserts false"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R17)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R17)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_null"
@@ -147,7 +147,9 @@ area = "arel"
 ruby = "test_into converts to sql"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3531"
+tags = ["d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_columns_converts_to_sql"
@@ -156,7 +158,9 @@ area = "arel"
 ruby = "test_columns converts to sql"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3531"
+tags = ["d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_values_converts_to_sql"
@@ -165,8 +169,9 @@ area = "arel"
 ruby = "test_values converts to sql"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "d3531:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_values_accepts_sql_literals"
@@ -195,6 +200,6 @@ area = "arel"
 ruby = "test_select accepts a select query in place of a VALUES clause"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "port"
+decision = "D3531"
+tags = ["t1e:was:port", "g2:was:na(R12)", "d3531:was:na(R12)"]
