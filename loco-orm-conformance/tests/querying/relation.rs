@@ -73,9 +73,8 @@ async fn relation__test_relation_merging_with_merged_joins_as_strings() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
-    let special_comments_with_ratings = CdSpecialComment::query().join_sql(
-        r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#,
-    );
+    let special_comments_with_ratings = CdSpecialComment::query()
+        .join_sql(r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#);
     let posts_with_special_comments_with_ratings = CdPost::query()
         .join(CdPost::special_comments)
         .merge_joined(special_comments_with_ratings);
