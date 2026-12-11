@@ -3598,9 +3598,14 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
         .await
         .unwrap()
         .unwrap();
+    // Neither read orders its rows (Rails: the database's own order, the ids'): compare them by id.
+    let by_id = |mut rows: Vec<Comment>| {
+        rows.sort_by_key(|c| *c.id.get());
+        rows
+    };
     check(
         "L1422",
-        &relation("Comment", &Ok(preloaded.comments().to_vec())),
+        &relation("Comment", &Ok(by_id(preloaded.comments().to_vec()))),
     );
     let eager = Post::query()
         .eager_load(Post::comments)
@@ -3611,7 +3616,7 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
         .unwrap();
     check(
         "L1423",
-        &relation("Comment", &Ok(eager.comments().to_vec())),
+        &relation("Comment", &Ok(by_id(eager.comments().to_vec()))),
     );
     drop(scoped);
 }

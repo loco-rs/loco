@@ -3137,8 +3137,16 @@ async fn associations__has_many_associations__test_in_memory_replacement_maintai
     let same = HmBulb::find(first.id, &tx).await.unwrap();
     // Rails' `second_bulb` is linked in memory by the assignment; read it back to see that.
     let second = HmBulb::find(second.id, &tx).await.unwrap();
+    // The target is read in id order (the database's order in Rails), whatever order the engine returns rows in.
+    let loaded = car
+        .assoc(AuCar::bulbs)
+        .query()
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await
+        .unwrap();
     let mut bulbs = car.assoc(AuCar::bulbs).collection();
-    bulbs.load(&tx).await.unwrap();
+    bulbs.replace_in_memory(loaded);
     bulbs.replace_in_memory(vec![second, same]);
     check(
         "L3025",
