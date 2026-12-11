@@ -213,6 +213,38 @@ pub struct ConnectOptions {
     query_logs: Option<crate::query_logs::QueryLogs>,
     verifiers: MessageVerifiers,
     commit_in_order: bool,
+    commit_first: bool,
+}
+
+/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
+/// show secrets, D2134).
+#[must_use]
+pub fn redact_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest
+        .split_once('/')
+        .map_or((rest, None), |(a, t)| (a, Some(t)));
+    let Some((credentials, host)) = authority.rsplit_once('@') else {
+        return url.to_owned();
+    };
+    let redacted = credentials
+        .split_once(':')
+        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
+    match tail {
+        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
+        None => format!("{scheme}://{redacted}@{host}"),
+    }
+}
+
+impl std::fmt::Debug for ConnectOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectOptions")
+            .field("url", &redact_url(&self.url))
+            .field("replica_url", &self.replica_url.as_deref().map(redact_url))
+            .finish_non_exhaustive()
+    }
 }
 
 impl ConnectOptions {
@@ -253,6 +285,7 @@ impl ConnectOptions {
             query_logs: None,
             verifiers: MessageVerifiers::none(),
             commit_in_order: true,
+            commit_first: false,
         }
     }
 
@@ -607,6 +640,18 @@ impl ConnectOptions {
         self
     }
 
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction` (deprecated in Rails
+    /// 8.1, default `false`): when several instances of one row are saved in a transaction, the
+    /// commit callbacks run for the first instance (`true`) instead of the last (`false`).
+    #[must_use]
+    pub const fn run_commit_callbacks_on_first_saved_instances_in_transaction(
+        mut self,
+        on: bool,
+    ) -> Self {
+        self.commit_first = on;
+        self
+    }
+
     /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
     /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
     #[must_use]
@@ -860,6 +905,9 @@ pub struct Deferred {
     /// The row the write touched (model class and key), when it has a key: writes to one row
     /// from separate instances run their commit callbacks once, for the last instance.
     identity: Option<(std::any::TypeId, String)>,
+    /// `run_commit_callbacks_on_first_saved_instances_in_transaction`: the first write's callbacks
+    /// stand for the row, not the last write's.
+    first_wins: bool,
     op: crate::error::Op,
     before_commit: Option<Callback>,
     on_commit: Option<Callback>,
@@ -877,6 +925,7 @@ impl Deferred {
     ) -> Self {
         Self {
             identity: None,
+            first_wins: false,
             op,
             before_commit: None,
             on_commit: Some(Box::new(on_commit)),
@@ -914,6 +963,14 @@ impl Deferred {
     #[must_use]
     pub fn of(mut self, model: std::any::TypeId, key: String) -> Self {
         self.identity = Some((model, key));
+        self
+    }
+
+    /// The row's commit callbacks are the first instance's (`run_commit_callbacks_on_first_saved_instances_in_transaction`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn first(mut self, first_wins: bool) -> Self {
+        self.first_wins = first_wins;
         self
     }
 
@@ -965,6 +1022,10 @@ impl Deferred {
                     } else {
                         Op::Update
                     };
+                    if d.first_wins {
+                        // The first instance's callbacks stand, with the operation it had.
+                        continue;
+                    }
                     out[at] = d;
                 }
                 None => out.push(d),
@@ -1150,6 +1211,9 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
+    /// [`Connection::reset`] runs them again after `DISCARD ALL`.
+    session_variables: Vec<(String, String)>,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1262,6 +1326,33 @@ fn sqlite_file(url: &str) -> Option<&str> {
 }
 
 /// Split a PostgreSQL URL into the admin URL (database `postgres`) and the database name.
+/// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
+/// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
+/// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
+fn connect_error(e: Error, url: &str) -> Error {
+    // Nothing was sent: the server was not reachable (refused, no socket) before the first connection opened.
+    if matches!(e, Error::PoolTimeout { .. } | Error::ConnectionLost { .. }) {
+        return Error::ConnectionLost {
+            phase: crate::error::Phase::BeforeSend,
+        };
+    }
+    let Error::Database(db) = &e else {
+        return e;
+    };
+    let code = db.code.as_deref().unwrap_or_default();
+    if code == "3D000" {
+        if let Ok((_, name)) = postgres_admin(url) {
+            return Error::NoDatabase { name };
+        }
+    }
+    if code.starts_with("28") || code.starts_with("08") {
+        return Error::ConnectionLost {
+            phase: crate::error::Phase::BeforeSend,
+        };
+    }
+    e
+}
+
 fn postgres_admin(url: &str) -> Result<(String, String)> {
     let (base, query) = url
         .split_once('?')
@@ -1586,7 +1677,9 @@ impl Db {
             config.max_lifetime = Some(jittered(age, options.max_age_jitter));
         }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
-        let pool = driver::Pool::connect(&config).await?;
+        let pool = driver::Pool::connect(&config)
+            .await
+            .map_err(|e| connect_error(e, &config.url))?;
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
         }
@@ -1627,6 +1720,7 @@ impl Db {
         hooks.set_query_logs(options.query_logs);
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
+        hooks.set_commit_first(options.commit_first);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -1645,6 +1739,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                session_variables: config.session_variables.clone(),
             }),
         })
     }
@@ -1803,6 +1898,12 @@ impl Db {
         self.inner.hooks.set_commit_in_order(on);
     }
 
+    /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction =` (see
+    /// [`ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction`]).
+    pub fn set_run_commit_callbacks_on_first_saved_instances_in_transaction(&self, on: bool) {
+        self.inner.hooks.set_commit_first(on);
+    }
+
     /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
     /// read on a strict row `Error::StrictLoading`; `Log` runs it and reports it to
     /// [`on_strict_loading_violation`](Self::on_strict_loading_violation) instead.
@@ -1933,6 +2034,7 @@ impl Db {
             hooks: self.inner.hooks.clone(),
             context: self.query_context.clone(),
             home: self.clone(),
+            disconnected: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -2601,6 +2703,8 @@ pub struct Connection {
     context: Option<Arc<crate::query_logs::ContextSlot>>,
     /// The pool it came from, so `verify` can replace a dead connection.
     home: Db,
+    /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
+    disconnected: std::sync::atomic::AtomicBool,
 }
 
 impl Connection {
@@ -2621,6 +2725,73 @@ impl Connection {
             self.home.inner.pool.acquire().await?
         };
         *conn = fresh;
+        Ok(())
+    }
+
+    /// Rails `connection.active?`: whether the server still answers on this connection. A
+    /// connection the server closed (`pg_terminate_backend`) or that was [`disconnect`](Self::disconnect)ed
+    /// is not active; asking does not reconnect it.
+    pub async fn is_active(&self) -> bool {
+        if self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
+        self.conn
+            .lock()
+            .await
+            .fetch(plain("SELECT 1".to_owned()))
+            .await
+            .is_ok()
+    }
+
+    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
+    /// stays so until [`reconnect`](Self::reconnect).
+    pub async fn disconnect(&self) {
+        self.conn.lock().await.discard();
+        self.disconnected
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Rails `connection.reset!` on PostgreSQL: `ROLLBACK` (an open transaction is abandoned), then
+    /// `DISCARD ALL`, which clears the session's settings (`SET geqo TO off`), prepared statements
+    /// and temporary tables. SQLite has no session state; this is a no-op there.
+    ///
+    /// # Errors
+    /// The connection is dead (`ConnectionLost`).
+    pub async fn reset(&self) -> Result<()> {
+        if self.dialect != Dialect::Postgres {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().await;
+        conn.fetch(plain("ROLLBACK".to_owned())).await?;
+        conn.fetch(plain("DISCARD ALL".to_owned())).await?;
+        for (name, rhs) in &self.home.inner.session_variables {
+            conn.fetch(plain(format!("SET {name} TO {rhs}"))).await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
+    /// from the same pool in its place.
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn reconnect(&self) -> Result<()> {
+        if self.dialect == Dialect::Sqlite {
+            // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
+            // may hold only this one, so there is no second one to swap in.
+            self.disconnected
+                .store(false, std::sync::atomic::Ordering::Release);
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().await;
+        conn.discard();
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
         Ok(())
     }
 
@@ -3447,6 +3618,7 @@ impl Transaction<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3463,6 +3635,7 @@ impl Transaction<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3896,6 +4069,7 @@ impl Savepoint<'_> {
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,
@@ -3912,6 +4086,7 @@ impl Savepoint<'_> {
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
             identity: None,
+            first_wins: false,
             op: crate::error::Op::Update,
             before_commit: None,
             before_in: None,

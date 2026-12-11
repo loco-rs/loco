@@ -4,6 +4,12 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1994 | coord | mappings: NoDatabaseError = Error::NoDatabase, DatabaseConnectionError = Error::ConnectionLost (XJ D2922) | decisions/D1994.md |
+| D1993 | coord | layers.py: `zone` module ranked 6 and allowed one `task_local!` (Time.use_zone scope, as locale) for XK D3024 | decisions/D1993.md |
+| D2713 | XH | eleven PG schema_test rows ported; `current_schema`, `schema_exists`, qualified and quoted names in `table_exists` / `primary_key` | decisions/D2713.md |
+| D3502 | XP | R03 audit: relations_test batch 1, 7 rows ported (from_query for select("*").from(rel), raw::condition where incidental, typed distinct/count); Grouped::exists / is_empty built | decisions/D3502.md |
+| D1992 | coord | mappings: ActiveRecord::AdapterNotSpecified = Error::Configuration (XB resolver row) | decisions/D1992.md |
+| D3501 | XP | R03 audit: sanitize_test 16 rows ported; RawCond::sanitized follows sanitize_sql_array, RawCond::bound the bind helpers (Rails arity/missing messages), bind_sql for relation values | decisions/D3501.md |
 | D1991 | coord | mappings: ActiveRecord::PreparedStatementInvalid = Error::Configuration (XP sanitize bind-arity rows) | decisions/D1991.md |
 | D3602 | XQ | `Relation#inspect` / `#pretty_print` (`Query::inspect`, `Query::pretty_print`, `inspect::relation`, sti_enum dispatch); 9 relations_test rows ported | decisions/D3602.md |
 | D3601 | XQ | Rails inspect completed: `attributes_for_inspect`, `pretty_print`, `Model::inspect_class`, `Partial::inspect`, `#[model(inspect)]` + `Inspect` overrides; 13 core_test rows ported, 2 compile-fail, singleton stays R09 | decisions/D3601.md |
@@ -92,6 +98,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3020 | XK | reflection_test: 16 R17 rows kept with a Rust-forced decision (string class names, lookup by string) | decisions/D3020.md |
 | D3021 | XK | Bulk-write statement names (Insert/Bulk Insert/Upsert/Bulk Upsert) built; 5 insert_all R17 rows ported | decisions/D3021.md |
 | D3022 | XK | strict_loading_test: 4 R17 rows compile-fail with probes, 24 to na(R01) | decisions/D3022.md |
+| D3023 | XK | base_test: 4 record-is-a-value R17 rows ported (draft / saved_change_to id) | decisions/D3023.md |
+| D3024 | XK | Time zones reopened (SPEC 12.20): loco_orm::zone, Time.zone via with_zone, zone-aware attribute types; 8 attribute_methods rows ported | decisions/D3024.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2760,6 +2768,15 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
 | D2913 | XJ | cidr + leftover adapter rows (datatype, active_schema, bind_parameter, connection, case_insensitive) ported; index order text | decisions/D2913.md |
 | D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
+| D2920 | XJ | R07 audit: connection behaviour reachable through an explicit Connection ported (is_active, disconnect, reconnect, reset) | decisions/D2920.md |
+| D2921 | XJ | postgresql_adapter rows that stub the PG client library: na(R14) | decisions/D2921.md |
 | D2132 | XB | scheme_test validates_config_options -> compile-fail (3 probes); try_with_compressor | decisions/D2132.md |
 | D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |
 | D3302 | XN | audit of na(R04): 47 rows ported (SQLite+PG), type.integer casting AR models compile-fail, cast::time and cast::datetime clock forms | decisions/D3302.md |
+| D2922 | XJ | Error::NoDatabase; unreachable server / refused login at connect is ConnectionLost(BeforeSend) | decisions/D2922.md |
+| D2133 | XB | R14 audit batch 1: PostgreSQL utils_test (7 rows) -> port via QualifiedName | decisions/D2133.md |
+| D2134 | XB | R14 audit batch 2: invalid adapter, hash_config validate/inspect, encryption config required keys (4 rows -> port); Debug of ConnectOptions/DatabaseUrl redacts the password | decisions/D2134.md |
+| D2135 | XB | R14 audit batch 3: DATABASE_URL merge/resolve rows (25 -> port); 3 stay R14 | decisions/D2135.md |
+| D3102 | XL: na(R15) audit, 422 rows: kept groups, one port (index length) | decisions/D3102.md |
+| D2136 | XB | DbConfig::from_url + QueryCacheSetting; url_config_test 6 rows port; resolver unknown_symbol_key port | decisions/D2136.md |
+| D3103 | XL: na(R16) audit, 67 rows: old commit-callback config built, 2 compile-fail probes, kept groups decided | decisions/D3103.md |

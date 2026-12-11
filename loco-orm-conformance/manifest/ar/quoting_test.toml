@@ -249,7 +249,7 @@ area = "misc"
 ruby = "test_quoting_classes"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -300,7 +300,7 @@ area = "misc"
 ruby = "test_type_cast_symbol"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -330,7 +330,7 @@ area = "misc"
 ruby = "test_type_cast_numeric"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -340,7 +340,7 @@ area = "misc"
 ruby = "test_type_cast_nil"
 class = "ActiveRecord::ConnectionAdapters::TypeCastingTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
