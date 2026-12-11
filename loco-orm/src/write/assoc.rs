@@ -691,9 +691,78 @@ fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind)
 
 // ---- has_many ---------------------------------------------------------------------------------
 
+/// A member of a collection's target: a stored row, or a new record built into it.
+pub enum TargetMember<'a, M: Model> {
+    /// A row the database has.
+    Stored(&'a M),
+    /// A record built into the target and not saved.
+    Built(&'a Built<M>),
+}
+
 /// What `record.assoc(Rel)` answers for a `has_many` over one link.
 pub struct HasManyOf<'a, R: Relation> {
     owner: &'a R::Source,
+}
+
+impl<R: Relation> Clone for HasManyOf<'_, R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Relation> Copy for HasManyOf<'_, R> {}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for HasManyOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
+/// A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the
+/// association it came from (`proxy_association`).
+pub struct ScopedMany<'a, R: Relation> {
+    proxy: HasManyOf<'a, R>,
+    query: Query<R::Target>,
+}
+
+impl<'a, R: Relation> ScopedMany<'a, R> {
+    /// The narrowed query.
+    #[must_use]
+    pub fn into_query(self) -> Query<R::Target> {
+        self.query
+    }
+
+    /// Rails `proxy_association`: the association this scope came from.
+    #[must_use]
+    pub const fn proxy_association(&self) -> HasManyOf<'a, R> {
+        self.proxy
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R>
+where
+    R::Target: Keyed,
+{
+    /// `post.comments.where(..)`: the collection narrowed by `narrow`; it keeps its association.
+    pub fn scoped(
+        self,
+        narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
+    ) -> ScopedMany<'a, R> {
+        let key = R::source_key(self.owner).expect("an owner has a key");
+        ScopedMany {
+            proxy: self,
+            query: narrow(related_query::<R>(&key)),
+        }
+    }
+}
+
+impl<'a, R: Relation> HasManyOf<'a, R> {
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub const fn proxy_association(&self) -> Self {
+        *self
+    }
 }
 
 impl<'a, R: Relation> HasManyOf<'a, R> {
@@ -2761,6 +2830,15 @@ where
     #[must_use]
     pub fn built(&self) -> &[Built<R::Target>] {
         &self.built
+    }
+
+    /// Every member of the target, stored rows first and then the new records (Rails walks the
+    /// loaded target and the in-memory new records together, `detect { .. }` over the proxy).
+    pub fn target(&self) -> impl Iterator<Item = TargetMember<'_, R::Target>> {
+        self.as_slice()
+            .iter()
+            .map(TargetMember::Stored)
+            .chain(self.built.iter().map(TargetMember::Built))
     }
 
     /// Rails `ids_reader` of a collection with new records: a stored child's key, and `None`

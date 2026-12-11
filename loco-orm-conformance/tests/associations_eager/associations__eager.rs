@@ -3729,3 +3729,29 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
         &david.hello_posts_with_hash_conditions().is_empty(),
     );
 }
+
+#[tokio::test]
+async fn associations__eager__test_should_work_inverse_of_with_eager_load() {
+    use loco_orm_conformance::ar::eg::{EgInvAuthor, EgInvPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = EgInvAuthor::find(1, &tx).await.unwrap();
+    // `author.posts.first.author`: the owner is already in hand, so the post's author is it.
+    let first = david
+        .related(EgInvAuthor::posts)
+        .order_by(EgInvPost::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L66", &first.author());
+    let (eager, sql) = capture(
+        david
+            .related(EgInvAuthor::posts)
+            .eager_load(EgInvPost::comments)
+            .first(&tx),
+    )
+    .await;
+    check("L67", &eager.unwrap().unwrap().author());
+    check_sql("L67", &sql);
+}
