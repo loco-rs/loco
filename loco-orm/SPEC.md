@@ -3792,3 +3792,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2808 (XI): `Graph::through_one` (a `has_one … through` target on an unsaved owner, saved with its join row); `#[model(key = none, join_hooks)]` + `JoinHooks::after_destroy` for a keyless join model's removed rows.
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
 - D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
+- D2151 (XB): a held `Connection` trusts what is verified or recently used and verifies the rest before a statement; a dropped statement distrusts it (`clean`, `is_verified`, `seconds_since_last_activity`).

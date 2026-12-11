@@ -64,6 +64,7 @@ mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_collation;
 mod sqlite3_copy_table;
+mod xb_verify;
 mod sqlite3_quoting;
 mod type_lookup;
 
