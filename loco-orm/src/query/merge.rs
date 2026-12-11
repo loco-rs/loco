@@ -88,7 +88,7 @@ fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
     if !only_left.is_empty() && !only_right.is_empty() {
         let join = |terms: Vec<Node>| Node::from_terms(terms);
         if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
-            common.push(a.or(b));
+            common.push(a.or_flat(b));
         }
     }
     Node::from_terms(common)
