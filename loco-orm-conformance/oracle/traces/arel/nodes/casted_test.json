@@ -18,8 +18,8 @@
           "at": 13,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": -726309788522926306,
-          "value": -726309788522926306,
+          "expected": -1765139928068302408,
+          "value": -1765139928068302408,
           "passed": true,
           "volatile": true,
           "volatile_paths": [

@@ -33,7 +33,7 @@ module Oracle
   }.freeze
 
   class << self
-    attr_reader :compiles, :raises, :asserted
+    attr_reader :compiles, :raises, :asserted, :created
 
     def deep_copy(node)
       Marshal.load(Marshal.dump(node))
@@ -45,15 +45,31 @@ module Oracle
       @compiles = []
       @raises = []
       @asserted = []
+      @created = []
     end
 
     def on_test_end(_test, entry)
       entry["compiles"] = @compiles || []
       entry["raises"] = @raises unless @raises.nil? || @raises.empty?
       entry["assertions"] = @asserted unless @asserted.nil? || @asserted.empty?
+      subjects = subjects_sql
+      entry["subjects"] = subjects unless subjects.empty?
       @compiles = nil
       @raises = nil
       @asserted = nil
+      @created = nil
+    end
+
+    # The Arel tables, attributes and managers a test built, each compiled as it stands at the end of
+    # the test (a manager after its mutations): the subject of assertions on plain values (a name,
+    # a list of froms, a boolean `==`). At most 8, in creation order.
+    def subjects_sql
+      Thread.current[:oracle_node_ser] = true
+      (@created || []).first(8).filter_map do |o|
+        ser(o)
+      end.map { |h| h.merge("observed" => "node_sql") }
+    ensure
+      Thread.current[:oracle_node_ser] = false
     end
 
     # The MySQL and SQLite visitors mutate the node they render (they add a
@@ -212,7 +228,20 @@ module Oracle
   end
 end
 
+module Oracle
+  module Created
+    def initialize(*args, **kw, &blk)
+      super
+      list = Oracle.created
+      if list && Oracle.current && !Thread.current[:oracle_arel_busy] && !Thread.current[:oracle_value_busy] && list.size < 64
+        list << self
+      end
+    end
+  end
+end
+
 Arel::Attributes::Attribute.prepend(Oracle::BindNilAttribute)
+[Arel::SelectManager, Arel::InsertManager, Arel::UpdateManager, Arel::DeleteManager, Arel::Table, Arel::Attributes::Attribute].each { |k| k.prepend(Oracle::Created) }
 Arel::Visitors::Visitor.prepend(Oracle::AcceptHook)
 Minitest::Test.prepend(Oracle::ValueHook)
 Minitest::Test.prepend(Oracle::RaisesHook)
