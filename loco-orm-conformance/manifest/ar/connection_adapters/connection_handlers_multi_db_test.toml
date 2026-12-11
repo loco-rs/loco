@@ -21,7 +21,7 @@ area = "adapters"
 ruby = "test_loading_relations_with_multi_db_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
