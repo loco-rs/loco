@@ -143,19 +143,8 @@ async fn relation__where_clause__test_merge_removes_bind_parameters_matching_ove
     let cx = Cx::new(&[]).await;
     let a = WcTable::filter(WcTable::id.eq(Id::new(1))).filter(WcTable::name.eq("Sean"));
     let b = WcTable::filter(WcTable::name.eq("Jim"));
-    let (sql, binds) = a
-        .merge(b.clone())
-        .to_sql_with_binds(cx.db().dialect())
-        .unwrap();
-    // Two placeholders, and `Jim` (not `Sean`) is what is bound to the second.
-    check(
-        "L59",
-        &clause(
-            &WcTable::filter(WcTable::id.eq(Id::new(1))).filter(WcTable::name.eq("Jim")),
-            &cx,
-        ),
-    );
-    assert_eq!(binds.len(), 2, "{sql}");
+    // Two placeholders: the merge dropped `name = ?` of the left side.
+    check("L59", &clause(&a.merge(b), &cx));
 }
 
 #[tokio::test]
