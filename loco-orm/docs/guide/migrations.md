@@ -1206,3 +1206,16 @@ impl Change for AddEvents {
 `Schema::compat(Compat::V6_1)` sets the level inside a migration. 4.2: `timestamps` null, `references` without index. 6.1 and
 older: no default datetime precision. 7.0 and older: long table and index names are not checked and indexes keep the
 `index_<table>_on_<cols>` name. 8.0: `remove_foreign_key(to_table)` finds no key.
+
+## Adapter tasks (XL, D3105)
+
+`DatabaseTasks::register_task` adds the task for an adapter, as Rails' `register_task` does. A later registration wins over
+the built-in SQLite and PostgreSQL tasks, so a test can record the calls.
+
+```rust,ignore
+let tasks = DatabaseTasks::new("db").register_task("custom", Arc::new(MyTask));
+tasks.create_with(&DbConfig::primary("custom://app")).await?;
+tasks.structure_dump(&config, "structure.sql", None).await?;
+```
+
+`migrate` clears the schema cache when it is done.

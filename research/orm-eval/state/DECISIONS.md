@@ -2816,3 +2816,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |
 | D2140 | XB | na(R17) audit batch 1: 19 type-guaranteed rows -> compile-fail with probes | decisions/D2140.md |
 | D3303 | XN | na(R13) audit: SQL log line colours, ASYNC form, verbose query source and benchmark built; 14 rows ported, 23 kept with reasons | decisions/D3303.md |
+| D3105 | XL | Migrations set-aside rows: adapter tasks registry (AdapterTask, register_task), migrate clears the schema cache; database_tasks 11 rows ported | decisions/D3105.md |
