@@ -73,7 +73,7 @@
         {
           "line": 26,
           "at": 26,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "foo",

@@ -199,7 +199,7 @@ module Oracle
 
         Thread.current[:oracle_value_busy] = true
         line, at = Oracle.call_site
-        rec = { "line" => line, "at" => at, "occurrence" => list.size, "kind" => meth.to_s }
+        rec = { "line" => line, "at" => at, "occurrence" => list.count { |a| a["line"] == line }, "kind" => meth.to_s }
         begin
           Thread.current[:oracle_node_ser] = true
           Thread.current[:oracle_saw_node] = false

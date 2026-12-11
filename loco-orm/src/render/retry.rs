@@ -32,6 +32,8 @@ fn node(n: &Node) -> bool {
     match n {
         Node::Fragment { retryable, .. } => *retryable,
         Node::Func(f, args) => aggregate(*f) && nodes(args),
+        // Rails `Arel::Nodes::NamedFunction`: a function the caller names is not known to be safe to send twice.
+        Node::Call(..) => false,
         Node::Binary(a, _, b) => node(a) && node(b),
         Node::Not(a)
         | Node::BitNot(a)

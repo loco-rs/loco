@@ -52,7 +52,7 @@
         {
           "line": 10,
           "at": 10,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
             "__node": "Arel::Nodes::BindParam",

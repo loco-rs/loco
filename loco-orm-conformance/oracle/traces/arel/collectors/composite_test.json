@@ -80,7 +80,7 @@
         {
           "line": 39,
           "at": 39,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "hello",
@@ -95,7 +95,7 @@
         {
           "line": 42,
           "at": 42,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
           "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
@@ -104,7 +104,7 @@
         {
           "line": 43,
           "at": 43,
-          "occurrence": 3,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
             "hello2",
@@ -261,7 +261,7 @@
         {
           "line": 53,
           "at": 53,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert",
           "value": true,
           "passed": true

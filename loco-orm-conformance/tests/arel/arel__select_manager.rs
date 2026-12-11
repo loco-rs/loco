@@ -977,7 +977,7 @@ async fn arel__select_manager__test_update_copies_limits() {
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
         .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check_node_sql("L1015", &compiled(&cx, &q));
+    check("L1015", &compiled(&cx, &q).statements[0]);
 }
 
 #[tokio::test]
@@ -991,7 +991,7 @@ async fn arel__select_manager__test_update_copies_order() {
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
         .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check_node_sql("L1029", &compiled(&cx, &q));
+    check("L1029", &compiled(&cx, &q).statements[0]);
 }
 
 #[tokio::test]

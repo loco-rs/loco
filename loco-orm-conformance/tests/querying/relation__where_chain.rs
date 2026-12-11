@@ -743,11 +743,6 @@ async fn relation__where_chain__test_association_not_eq() {
     // prints `where_clause.ast` (a placeholder for the value).
     let q = TitledComment::filter(TitledComment::title.ne("hello"));
     let (sql, _) = q.to_sql_with_binds(cx.db().dialect()).unwrap();
-    let condition = sql
-        .split(" WHERE ")
-        .nth(1)
-        .unwrap()
-        .replace("$1", "?")
-        .replace("<>", "!=");
+    let condition = sql.split(" WHERE ").nth(1).unwrap().replace("<>", "!=");
     check("L221", &condition);
 }

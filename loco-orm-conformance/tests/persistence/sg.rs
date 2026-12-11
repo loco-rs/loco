@@ -707,24 +707,24 @@ async fn signed_id__test_signed_id_verifier_is_activerecord_message_verifiers_ac
 }
 
 /// `signed_id_verifier` as a class attribute: the base's until a model sets its own, which a subclass
-/// (here a single-table subtype, `Firm < Company`) inherits and a sibling base does not.
+/// (here a single-table subtype, `Reply < Topic`) inherits and a sibling base does not.
 #[tokio::test]
 async fn signed_id__test_signed_id_verifier_behaves_as_class_attribute() {
     use loco_orm::MessageVerifier;
-    use loco_orm_conformance::ar::assoc::t2::{Company as BaseCompany, Firm};
+    use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
     use loco_orm_conformance::oracle::check_passes;
     let _cx = Cx::new(&[]).await;
     let verifiers = MessageVerifiers::new("secret").unwrap();
     let base = verifiers.default_signed_id_verifier().unwrap();
-    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
-    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    let model = verifiers.signed_id_for::<Topic>().unwrap();
+    let subclass = verifiers.signed_id_for::<Reply>().unwrap();
     check_passes("L222", Arc::ptr_eq(&base, &model));
     check_passes("L223", Arc::ptr_eq(&model, &subclass));
 
     // `model_class.signed_id_verifier = MessageVerifier.new("secret")`
-    let verifiers = verifiers.for_model::<BaseCompany>(MessageVerifier::new("secret").unwrap());
-    let model = verifiers.signed_id_for::<BaseCompany>().unwrap();
-    let subclass = verifiers.signed_id_for::<Firm>().unwrap();
+    let verifiers = verifiers.for_model::<Topic>(MessageVerifier::new("secret").unwrap());
+    let model = verifiers.signed_id_for::<Topic>().unwrap();
+    let subclass = verifiers.signed_id_for::<Reply>().unwrap();
     check_passes("L227", !Arc::ptr_eq(&base, &model));
     check_passes("L228", Arc::ptr_eq(&model, &subclass));
 }
@@ -734,35 +734,33 @@ async fn signed_id__test_signed_id_verifier_behaves_as_class_attribute() {
 #[derive(Clone, Copy, Debug)]
 struct FamilyLookup;
 
-impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t2::Company> for FamilyLookup {
+impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t3::Topic> for FamilyLookup {
     const NAME: &'static str = "lookup";
     type Data = ();
-    fn data(_record: &loco_orm_conformance::ar::assoc::t2::Company) {}
+    fn data(_record: &loco_orm_conformance::ar::assoc::t3::Topic) {}
 }
 
-impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t2::Firm> for FamilyLookup {
+impl loco_orm::model::TokenFor<loco_orm_conformance::ar::assoc::t3::Reply> for FamilyLookup {
     const NAME: &'static str = "lookup";
     type Data = ();
-    fn data(_record: &loco_orm_conformance::ar::assoc::t2::Firm) {}
+    fn data(_record: &loco_orm_conformance::ar::assoc::t3::Reply) {}
 }
 
 /// `User.find_by_token_for` through a subclass: a token the base class issued is found through its
 /// subtype, which answers with a subtype record of the same id.
 #[tokio::test]
 async fn token_for__test_finds_record_through_subclass() {
-    use loco_orm_conformance::ar::assoc::t2::{Company as BaseCompany, Firm};
+    use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::new().create(&tx).await.unwrap();
+    let firm = Reply::new().title("a reply").create(&tx).await.unwrap();
     // the same row, read through the base class
-    let company = BaseCompany::find(Id::new(*firm.id.get()), &tx)
-        .await
-        .unwrap();
+    let company = Topic::find(Id::new(*firm.id.get()), &tx).await.unwrap();
     let token = company.generate_token_for::<FamilyLookup, _>(&tx).unwrap();
-    let found = Firm::find_by_token_for::<FamilyLookup, _>(&token, &tx)
+    let found = Reply::find_by_token_for::<FamilyLookup, _>(&token, &tx)
         .await
         .unwrap();
-    // `assert_instance_of subclass, subclassed_user`: a `Firm` came back
+    // `assert_instance_of subclass, subclassed_user`: a `Reply` came back
     loco_orm_conformance::oracle::check_passes("L122", found.is_some());
     loco_orm_conformance::oracle::check_passes(
         "L123",

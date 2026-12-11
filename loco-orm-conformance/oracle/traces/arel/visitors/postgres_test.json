@@ -49,7 +49,7 @@
         {
           "line": 40,
           "at": 40,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": 1,
           "value": 1,
@@ -950,7 +950,7 @@
         {
           "line": 107,
           "at": 107,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": false,
           "value": false,
@@ -959,7 +959,7 @@
         {
           "line": 108,
           "at": 108,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" NOT ILIKE 'foo%'",
           "value": "\"users\".\"name\" NOT ILIKE 'foo%'",
@@ -1057,7 +1057,7 @@
         {
           "line": 116,
           "at": 116,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" NOT LIKE 'foo%'",
           "value": "\"users\".\"name\" NOT LIKE 'foo%'",
@@ -2518,7 +2518,7 @@
         {
           "line": 73,
           "at": 73,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": false,
           "value": false,
@@ -2527,7 +2527,7 @@
         {
           "line": 74,
           "at": 74,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" ILIKE 'foo%'",
           "value": "\"users\".\"name\" ILIKE 'foo%'",
@@ -2625,7 +2625,7 @@
         {
           "line": 82,
           "at": 82,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" LIKE 'foo%'",
           "value": "\"users\".\"name\" LIKE 'foo%'",
@@ -2937,7 +2937,7 @@
         {
           "line": 169,
           "at": 169,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": true,
           "value": true,
@@ -2946,7 +2946,7 @@
         {
           "line": 170,
           "at": 170,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" !~ 'foo.*'",
           "value": "\"users\".\"name\" !~ 'foo.*'",
@@ -3045,7 +3045,7 @@
         {
           "line": 178,
           "at": 178,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" !~* 'foo.*'",
           "value": "\"users\".\"name\" !~* 'foo.*'",
@@ -3270,7 +3270,7 @@
         {
           "line": 141,
           "at": 141,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": true,
           "value": true,
@@ -3279,7 +3279,7 @@
         {
           "line": 142,
           "at": 142,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" ~ 'foo.*'",
           "value": "\"users\".\"name\" ~ 'foo.*'",
@@ -3398,7 +3398,7 @@
         {
           "line": 150,
           "at": 150,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": false,
           "value": false,
@@ -3407,7 +3407,7 @@
         {
           "line": 151,
           "at": 151,
-          "occurrence": 2,
+          "occurrence": 0,
           "kind": "assert_equal",
           "expected": "\"users\".\"name\" ~* 'foo.*'",
           "value": "\"users\".\"name\" ~* 'foo.*'",

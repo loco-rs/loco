@@ -1,1 +1,0 @@
-invalid_connection__test_inspect_on_model_class_does_not_raise: no trace recorded (oracle/traces/*/invalid_connection_test.json has no tests); needs XK to record. Feature built: Model::inspect_class returns "Name (call 'Name.load_schema' to load schema informations)" when the database cannot be reached.

@@ -33,7 +33,7 @@
         {
           "line": 13,
           "at": 13,
-          "occurrence": 1,
+          "occurrence": 0,
           "kind": "refute_same",
           "expected": [
             "a",
