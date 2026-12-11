@@ -152,7 +152,7 @@ ruby = "test_duplication_with_store_accessors"
 class = "JSONSharedTestCases"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "json_shared_test_cases__test_yaml_round_trip_with_store_accessors"
@@ -162,7 +162,7 @@ ruby = "test_yaml_round_trip_with_store_accessors"
 class = "JSONSharedTestCases"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "json_shared_test_cases__test_changes_in_place"
@@ -192,7 +192,7 @@ ruby = "test_changes_in_place_with_ruby_object"
 class = "JSONSharedTestCases"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "json_shared_test_cases__test_assigning_string_literal"
@@ -263,5 +263,6 @@ area = "serialization"
 ruby = "test_pretty_print"
 class = "JSONSharedTestCases"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "port"
+decision = "D3609"
+tags = ["d3600:was:na(R09)"]
