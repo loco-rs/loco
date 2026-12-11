@@ -5,8 +5,24 @@ use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::{Company, Post};
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_holds, check_relation_sql};
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
+
+/// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
+fn check_holds(key: &str, held: bool) {
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &[
+            "assert",
+            "assert_kind_of",
+            "assert_equal",
+            "assert_match",
+            "assert_predicate",
+            "assert_nothing_raised",
+        ],
+        held,
+    );
+}
 
 /// `where(posts: {})`: an empty nested hash is `1=0` (Rails writes `WHERE (1=0)`), so nothing matches.
 #[tokio::test]
