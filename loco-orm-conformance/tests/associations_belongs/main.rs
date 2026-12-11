@@ -40,6 +40,7 @@ mod dy;
 mod nested_attributes;
 mod xd_belongs;
 mod xf_autosave;
+mod xd_has_many;
 mod xf_habtm;
 mod xf_nested;
 mod xq_autosave;
