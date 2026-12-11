@@ -50,6 +50,29 @@ pub struct ShardKey(pub &'static str);
 impl ShardKey {
     /// Rails `ActiveRecord::Base.default_shard`.
     pub const DEFAULT: Self = Self("default");
+
+    /// An integer shard key (Rails `connects_to shards: { 0 => .., 1 => .. }`): its decimal text, interned once per number.
+    #[must_use]
+    pub fn int(n: i64) -> Self {
+        use std::sync::{Mutex, OnceLock};
+        static KEYS: OnceLock<Mutex<std::collections::HashMap<i64, &'static str>>> =
+            OnceLock::new();
+        let mut keys = KEYS
+            .get_or_init(Mutex::default)
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Self(
+            *keys
+                .entry(n)
+                .or_insert_with(|| Box::leak(n.to_string().into_boxed_str())),
+        )
+    }
+
+    /// The number of an integer key.
+    #[must_use]
+    pub fn as_int(&self) -> Option<i64> {
+        self.0.parse().ok()
+    }
 }
 
 /// A family of models that share one `connects_to` (a Rails abstract class such as
@@ -70,7 +93,8 @@ pub struct Registry {
     named: Arc<BTreeMap<(Base, ShardKey, &'static str), Db>>,
     /// What Rails calls `ActiveRecord.writing_role` / `reading_role`: `Writing` / `Reading` unless the application renamed them.
     roles: Option<(Role, Role)>,
-    /// The shard a base uses when none is named: the first one it was connected to (Rails `Base.default_shard`).
+    /// The shard a base uses when none is named: the one set with `with_default_shard`, else the first one it was connected to
+    /// (Rails `Base.default_shard`).
     default_shards: Arc<BTreeMap<Base, ShardKey>>,
 }
 
@@ -173,6 +197,14 @@ impl Registry {
             }
         }
         Ok(())
+    }
+
+    /// Rails `Base.default_shard = shard`: the shard `base` runs on when a request names none. Wins over the first
+    /// shard connected, whichever order the two calls come in.
+    #[must_use]
+    pub fn with_default_shard(mut self, base: Base, shard: ShardKey) -> Self {
+        Arc::make_mut(&mut self.default_shards).insert(base, shard);
+        self
     }
 
     /// The role of a write request (Rails `ActiveRecord.writing_role`).

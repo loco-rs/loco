@@ -1275,6 +1275,18 @@
             }
           }
         }
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 367,
+          "at": 367,
+          "expected": [
+            "Arel::Visitors::UnsupportedVisitError"
+          ],
+          "error": "Arel::Visitors::UnsupportedVisitError",
+          "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+        }
       ]
     },
     {
@@ -1626,6 +1638,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 805,
+          "at": 805,
+          "expected": [
+            "Arel::BindError"
+          ],
+          "error": "Arel::BindError",
+          "message": "cannot mix positional and named binds in: \"id = ? AND name = :name\""
+        }
       ]
     },
     {
@@ -1636,6 +1660,28 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 811,
+          "at": 811,
+          "expected": [
+            "Arel::BindError"
+          ],
+          "error": "Arel::BindError",
+          "message": "wrong number of bind variables (2 for 3) in: \"id IN (?, ?, ?)\""
+        },
+        {
+          "occurrence": 1,
+          "line": 815,
+          "at": 815,
+          "expected": [
+            "Arel::BindError"
+          ],
+          "error": "Arel::BindError",
+          "message": "wrong number of bind variables (4 for 3) in: \"id IN (?, ?, ?)\""
+        }
       ]
     },
     {
@@ -1646,6 +1692,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 821,
+          "at": 821,
+          "expected": [
+            "Arel::BindError"
+          ],
+          "error": "Arel::BindError",
+          "message": "missing value for :bar in: \"id IN (:foo, :bar)\""
+        }
       ]
     },
     {
@@ -3693,6 +3751,18 @@
             }
           }
         }
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 916,
+          "at": 916,
+          "expected": [
+            "NotImplementedError"
+          ],
+          "error": "NotImplementedError",
+          "message": "!~ not implemented for this db"
+        }
       ]
     },
     {
@@ -3880,6 +3950,18 @@
               "message": "~ not implemented for this db"
             }
           }
+        }
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 906,
+          "at": 906,
+          "expected": [
+            "NotImplementedError"
+          ],
+          "error": "NotImplementedError",
+          "message": "~ not implemented for this db"
         }
       ]
     },
@@ -4392,6 +4474,18 @@
               "message": "DISTINCT ON not implemented for this db"
             }
           }
+        }
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 896,
+          "at": 896,
+          "expected": [
+            "NotImplementedError"
+          ],
+          "error": "NotImplementedError",
+          "message": "DISTINCT ON not implemented for this db"
         }
       ]
     }

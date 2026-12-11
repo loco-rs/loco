@@ -1,0 +1,14 @@
+error[E0382]: use of moved value: `seminar`
+  --> tests/ui/associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records.rs:25:89
+   |
+23 |     let seminar = Graph::create(Seminar::new().name("CS180"));
+   |         ------- move occurs because `seminar` has type `loco_orm::Graph<Seminar>`, which does not implement the `Copy` trait
+24 |     let _a = Graph::create(Section::new().short_name("A")).belongs_to(Section::seminar, seminar);
+   |                                                                                         ------- value moved here
+25 |     let _b = Graph::create(Section::new().short_name("B")).belongs_to(Section::seminar, seminar);
+   |                                                                                         ^^^^^^^ value used here after move
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+24 |     let _a = Graph::create(Section::new().short_name("A")).belongs_to(Section::seminar, seminar.clone());
+   |                                                                                                ++++++++

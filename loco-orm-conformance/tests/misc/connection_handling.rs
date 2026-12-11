@@ -1,0 +1,436 @@
+//! `connection_handling_test.rb` (D2943): `with_connection`, `lease_connection` and `connection` on the task-scoped lease of a pool
+//! (`Db::connection_pool()`). A task's lease is the pool's `active_connection?`; `lease_connection` makes it permanent; `with_connection`
+//! gives a temporary one back, and `with_connection(prevent_permanent_checkout: true)` leaves the lease as sticky as it found it.
+use loco_orm::connection_pool::{
+    set_permanent_connection_checkout, LeasedConnection, PermanentCheckout,
+};
+use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+/// A connection object, equal to another when it is the same slot (`assert_same`).
+struct Same(bool);
+
+impl Ser for Same {
+    fn ser(&self) -> serde_json::Value {
+        if self.0 {
+            serde_json::json!({ "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter" })
+        } else {
+            serde_json::Value::Null
+        }
+    }
+}
+
+fn same(a: &LeasedConnection, b: &LeasedConnection) -> Same {
+    Same(a.id() == b.id())
+}
+
+/// Puts `ActiveRecord.permanent_connection_checkout` back (Rails' `teardown`).
+struct Checkout;
+
+impl Drop for Checkout {
+    fn drop(&mut self) {
+        set_permanent_connection_checkout(PermanentCheckout::Allowed);
+    }
+}
+
+#[tokio::test]
+async fn connection_handling__test_with_connection_lease_the_connection_for_the_duration_of_the_block(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check("L21", &!pool.active_connection());
+    pool.with_connection(async |_| check("L24", &pool.active_connection()))
+        .await
+        .unwrap();
+    check("L27", &!pool.active_connection());
+}
+
+#[tokio::test]
+async fn connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check("L32", &!pool.active_connection());
+    let mut conn = None;
+    pool.with_connection(async |c| {
+        conn = Some(c.clone());
+        check("L37", &pool.active_connection());
+        for _ in 0..2 {
+            let again = pool.lease_connection().await.unwrap();
+            check("L39", &same(c, &again));
+        }
+    })
+    .await
+    .unwrap();
+    check("L43", &pool.active_connection());
+    check(
+        "L44",
+        &same(&conn.unwrap(), &pool.lease_connection().await.unwrap()),
+    );
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection_prevent_permanent_checkout_true(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    pool.with_connection_preventing_permanent(async |c| {
+        check("L51", &same(c, &pool.lease_connection().await.unwrap()));
+    })
+    .await
+    .unwrap();
+    check("L54", &!pool.active_connection());
+}
+
+#[tokio::test]
+async fn connection_handling__test_with_connection_prevent_permanent_checkout_true_won_t_clear_sticky_lease_set_before_by_lease_connection(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check("L59", &!pool.active_connection());
+    let leased = pool
+        .with_connection(async |c| {
+            let leased = pool.lease_connection().await.unwrap();
+            check("L64", &same(c, &leased));
+            pool.with_connection_preventing_permanent(async |inner| {
+                check("L67", &same(&leased, inner));
+            })
+            .await
+            .unwrap();
+            check("L70", &pool.active_connection());
+            check(
+                "L71",
+                &same(&leased, &pool.lease_connection().await.unwrap()),
+            );
+            leased
+        })
+        .await
+        .unwrap();
+    check("L74", &pool.active_connection());
+    check(
+        "L75",
+        &same(&leased, &pool.lease_connection().await.unwrap()),
+    );
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_with_connection_use_the_already_leased_connection_if_available()
+{
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    let leased = pool.lease_connection().await.unwrap();
+    check("L82", &pool.active_connection());
+    pool.with_connection(async |c| {
+        check("L85", &same(&leased, c));
+        check("L86", &same(&pool.lease_connection().await.unwrap(), c));
+    })
+    .await
+    .unwrap();
+    check("L89", &pool.active_connection());
+    check(
+        "L90",
+        &same(&pool.lease_connection().await.unwrap(), &leased),
+    );
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_with_connection_is_reentrant() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let pool = cx.db().connection_pool();
+    let leased = pool.lease_connection().await.unwrap();
+    check("L95", &pool.active_connection());
+    pool.with_connection(async |c| {
+        check("L98", &same(&leased, c));
+        check("L99", &same(&pool.lease_connection().await.unwrap(), c));
+        pool.with_connection(async |c2| {
+            check("L102", &same(&leased, c2));
+            check("L103", &same(&pool.lease_connection().await.unwrap(), c2));
+        })
+        .await
+        .unwrap();
+    })
+    .await
+    .unwrap();
+    check("L107", &pool.active_connection());
+    check(
+        "L108",
+        &same(&pool.lease_connection().await.unwrap(), &leased),
+    );
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_connection_is_a_soft_deprecated_alias_to_lease_connection() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let _restore = Checkout;
+    set_permanent_connection_checkout(PermanentCheckout::Allowed);
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check("L115", &!pool.active_connection());
+    let mut conn = None;
+    pool.with_connection(async |c| {
+        conn = Some(c.clone());
+        check("L120", &pool.active_connection());
+        for _ in 0..2 {
+            check("L122", &same(c, &pool.connection(false).await.unwrap().0));
+        }
+    })
+    .await
+    .unwrap();
+    check("L126", &pool.active_connection());
+    check(
+        "L127",
+        &same(&conn.unwrap(), &pool.connection(false).await.unwrap().0),
+    );
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_connection_emits_a_deprecation_warning_if_activerecord_permanent_connection_checkout_deprecated(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let _restore = Checkout;
+    set_permanent_connection_checkout(PermanentCheckout::Deprecated);
+    let pool = cx.db().connection_pool();
+    let deprecated = async || pool.connection(false).await.unwrap().1;
+    pool.release_connection();
+    check("L137", &deprecated().await);
+    check("L141", &!deprecated().await);
+    pool.release_connection();
+    check("L147", &deprecated().await);
+    pool.release_connection();
+    pool.with_connection(async |_| check("L154", &deprecated().await))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn connection_handling__test_connection_raises_an_error_if_activerecord_permanent_connection_checkout_disallowed(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let _restore = Checkout;
+    set_permanent_connection_checkout(PermanentCheckout::Disallowed);
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check_err("L165", &pool.connection(false).await.map(|_| ()));
+    pool.with_connection(async |_| {
+        check_err("L170", &pool.connection(false).await.map(|_| ()));
+    })
+    .await
+    .unwrap();
+    pool.lease_connection().await.unwrap();
+    check("L177", &Same(pool.connection(false).await.is_ok()));
+    pool.release_connection();
+}
+
+#[tokio::test]
+async fn connection_handling__test_connection_doesn_t_make_the_lease_permanent_if_inside_with_connection_prevent_permanent_checkout_true(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["posts"]).await;
+    let _restore = Checkout;
+    set_permanent_connection_checkout(PermanentCheckout::Disallowed);
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    pool.with_connection_preventing_permanent(async |c| {
+        check("L188", &same(c, &pool.connection(true).await.unwrap().0));
+    })
+    .await
+    .unwrap();
+    check("L191", &!pool.active_connection());
+}
+
+#[tokio::test]
+async fn connection_handling__test_common_apis_don_t_permanently_hold_a_connection_when_permanent_checkout_is_deprecated_or_disallowed(
+) {
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm_conformance::schema::p::Post;
+    let cx = Cx::new(&["posts"]).await;
+    let _restore = Checkout;
+    set_permanent_connection_checkout(PermanentCheckout::Deprecated);
+    let pool = cx.db().connection_pool();
+    pool.release_connection();
+    check("L197", &!pool.active_connection());
+    Post::new()
+        .title("foo".to_owned())
+        .body("bar".to_owned())
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L200", &!pool.active_connection());
+    Post::query().first(cx.db()).await.unwrap();
+    check("L203", &!pool.active_connection());
+    Post::query().count(cx.db()).await.unwrap();
+    check("L206", &!pool.active_connection());
+}
+
+// ---- adapter_leasing_test.rb (D2943): a slot's `in_use?`, `expire` and `close` ----
+
+/// An adapter object, equal to the first lease's when it is the same slot.
+struct Adapter(bool);
+
+impl Ser for Adapter {
+    fn ser(&self) -> serde_json::Value {
+        if self.0 {
+            serde_json::json!({ "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter" })
+        } else {
+            serde_json::Value::Null
+        }
+    }
+}
+
+/// `adapter.in_use?`: true while a task holds the slot, `nil` otherwise.
+fn in_use(pool: &loco_orm::connection_pool::PoolHandle, id: u64) -> Option<bool> {
+    pool.connections()
+        .into_iter()
+        .find(|c| c.id == id)
+        .is_some_and(|c| c.in_use)
+        .then_some(true)
+}
+
+#[tokio::test]
+async fn connection_adapters__adapter_leasing__test_in_use() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let pool = cx.db().connection_pool();
+    // The adapter before `lease`: a slot nobody holds.
+    check(
+        "L22",
+        &pool.connections().iter().any(|c| c.in_use).then_some(true),
+    );
+    let leased = pool.checkout().await.unwrap();
+    check("L24", &in_use(&pool, leased.id()));
+}
+
+#[tokio::test]
+async fn connection_adapters__adapter_leasing__test_expire_mutates_in_use() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let pool = cx.db().connection_pool();
+    let leased = pool.checkout().await.unwrap();
+    let id = leased.id();
+    check("L36", &in_use(&pool, id).is_some());
+    pool.checkin(leased);
+    check("L38", &in_use(&pool, id));
+}
+
+#[tokio::test]
+async fn connection_adapters__adapter_leasing__test_close() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let pool = cx.db().connection_pool();
+    let first = pool.lease_connection().await.unwrap();
+    check(
+        "L49",
+        &Adapter(first.id() == pool.lease_connection().await.unwrap().id()),
+    );
+    check("L50", &first.in_use());
+    // `@adapter.close` puts the adapter back in the pool.
+    first.close();
+    check("L54", &!first.in_use());
+    check(
+        "L56",
+        &Adapter(pool.lease_connection().await.unwrap().id() == first.id()),
+    );
+    pool.release_connection();
+}
+
+// ---- unconnected_test.rb (D2943): a base with no connection, and a connection that was removed ----
+
+#[tokio::test]
+async fn unconnected__test_connection_no_longer_established() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `ActiveRecord::Base.remove_connection`: the registry has no pool for the base; `TestRecord.find(1)` and `.new.save` ask for it.
+    let reg = loco_orm::Registry::new();
+    let base = loco_orm::Base("ActiveRecord::Base");
+    check_err("L26", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
+    check_err("L30", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
+}
+
+#[tokio::test]
+async fn unconnected__test_error_message_when_connection_not_established() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let reg = loco_orm::Registry::new();
+    let base = loco_orm::Base("ActiveRecord::Base");
+    check_err("L36", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
+    let text = match reg.route(base, &loco_orm::Scope::new()) {
+        Err(loco_orm::Error::ConnectionNotDefined {
+            connection_name,
+            shard,
+            role,
+        }) => loco_orm::Error::connection_not_defined_text(&connection_name, &shard, &role),
+        other => panic!("not refused as ConnectionNotDefined: {:?}", other.err()),
+    };
+    check("L40", &text);
+}
+
+#[tokio::test]
+async fn unconnected__test_underlying_adapter_no_longer_active() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let pool = cx.db().connection_pool();
+    let underlying = pool.lease_connection().await.unwrap();
+    // `remove_connection` disconnects the pool: its adapter is no longer active.
+    pool.release_connection();
+    pool.disconnect().await.unwrap();
+    let active = underlying.info().is_some_and(|i| i.connected);
+    // `refute adapter.active?`: Rails records `false` on PostgreSQL and `nil` on SQLite.
+    if cx.db().dialect() == loco_orm::Dialect::Postgres {
+        check("L44", &active);
+    } else {
+        check("L44", &active.then_some(true));
+    }
+}

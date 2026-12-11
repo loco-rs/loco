@@ -1634,13 +1634,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             }
         }
     }
-    if let Some((key, _)) = &decl.ensuring_owner_was {
-        if decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async") {
-            return Err(Error::new(
-                key.span(),
-                format!("relation option `{key}` is not supported here (SPEC §5.1)"),
-            ));
-        }
+    if let Some((key, _)) = &decl.ensuring_owner_was
+        && decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async")
+    {
+        return Err(Error::new(
+            key.span(),
+            format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+        ));
     }
     if decl.through.is_some() {
         for (set, what) in [
@@ -4067,13 +4067,12 @@ impl<'a> Generator<'a> {
                 .as_ref()
                 .map(|s| {
                     let mut within = s.within.clone();
-                    if let Some(base) = &s.base {
-                        if !within
+                    if let Some(base) = &s.base
+                        && !within
                             .iter()
                             .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
-                        {
-                            within.insert(0, base.clone());
-                        }
+                    {
+                        within.insert(0, base.clone());
                     }
                     within
                 })
@@ -5207,7 +5206,7 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if how.to_string() == "destroy_async" => match &relation.ensuring_owner_was {
+                    None if *how == "destroy_async" => match &relation.ensuring_owner_was {
                         Some((_, check)) => quote! {
                             db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                             #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
@@ -5483,7 +5482,6 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
-                        let stmt = stmt;
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {
@@ -7776,6 +7774,18 @@ impl<'a> Generator<'a> {
                     label = "the key and the lock version have no setter"
                 )]
                 pub trait __settable {}
+
+                /// The columns `will_change` may mark: the settable ones and the `#[transient]`
+                /// attributes (Rails `attribute_will_change!` of a virtual attribute).
+                #[doc(hidden)]
+                pub trait __willable {}
+
+                /// A `#[transient]` attribute: `FORCED` is the name a new record's draft files its
+                /// `will_change` under (`~~name`).
+                #[doc(hidden)]
+                pub trait __virtual {
+                    const FORCED: &'static str;
+                }
 
                 /// One loaded thing as a field of the serialized record (a relation by its
                 /// name); a value an `inverse_of` seeded is not written.
@@ -10269,6 +10279,18 @@ impl<'a> Generator<'a> {
                     #p::new_record_changes::<#model>(&self.values)
                 }
 
+                /// Mark a `#[transient]` attribute changed whatever its value (Rails
+                /// `attribute_will_change!` of a virtual attribute of a new record): it is in
+                /// `changes`, and nothing of it is written.
+                #[must_use]
+                pub fn will_change<C: #p::Column<Model = #model> + #module::__virtual>(mut self, _column: C) -> Self {
+                    self.values.push((
+                        <C as #module::__virtual>::FORCED,
+                        #p::Bind::Null(<C::Type as #p::SqlType>::LOGICAL),
+                    ));
+                    self
+                }
+
                 /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
                 /// new record).
                 #[must_use]
@@ -10835,9 +10857,20 @@ impl<'a> Generator<'a> {
                 let ident = &f.ident;
                 quote! {
                     impl #module::__settable for #module::#ident {}
+                    impl #module::__willable for #module::#ident {}
                     impl #p::Assignable for #module::#ident {}
                 }
             })
+            .chain(self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let forced = format!("~~{}", f.ident.unraw());
+                quote! {
+                    impl #module::__willable for #module::#ident {}
+                    impl #module::__virtual for #module::#ident {
+                        const FORCED: &'static str = #forced;
+                    }
+                }
+            }))
             .collect();
         let update_all = self.writable.then(|| {
             quote! {
@@ -11108,7 +11141,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #module::__settable>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #module::__willable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 

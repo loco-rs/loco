@@ -120,15 +120,6 @@ pub fn insert_select_ignore(
     dml::insert_select_with(table, columns, select, true, dialect)
 }
 
-/// Render a `DELETE` led by the `WITH` clause `ctes`.
-pub fn delete_with(
-    ast: &DeleteAst,
-    ctes: &[crate::ast::CteAst],
-    dialect: Dialect,
-) -> Result<Statement> {
-    dml::delete_with(ast, ctes, dialect)
-}
-
 /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
 /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
 ///

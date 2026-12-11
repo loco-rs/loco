@@ -2737,6 +2737,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return None;
         };
+        if C::NAME.starts_with('~') {
+            // A `#[transient]` attribute is stored nowhere: it was nil (Rails `attribute :x` of a loaded record).
+            return Some(Bind::Null(<C::Type as SqlType>::LOGICAL));
+        }
         let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
         record.__binds().get(at).cloned()
     }
@@ -3997,15 +4001,8 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
-    // A CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), so the filter can read it.
-    let mut query = query;
-    let ctes = std::mem::take(&mut query.ctes);
-    if !ctes.is_empty() && M::SOFT_DELETE.is_some() && !force {
-        return Err(Error::Unsupported {
-            feature: "delete_all with a CTE on a soft-delete model",
-            dialect: db.dialect(),
-        });
-    }
+    // Rails refuses `delete_all` on a relation with a CTE ("delete_all doesn't support with"):
+    // `bulk_filter` answers `Error::Unsupported` for it, as it does for DISTINCT.
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
@@ -4023,12 +4020,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
                 db.dialect(),
             )?
         }
-        None => crate::render::delete_with(
+        None => crate::render::delete(
             &DeleteAst {
                 table: M::TABLE,
                 filter,
             },
-            &ctes,
             db.dialect(),
         )?,
     };

@@ -862,6 +862,20 @@ impl<C: SlotConn> SlotPool<C> {
             || lock(&self.inner.pinned_owners).contains(&owner)
     }
 
+    /// Whether this task's lease is sticky (`lease_connection` kept it); `None` when it holds no lease.
+    pub(crate) fn lease_sticky(&self) -> Option<bool> {
+        lock(&self.inner.leases)
+            .get(&Self::owner())
+            .map(|e| e.sticky)
+    }
+
+    /// Set this task's lease sticky or not (`with_connection(prevent_permanent_checkout: true)` puts it back as it was).
+    pub(crate) fn set_lease_sticky(&self, sticky: bool) {
+        if let Some(entry) = lock(&self.inner.leases).get_mut(&Self::owner()) {
+            entry.sticky = sticky;
+        }
+    }
+
     /// Rails `permanent_lease?`: this task has no lease that is a block's, or an error's, to give back.
     pub(crate) fn permanent_lease(&self) -> bool {
         !lock(&self.inner.leases).contains_key(&Self::owner())
@@ -1975,6 +1989,8 @@ pub(crate) trait PoolOps: Send + Sync {
     fn discard(&self) -> Fut<'_, ()>;
     fn maintainable(&self) -> Arc<dyn Maintainable>;
     fn is_closed(&self) -> bool;
+    fn lease_sticky(&self) -> Option<bool>;
+    fn set_lease_sticky(&self, sticky: bool);
     fn maintenance_step<'a>(
         &'a self,
         done: &'a mut Vec<u64>,
@@ -2109,6 +2125,12 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     }
     fn is_closed(&self) -> bool {
         Self::is_closed(self)
+    }
+    fn lease_sticky(&self) -> Option<bool> {
+        Self::lease_sticky(self)
+    }
+    fn set_lease_sticky(&self, sticky: bool) {
+        Self::set_lease_sticky(self, sticky);
     }
     fn maintenance_step<'a>(
         &'a self,
