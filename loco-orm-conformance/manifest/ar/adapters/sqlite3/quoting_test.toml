@@ -11,8 +11,7 @@ area = "adapters"
 ruby = "test_quote_string"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D688"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quote_column_name"
@@ -21,8 +20,7 @@ area = "adapters"
 ruby = "test_quote_column_name"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D688"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quote_table_name"
@@ -31,8 +29,7 @@ area = "adapters"
 ruby = "test_quote_table_name"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D688"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_type_cast_binary_encoding_without_logger"

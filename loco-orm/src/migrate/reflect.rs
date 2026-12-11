@@ -257,6 +257,15 @@ pub struct DbVirtualTable {
     pub values: Vec<String>,
 }
 
+impl DbVirtualTable {
+    /// The table a `CREATE VIRTUAL TABLE name USING module(args)` statement defines (SQLite's
+    /// `VIRTUAL_TABLE_REGEX`); `module(` with nothing inside has no values.
+    #[must_use]
+    pub fn parse(name: &str, sql: &str) -> Option<Self> {
+        parse_virtual_table(name, sql)
+    }
+}
+
 /// A view read back: the name and the `SELECT` it is defined by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbView {
@@ -1342,25 +1351,16 @@ impl<E: Executor> SchemaReader<'_, E> {
             sql,
         } in found
         {
+            // Rails reads the `CREATE INDEX` text: `ON <table> (<key>) [WHERE <predicate>] [/* comment */]`.
+            let (inner, rest) = index_text_parts(&sql);
             if partial {
-                index.where_clause = sql
-                    .to_ascii_uppercase()
-                    .rfind(" WHERE ")
-                    .map(|at| sql[at + 7..].trim().to_owned());
+                index.where_clause = rest;
             }
             if expression {
-                // `CREATE INDEX n ON t (expr, …) WHERE …`: what is inside the first group
-                // that follows the table name.
                 index.columns.clear();
                 index.desc.clear();
-                let inner = sql.find(" ON ").and_then(|on| {
-                    let after = &sql[on + 4..];
-                    after
-                        .find('(')
-                        .and_then(|at| balanced_group(&after[at..]))
-                        .map(|(inner, _)| inner.to_owned())
-                });
-                index.expressions = inner.as_deref().map_or_else(Vec::new, split_top_level);
+                // Rails keeps the key text whole (`"id % 10,\n  max(id, number)"`).
+                index.expressions = inner.into_iter().collect();
             }
             out.push(index);
         }
@@ -1681,6 +1681,52 @@ fn split_top_level(text: &str) -> Vec<String> {
         .map(|p| p.trim().to_owned())
         .filter(|p| !p.is_empty())
         .collect()
+}
+
+/// The key group and the `WHERE` predicate of a SQLite `CREATE INDEX` text, as Rails' regexp
+/// `\bON\b\s*"?(\w+?)"?\s*\((expressions)\)(?:\s*WHERE\b\s*(where))?(?:\s*/\*.*\*/)?\s*\z` reads it.
+fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
+    let bytes = sql.as_bytes();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut on = None;
+    for i in 0..bytes.len().saturating_sub(1) {
+        if bytes[i..i + 2].eq_ignore_ascii_case(b"on")
+            && (i == 0 || !word(bytes[i - 1]))
+            && bytes.get(i + 2).is_none_or(|b| !word(*b))
+        {
+            on = Some(i + 2);
+            break;
+        }
+    }
+    let Some(on) = on else {
+        return (None, None);
+    };
+    let Some(open) = sql[on..].find('(') else {
+        return (None, None);
+    };
+    let Some((inner, rest)) = balanced_group(&sql[on + open..]) else {
+        return (None, None);
+    };
+    let mut rest = rest.trim();
+    // A trailing `/* .. */` comment is not part of the predicate.
+    let strip_comment = |text: &str| -> String {
+        let t = text.trim_end();
+        if t.ends_with("*/") {
+            if let Some(at) = t.rfind("/*") {
+                return t[..at].trim_end().to_owned();
+            }
+        }
+        t.to_owned()
+    };
+    let upper = rest.to_ascii_uppercase();
+    let predicate =
+        if upper.starts_with("WHERE") && rest.as_bytes().get(5).is_none_or(|b| !word(*b)) {
+            rest = rest[5..].trim_start();
+            Some(strip_comment(rest))
+        } else {
+            None
+        };
+    (Some(inner.to_owned()), predicate)
 }
 
 /// `name` without its double quotes (`"a b"` is `a b`).
