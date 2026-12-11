@@ -1,0 +1,22 @@
+error[E0277]: the trait bound `Option<()>: Column` is not satisfied
+  --> tests/ui/attributes_attribute_methods__test_read_attribute_with_nil_should_not_asplode.rs:13:36
+   |
+13 |     let _ = Topic::new().attribute(None::<()>);
+   |                          --------- ^^^^^^^^^^ the trait `Column` is not implemented for `Option<()>`
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+help: the following other types implement trait `Column`
+  --> tests/ui/attributes_attribute_methods__test_read_attribute_with_nil_should_not_asplode.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `topic::id`
+   | `topic::title`
+note: required by a bound in `NewTopic::<State>::attribute`
+  --> tests/ui/attributes_attribute_methods__test_read_attribute_with_nil_should_not_asplode.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewTopic::<State>::attribute`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

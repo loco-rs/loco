@@ -2882,5 +2882,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
 | D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |
 | D2623 | XG | oracle mapping Psych::SyntaxError -> Error::Decode; yaml_column load_doesnt_swallow_yaml_exceptions becomes a port |
+| D2622 | XG | R11 second pass: 16 rows ported or probed (yaml, virtual-attribute dirty, query_cache threads, becomes), rest stay na with reasons |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
