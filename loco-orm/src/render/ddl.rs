@@ -482,11 +482,9 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         }
         return Ok(parts.join(" "));
     }
-    // Rails' sqlite3 adapter writes `type [COLLATE ..] [DEFAULT ..] [NOT NULL]`: a nullable column says nothing.
+    // Rails writes `type [DEFAULT ..] [NOT NULL]` (the sqlite3 adapter puts `COLLATE ..` before the default): a nullable column says nothing.
     let sqlite = dialect == Dialect::Sqlite;
-    if !sqlite {
-        parts.push(if column.null { "NULL" } else { "NOT NULL" }.to_owned());
-    } else if let Some(collation) = &column.collation {
+    if sqlite && let Some(collation) = &column.collation {
         parts.push(collation_sql(collation, dialect)?);
     }
     if let Some(default) = &column.default {
@@ -513,7 +511,7 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         };
         parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
-    if sqlite && !column.null {
+    if !column.null {
         parts.push("NOT NULL".to_owned());
     }
     if column.primary_key {
@@ -1841,7 +1839,7 @@ mod tests {
                 cond: Presence::default(),
             },
             r#"CREATE TABLE "sch"."t" ("we""ird" text DEFAULT (lower('X')) NOT NULL, "full" text GENERATED ALWAYS AS (a || b) STORED, "n" text DEFAULT 'it''s' NOT NULL)"#,
-            r#"CREATE TABLE "sch"."t" ( "we""ird" text NOT NULL DEFAULT (lower('X')), "full" text NULL GENERATED ALWAYS AS (a || b) STORED, "n" text NOT NULL DEFAULT 'it''s' )"#,
+            r#"CREATE TABLE "sch"."t" ( "we""ird" text DEFAULT (lower('X')) NOT NULL, "full" text GENERATED ALWAYS AS (a || b) STORED, "n" text DEFAULT 'it''s' NOT NULL )"#,
         );
     }
 

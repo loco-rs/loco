@@ -806,7 +806,7 @@ key = "L730"
 dialect = "postgres"
 reason = "redundant-parentheses+bind-vs-literal"
 rails = "\"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ? AND \"users\" . \"name\" NOT ILIKE ? )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? ) )"
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
@@ -814,7 +814,7 @@ key = "L955"
 dialect = "postgres"
 reason = "redundant-parentheses+bind-vs-literal"
 rails = "\"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ? AND \"users\" . \"name\" NOT ILIKE ? )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? ) )"
 
 [[equivalent]]
 test = "arel__select_manager__test_joins_joins_itself"

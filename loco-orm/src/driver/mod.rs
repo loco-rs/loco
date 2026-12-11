@@ -586,6 +586,19 @@ impl Pool {
         }
     }
 
+    /// [`acquire`](Self::acquire) with one attempt to connect (Rails `reconnect!`).
+    pub(crate) async fn acquire_once(&self) -> Result<Conn> {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(pool.checkout_once().await?)),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
+                Some(pool.checkout_once().await?),
+                copy_at.clone(),
+            )),
+        }
+    }
+
     /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
     pub(crate) async fn begin_pending(&self) -> Result<Tx> {
         Ok(Tx::Pending(self.acquire().await?))
@@ -746,7 +759,6 @@ impl Conn {
     /// The pool slot this connection is checked out of (Rails: the leased adapter object): stable while the slot
     /// is leased, and the same for any later lease of the same slot.
     pub(crate) fn slot_id(&self) -> u64 {
-        use crate::driver::slots::LeaseOps as _;
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => slots::LeaseOps::id(conn),

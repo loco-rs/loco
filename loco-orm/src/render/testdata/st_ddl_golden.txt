@@ -330,21 +330,21 @@ column full [pg] ERR Collation::NoCase (use an expression index on lower(col)) i
 add_column full [lite] ALTER TABLE "cols" ADD "full" varchar(9) COLLATE NOCASE DEFAULT 'd' UNIQUE CHECK (length(full) > 1)
 add_column full [pg] ERR Collation::NoCase (use an expression index on lower(col)) is not supported on Postgres
 column g [lite] CREATE TABLE "cols" ("g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL)
-column g [pg] CREATE TABLE "cols" ( "g" integer NOT NULL GENERATED ALWAYS AS (a + 1) STORED )
+column g [pg] CREATE TABLE "cols" ( "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL )
 add_column g [lite] ALTER TABLE "cols" ADD "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL
-add_column g [pg] ALTER TABLE "cols" ADD COLUMN "g" integer NOT NULL GENERATED ALWAYS AS (a + 1) STORED
+add_column g [pg] ALTER TABLE "cols" ADD COLUMN "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL
 column v [lite] CREATE TABLE "cols" ("v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL)
-column v [pg] CREATE TABLE "cols" ( "v" integer NOT NULL GENERATED ALWAYS AS (a + 2) VIRTUAL )
+column v [pg] CREATE TABLE "cols" ( "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL )
 add_column v [lite] ALTER TABLE "cols" ADD "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL
-add_column v [pg] ALTER TABLE "cols" ADD COLUMN "v" integer NOT NULL GENERATED ALWAYS AS (a + 2) VIRTUAL
+add_column v [pg] ALTER TABLE "cols" ADD COLUMN "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL
 column code [lite] CREATE TABLE "cols" ("code" char(2) NOT NULL PRIMARY KEY)
 column code [pg] CREATE TABLE "cols" ( "code" char(2) NOT NULL PRIMARY KEY )
 add_column code [lite] ALTER TABLE "cols" ADD "code" char(2) NOT NULL PRIMARY KEY
 add_column code [pg] ALTER TABLE "cols" ADD COLUMN "code" char(2) NOT NULL PRIMARY KEY
 column sd [lite] CREATE TABLE "cols" ("sd" text DEFAULT (lower('X')) NOT NULL)
-column sd [pg] CREATE TABLE "cols" ( "sd" text NOT NULL DEFAULT (lower('X')) )
+column sd [pg] CREATE TABLE "cols" ( "sd" text DEFAULT (lower('X')) NOT NULL )
 add_column sd [lite] ALTER TABLE "cols" ADD "sd" text DEFAULT (lower('X')) NOT NULL
-add_column sd [pg] ALTER TABLE "cols" ADD COLUMN "sd" text NOT NULL DEFAULT (lower('X'))
+add_column sd [pg] ALTER TABLE "cols" ADD COLUMN "sd" text DEFAULT (lower('X')) NOT NULL
 column bin [lite] CREATE TABLE "cols" ("bin" text COLLATE BINARY NOT NULL)
 column bin [pg] CREATE TABLE "cols" ( "bin" text NOT NULL COLLATE "C" )
 add_column bin [lite] ALTER TABLE "cols" ADD "bin" text COLLATE BINARY NOT NULL
@@ -358,9 +358,9 @@ column blank [pg] CREATE TABLE "cols" ( "blank" text NOT NULL ) ; COMMENT ON COL
 add_column blank [lite] ALTER TABLE "cols" ADD "blank" text NOT NULL
 add_column blank [pg] ALTER TABLE "cols" ADD COLUMN "blank" text NOT NULL ; COMMENT ON COLUMN "cols"."blank" IS NULL
 column sm [lite] CREATE TABLE "cols" ("sm" smallint)
-column sm [pg] CREATE TABLE "cols" ( "sm" smallint NULL )
+column sm [pg] CREATE TABLE "cols" ( "sm" smallint )
 add_column sm [lite] ALTER TABLE "cols" ADD "sm" smallint
-add_column sm [pg] ALTER TABLE "cols" ADD COLUMN "sm" smallint NULL
+add_column sm [pg] ALTER TABLE "cols" ADD COLUMN "sm" smallint
 column int [lite] CREATE TABLE "cols" ("int" integer NOT NULL)
 column int [pg] CREATE TABLE "cols" ( "int" integer NOT NULL )
 add_column int [lite] ALTER TABLE "cols" ADD "int" integer NOT NULL
@@ -378,13 +378,13 @@ column txt [pg] CREATE TABLE "cols" ( "txt" text NOT NULL )
 add_column txt [lite] ALTER TABLE "cols" ADD "txt" text NOT NULL
 add_column txt [pg] ALTER TABLE "cols" ADD COLUMN "txt" text NOT NULL
 column et [lite] CREATE TABLE "cols" ("et" varchar CHECK ("et" IN ('a', 'b')))
-column et [pg] CREATE TABLE "cols" ( "et" varchar NULL CHECK ("et" IN ('a', 'b')) )
+column et [pg] CREATE TABLE "cols" ( "et" varchar CHECK ("et" IN ('a', 'b')) )
 add_column et [lite] ALTER TABLE "cols" ADD "et" varchar CHECK ("et" IN ('a', 'b'))
-add_column et [pg] ALTER TABLE "cols" ADD COLUMN "et" varchar NULL CHECK ("et" IN ('a', 'b'))
+add_column et [pg] ALTER TABLE "cols" ADD COLUMN "et" varchar CHECK ("et" IN ('a', 'b'))
 column ei [lite] CREATE TABLE "cols" ("ei" smallint CHECK ("ei" IN (1, 2)))
-column ei [pg] CREATE TABLE "cols" ( "ei" smallint NULL CHECK ("ei" IN (1, 2)) )
+column ei [pg] CREATE TABLE "cols" ( "ei" smallint CHECK ("ei" IN (1, 2)) )
 add_column ei [lite] ALTER TABLE "cols" ADD "ei" smallint CHECK ("ei" IN (1, 2))
-add_column ei [pg] ALTER TABLE "cols" ADD COLUMN "ei" smallint NULL CHECK ("ei" IN (1, 2))
+add_column ei [pg] ALTER TABLE "cols" ADD COLUMN "ei" smallint CHECK ("ei" IN (1, 2))
 column en [lite] CREATE TABLE "cols" ("en" varchar NOT NULL CHECK ("en" IN ('x', 'y''z')))
 column en [pg] CREATE TABLE "cols" ( "en" "mood" NOT NULL )
 add_column en [lite] ALTER TABLE "cols" ADD "en" varchar NOT NULL CHECK ("en" IN ('x', 'y''z'))
