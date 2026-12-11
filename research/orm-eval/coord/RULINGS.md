@@ -2,6 +2,15 @@
 
 These sum up the coordinator's rulings so far. Where older briefs disagree, this page wins.
 
+## SPRINT MODE (from 11 Dec 09:00, D1970) — this section wins over the rest of the page
+The owner's order: implement every remaining test now, in batches, and keep going when a few fail. Fixing comes after.
+- **Scope:** every row in your area that is not a passing `port` or a justified `compile-fail`. That includes the `na` rows you or a predecessor kept. Build the missing feature and port the row. Stay `na` only for: a MySQL/Trilogy-only feature, Rust's types forbidding the input (then compile-fail), or Ruby-only machinery listed above (fork, Fiber, Marshal, ObjectSpace, autoloading, stubs of Rails internals, object_id identity).
+- **Batches:** about one Rails test file per commit. Push each batch as soon as it builds and the gates pass (fmt, manifest lint, layers, banned, oracle_lint, ui_probe_lint).
+- **Failures don't stop you:** give a failing new port a quick look (minutes, not hours). If it still fails, keep status `port`, append its id and a one-line note to `research/orm-eval/coord/sprint/<unit>.txt`, push, and move on. Never hide it behind a skip or `known_gap`. Run your new ports once on SQLite; PostgreSQL and perturb are checked in the fix phase.
+- **Don't break the build:** the crate must compile before you push. A compile error is not a "failing test".
+- **When your area is empty:** say `SPRINT DONE <unit>` in one line. The coordinator then runs one keep-going verify (`ORM_KEEP_GOING=1`) and hands out the failures as fix lists.
+- **Owners in the sprint:** XA has_many/belongs_to/associations_test and the other association files not named here. XI has_one, habtm, eager_load_includes_full_sti_class, has_one/has_many_through, inverse. XC eager/ordering rows plus its listed association rows. XD preload scheduling and the ping-pong rows. XP arel, relations_test, R12/R14 leftovers. XB persistence, misc, transactions, validations, callbacks. XE attributes (except XG's R11). XG R11, query_cache, serialization. XF R15 rows outside XE's and XB's areas. XH postgresql schema/adapter/types (R10). XL adapters/sqlite3, postgresql explain, migrations. XJ connection handling, multidb, sharding. XN fixtures and database tools. XQ R09 rows plus reflection, inheritance, delegated_type, relation_scoping. XK recorder (recordings first, on request), query_logs, and any file nobody holds.
+
 ## What a row may become
 - **Port** when Loco can observe what the Rails test checks: a value, an SQL text, an error, a count, an id being equal or different. "Rails internals", "Ruby-only" or "no model yet" is not a reason by itself: build the model or feature and port it (D205).
 - **Compile-fail** (probe + recorded .stderr) only when Rust's types reject the input itself: a runtime setter Loco doesn't have, shared mutable objects, mutation through `&`. A probe without its .stderr is not done.
