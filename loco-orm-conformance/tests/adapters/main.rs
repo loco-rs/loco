@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod type_lookup;
 mod adapter_reflection;
 mod adapter_connection;
 mod connection_pool;

@@ -723,6 +723,27 @@ fn rust_str(text: &str) -> String {
 
 // -------------------------------------------------------------------- SQLite
 
+/// Rails' `type_map.lookup(sql_type).type` for SQLite: the column type a declared type string names
+/// (`varchar(255)` is `string`, `number(2,8)` is `decimal`), `None` when the type map has no entry.
+pub(crate) fn sqlite_type_name(text: &str) -> Option<&'static str> {
+    Some(match sqlite_type(text) {
+        DumpType::Boolean => "boolean",
+        DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt => "integer",
+        DumpType::Float | DumpType::Real | DumpType::Double => "float",
+        DumpType::Decimal(_) => "decimal",
+        DumpType::Varchar(_) | DumpType::Char(_) => "string",
+        DumpType::Text => "text",
+        DumpType::Binary => "binary",
+        DumpType::Date => "date",
+        DumpType::Time(_) => "time",
+        DumpType::Timestamp(_) | DumpType::DateTime(_) => "datetime",
+        DumpType::Uuid => "uuid",
+        DumpType::Json => "json",
+        DumpType::Jsonb => "jsonb",
+        _ => return None,
+    })
+}
+
 fn sqlite_type(text: &str) -> DumpType {
     let lower = text.trim().to_ascii_lowercase();
     let base = lower.split('(').next().unwrap_or(&lower).trim();
@@ -738,7 +759,7 @@ fn sqlite_type(text: &str) -> DumpType {
         "float" => DumpType::Float,
         "real" => DumpType::Real,
         "double" | "double precision" => DumpType::Double,
-        "decimal" | "numeric" => {
+        "decimal" | "numeric" | "number" => {
             DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
         }
         "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
