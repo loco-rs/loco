@@ -8,7 +8,7 @@
 //! `s.create_table("x", |t| {`, `null: false` is the absence of `.null()`, a Rails
 //! `id: false` is a table without `t.id()`, `t.index [..], name:` is
 //! `t.index([..]).name(..)`.
-use loco_orm::migrate::DumpOptions;
+use loco_orm::migrate::{Compat, DumpOptions};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -1032,4 +1032,292 @@ async fn schema_dumper__test_schema_dump_oid_type() {
         &out,
         r#"t\.oid\("obj_id"\)|ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#,
     );
+}
+
+/// `with_postgresql_datetime_type(:timestamptz)`: the setting on this thread only.
+fn timestamptz() -> loco_orm::migrate::DatetimeTypeGuard {
+    loco_orm::migrate::scoped_datetime_type(loco_orm::migrate::DatetimeType::Timestamptz)
+}
+
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_with_timestamptz_datetime_format() {
+    if rails_skipped() {
+        return;
+    }
+    let _setting = timestamptz();
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("this_should_remain_datetime");
+            t.timestamp("this_is_an_alias_of_datetime");
+            t.timestamp_naive("without_time_zone");
+            t.timestamp("with_time_zone");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check(
+        "L672",
+        &out.contains(r#"t.datetime("this_should_remain_datetime")"#),
+    );
+    check(
+        "L673",
+        &out.contains(r#"t.datetime("this_is_an_alias_of_datetime")"#),
+    );
+    check(
+        "L674",
+        &out.contains(r#"t.timestamp_naive("without_time_zone")"#),
+    );
+    check("L675", &out.contains(r#"t.datetime("with_time_zone")"#));
+}
+
+#[tokio::test]
+async fn schema_dumper__test_timestamps_schema_dump_before_rails_7() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_1);
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("this_should_remain_datetime");
+            t.timestamp_naive("this_is_an_alias_of_datetime");
+            t.timestamp_naive("this_is_also_an_alias_of_datetime");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check(
+        "L700",
+        &out.contains(r#"t.datetime("this_should_remain_datetime")"#),
+    );
+    check(
+        "L701",
+        &out.contains(r#"t.datetime("this_is_an_alias_of_datetime")"#),
+    );
+    check(
+        "L702",
+        &out.contains(r#"t.datetime("this_is_also_an_alias_of_datetime")"#),
+    );
+}
+
+#[tokio::test]
+async fn schema_dumper__test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting() {
+    if rails_skipped() {
+        return;
+    }
+    let _setting = timestamptz();
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_1);
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("this_should_change_to_timestamp");
+            t.timestamp_naive("this_should_stay_as_timestamp");
+            t.timestamp_naive("this_should_also_stay_as_timestamp");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check(
+        "L734",
+        &out.contains(r#"t.timestamp_naive("this_should_change_to_timestamp")"#),
+    );
+    check(
+        "L735",
+        &out.contains(r#"t.timestamp_naive("this_should_stay_as_timestamp")"#),
+    );
+    check(
+        "L736",
+        &out.contains(r#"t.timestamp_naive("this_should_also_stay_as_timestamp")"#),
+    );
+}
+
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_when_changing_datetime_type_for_an_existing_app() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("default_format");
+            t.timestamp_naive("without_time_zone");
+            t.timestamp("with_time_zone");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check("L761", &out.contains(r#"t.datetime("default_format")"#));
+    check("L762", &out.contains(r#"t.datetime("without_time_zone")"#));
+    check("L763", &out.contains(r#"t.timestamp("with_time_zone")"#));
+    let _setting = timestamptz();
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check(
+        "L769",
+        &out.contains(r#"t.timestamp_naive("default_format")"#),
+    );
+    check(
+        "L770",
+        &out.contains(r#"t.timestamp_naive("without_time_zone")"#),
+    );
+    check("L771", &out.contains(r#"t.datetime("with_time_zone")"#));
+}
+
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_1);
+        s.create_table("timestamps", |t| {
+            t.id();
+        });
+        s.add_column("timestamps", "default_format", |c| {
+            c.datetime();
+        });
+        s.add_column("timestamps", "without_time_zone", |c| {
+            c.datetime();
+        });
+        s.add_column("timestamps", "also_without_time_zone", |c| {
+            c.timestamp_naive();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    check("L852", &out.contains(r#"t.datetime("default_format")"#));
+    check("L853", &out.contains(r#"t.datetime("without_time_zone")"#));
+    check(
+        "L854",
+        &out.contains(r#"t.datetime("also_without_time_zone")"#),
+    );
+}
+
+/// `add_column .., :datetime` and `.., "datetime"` (a type spelled as a string) are one call
+/// in loco-orm: the type is a method, not a name.
+async fn legacy_add_columns_with_setting() -> (Mig, String) {
+    let _setting = timestamptz();
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.compat(Compat::V6_1);
+        s.create_table("timestamps", |t| {
+            t.id();
+        });
+        s.add_column("timestamps", "this_should_change_to_timestamp", |c| {
+            c.datetime();
+        });
+        s.add_column("timestamps", "this_should_stay_as_timestamp", |c| {
+            c.timestamp_naive();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    (m, out)
+}
+
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, out) = legacy_add_columns_with_setting().await;
+    check(
+        "L885",
+        &out.contains(r#"t.timestamp_naive("this_should_change_to_timestamp")"#),
+    );
+    check(
+        "L886",
+        &out.contains(r#"t.timestamp_naive("this_should_stay_as_timestamp")"#),
+    );
+}
+
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, out) = legacy_add_columns_with_setting().await;
+    check(
+        "L918",
+        &out.contains(r#"t.timestamp_naive("this_should_change_to_timestamp")"#),
+    );
+    check(
+        "L919",
+        &out.contains(r#"t.timestamp_naive("this_should_stay_as_timestamp")"#),
+    );
+}
+
+/// `dump_table_schema "authors"`, the way Rails writes it: every table is `force: :cascade`.
+#[tokio::test]
+async fn schema_dumper__test_schema_dump_uses_force_cascade_on_create_table() {
+    let cx = Cx::new(&[]).await;
+    let out = dump_all(&cx, DumpOptions::new().only(&["authors"]).force_cascade()).await;
+    check_match("L61", &out, r#"create_table_force_cascade\("authors","#);
+}
+
+/// `column_definition_lines`: the column lines of each `create_table` block of the standard dump.
+async fn column_definition_lines(cx: &Cx) -> Vec<Vec<String>> {
+    let out = dump_all(cx, DumpOptions::new()).await;
+    let mut sets: Vec<Vec<String>> = Vec::new();
+    let mut open = false;
+    for line in out.lines() {
+        if line.trim_start().starts_with("s.create_table") {
+            sets.push(Vec::new());
+            open = true;
+        } else if open && line.trim() == "});" {
+            open = false;
+        } else if open {
+            if let Some(set) = sets.last_mut() {
+                set.push(line.to_owned());
+            }
+        }
+    }
+    sets
+}
+
+/// Rails asserts once per `create_table` of its own schema (222 of them); loco-orm's conformance
+/// schema has a different set of tables, so the whole dump answers the first assertion.
+#[tokio::test]
+async fn schema_dumper__test_types_no_line_up() {
+    let cx = Cx::new(&[]).await;
+    let types = regex::Regex::new(r"\bt\.\w+\s{2,}").unwrap();
+    let sets = column_definition_lines(&cx).await;
+    check(
+        "L94",
+        &sets
+            .iter()
+            .all(|set| set.iter().all(|c| !types.is_match(c))),
+    );
+}
+
+/// `assert_no_line_up(lines, pattern)`: no line has `pattern` after padding. As above, one
+/// answer for the whole dump (Rails' first `assert line_matches.all?` is its L80).
+#[tokio::test]
+async fn schema_dumper__test_arguments_no_line_up() {
+    let cx = Cx::new(&[]).await;
+    // `default: `, `limit: `, `null: ` are the `.default(`, `.limit(` and `.null(` calls.
+    let patterns =
+        [r"\.default\(", r"\.limit\(", r"\.null\("].map(|p| regex::Regex::new(p).unwrap());
+    let sets = column_definition_lines(&cx).await;
+    let aligned = |line: &String| {
+        patterns.iter().any(|p| {
+            p.find(line)
+                .is_some_and(|m| line[..m.start()].ends_with(' '))
+        })
+    };
+    check("L80", &!sets.iter().flatten().any(aligned));
 }

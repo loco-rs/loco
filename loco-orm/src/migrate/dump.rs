@@ -126,6 +126,7 @@ pub struct DumpOptions {
     no_foreign_keys: bool,
     prefix: String,
     suffix: String,
+    force_cascade: bool,
 }
 
 impl std::fmt::Debug for DumpOptions {
@@ -180,6 +181,15 @@ impl DumpOptions {
         self
     }
 
+    /// Write each table as `create_table_force_cascade` (Rails' dump always says `force: :cascade`),
+    /// so loading the file replaces a table that is already there. Off by default: a dump is also
+    /// migration source, and a migration must not drop a table silently.
+    #[must_use]
+    pub const fn force_cascade(mut self) -> Self {
+        self.force_cascade = true;
+        self
+    }
+
     /// Do not dump foreign keys (Rails `foreign_keys: false`).
     #[must_use]
     pub const fn without_foreign_keys(mut self) -> Self {
@@ -219,6 +229,8 @@ impl DumpOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchemaDump {
     pub dialect: Dialect,
+    /// Write `create_table_force_cascade` ([`DumpOptions::force_cascade`]).
+    pub force_cascade: bool,
     pub extensions: Vec<String>,
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
@@ -236,6 +248,7 @@ impl Db {
         let schema = self.schema();
         let mut dump = SchemaDump {
             dialect: self.dialect(),
+            force_cascade: options.force_cascade,
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
             virtual_tables: schema.virtual_tables().await?,
@@ -431,6 +444,10 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         }
         _ => DumpType::Other(text.to_owned()),
     }
+}
+
+fn timestamptz_setting() -> bool {
+    super::datetime_type() == super::DatetimeType::Timestamptz
 }
 
 fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
@@ -890,13 +907,24 @@ impl DumpColumn {
                 if let Some(t) = p.tail() {
                     tail.push_str(&t);
                 }
-                format!("t.timestamp({n})")
+                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
+                // as `datetime`).
+                if timestamptz_setting() {
+                    format!("t.datetime({n})")
+                } else {
+                    format!("t.timestamp({n})")
+                }
             }
             DumpType::DateTime(p) => {
                 if let Some(t) = p.tail() {
                     tail.push_str(&t);
                 }
-                format!("t.datetime({n})")
+                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
+                if timestamptz_setting() {
+                    format!("t.timestamp_naive({n})")
+                } else {
+                    format!("t.datetime({n})")
+                }
             }
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
@@ -1161,7 +1189,12 @@ impl SchemaDump {
             .collect();
         let key = table.primary_key();
         let sole = key.len() == 1;
-        let _ = writeln!(out, "    s.create_table({}, |t| {{", rust_str(&table.name));
+        let call = if self.force_cascade {
+            "create_table_force_cascade"
+        } else {
+            "create_table"
+        };
+        let _ = writeln!(out, "    s.{call}({}, |t| {{", rust_str(&table.name));
         if let Some(c) = table.comment.as_deref().filter(|c| !c.trim().is_empty()) {
             let _ = writeln!(out, "        t.comment({});", rust_str(c));
         }

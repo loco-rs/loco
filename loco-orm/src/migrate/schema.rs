@@ -345,6 +345,8 @@ pub struct ColumnBuilder {
     /// `null()` or `not_null()` was called (a `change_column` leaves nullability alone otherwise).
     null_given: bool,
     default_given: bool,
+    /// `datetime()` named the type (not a zoned `timestamp()`): `Migration[6.1]` makes it a `timestamp`.
+    datetime_alias: bool,
     errors: Vec<String>,
 }
 
@@ -488,6 +490,7 @@ impl ColumnBuilder {
             typed: true,
             null_given: false,
             default_given: false,
+            datetime_alias: false,
             errors: Vec::new(),
         }
     }
@@ -1645,10 +1648,33 @@ pub fn set_datetime_type(ty: DatetimeType) {
     }
 }
 
+thread_local! {
+    static DATETIME_TYPE_SCOPED: std::cell::Cell<Option<DatetimeType>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Rails' `with_postgresql_datetime_type(type) { .. }`: [`datetime_type`] is `ty` on this thread until
+/// the guard drops, and other threads keep the process-wide setting.
+#[must_use]
+pub struct DatetimeTypeGuard(Option<DatetimeType>);
+
+/// Scope [`datetime_type`] to `ty` on the current thread.
+pub fn scoped_datetime_type(ty: DatetimeType) -> DatetimeTypeGuard {
+    DatetimeTypeGuard(DATETIME_TYPE_SCOPED.with(|c| c.replace(Some(ty))))
+}
+
+impl Drop for DatetimeTypeGuard {
+    fn drop(&mut self) {
+        DATETIME_TYPE_SCOPED.with(|c| c.set(self.0));
+    }
+}
+
 /// The `datetime_type` setting.
 #[must_use]
 pub fn datetime_type() -> DatetimeType {
-    DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default()
+    DATETIME_TYPE_SCOPED
+        .with(std::cell::Cell::get)
+        .unwrap_or_else(|| DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default())
 }
 
 fn datetime_col() -> ColType {
@@ -1667,6 +1693,11 @@ impl ColumnBuilder {
         if compat <= Compat::V5_0 && matches!(&self.def.ty, ColType::Raw(t) if t == "bigserial") {
             self.def.ty = ColType::Raw("serial".to_owned());
         }
+        // `Migration[6.1]` and older on PostgreSQL: `:datetime` was `:timestamp`, whatever
+        // `datetime_type` says (`PostgreSQLCompat.compatible_timestamp_type`).
+        if compat <= Compat::V6_1 && self.datetime_alias {
+            self.def.ty = ColType::DateTime;
+        }
         if compat <= Compat::V6_1
             && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
             && self.def.precision == Precision::Default
@@ -1684,6 +1715,7 @@ impl ColumnBuilder {
 
     /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
     pub fn datetime(&mut self) -> &mut Self {
+        self.datetime_alias = true;
         self.set_type(datetime_col())
     }
 }
@@ -1696,7 +1728,11 @@ impl TableBuilder {
 
     /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
     pub fn datetime(&mut self, name: &str) -> &mut ColumnBuilder {
-        self.push_column(name, datetime_col())
+        let compat = self.compat;
+        let column = self.push_column(name, datetime_col());
+        column.datetime_alias = true;
+        column.legacy_precision(compat);
+        column
     }
 }
 
