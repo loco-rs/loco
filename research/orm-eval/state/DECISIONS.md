@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3528 | XP | sprint: 31 attribute_test rows on node SQL; Loco in_range(..) is 1=1, a..=a is equality, new not_in_range | decisions/D3528.md |
+| D3527 | XP | sprint: check_node_sql + partial-statement builders; 11 arel rows on node-SQL | decisions/D3527.md |
 | D2406 | XE | `Tracked<M>` in-place dirty tracking, attributes by name, `AttributeMethods`, `Error::NoMethod` + NoMethodError mapping | decisions/D2406.md |
 | D3526 | XP | sprint: 2 arel table readers; verdict on the remaining node-object rows | decisions/D3526.md |
 | D3525 | XP | sprint: Query limit_value/offset_value; 4 select_manager reader rows | decisions/D3525.md |
@@ -42,6 +44,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3612 | XQ | dup_test `dup_timestamps_are_cleared`, `dup_record_not_persisted_after_rollback_transaction` ported; `dup_validity_is_independent` stays na(R09) | decisions/D3612.md |
 | D3110 | XL | `Exception` mapping in oracle/mappings.toml: any loco_orm::Error (sqlite_rake create error row) | decisions/D3110.md |
 | D3111 | XL | sprint: sqlite3 logged-statement rows (caller log name on raw statements, Rails introspection text), sqlite_rake create rows | decisions/D3111.md |
+| D3112 | XL | sprint 2: insert_all composite-pk target error, where_values_hash IN lists, reverse_order!, six named_scoping rows ported; the rest of insert_all/relation/mutation/named_scoping/base rechecked | decisions/D3112.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
@@ -2905,6 +2908,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2808 | XI | association R17 rows (inverse_associations first batch): 21 compile-fail probes (shared instance: assigning through the accessor's &), 4 ports, kept rows with reasons | decisions/D2808.md |
 | D2809 | XI | inverse 629/848/915 and eager_load_includes_full_sti_class (8) ported: Graph::inverse_size/inverse_loaded, per-model polymorphic names | decisions/D2809.md |
 | D2810 | XI | has_one assignment failures: Error::HasOneNotSaved, set/set_new in a savepoint with validated release; 4 rows | decisions/D2810.md |
+| D2811 | XI | has_one_through 383/398 stale_target ported as FK change + re-read | decisions/D2811.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |
 | D2145 | XB | na(R17) batch 4: 2 partial-insert rows + 2 rekey rows -> port (D278 stale); update_columns_changing_id probe removed | decisions/D2145.md |
@@ -2938,6 +2942,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2623 | XG | oracle mapping Psych::SyntaxError -> Error::Decode; yaml_column load_doesnt_swallow_yaml_exceptions becomes a port |
 | D2622 | XG | R11 second pass: 16 rows ported or probed (yaml, virtual-attribute dirty, query_cache threads, becomes), rest stay na with reasons |
 | D2624 | XG | serialization sprint: yaml_serialization_test 7 port, 3 compile-fail; Coded<C> serde impls |
+| D2625 | XG | R11 sprint: 17 run-time attribute/serialization rows become compile-fail probes |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2152 | XB | `ActiveRecordError` also maps to `Error::Unsupported` in oracle/mappings.toml (own commit) | decisions/D2152.md |
 | D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |

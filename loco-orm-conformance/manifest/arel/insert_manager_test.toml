@@ -125,7 +125,9 @@ area = "arel"
 ruby = "test_insert is chainable"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3527"
+tags = ["d3527:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__insert_manager__test_into_takes_a_table_and_chains"
@@ -134,7 +136,9 @@ area = "arel"
 ruby = "test_into takes a Table and chains"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3527"
+tags = ["d3527:was:na(R12)", "obs:node-sql"]
 
 [[test]]
 id = "arel__insert_manager__test_into_converts_to_sql"

@@ -190,8 +190,7 @@ area = "persistence"
 ruby = "test_primary_key_prefix"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.32"]
 
 [[test]]
@@ -328,8 +327,7 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R17)"
-decision = "D151"
+status = "compile-fail"
 tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-primary-key-reconfig)"]
 
 [[test]]

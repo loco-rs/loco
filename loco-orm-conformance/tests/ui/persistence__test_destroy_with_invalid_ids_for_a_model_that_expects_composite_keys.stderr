@@ -1,0 +1,59 @@
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<i64>` is not satisfied
+  --> tests/ui/persistence__test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys.rs:15:5
+   |
+15 |     Book::find_many([1_i64, 2_i64], db).await.map(|rows| rows.len() as u64)
+   |     ^^^^ the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `(i64, i64)`, found `i64`
+   = note: required for `i64` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
+
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<i64>` is not satisfied
+  --> tests/ui/persistence__test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys.rs:15:5
+   |
+15 |     Book::find_many([1_i64, 2_i64], db).await.map(|rows| rows.len() as u64)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `(i64, i64)`, found `i64`
+   = note: required for `i64` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
+
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<i64>` is not satisfied
+  --> tests/ui/persistence__test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys.rs:15:41
+   |
+15 |     Book::find_many([1_i64, 2_i64], db).await.map(|rows| rows.len() as u64)
+   |                                         ^^^^^ the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the trait `From<i64>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `(i64, i64)`, found `i64`
+   = note: required for `i64` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`

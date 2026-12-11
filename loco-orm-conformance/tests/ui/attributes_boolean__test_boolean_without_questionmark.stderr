@@ -1,0 +1,8 @@
+error[E0599]: no method named `read_attribute` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_boolean__test_boolean_without_questionmark.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `read_attribute` not found for this struct
+...
+13 |     let _ = topic.read_attribute("title");
+   |                   ^^^^^^^^^^^^^^ method not found in `Topic`

@@ -38,8 +38,7 @@ area = "persistence"
 ruby = "test_raises_when_token_definition_does_not_exist"
 class = "TokenForTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R14)", "spec:type-guaranteed:token-for-purpose"]
 
 [[test]]
@@ -168,6 +167,5 @@ area = "persistence"
 ruby = "test_raises_when_no_primary_key_has_been_declared"
 class = "TokenForTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R14)", "spec:type-guaranteed:token-for-keyless"]

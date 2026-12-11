@@ -38,3 +38,29 @@ async fn arel__update_manager__test_set_takes_a_string() {
         &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
     );
 }
+
+#[tokio::test]
+async fn arel__update_manager__test_table_chains() {
+    let cx = Cx::arel().await;
+    // `um.table(table)` returns the manager: `UPDATE "users"`
+    let q = loco_orm::raw::update("users");
+    check_node_sql(
+        "L119",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__update_manager__test_where_chains() {
+    let cx = Cx::arel().await;
+    // `um.where(table["id"].eq(1))` returns the manager; the condition is the typed one, written in place
+    let cond = User::filter(User::id.eq(Id::new(1)))
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    let text = cond.split_once(" WHERE ").unwrap().1.to_owned();
+    let q = loco_orm::raw::update("users").where_sql(&text);
+    check_node_sql(
+        "L151",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

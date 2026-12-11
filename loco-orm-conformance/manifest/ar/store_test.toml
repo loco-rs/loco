@@ -31,7 +31,7 @@ area = "attributes"
 ruby = "test_reading_store_attributes_with_indifferent_access"
 class = "StoreTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -295,7 +295,7 @@ area = "attributes"
 ruby = "test_preserve_store_attributes_data_in_HashWithIndifferentAccess_format_without_any_conversion"
 class = "StoreTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -325,7 +325,7 @@ area = "attributes"
 ruby = "test_convert_store_attributes_from_Hash_to_HashWithIndifferentAccess_saving_the_data_and_access_attributes_indifferently"
 class = "StoreTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
@@ -335,7 +335,7 @@ area = "attributes"
 ruby = "test_convert_store_attributes_from_any_format_other_than_Hash_or_HashWithIndifferentAccess_losing_the_data"
 class = "StoreTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]

@@ -11,7 +11,7 @@ area = "serialization"
 ruby = "test_initialize_takes_class"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "serialization"
 ruby = "test_type_mismatch_on_different_classes"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -51,7 +51,7 @@ area = "serialization"
 ruby = "test_returns_new_with_different_class"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D255"
 
 [[test]]

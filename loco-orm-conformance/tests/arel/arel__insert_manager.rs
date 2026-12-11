@@ -151,3 +151,21 @@ async fn arel__insert_manager__test_insert_works_with_multiple_single_values() {
         .row([loco_orm::raw::InsertValue::literal("DEFAULT")]);
     check_sql("L74", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__insert_manager__test_into_takes_a_table_and_chains() {
+    let cx = Cx::arel().await;
+    // `im.into(table)` returns the manager: `INSERT INTO "users"`
+    let q = loco_orm::raw::insert_values("users");
+    check_node_sql("L151", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__insert_manager__test_insert_is_chainable() {
+    let cx = Cx::arel().await;
+    // `im.insert([[table["id"], 1]])` returns the manager
+    let q = loco_orm::raw::insert_values("users")
+        .columns(["id"])
+        .row([loco_orm::raw::InsertValue::literal("1")]);
+    check_node_sql("L144", &compiled(&cx, &q));
+}

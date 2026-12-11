@@ -65,8 +65,7 @@ area = "persistence"
 ruby = "test_find_signed_record_raises_UnknownPrimaryKey_when_a_model_has_no_primary_key"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["was:na(R14)", "spec:type-guaranteed:signed-id-keyless"]
 
 [[test]]

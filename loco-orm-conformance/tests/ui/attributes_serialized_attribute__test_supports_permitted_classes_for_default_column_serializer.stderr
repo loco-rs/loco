@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `serialize` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_serialized_attribute__test_supports_permitted_classes_for_default_column_serializer.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `serialize` not found for this struct
+...
+13 |     Topic::serialize("content");
+   |            ^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `serialize`, perhaps you need to implement one of them:
+           candidate #1: `AttributeType`
+           candidate #2: `crypto_common::hazmat::SerializableState`
+           candidate #3: `serde_core::ser::Serialize`

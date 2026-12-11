@@ -4020,6 +4020,17 @@ impl<M: Writable, S> Query<M, S, ()> {
         }
     }
 
+    /// The lists the query's `IN` conditions pin (Rails `where_values_hash` for `where(title: [..])`): the column's
+    /// name and each bound value, for every top-level `AND`ed `column IN (..)` on the model's own table.
+    #[must_use]
+    pub fn where_values_in(&self) -> Vec<(&'static str, Vec<crate::types::Bind>)> {
+        self.ast
+            .filter
+            .clone()
+            .map(crate::write::in_lists::<M>)
+            .unwrap_or_default()
+    }
+
     /// The values a new row of this query starts with (Rails `scope_for_create`).
     #[must_use]
     pub fn scope_for_create(&self) -> ScopeForCreate<M> {

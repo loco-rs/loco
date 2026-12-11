@@ -11,8 +11,7 @@ area = "querying"
 ruby = "test_implements_enumerable"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -63,8 +62,7 @@ area = "querying"
 ruby = "test_method_missing_priority_when_delegating"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -296,8 +294,7 @@ area = "querying"
 ruby = "test_any_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -338,8 +335,7 @@ area = "querying"
 ruby = "test_many_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -463,8 +459,7 @@ area = "querying"
 ruby = "test_find_all_should_behave_like_select"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_rand_should_select_a_random_object_from_proxy"
@@ -524,7 +519,7 @@ area = "querying"
 ruby = "test_chaining_with_duplicate_joins"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
