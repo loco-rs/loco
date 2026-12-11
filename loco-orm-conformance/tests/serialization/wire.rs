@@ -204,3 +204,104 @@ async fn yaml_serialization__test_psych_roundtrip_new_object() {
         &loco_orm_conformance::ser::record_of::<Topic>(back)["attributes"],
     );
 }
+
+// ---- coders/yaml_column_test.rb: classes a column's YAML may hold ---------------------------------
+// The column's Rust type is the permitted class list: a document of another kind fails the model read.
+
+async fn set_content(tx: &impl loco_orm::Primary, yaml: &str) {
+    loco_orm::raw::execute(&format!(
+        "UPDATE topics SET content = '{yaml}' WHERE id = 1"
+    ))
+    .run(tx)
+    .await
+    .unwrap();
+}
+
+const TIME_YAML: &str = "--- 2026-12-11 12:00:00.000000000 +00:00\n";
+const SYMBOL_YAML: &str = "--- :somesymbol\n";
+const MISSING_CLASS_YAML: &str = "--- !ruby/object:DoesNotExistAndShouldntEver {}\n";
+
+#[tokio::test]
+async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module() {
+    use loco_orm_conformance::ar::assoc::xg::TagsTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    set_content(&tx, MISSING_CLASS_YAML).await;
+    check("L71", &TagsTopic::find(1, &tx).await.map(|_| true));
+}
+
+#[tokio::test]
+async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_2() {
+    use loco_orm_conformance::ar::assoc::xg::TagsTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    set_content(&tx, MISSING_CLASS_YAML).await;
+    check("L155", &TagsTopic::find(1, &tx).await.map(|_| true));
+}
+
+/// A time and a symbol YAML load into a column that holds any document.
+async fn loads_time_and_symbol() -> bool {
+    use loco_orm_conformance::ar::assoc::xq::YamlTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    set_content(&tx, TIME_YAML).await;
+    let time = YamlTopic::find(1, &tx).await.is_ok();
+    set_content(&tx, SYMBOL_YAML).await;
+    let symbol = YamlTopic::find(1, &tx).await.is_ok();
+    time && symbol
+}
+
+#[tokio::test]
+async fn coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_load() {
+    check_held(
+        "L96",
+        &["assert_nothing_raised"],
+        loads_time_and_symbol().await,
+    );
+}
+
+#[tokio::test]
+async fn coders__yaml_column__test_yaml_column_permitted_classes_option() {
+    check_held(
+        "L120",
+        &["assert_nothing_raised"],
+        loads_time_and_symbol().await,
+    );
+}
+
+#[tokio::test]
+async fn coders__yaml_column__test_yaml_column_unsafe_load_option() {
+    check_held(
+        "L134",
+        &["assert_nothing_raised"],
+        loads_time_and_symbol().await,
+    );
+}
+
+#[tokio::test]
+async fn coders__yaml_column__test_yaml_column_override_unsafe_load_option() {
+    use loco_orm_conformance::ar::assoc::xg::TagsTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A column typed as a list of strings does not permit a time.
+    set_content(&tx, TIME_YAML).await;
+    check("L147", &TagsTopic::find(1, &tx).await.map(|_| true));
+}
+
+#[tokio::test]
+async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_round_trip() {
+    use loco_orm_conformance::ar::assoc::sr::{SrAuthor, SrPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`: the author
+    // and the count of its posts.
+    let author = SrAuthor::find(1, &tx).await.unwrap();
+    let posts_count: i64 = SrPost::filter(SrPost::author_id.eq(author.id))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L89", &posts_count);
+    let dumped: (SrAuthor, i64) =
+        serde_yaml::from_str(&serde_yaml::to_string(&(author, posts_count)).unwrap()).unwrap();
+    check("L90", &dumped.1);
+}

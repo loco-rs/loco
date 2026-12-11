@@ -101,7 +101,7 @@ area = "serialization"
 ruby = "test_types_of_virtual_columns_are_not_changed_on_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D255"
 
 [[test]]
