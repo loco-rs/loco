@@ -31,6 +31,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2720 | XH | PG serial_test schema-dump rows (6) ported over Db::dump_schema | decisions/D2720.md |
 | D3510 | XP | R03 audit: finder having-on-select-alias ported (#[projection] #[select] fields selected AS the field name), unscope_with_unknown_column compile-fail; 4 rows left for a ruling | decisions/D3510.md |
 | D3612 | XQ | dup_test `dup_timestamps_are_cleared`, `dup_record_not_persisted_after_rollback_transaction` ported; `dup_validity_is_independent` stays na(R09) | decisions/D3612.md |
+| D3110 | XL | `Exception` mapping in oracle/mappings.toml: any loco_orm::Error (sqlite_rake create error row) | decisions/D3110.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
