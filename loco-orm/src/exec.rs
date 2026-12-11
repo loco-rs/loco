@@ -1841,7 +1841,7 @@ impl Db {
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
         hooks.set_commit_first(options.commit_first);
-        Ok(Self {
+        let db = Self {
             default_isolation: options.default_isolation,
             query_context: None,
             guards: None,
@@ -1863,7 +1863,9 @@ impl Db {
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
             }),
-        })
+        };
+        db.inner.hooks.set_pool(db.pool_id(Role::Writing));
+        Ok(db)
     }
 
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the
