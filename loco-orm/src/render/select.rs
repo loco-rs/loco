@@ -287,6 +287,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
                 expr: n.clone(),
                 desc: false,
                 nulls: None,
+                bare: false,
             })
             .collect();
         all.extend(ast.order.iter().cloned());
@@ -295,7 +296,15 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if !order.is_empty() {
         out.push(" ORDER BY ");
         list_w(out, &order, |o, order| {
-            expr::<D, S>(&order.expr, o)?;
+            if let Node::Fragment { text, binds, .. } = &order.expr {
+                // Rails writes an `Arel.sql` term as given, with no parentheses.
+                crate::render::expr::fragment_bare(text, binds, o)?;
+            } else {
+                expr::<D, S>(&order.expr, o)?;
+            }
+            if order.bare {
+                return Ok(());
+            }
             o.push(if order.desc { " DESC" } else { " ASC" });
             match order.nulls {
                 None => {}

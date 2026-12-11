@@ -215,6 +215,37 @@ pub struct ConnectOptions {
     commit_in_order: bool,
 }
 
+/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
+/// show secrets, D2134).
+#[must_use]
+pub fn redact_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest
+        .split_once('/')
+        .map_or((rest, None), |(a, t)| (a, Some(t)));
+    let Some((credentials, host)) = authority.rsplit_once('@') else {
+        return url.to_owned();
+    };
+    let redacted = credentials
+        .split_once(':')
+        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
+    match tail {
+        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
+        None => format!("{scheme}://{redacted}@{host}"),
+    }
+}
+
+impl std::fmt::Debug for ConnectOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectOptions")
+            .field("url", &redact_url(&self.url))
+            .field("replica_url", &self.replica_url.as_deref().map(redact_url))
+            .finish_non_exhaustive()
+    }
+}
+
 impl ConnectOptions {
     /// Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1.
     pub fn new(url: impl Into<String>) -> Self {
@@ -1150,6 +1181,9 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
+    /// [`Connection::reset`] runs them again after `DISCARD ALL`.
+    session_variables: Vec<(String, String)>,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1645,6 +1679,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                session_variables: config.session_variables.clone(),
             }),
         })
     }
@@ -1933,6 +1968,7 @@ impl Db {
             hooks: self.inner.hooks.clone(),
             context: self.query_context.clone(),
             home: self.clone(),
+            disconnected: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -2601,6 +2637,8 @@ pub struct Connection {
     context: Option<Arc<crate::query_logs::ContextSlot>>,
     /// The pool it came from, so `verify` can replace a dead connection.
     home: Db,
+    /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
+    disconnected: std::sync::atomic::AtomicBool,
 }
 
 impl Connection {
@@ -2621,6 +2659,73 @@ impl Connection {
             self.home.inner.pool.acquire().await?
         };
         *conn = fresh;
+        Ok(())
+    }
+
+    /// Rails `connection.active?`: whether the server still answers on this connection. A
+    /// connection the server closed (`pg_terminate_backend`) or that was [`disconnect`](Self::disconnect)ed
+    /// is not active; asking does not reconnect it.
+    pub async fn is_active(&self) -> bool {
+        if self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
+        self.conn
+            .lock()
+            .await
+            .fetch(plain("SELECT 1".to_owned()))
+            .await
+            .is_ok()
+    }
+
+    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
+    /// stays so until [`reconnect`](Self::reconnect).
+    pub async fn disconnect(&self) {
+        self.conn.lock().await.discard();
+        self.disconnected
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Rails `connection.reset!` on PostgreSQL: `ROLLBACK` (an open transaction is abandoned), then
+    /// `DISCARD ALL`, which clears the session's settings (`SET geqo TO off`), prepared statements
+    /// and temporary tables. SQLite has no session state; this is a no-op there.
+    ///
+    /// # Errors
+    /// The connection is dead (`ConnectionLost`).
+    pub async fn reset(&self) -> Result<()> {
+        if self.dialect != Dialect::Postgres {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().await;
+        conn.fetch(plain("ROLLBACK".to_owned())).await?;
+        conn.fetch(plain("DISCARD ALL".to_owned())).await?;
+        for (name, rhs) in &self.home.inner.session_variables {
+            conn.fetch(plain(format!("SET {name} TO {rhs}"))).await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
+    /// from the same pool in its place.
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn reconnect(&self) -> Result<()> {
+        if self.dialect == Dialect::Sqlite {
+            // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
+            // may hold only this one, so there is no second one to swap in.
+            self.disconnected
+                .store(false, std::sync::atomic::Ordering::Release);
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().await;
+        conn.discard();
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
         Ok(())
     }
 
