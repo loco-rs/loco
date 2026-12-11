@@ -81,7 +81,7 @@ area = "adapters"
 ruby = "test_switching_connections_without_database_and_role_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersMultiDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "compile-fail"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
