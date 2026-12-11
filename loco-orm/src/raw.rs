@@ -1386,6 +1386,11 @@ impl RawCond {
     }
 
     pub(crate) fn into_node(self) -> crate::ast::Node {
+        // Rails `where("")` (and `where([])`, `where({})`, `where(nil)`): a blank condition adds
+        // nothing.
+        if self.text.trim().is_empty() && self.pieces.is_empty() && self.named.is_empty() {
+            return crate::ast::Node::Const(true);
+        }
         let retryable = self.retryable;
         let (text, binds) = self.expand(", ");
         crate::ast::Node::Fragment {

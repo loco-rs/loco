@@ -103,6 +103,7 @@ mod relation__update_all;
 mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
 mod relation__where_chain;
+mod relation_xp;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
 mod relation__update_all_r2;
@@ -148,4 +149,5 @@ mod relation_ds;
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xq_batches;
 mod xq_relation_inspect;
