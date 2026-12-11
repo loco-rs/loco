@@ -1952,6 +1952,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 );
             }
         }
+        self.ast.eager_lead = lead_len;
         let mut columns = lead;
         columns.extend(model_columns::<M>());
         columns.extend(extra);

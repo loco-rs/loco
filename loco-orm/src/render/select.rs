@@ -187,7 +187,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     } else if ast.columns.is_empty() {
         out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
-        list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
+        if ast.kind == crate::ast::StatementKind::EagerLoad {
+            eager_columns::<D, S>(ast, out)?;
+        } else {
+            list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
+        }
     }
     match &ast.from {
         Some(inner) => {
@@ -398,3 +402,46 @@ pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// The select list of an `eager_load` statement: every column after the leading projection is aliased as Rails does,
+/// `tN_rM` (`N` the index of its table in the list, `M` its position in that table).
+fn eager_columns<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    let mut table: Option<&'static str> = None;
+    let (mut t, mut r) = (0usize, 0usize);
+    for (i, node) in ast.columns.iter().enumerate() {
+        if i > 0 {
+            out.push(", ");
+        }
+        column::<D, S>(node, out)?;
+        if i < ast.eager_lead {
+            continue;
+        }
+        // The "this table has a row" marker of a left join (`"t"."id" IS NOT NULL`) is not a column Rails
+        // reads: it keeps its own name and takes no `tN_rM`.
+        let Some(own) = column_table(node) else {
+            continue;
+        };
+        match table {
+            None => table = Some(own),
+            Some(prev) if prev != own => {
+                table = Some(own);
+                t += 1;
+                r = 0;
+            }
+            Some(_) => {}
+        }
+        out.push(" AS ");
+        out.ident(&format!("t{t}_r{r}"));
+        r += 1;
+    }
+    Ok(())
+}
+
+/// The table a select-list column reads, looking through the casts a column read may be wrapped in.
+fn column_table(node: &Node) -> Option<&'static str> {
+    match node {
+        Node::Column { table, .. } => Some(table),
+        Node::Cast(inner, _) | Node::Aliased(inner, _) | Node::Keyed(inner, _) => column_table(inner),
+        _ => None,
+    }
+}

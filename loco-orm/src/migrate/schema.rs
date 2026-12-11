@@ -3035,7 +3035,9 @@ mod select_source {
     impl<S, T> Sealed for crate::query::Select<S, T> {}
 }
 
-impl<M: crate::model::Model, S, L> SelectSource for crate::query::Query<M, S, L> {
+impl<M: crate::model::Model, S, L: crate::load::LoadSet<M>> SelectSource
+    for crate::query::Query<M, S, L>
+{
     fn select_sql(&self, dialect: Dialect) -> crate::error::Result<String> {
         self.to_sql_inline(dialect)
     }

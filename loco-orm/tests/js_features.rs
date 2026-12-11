@@ -256,7 +256,7 @@ async fn sqlite() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
+            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
         ],
     )
     .await
@@ -275,7 +275,7 @@ async fn postgres() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
+            r#"SELECT "js_nodes"."id" AS "t0_r0", "js_nodes"."parent_id" AS "t0_r1", "js_nodes"."label" AS "t0_r2", "children_js_nodes"."id" AS "t1_r0", "children_js_nodes"."parent_id" AS "t1_r1", "children_js_nodes"."label" AS "t1_r2", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
         ],
     )
     .await?;

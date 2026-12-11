@@ -83,7 +83,7 @@ pub trait Renders {
     fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)>;
 }
 
-impl<M: loco_orm::__private::Model, S, L> Renders for loco_orm::Query<M, S, L> {
+impl<M: loco_orm::__private::Model, S, L: loco_orm::load::LoadSet<M>> Renders for loco_orm::Query<M, S, L> {
     fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
         self.to_sql_with_binds(dialect)
     }
