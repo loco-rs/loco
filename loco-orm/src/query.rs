@@ -251,6 +251,28 @@ impl<S, T> Select<S, T> {
 }
 
 impl<M, S, L> Query<M, S, L> {
+    /// Extend the query with `E` (Rails `extending(Mod)`). The extension is a trait the
+    /// application implements for `Query<M, S, L>`; this records which ones the query was extended
+    /// with (`extending_values`), each once, in the order given. `()` adds none
+    /// (Rails `extending` with no arguments), a tuple adds each member.
+    #[must_use]
+    pub fn extending<E: ExtensionSet>(mut self) -> Self {
+        E::names(&mut self.ast.extending);
+        self
+    }
+
+    /// Rails `extending_values` (alias `extensions`): the extensions this query carries.
+    pub fn extensions(&self) -> &[&'static str] {
+        &self.ast.extending
+    }
+
+    /// Rails `relation.is_a?(Mod)`: whether the query was extended with `E`.
+    pub fn is_extended_by<E: ExtensionSet>(&self) -> bool {
+        let mut names = Vec::new();
+        E::names(&mut names);
+        !names.is_empty() && names.iter().all(|n| self.ast.extending.contains(n))
+    }
+
     /// The select as built (D255: cache keys rewrite a copy).
     pub(crate) const fn ast_ref(&self) -> &SelectAst {
         &self.ast
@@ -3388,28 +3410,6 @@ impl<S, M> Grouped<S, M> {
     /// Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`).
     pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
         Ok(!exists_rows::<E>(self.ast, false, db).await?)
-    }
-
-    /// Extend the query with `E` (Rails `extending(Mod)`). The extension is a trait the
-    /// application implements for `Query<M, S, L>`; this records which ones the query was extended
-    /// with (`extending_values`), each once, in the order given. `()` adds none
-    /// (Rails `extending` with no arguments), a tuple adds each member.
-    #[must_use]
-    pub fn extending<E: ExtensionSet>(mut self) -> Self {
-        E::names(&mut self.ast.extending);
-        self
-    }
-
-    /// Rails `extending_values` (alias `extensions`): the extensions this query carries.
-    pub fn extensions(&self) -> &[&'static str] {
-        &self.ast.extending
-    }
-
-    /// Rails `relation.is_a?(Mod)`: whether the query was extended with `E`.
-    pub fn is_extended_by<E: ExtensionSet>(&self) -> bool {
-        let mut names = Vec::new();
-        E::names(&mut names);
-        !names.is_empty() && names.iter().all(|n| self.ast.extending.contains(n))
     }
 
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
