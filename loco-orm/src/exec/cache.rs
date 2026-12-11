@@ -25,6 +25,22 @@ use crate::types::{Bind, Timestamp, Value};
 /// (Rails' `query_cache` default of 100).
 pub const DEFAULT_CAPACITY: usize = 100;
 
+/// The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache
+/// off for the pool, `nil` keeps the default size, an integer sets it, any other value (a string
+/// such as `"unlimited"`) removes the limit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum QueryCacheSetting {
+    /// `query_cache: false`: the pool's cache is not used.
+    Disabled,
+    /// `query_cache: "unlimited"` (or any non-integer, non-false value): no size limit.
+    Unlimited,
+    /// `query_cache: 42`: at most this many statements.
+    Size(usize),
+    /// `query_cache: nil` (or absent): [`DEFAULT_CAPACITY`] statements.
+    #[default]
+    Default,
+}
+
 /// Counters of one cache, shared by every view of it. Read with [`Cached::stats`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CacheStats {
@@ -77,7 +93,51 @@ impl CacheHit<'_> {
 
 type HitHook = Arc<dyn Fn(&CacheHit<'_>) + Send + Sync>;
 
+/// The caches whose writes empty each other: every cache over one pool is in the pool's group, and
+/// [`Cached::in_group`] adds it to another (Rails clears the query cache of every pool of the
+/// handler, and of every thread sharing a connection, when a write goes through one of them).
+#[derive(Clone, Default)]
+pub struct CacheGroup {
+    members: Arc<Mutex<Vec<std::sync::Weak<State>>>>,
+}
+
+impl CacheGroup {
+    /// An empty group.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn join(&self, state: &Arc<State>) {
+        let mut members = match self.members.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        members.retain(|m| m.strong_count() > 0);
+        members.push(Arc::downgrade(state));
+    }
+
+    fn clear_all(&self, except: &State) {
+        let live: Vec<Arc<State>> = {
+            let members = match self.members.lock() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            members
+                .iter()
+                .filter_map(std::sync::Weak::upgrade)
+                .collect()
+        };
+        for state in live {
+            if !std::ptr::eq(Arc::as_ptr(&state), except) {
+                state.clear();
+            }
+        }
+    }
+}
+
 struct State {
+    groups: Mutex<Vec<CacheGroup>>,
     hooks: Mutex<Vec<HitHook>>,
     entries: Mutex<Entries>,
     hits: AtomicU64,
@@ -90,6 +150,25 @@ impl State {
         match self.entries.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    fn set_group(&self, group: CacheGroup) {
+        match self.groups.lock() {
+            Ok(mut g) => g.push(group),
+            Err(poisoned) => poisoned.into_inner().push(group),
+        }
+    }
+
+    /// Empty this cache and every cache in its groups.
+    fn clear_group(&self) {
+        let groups = match self.groups.lock() {
+            Ok(g) => g.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        self.clear();
+        for group in groups {
+            group.clear_all(self);
         }
     }
 
@@ -133,23 +212,67 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// A fresh cache that keeps at most `capacity` statements, dropping the least
     /// recently used one beyond that.
     pub fn with_capacity(inner: &'a E, capacity: usize) -> Self {
+        let state = Arc::new(State {
+            groups: Mutex::new(Vec::new()),
+            hooks: Mutex::new(Vec::new()),
+            entries: Mutex::new(Entries {
+                map: HashMap::new(),
+                order: VecDeque::new(),
+                capacity,
+                generation: 0,
+            }),
+            hits: AtomicU64::new(0),
+            misses: AtomicU64::new(0),
+            clears: AtomicU64::new(0),
+        });
+        if let Some(h) = inner.__hooks() {
+            h.caches.join(&state);
+            state.set_group(h.caches.clone());
+        }
         Self {
             inner,
-            state: Arc::new(State {
-                hooks: Mutex::new(Vec::new()),
-                entries: Mutex::new(Entries {
-                    map: HashMap::new(),
-                    order: VecDeque::new(),
-                    capacity,
-                    generation: 0,
-                }),
-                hits: AtomicU64::new(0),
-                misses: AtomicU64::new(0),
-                clears: AtomicU64::new(0),
-            }),
+            state,
             enabled: true,
             dirties: true,
         }
+    }
+
+    /// Put this cache in `group` as well: a write through any member empties all of them.
+    #[must_use]
+    pub fn in_group(self, group: &CacheGroup) -> Self {
+        group.join(&self.state);
+        self.state.set_group(group.clone());
+        self
+    }
+
+    /// A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a
+    /// handle that does not cache (Rails `query_cache: false`, `assert_cache :off`).
+    pub fn with_setting(inner: &'a E, setting: QueryCacheSetting) -> Self {
+        let capacity = match setting {
+            QueryCacheSetting::Default => DEFAULT_CAPACITY,
+            QueryCacheSetting::Size(n) => n,
+            QueryCacheSetting::Unlimited | QueryCacheSetting::Disabled => usize::MAX,
+        };
+        let mut cache = Self::with_capacity(inner, capacity);
+        if setting == QueryCacheSetting::Disabled {
+            cache.enabled = false;
+            cache.dirties = false;
+        }
+        cache
+    }
+
+    /// The most statements the cache keeps (Rails' `query_cache.@max_size`); `None` is no limit.
+    #[must_use]
+    pub fn max_size(&self) -> Option<usize> {
+        let capacity = self.state.entries().capacity;
+        (capacity != usize::MAX).then_some(capacity)
+    }
+
+    /// Whether both handles are views of one cache (Rails `assert_same` of two `query_cache`
+    /// stores): [`cached`](Self::cached) and [`uncached`](Self::uncached) give such views.
+    #[must_use]
+    pub fn shares_cache_with<F>(&self, other: &Cached<'_, F>) -> bool {
+        std::ptr::eq(Arc::as_ptr(&self.state), Arc::as_ptr(&other.state))
     }
 
     /// The wrapped executor. Statements sent on it directly bypass the cache and do
@@ -282,7 +405,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// A write is about to go out.
     fn dirty(&self) {
         if self.enabled || self.dirties {
-            self.state.clear();
+            self.state.clear_group();
         }
     }
 
