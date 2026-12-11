@@ -357,6 +357,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The source text [`from_raw`](Self::from_raw) / [`from_text`](Self::from_text) set (Rails `Table.new(Arel.sql(..)).name`).
+    #[must_use]
+    pub fn source_text(&self) -> Option<&str> {
+        self.ast.from_raw.as_deref()
+    }
+
     /// [`from_raw`](Self::from_raw) with text the program built at run time (Rails
     /// `Comment.from("(#{relation.to_sql}) comments_grouped")`): a query's `to_sql`, a table name it computed. Never
     /// request data: the text is written into the statement as it is.
