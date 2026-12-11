@@ -149,8 +149,7 @@ area = "adapters"
 ruby = "test_statement_key_is_logged"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "na(R13)"
-decision = "D2619"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__connection__test_prepare_false_with_binds"

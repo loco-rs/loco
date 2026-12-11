@@ -200,3 +200,24 @@ pub struct Rate {
     pub rate: Option<Decimal>,
 }
 crate::ser_model!(Rate);
+
+loco_orm::alias!(
+    /// `users` read as `foo` (`table_alias_test.rb`: `TableAlias.new(table, :foo)`).
+    pub UsersFoo = User as "foo"
+);
+loco_orm::alias!(
+    /// `users` read as `bar`.
+    pub UsersBar = User as "bar"
+);
+loco_orm::alias!(
+    /// `users` read as `two` (`factory_methods_test.rb`: `create_table_alias(table, :two)`).
+    pub UsersTwo = User as "two"
+);
+
+/// `users` with an `active` flag (`factory_methods_test.rb` `coalesce` / `cast`); `User` has none.
+#[model(table = "users")]
+pub struct UsersActive {
+    pub id: Id<UsersActive>,
+    pub active: Option<bool>,
+}
+crate::ser_model!(UsersActive);

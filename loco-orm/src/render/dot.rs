@@ -208,6 +208,7 @@ pub(crate) fn node(n: &Node) -> DotNode {
     match n {
         Node::Column { table, column } => attribute(table, column),
         Node::Bind(b) => bind_param(b),
+        Node::Flat(inner) => node(inner),
         Node::Const(b) => leaf(if *b { "TrueClass" } else { "FalseClass" }, &b.to_string()),
         Node::NoRows => DotNode::new("Arel::Nodes::Equality")
             .edge("left", leaf("Integer", "1"))

@@ -45,4 +45,5 @@ mod xd_has_many;
 mod xf_autosave;
 mod xf_habtm;
 mod xf_nested;
+mod xf_strkey;
 mod xq_autosave;

@@ -73,6 +73,7 @@ mod a3_gaps;
 mod associations__required;
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.
 mod habtm_destroy_order {}
+mod inverse_xi;
 mod inverse_xl;
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
@@ -80,4 +81,5 @@ mod reflection;
 mod schema_reflection;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+mod xc_reflection;
 mod xq_inverse_load;
