@@ -238,6 +238,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
             keepalive: None,
             max_jitter: 0.0,
             always_verify: config.test_before_acquire,
+            automatic_reconnect: true,
         }
     } else {
         super::slots::Settings {
@@ -249,6 +250,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
             keepalive: config.keepalive,
             max_jitter: config.max_age_jitter,
             always_verify: config.test_before_acquire,
+            automatic_reconnect: true,
         }
     };
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());

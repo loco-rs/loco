@@ -5,7 +5,7 @@
 //! `Db::on_deprecated_association` (mode `Notify`). A Rails association method maps to the typed
 //! call that reaches the same association: `car.deprecated_tires` is `car.related(Car::deprecated_tires)`,
 //! `tires=` is `assoc(..).replace`, `tire_ids` / `tire_ids=` are `assoc(..).ids` / `set_ids`,
-//! `create_bulb` is `assoc(..).create`. Not ported (D131): `reload_<assoc>` / `reset_<assoc>` (no
+//! `create_bulb` is `assoc(..).create`. `reload_<assoc>` / `reset_<assoc>` are `reload` / `reset` (D2007; no
 //! association cache: a read is always a query), `<assoc>_changed?` (no association-level dirty
 //! API); `build_<assoc>` is a `known_gap` (`deprecated-build`: `build` is a pure value, it has no
 //! handle to report to); the `dependent` of a `belongs_to` is a `known_gap` (`belongs-to-dependent`).
@@ -1015,4 +1015,151 @@ mod nested {
             bulb.and_then(|b| b.name).as_deref() == Some("name for deprecated nested attributes"),
         );
     }
+}
+
+// ---- reload_<association> / reset_<association> (unit XA, D2007) -----------------------------------
+// There is no association cache to drop, so `reset_x` only reports the deprecated use and the next
+// read is a query; `reload_x` reads again. What Rails' tests observe (the use reported with its
+// context, and the edited name read back) is the same.
+
+fn reload_ctx() -> UseContext {
+    UseContext::Method(loco_orm::MethodKind::Reload)
+}
+
+fn reset_ctx() -> UseContext {
+    UseContext::Method(loco_orm::MethodKind::Reset)
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reload_association() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).reload(&tx).await.unwrap();
+    check("L2010", &reported(&drain(&uses), "Bulb", "car"));
+    let cached = bulb
+        .related(Bulb::deprecated_car)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let new_name = format!("{} edited", cached.name.clone().unwrap_or_default());
+    loco_orm::raw::execute(&format!("UPDATE cars SET name = '{new_name}'"))
+        .run(&tx)
+        .await
+        .unwrap();
+    drain(&uses);
+    let reloaded = bulb
+        .assoc(Bulb::deprecated_car)
+        .reload(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L2016",
+        &deprecated(&drain(&uses), "Bulb", "deprecated_car", reload_ctx()),
+    );
+    check("L2017", &reloaded.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reset_association() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).reset(&tx).unwrap();
+    check("L2022", &reported(&drain(&uses), "Bulb", "car"));
+    let cached = bulb
+        .related(Bulb::deprecated_car)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let new_name = format!("{} edited", cached.name.clone().unwrap_or_default());
+    loco_orm::raw::execute(&format!("UPDATE cars SET name = '{new_name}'"))
+        .run(&tx)
+        .await
+        .unwrap();
+    drain(&uses);
+    bulb.assoc(Bulb::deprecated_car).reset(&tx).unwrap();
+    check(
+        "L2029",
+        &deprecated(&drain(&uses), "Bulb", "deprecated_car", reset_ctx()),
+    );
+    let after = bulb
+        .related(Bulb::deprecated_car)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2033", &after.name);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_reload_association_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    create_bulb(&tx, &car, "for has_one deprecated test suite").await;
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).reload(&tx).await.unwrap();
+    check("L1101", &reported(&drain(&uses), "Car", "bulb"));
+    let cached = car
+        .related(Car::deprecated_bulb)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let new_name = format!("{} edited", cached.name.clone().unwrap_or_default());
+    loco_orm::raw::execute(&format!("UPDATE bulbs SET name = '{new_name}'"))
+        .run(&tx)
+        .await
+        .unwrap();
+    drain(&uses);
+    let reloaded = car
+        .assoc(Car::deprecated_bulb)
+        .reload(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1108",
+        &deprecated(&drain(&uses), "Car", "deprecated_bulb", reload_ctx()),
+    );
+    check("L1109", &reloaded.name);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_reset_association_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    create_bulb(&tx, &car, "for has_one deprecated test suite").await;
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).reset(&tx).unwrap();
+    check("L1116", &reported(&drain(&uses), "Car", "bulb"));
+    let cached = car
+        .related(Car::deprecated_bulb)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let new_name = format!("{} edited", cached.name.clone().unwrap_or_default());
+    loco_orm::raw::execute(&format!("UPDATE bulbs SET name = '{new_name}'"))
+        .run(&tx)
+        .await
+        .unwrap();
+    drain(&uses);
+    car.assoc(Car::deprecated_bulb).reset(&tx).unwrap();
+    check(
+        "L1123",
+        &deprecated(&drain(&uses), "Car", "deprecated_bulb", reset_ctx()),
+    );
+    let after = car
+        .related(Car::deprecated_bulb)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1126", &after.name);
 }

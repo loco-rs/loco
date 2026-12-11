@@ -42,7 +42,7 @@ pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
-pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
@@ -222,6 +222,7 @@ pub struct ConnectOptions {
     verifiers: MessageVerifiers,
     commit_in_order: bool,
     commit_first: bool,
+    query_cache: QueryCacheSetting,
 }
 
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
@@ -298,6 +299,7 @@ impl ConnectOptions {
             verifiers: MessageVerifiers::none(),
             commit_in_order: true,
             commit_first: false,
+            query_cache: QueryCacheSetting::Default,
         }
     }
 
@@ -670,6 +672,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn query_logs(mut self, logs: crate::query_logs::QueryLogs) -> Self {
         self.query_logs = Some(logs);
+        self
+    }
+
+    /// The pool's `query_cache:` setting (Rails `database.yml`): [`Db::query_cache`] opens a cache
+    /// that follows it.
+    #[must_use]
+    pub const fn query_cache(mut self, setting: QueryCacheSetting) -> Self {
+        self.query_cache = setting;
         self
     }
 
@@ -1270,6 +1280,8 @@ struct DbInner {
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
+    /// `ConnectOptions::query_cache`.
+    query_cache: QueryCacheSetting,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1817,6 +1829,7 @@ impl Db {
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
                 session_variables: config.session_variables.clone(),
+                query_cache: options.query_cache,
             }),
         })
     }
@@ -1897,6 +1910,16 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Like [`Db::on_statement`], for a subscriber that can fail: the first `Err` a subscriber
+    /// returns is the result of the statement it saw, as it came (Rails does not translate an
+    /// exception raised inside a `sql.active_record` subscriber).
+    pub fn on_statement_fallible<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) -> Result<()> + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_fallible(Arc::new(hook));
     }
 
     /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
@@ -2453,6 +2476,20 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
+    }
+
+    /// The pool's `query_cache:` setting ([`ConnectOptions::query_cache`]).
+    #[must_use]
+    pub fn query_cache_setting(&self) -> QueryCacheSetting {
+        self.inner.query_cache
+    }
+
+    /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
+    /// `QueryCache` middleware turns on for a pool): a pool configured `Disabled` gives a handle
+    /// that does not cache.
+    #[must_use]
+    pub fn query_cache(&self) -> Cached<'_, Self> {
+        Cached::with_setting(self, self.inner.query_cache)
     }
 
     /// Rails `ActiveRecord.default_timezone` for this pool (D1849).
@@ -3384,7 +3421,7 @@ impl Drop for TxOpen {
         if self.open.load(Ordering::Relaxed)
             && let Some(p) = self.hooks.start_control("ROLLBACK", self.dialect)
         {
-            p.finished(&Ok(()));
+            let _ = p.finished(&Ok(()));
         }
     }
 }

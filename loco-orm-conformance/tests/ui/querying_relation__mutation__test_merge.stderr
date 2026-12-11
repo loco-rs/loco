@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/querying_relation__mutation__test_merge.rs:14:33
+   |
+14 |     let _ = Post::query().merge([("select", "foo")]);
+   |                           ----- ^^^^^^^^^^^^^^^^^^^ expected `Query<Post, _, _>`, found `[(&str, &str); 1]`
+   |                           |
+   |                           arguments to this method are incorrect
+   |
+   = note: expected struct `Query<Post, _, _>`
+               found array `[(&str, &str); 1]`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query/merge.rs
+   |
+   |     pub fn merge<S2, L2>(mut self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>
+   |            ^^^^^

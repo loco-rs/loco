@@ -755,6 +755,10 @@ pub enum MethodKind {
     SetIds,
     /// The nested-attributes writer (`tires_attributes=`, D2807).
     NestedAttributes,
+    /// `reload_tire`: the target read again.
+    Reload,
+    /// `reset_tire`: the cached target forgotten (nothing is cached here, so the next read is a query).
+    Reset,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -793,6 +797,8 @@ impl AssociationUse {
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
                     MethodKind::NestedAttributes => format!("{name}_attributes="),
+                    MethodKind::Reload => format!("reload_{name}"),
+                    MethodKind::Reset => format!("reset_{name}"),
                 };
                 format!("the method {method} was invoked")
             }
@@ -1009,6 +1015,12 @@ pub enum Error {
         /// How long the caller waited.
         waited: std::time::Duration,
     },
+    /// `disconnect` or `clear_reloadable_connections` could not get every connection back in time (Rails
+    /// `ExclusiveConnectionTimeoutError`).
+    ExclusiveConnectionTimeout {
+        /// The pool's checkout timeout.
+        timeout: std::time::Duration,
+    },
     /// The pool was closed.
     PoolClosed,
     /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
@@ -1198,6 +1210,7 @@ impl Error {
                 | Self::SerializationFailure
                 | Self::LockTimeout
                 | Self::PoolTimeout { .. }
+                | Self::ExclusiveConnectionTimeout { .. }
                 | Self::ConnectionLost {
                     phase: Phase::BeforeSend | Phase::InTransaction
                 }
@@ -1267,6 +1280,7 @@ impl Error {
             Self::ConnectionLost { .. } => "connection_lost",
             Self::NoDatabase { .. } => "no_database",
             Self::PoolTimeout { .. } => "pool_timeout",
+            Self::ExclusiveConnectionTimeout { .. } => "exclusive_connection_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Warning(_) => "warning",
             Self::Configuration(_) | Self::ConnectionNotDefined { .. } => "configuration",
@@ -1419,6 +1433,11 @@ impl fmt::Display for Error {
                 "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
                 timeout.as_secs_f64(),
                 waited.as_secs_f64()
+            ),
+            Self::ExclusiveConnectionTimeout { timeout } => write!(
+                f,
+                "could not obtain ownership of all database connections in {} seconds",
+                timeout.as_secs_f64()
             ),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),

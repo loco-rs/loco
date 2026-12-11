@@ -266,7 +266,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_implicit_sti_base_class"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -277,7 +277,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_explicit_sti_base_class"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -288,7 +288,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_sti_subclass"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -299,8 +299,8 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "compile-fail"
+decision = "D2008"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -310,8 +310,8 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "compile-fail"
+decision = "D2008"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -3253,7 +3253,7 @@ area = "associations"
 ruby = "test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
 decision = "D454"
 tags = ["h3:was:deferred(dependent-destroy-async)", "was:port"]
 

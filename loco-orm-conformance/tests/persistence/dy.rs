@@ -188,3 +188,28 @@ async fn timestamp__test_index_is_created_for_both_timestamps() {
     columns.sort();
     check("L660", &columns);
 }
+
+#[tokio::test]
+async fn locking__test_lock_column_is_mass_assignable() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Person.new(p1.attributes)` (unit XP, D3507, coordinator ruling): the lock column is set
+    // through the typed builder like any other attribute; it is not protected.
+    let copy = |p: &DyPerson| {
+        DyPerson::new()
+            .first_name(p.first_name.clone())
+            .lock_version(p.lock_version)
+    };
+    let p1 = DyPerson::new()
+        .first_name("bianca")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L271", &p1.lock_version);
+    let fresh = copy(&p1).new_record(&tx).await.unwrap();
+    check("L272", &fresh.get(DyPerson::lock_version));
+    let p1 = p1.change().first_name("bianca2").update(&tx).await.unwrap();
+    check("L276", &p1.lock_version);
+    let fresh = copy(&p1).new_record(&tx).await.unwrap();
+    check("L277", &fresh.get(DyPerson::lock_version));
+}

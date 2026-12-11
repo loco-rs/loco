@@ -57,7 +57,7 @@ ruby = "test_normalizes_json_attribute_changed_in_place_after_loading_from_datab
 class = "NormalizedAttributeTest"
 kind = "test"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec:12.8"]
 
 [[test]]
@@ -67,6 +67,5 @@ area = "persistence"
 ruby = "test_minimizes_number_of_times_normalization_is_applied"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec:12.8"]

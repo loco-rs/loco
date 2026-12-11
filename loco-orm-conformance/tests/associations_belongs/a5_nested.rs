@@ -7,6 +7,7 @@
 #![allow(non_snake_case)]
 use loco_orm::load::Relation;
 use loco_orm_conformance::ar::assoc::a5::*;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// `autosave` on the declaration (`reflect_on_association(..).options[:autosave]`).
@@ -450,4 +451,69 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let (valid, sql) = capture(async { graph.validate() }).await;
     valid.unwrap();
     check("L1152", &sql.statements.len());
+}
+
+// ---- unit XI (D2807): attributes assigned to an association that is not loaded, read before the save ------------
+
+/// `@ship.parts_attributes = [{ id: @part.id, name: "Deck" }]`: the ship's graph holds the one part with the new name
+/// before anything is saved (`:1108`).
+#[tokio::test]
+async fn nested_attributes__test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (ship, part, _trinket) = ship_with_hierarchy_of(None, &tx).await;
+    let params: Vec<NestedPartParams> =
+        serde_json::from_str(&format!(r#"[{{"id": {}, "name": "Deck"}}]"#, part.id.get())).unwrap();
+    let graph = Graph::of(&ship).nested(NestedShip::parts, params);
+    let targets = graph.targets(NestedShip::parts);
+    check("L1110", &targets.len());
+    check("L1111", &targets[0].get(NestedPart::name));
+}
+
+/// `@ship.parts_attributes = [{ id: @part.id, trinkets_attributes: [{ id: @trinket.id, name: "Ruby" }] }]`: the part is
+/// unchanged ("Mast"), the one target stays one, and the grandchild is saved with the ship (`:1114`). The grandchild is
+/// read after the save: a draft holds one level.
+#[tokio::test]
+async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
+    let params: Vec<NestedPartParams> = serde_json::from_str(&format!(
+        r#"[{{"id": {}, "trinkets_attributes": [{{"id": {}, "name": "Ruby"}}]}}]"#,
+        part.id.get(),
+        trinket.id.get()
+    ))
+    .unwrap();
+    let graph = Graph::of(&ship).nested(NestedShip::parts, params);
+    let targets = graph.targets(NestedShip::parts);
+    check("L1116", &targets.len());
+    check(
+        "L1117",
+        &targets[0]
+            .get(NestedPart::name)
+            .or_else(|| part.name.clone()),
+    );
+    let again = graph.targets(NestedShip::parts).len();
+    check_held("L1118", &["assert_no_difference"], again == 1);
+    graph.save(&tx).await.unwrap();
+    let ruby = NestedTrinket::find(trinket.id, &tx).await.unwrap().name;
+    check("L1121", &ruby);
+    check("L1123", &ruby);
+}
+
+/// `@pirate.birds_attributes = { "foo" => { "_destroy" => "0" } }` (`:768`): the `_destroy` key is a control key of the params,
+/// not an attribute of the record; reading it into the params and attaching it raises nothing and sets no column.
+#[tokio::test]
+async fn nested_attributes__test_should_not_assign_destroy_key_to_a_record() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (ship, _part, _trinket) = ship_with_hierarchy_of(None, &tx).await;
+    let params: NestedMany<NestedPartParams> =
+        serde_json::from_str(r#"{"foo": {"_destroy": "0"}}"#).unwrap();
+    let graph = Graph::of(&ship).nested(NestedShip::parts, params);
+    let targets = graph.targets(NestedShip::parts);
+    let plain = targets.iter().all(|t| t.get(NestedPart::name).is_none());
+    check_held("L769", &["assert_nothing_raised"], plain);
 }

@@ -96,6 +96,7 @@ pub(super) async fn connect(
         keepalive: config.keepalive,
         max_jitter: config.max_age_jitter,
         always_verify: config.test_before_acquire,
+        automatic_reconnect: true,
     };
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
     // The first connection opens now, so a bad URL or a refused login fails here.
