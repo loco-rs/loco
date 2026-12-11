@@ -1447,10 +1447,28 @@ pub(crate) fn push_forward_joins<R: Relation>(
         // A scope that joins (D214): Rails keeps the conditions on the link's own table in its
         // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
         // of the last of them.
-        let (on, tail) = if hop.scope.joins.is_empty() {
+        let (on, tail) = if hop.scope.joins.is_empty() && hop.scope.raw_joins.is_empty() {
             (None, None)
         } else {
             scope_join_on(hop, from_name, name)
+        };
+        // Join text the scope adds (D2226) follows the link; the conditions that are not on the
+        // link's own table go to the statement's `WHERE`, where Rails reads them.
+        let tail = if hop.scope.raw_joins.is_empty() {
+            tail
+        } else {
+            for text in &hop.scope.raw_joins {
+                if !ast.raw_joins.contains(text) {
+                    ast.raw_joins.push(text.clone());
+                }
+            }
+            if let Some(extra) = tail {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(f) => f.and(extra),
+                    None => extra,
+                });
+            }
+            None
         };
         let on = on
             .or_else(|| on_named(hop, from_name, name))

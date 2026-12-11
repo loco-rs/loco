@@ -191,31 +191,7 @@ impl DbColumn {
     /// [`DbColumn::enum_type`] says so, which this method cannot tell: it returns the type's name).
     #[must_use]
     pub fn rails_type(&self) -> String {
-        let t = self.rails_sql_type().to_ascii_lowercase();
-        let base = t.split('(').next().unwrap_or(&t).trim();
-        let base = base.trim_matches('"');
-        let word = match base {
-            "character varying" | "varchar" | "character" | "char" | "bpchar" | "name"
-            | "nvarchar" | "nchar" => "string",
-            "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
-            "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
-            | "bigserial" => "integer",
-            "numeric" | "decimal" => "decimal",
-            "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
-            "boolean" | "bool" => "boolean",
-            "date" => "date",
-            "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
-            "timestamp"
-            | "timestamp without time zone"
-            | "timestamp with time zone"
-            | "timestamptz"
-            | "datetime" => "datetime",
-            "bytea" | "blob" | "binary" | "varbinary" => "binary",
-            "bit varying" | "varbit" => "bit_varying",
-            "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
-            other => other,
-        };
-        word.to_owned()
+        rails_type_of(self.rails_sql_type())
     }
 
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
@@ -516,6 +492,28 @@ pub trait Reflect: Executor + Sized {
 impl<E: Executor> Reflect for E {}
 
 impl<'e, E: Executor> SchemaReader<'e, E> {
+    /// Rails `serialize :attr` over a column the database already types as JSON or an array raises
+    /// `ColumnNotSerializableError` when the class is used. A `Coded<C>` field is a text column read through a
+    /// coder, so this checks every coded column of `M` against the table: one that is `json`, `jsonb` or an array
+    /// there is refused.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the column, and any error of reading the schema.
+    pub async fn check_coded_columns<M: crate::model::Model>(&self) -> Result<()> {
+        for column in M::COLUMNS.iter().filter(|c| c.inspect.is_some()) {
+            let Some(db) = self.column(M::TABLE, column.name).await? else {
+                continue;
+            };
+            if matches!(db.ty, DbColumnType::JsonPlain | DbColumnType::JsonBinary) || db.array {
+                return Err(Error::Configuration(format!(
+                    "ColumnNotSerializableError: Column `{}` of type {} does not support `serialize` feature. Usually it means that you are trying to use `serialize` on a column that already implements serialization natively.",
+                    column.name, db.sql_type
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
@@ -867,6 +865,38 @@ impl<E: Executor> SchemaReader<'_, E> {
             Ok(name) => Ok(name),
             Err(Error::Database(_)) => Ok(Some(format!("{table}_{pk}_seq"))),
             Err(other) => Err(other),
+        }
+    }
+
+    /// Rails `Model.sequence_name`: the sequence behind the model's key on PostgreSQL; `None` for a composite key
+    /// (Rails has no sequence for it) and on SQLite, which has none.
+    pub async fn sequence_name_of<M: crate::model::Keyed>(&self) -> Result<Option<String>> {
+        let [key] = M::KEY_COLUMNS else {
+            return Ok(None);
+        };
+        if !self.postgres() {
+            return Ok(None);
+        }
+        self.default_sequence_name(M::TABLE, key).await
+    }
+
+    /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
+    /// composite key (it has no single sequence).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
+        if !self.postgres() {
+            return Ok(None);
+        }
+        let keys: Vec<&str> = M::COLUMNS
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| c.name)
+            .collect();
+        match keys.as_slice() {
+            [key] => self.default_sequence_name(M::TABLE, key).await,
+            _ => Ok(None),
         }
     }
 
@@ -2580,4 +2610,184 @@ pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::D
         .unwrap_or(0);
     let exact = crate::types::Decimal::try_from(value).ok()?;
     Some(exact.round_dp(scale))
+}
+
+/// Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`]).
+#[must_use]
+pub fn rails_type_of(sql_type: &str) -> String {
+    let t = sql_type.to_ascii_lowercase();
+    let base = t.split('(').next().unwrap_or(&t).trim();
+    let base = base.trim_matches('"');
+    let word = match base {
+        "character varying" | "varchar" | "character" | "char" | "bpchar" | "name" | "nvarchar"
+        | "nchar" => "string",
+        "text" | "tinytext" | "mediumtext" | "longtext" | "clob" => "text",
+        "integer" | "int" | "int4" | "smallint" | "int2" | "bigint" | "int8" | "serial"
+        | "bigserial" => "integer",
+        "numeric" | "decimal" => "decimal",
+        "real" | "double precision" | "float" | "float4" | "float8" | "double" => "float",
+        "boolean" | "bool" => "boolean",
+        "date" => "date",
+        "time" | "time without time zone" | "time with time zone" | "timetz" => "time",
+        "timestamp"
+        | "timestamp without time zone"
+        | "timestamp with time zone"
+        | "timestamptz"
+        | "datetime" => "datetime",
+        "bytea" | "blob" | "binary" | "varbinary" => "binary",
+        "bit varying" | "varbit" => "bit_varying",
+        "int4range" | "int8range" | "numrange" | "tsrange" | "tstzrange" | "daterange" => base,
+        other => other,
+    };
+    word.to_owned()
+}
+
+// ----------------------------------------------------------------------------- PostgreSQL type map
+
+/// What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a size, an array
+/// of a subtype, a range of a subtype, or another type the map only names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PgTypeKind {
+    /// `int2` / `int4` / `int8`: the byte size of the limit.
+    Integer {
+        bytes: u32,
+    },
+    /// `type[]`.
+    Array(Box<PgType>),
+    /// `int4range`, `daterange`, ..
+    Range(Box<PgType>),
+    Other,
+}
+
+/// One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PgType {
+    pub oid: u32,
+    pub name: String,
+    /// `pg_type.typdelim`: the separator between an array's elements (`,`, `;` for `box`).
+    pub delimiter: char,
+    pub kind: PgTypeKind,
+}
+
+impl PgType {
+    /// Rails `OID::Array#delimiter`.
+    #[must_use]
+    pub const fn delimiter(&self) -> char {
+        self.delimiter
+    }
+
+    /// Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's limit is
+    /// `Error::ValueOutOfRange` (Rails `ActiveModel::RangeError`).
+    ///
+    /// # Errors
+    /// An element does not fit the subtype, or the type is not an integer array.
+    pub fn serialize_integer_array(&self, values: &[i64]) -> Result<String> {
+        let PgTypeKind::Array(sub) = &self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not an array type",
+                self.name
+            )));
+        };
+        let parts = values
+            .iter()
+            .map(|v| sub.serialize_integer(*v))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(format!("{{{}}}", parts.join(&self.delimiter.to_string())))
+    }
+
+    /// Rails `type.serialize(lo..hi)` for an integer range: `[lo,hi]` (`[lo,hi)` when `exclude_end`).
+    ///
+    /// # Errors
+    /// A bound does not fit the subtype, or the type is not an integer range.
+    pub fn serialize_integer_range(&self, lo: i64, hi: i64, exclude_end: bool) -> Result<String> {
+        let PgTypeKind::Range(sub) = &self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not a range type",
+                self.name
+            )));
+        };
+        Ok(format!(
+            "[{},{}{}",
+            sub.serialize_integer(lo)?,
+            sub.serialize_integer(hi)?,
+            if exclude_end { ')' } else { ']' }
+        ))
+    }
+
+    fn serialize_integer(&self, value: i64) -> Result<String> {
+        let PgTypeKind::Integer { bytes } = self.kind else {
+            return Err(Error::Configuration(format!(
+                "{} is not an integer type",
+                self.name
+            )));
+        };
+        match crate::types::cast::integer_for_write(&value.to_string(), bytes) {
+            Ok(_) => Ok(value.to_string()),
+            Err(e) => Err(Error::ValueOutOfRange {
+                column: None,
+                message: e.to_string(),
+            }),
+        }
+    }
+}
+
+impl<E: Executor> SchemaReader<'_, E> {
+    /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
+    /// read from the catalog. `None` when the oid names no type.
+    ///
+    /// # Errors
+    /// The catalog read failed, or the dialect is not PostgreSQL.
+    pub fn pg_type<'a>(
+        &'a self,
+        oid: u32,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Option<PgType>>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if !self.postgres() {
+                return Err(Error::Unsupported {
+                    feature: "type map",
+                    dialect: self.exec.dialect(),
+                });
+            }
+            let row = crate::raw::query::<(String, String, i64, String, Option<i64>)>(
+                "SELECT t.typname::text, t.typdelim::text, t.typelem::int8, t.typtype::text, \
+                        (SELECT rngsubtype::int8 FROM pg_range WHERE rngtypid = t.oid) \
+                 FROM pg_type t WHERE t.oid = $1::int8::oid",
+            )
+            .bind(i64::from(oid))
+            .first(self.exec)
+            .await?;
+            let Some((name, delim, elem, typtype, range_sub)) = row else {
+                return Ok(None);
+            };
+            let delimiter = delim.chars().next().unwrap_or(',');
+            let integer = |n: &str| match n {
+                "int2" => Some(2),
+                "int4" => Some(4),
+                "int8" => Some(8),
+                _ => None,
+            };
+            let kind = if let Some(bytes) = integer(&name) {
+                PgTypeKind::Integer { bytes }
+            } else if let Some(sub) = range_sub.filter(|_| typtype == "r") {
+                match Box::pin(self.pg_type(u32::try_from(sub).unwrap_or(0))).await? {
+                    Some(sub) => PgTypeKind::Range(Box::new(sub)),
+                    None => PgTypeKind::Other,
+                }
+            } else if elem != 0 && name.starts_with('_') {
+                match Box::pin(self.pg_type(u32::try_from(elem).unwrap_or(0))).await? {
+                    Some(sub) => PgTypeKind::Array(Box::new(sub)),
+                    None => PgTypeKind::Other,
+                }
+            } else {
+                PgTypeKind::Other
+            };
+            Ok(Some(PgType {
+                oid,
+                name,
+                delimiter,
+                kind,
+            }))
+        })
+    }
 }

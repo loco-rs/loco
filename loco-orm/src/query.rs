@@ -3,6 +3,7 @@
 
 mod alias;
 mod batches;
+pub mod collectors;
 mod compose;
 pub(crate) mod references;
 #[doc(hidden)]
@@ -20,7 +21,9 @@ mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
+mod values;
 pub use scoping::Scoped;
+pub use values::QueryValues;
 
 pub use batches::{
     loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches,
@@ -1139,33 +1142,6 @@ impl<M: Model, S, L> Query<M, S, L> {
                 }),
             })
             .collect()
-    }
-
-    /// Rails `empty_scope?`: the query narrows, orders, groups or limits nothing (`Relation.new(Post)`
-    /// merged with itself), so it reads the table as it stands. A model's default scope makes a
-    /// query that starts from it not empty.
-    #[must_use]
-    pub fn empty_scope(&self) -> bool
-    where
-        L: LoadSet<M>,
-    {
-        let a = &self.ast;
-        a.filter.is_none()
-            && a.joins.is_empty()
-            && a.raw_joins.is_empty()
-            && a.group_by.is_empty()
-            && a.having.is_none()
-            && a.order.is_empty()
-            && a.limit.is_none()
-            && a.offset.is_none()
-            && !a.distinct
-            && a.distinct_on.is_empty()
-            && a.lock.is_none()
-            && a.ctes.is_empty()
-            && a.set_ops.is_empty()
-            && a.from_raw.is_none()
-            && a.references.is_empty()
-            && self.loads.size() == 0
     }
 
     /// Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of
@@ -3487,6 +3463,19 @@ impl<S, M> Grouped<S, M> {
     /// Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`).
     pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
         Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Rails `group_values`: the columns the query groups by, by name.
+    #[must_use]
+    pub fn group_values(&self) -> Vec<String> {
+        self.ast
+            .group_by
+            .iter()
+            .filter_map(|node| match node {
+                Node::Column { column, .. } => Some((*column).to_owned()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.

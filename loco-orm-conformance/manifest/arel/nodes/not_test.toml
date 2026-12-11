@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_#not makes a NOT node"
 class = "Arel::Nodes::NotTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__not__test_equality_is_equal_with_equal_ivars"

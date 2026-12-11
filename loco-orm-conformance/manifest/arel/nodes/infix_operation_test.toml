@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_operation_alias"
 class = "Arel::Nodes::TestInfixOperation"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__infix_operation__test_operation_ordering"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_operation_ordering"
 class = "Arel::Nodes::TestInfixOperation"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__infix_operation__test_equality_with_same_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestInfixOperation"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__infix_operation__test_inequality_with_different_ivars"
@@ -47,4 +47,4 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestInfixOperation"
 kind = "def"
-status = "na(R12)"
+status = "port"

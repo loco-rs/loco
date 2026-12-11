@@ -63,6 +63,14 @@ pub trait NestedModel: Keyed + Writable {
         let _ = (params, saved, db);
         async move { Ok(()) }
     }
+
+    /// The `#[transient]` attributes the params carry, set on the record before it is destroyed or
+    /// written (Rails: `attr_accessor :current_user` assigned from the hash). Generated for a model
+    /// with transients.
+    #[doc(hidden)]
+    fn __assign_transients(params: &Self::Params, record: &mut Self) {
+        let _ = (params, record);
+    }
 }
 
 /// One nested record's attributes (generated).
@@ -135,9 +143,10 @@ where
     /// `limit_of = f` (Rails `limit: :method`, called on the owner): read from a stored owner.
     const LIMIT_OF: Option<fn(&Self::Source) -> usize> = None;
     /// `reject_if_of = f` (Rails `reject_if: :method`, called on the owner with the attributes):
-    /// decided by a stored owner.
-    const REJECT_OF: Option<fn(&Self::Source, &<Self::Target as NestedModel>::Params) -> bool> =
-        None;
+    /// `None` for an owner that is not stored yet.
+    const REJECT_OF: Option<
+        fn(Option<&Self::Source>, &<Self::Target as NestedModel>::Params) -> bool,
+    > = None;
 }
 
 /// The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position
@@ -353,10 +362,28 @@ where
     prepared: Option<Prepared<R::Target>>,
     /// The entries were written where the chain's `autosave(relation)` marker stands (D1836).
     written: bool,
+    /// What each entry became once written, in entry order (Rails `nested_attributes_target`):
+    /// `None` for an entry that was rejected.
+    target: Vec<Option<R::Target>>,
     _relation: PhantomData<fn() -> R>,
 }
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// `entryable_type: "Message", entryable_attributes: { .. }` on a polymorphic `belongs_to` (a
+    /// delegated type): a new `T` built from the params, saved before the owner and linked as
+    /// [`belongs_to_morph`](Self::belongs_to_morph) links it.
+    pub fn nested_morph<F, T>(
+        self,
+        field: F,
+        params: T::Params,
+    ) -> super::graph::Linked<M, super::graph::BelongsMorph<F, Graph<T, ()>, T>, K>
+    where
+        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+        T: NestedModel,
+    {
+        self.belongs_to_morph(field, Graph::<T, ()>::__from_values(params.__values()))
+    }
+
     /// Attach nested attributes to a relation that declares `nested(..)`: one record
     /// (`has_one` / `belongs_to`), a list, or the deserialized [`NestedMany`].
     pub fn nested<R, N>(self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>
@@ -374,6 +401,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             doomed: None,
             prepared: None,
             written: false,
+            target: Vec::new(),
             _relation: PhantomData,
         };
         let drafts: Vec<Draft> = nested
@@ -401,12 +429,10 @@ where
         R::REJECT.is_some_and(|reject| reject(params)) || self.reject_of(params)
     }
 
-    /// `reject_if_of`: the owner's own method, when the owner is stored.
+    /// `reject_if_of`: the owner's own method; `None` stands for an owner that is not stored yet
+    /// (Rails `new_record?` is true).
     fn reject_of(&self, params: &<R::Target as NestedModel>::Params) -> bool {
-        match (R::REJECT_OF, &self.owner) {
-            (Some(reject), Some(owner)) => reject(owner, params),
-            _ => false,
-        }
+        R::REJECT_OF.is_some_and(|reject| reject(self.owner.as_ref(), params))
     }
 
     /// The values of a new record as its rules see them. A `has_one` / `has_many` declared
@@ -683,12 +709,16 @@ where
         join: Option<&JoinRows>,
         skip: bool,
         db: &E,
-    ) -> Result<()> {
+    ) -> Result<Vec<(usize, R::Target)>> {
+        let mut written: Vec<(usize, R::Target)> = Vec::new();
         let (destroys, rest): (Vec<_>, Vec<_>) = ops
             .into_iter()
             .partition(|(_, op)| matches!(op, Op::Destroy(_)));
-        for (_, op) in destroys {
-            if let Op::Destroy(record) = op {
+        for (index, op) in destroys {
+            if let Op::Destroy(mut record) = op {
+                if let Some(params) = self.entries.get(index) {
+                    <R::Target as NestedModel>::__assign_transients(params, &mut record);
+                }
                 match join {
                     // A habtm destroys the join row only (Rails: `association.destroy(record)`
                     // on the has-many-through behind it).
@@ -699,6 +729,7 @@ where
                         delete_record::<R::Target, E>(&record, db).await?;
                     }
                 }
+                written.push((index, record));
             }
         }
         for (index, op) in rest {
@@ -723,16 +754,21 @@ where
                         habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
                     }
                     self.children(index, &saved, db).await?;
+                    written.push((index, saved));
                 }
-                Op::Update(record, mut values) => {
+                Op::Update(mut record, mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
+                    if let Some(params) = self.entries.get(index) {
+                        <R::Target as NestedModel>::__assign_transients(params, &mut record);
+                    }
                     let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
                     self.children(index, &saved, db).await?;
+                    written.push((index, saved));
                 }
                 Op::Destroy(_) => {}
             }
         }
-        Ok(())
+        Ok(written)
     }
 }
 
@@ -744,6 +780,13 @@ where
 {
     fn __reads(&self) -> bool {
         true
+    }
+
+    /// What the entries became, for [`Saved::nested_target`](super::dirty::Saved::nested_target).
+    fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
+        if R::KIND != "belongs_to" && !self.target.is_empty() {
+            out.push((R::NAME, std::sync::Arc::new(self.target.clone())));
+        }
     }
 
     /// `size(..)` over the entries: one that is marked for destruction does not count.
@@ -1002,8 +1045,17 @@ where
                 }
             }
         }
-        self.write_has(record, ops, &inject, join.as_ref(), skip, db)
-            .await
+        let written = self
+            .write_has(record, ops, &inject, join.as_ref(), skip, db)
+            .await?;
+        let mut target: Vec<Option<R::Target>> = (0..self.entries.len()).map(|_| None).collect();
+        for (index, saved) in written {
+            if let Some(slot) = target.get_mut(index) {
+                *slot = Some(saved);
+            }
+        }
+        self.target = target;
+        Ok(())
     }
 }
 

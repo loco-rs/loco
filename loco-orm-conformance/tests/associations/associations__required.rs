@@ -50,3 +50,36 @@ async fn associations__required__test_has_one_associations_are_not_required_by_d
         .await;
     check("L82", &with_child.is_ok());
 }
+
+#[tokio::test]
+async fn associations__required__test_required_has_one_associations_have_presence_validated() {
+    use loco_orm_conformance::ar::assoc::hy::{ReqOneChild, ReqOneParent};
+    let cx = Cx::isolated(&[]).await;
+    tables(&cx).await;
+    // `record = model.new; assert_not record.save`.
+    let saved = ReqOneParent::new().create(cx.db()).await;
+    check("L92", &saved.is_ok());
+    let errors = match saved {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check("L93", &errors.full_messages());
+    // `record.child = Child.new; assert record.save`.
+    let with_child = Graph::create(ReqOneParent::new())
+        .has_one(ReqOneParent::child, ReqOneChild::new())
+        .save(cx.db())
+        .await;
+    check("L96", &with_child.is_ok());
+}
+
+#[tokio::test]
+async fn associations__required__test_required_has_one_associations_have_a_correct_error_message() {
+    use loco_orm_conformance::ar::assoc::hy::ReqOneParent;
+    let cx = Cx::isolated(&[]).await;
+    tables(&cx).await;
+    let errors = match ReqOneParent::new().create(cx.db()).await {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check("L106", &errors.full_messages());
+}

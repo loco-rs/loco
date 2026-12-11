@@ -936,6 +936,8 @@ pub enum Error {
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
+    /// A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class.
+    TableNotSpecified { class: &'static str },
     /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
     Stale {
         model: &'static str,
@@ -1042,6 +1044,9 @@ pub enum Error {
     },
     /// The pool was closed.
     PoolClosed,
+    /// A `load_async` query was started inside an executor scope that has ended
+    /// ([`Db::with_executor`](crate::Db::with_executor)): Rails `FutureResult::Canceled`.
+    AsyncCanceled,
     /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
     Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
@@ -1291,6 +1296,7 @@ impl Error {
             Self::NotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
+            Self::TableNotSpecified { .. } => "table_not_specified",
             Self::Aborted { .. } => "aborted",
             Self::ReplaceNotSaved { .. } | Self::HasOneNotSaved { .. } => "aborted",
             Self::NotDestroyed { .. } => "aborted",
@@ -1325,6 +1331,7 @@ impl Error {
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::ExclusiveConnectionTimeout { .. } => "exclusive_connection_timeout",
             Self::PoolClosed => "pool_closed",
+            Self::AsyncCanceled => "async_canceled",
             Self::Warning(_) => "warning",
             Self::Configuration(_) | Self::ConnectionNotDefined { .. } => "configuration",
             Self::Io { .. } => "io",
@@ -1411,6 +1418,7 @@ impl fmt::Display for Error {
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
             // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
             Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
+            Self::TableNotSpecified { class } => write!(f, "{class} has no table configured. Set one with {class}.table_name="),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
                 operation: Op::Create | Op::Update,
@@ -1497,6 +1505,7 @@ impl fmt::Display for Error {
                 timeout.as_secs_f64()
             ),
             Self::PoolClosed => f.write_str("the pool is closed"),
+            Self::AsyncCanceled => f.write_str("the asynchronous query was canceled"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
             Self::ConnectionNotDefined {
                 connection_name,
@@ -1933,4 +1942,53 @@ pub(crate) fn strict_loading_message(model: &str, association: &str, target: &st
     format!(
         "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
     )
+}
+
+/// Which bulk write a [`Deprecation`] is about (Rails' `insert_all`, `insert_all!`, `upsert_all`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BulkMethod {
+    /// `insert_all`.
+    InsertAll,
+    /// `insert_all!`.
+    InsertAllBang,
+    /// `upsert_all`.
+    UpsertAll,
+}
+
+/// What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association
+/// channel, which is [`Error::DeprecatedAssociation`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Deprecation {
+    /// A bulk write through a collection whose target holds unsaved records (they are kept; Rails reset the target before).
+    BulkWriteWithUnpersisted {
+        /// The model of the collection's rows.
+        model: &'static str,
+        /// The bulk write.
+        method: BulkMethod,
+        /// How many unsaved records the target held.
+        unpersisted: usize,
+    },
+}
+
+impl Deprecation {
+    /// Rails' text.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match self {
+            Self::BulkWriteWithUnpersisted {
+                model,
+                method,
+                unpersisted,
+            } => {
+                let name = match method {
+                    BulkMethod::InsertAll => "insert_all",
+                    BulkMethod::InsertAllBang => "insert_all!",
+                    BulkMethod::UpsertAll => "upsert_all",
+                };
+                format!(
+                    "Using {name} on a {model} association with {unpersisted} unpersisted record(s) in the target is deprecated: the unpersisted records are now kept in the target instead of being discarded."
+                )
+            }
+        }
+    }
 }

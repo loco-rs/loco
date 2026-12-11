@@ -442,9 +442,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_create"
@@ -548,9 +548,9 @@ area = "associations"
 ruby = "test_polymorphic_association_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_with_polymorphic_and_condition"
@@ -568,8 +568,8 @@ area = "associations"
 ruby = "test_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D401"
+status = "port"
+decision = "D2812"
 tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
@@ -579,9 +579,9 @@ area = "associations"
 ruby = "test_custom_attribute_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D401"
-tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_without_counter_cache_option"
@@ -1131,8 +1131,8 @@ area = "associations"
 ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
+status = "port"
+decision = "D2812"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1337,9 +1337,9 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D453"
-tags = ["was:na(R18)", "was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R18)", "was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_should_set_foreign_key_on_save"
@@ -1419,8 +1419,8 @@ area = "associations"
 ruby = "test_polymorphic_with_false"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
+decision = "D2812"
 
 [[test]]
 id = "associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type"
@@ -1429,9 +1429,9 @@ area = "associations"
 ruby = "test_stale_tracking_doesn't_care_about_the_type"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R04)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "compile-fail"
+decision = "D2314"
+tags = ["was:na(R04)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reflect_the_most_recent_change"

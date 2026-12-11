@@ -77,9 +77,9 @@ area = "querying"
 ruby = "test_too_many_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
-tags = ["was:port", "spec:type-guaranteed:i64-key"]
+status = "port"
+decision = "D3049"
+tags = ["was:port", "was:na(R17)"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds_with_query_cache"
@@ -88,8 +88,9 @@ area = "querying"
 ruby = "test_too_many_binds_with_query_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R17)"
-decision = "D407"
+status = "port"
+decision = "D3049"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "bind_parameter__test_bind_from_join_in_subquery"

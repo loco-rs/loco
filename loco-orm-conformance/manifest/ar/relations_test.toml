@@ -311,7 +311,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_eager_loading_in_from"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

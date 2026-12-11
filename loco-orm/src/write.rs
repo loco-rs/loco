@@ -9,14 +9,15 @@ mod nested;
 mod unsaved;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, JoinHooks, Joined,
-    MorphVia, Owns, PartialRow, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+    BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf, JoinHooks,
+    Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
+    ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
     IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
-    RawTarget, SetIds, Through,
+    RawTarget, SetIds, Sibling, SiblingMark, Through,
 };
 pub use nested::{
     __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
@@ -709,6 +710,9 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         for name in M::PRESENT_RELATIONS {
             errors.push_named(name, crate::error::ErrorKind::Blank);
         }
+        for name in M::REQUIRED_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Required);
+        }
     }
     if errors.is_empty() {
         Ok(())
@@ -1059,6 +1063,16 @@ fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
     })
 }
 
+/// Whether this transaction deleted the row (a parent destroyed earlier: Rails' loaded parent is
+/// not `persisted?`, so its child's `touch` sends nothing).
+fn destroyed_here<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    db.__destroyed().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(table, format!("{key:?}")))
+    })
+}
+
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
 /// clock's reading with `updated_at`.
 #[doc(hidden)]
@@ -1074,7 +1088,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        if being_deleted(db, P::TABLE, &key.to_bind()) {
+        if being_deleted(db, P::TABLE, &key.to_bind())
+            || destroyed_here(db, P::TABLE, &key.to_bind())
+        {
             continue;
         }
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
@@ -2056,6 +2072,15 @@ pub struct InsertMany<M> {
     record_timestamps: Option<bool>,
     single: bool,
     _model: PhantomData<fn() -> M>,
+}
+
+impl<M> InsertMany<M> {
+    /// Whether a conflicting row is skipped (`insert_all`, not `insert_all!`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn ignores_conflicts(&self) -> bool {
+        self.ignore_conflicts
+    }
 }
 
 impl<M: Writable> InsertMany<M> {
@@ -3783,6 +3808,13 @@ async fn delete_body<M: Keyed, E: Executor>(
         0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
+            if soft.is_none()
+                && let Some(rows) = db.__destroyed()
+            {
+                rows.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((M::TABLE, format!("{:?}", record.key().to_bind())));
+            }
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
             if counted {

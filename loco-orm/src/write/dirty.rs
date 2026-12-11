@@ -345,6 +345,20 @@ impl<M: Model> Saved<M> {
         }
     }
 
+    /// Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`.
+    #[must_use]
+    pub fn dup(&self) -> Self
+    where
+        M: Clone,
+        AttributeChange<M>: Clone,
+    {
+        Self {
+            record: self.record.clone(),
+            changes: self.changes.clone(),
+            kept: self.kept.clone(),
+        }
+    }
+
     #[doc(hidden)]
     #[must_use]
     pub fn __with_kept(mut self, kept: Vec<Kept>) -> Self {
@@ -365,6 +379,23 @@ impl<M: Model> Saved<M> {
             .iter()
             .find(|(name, _)| *name == R::NAME)
             .and_then(|(_, any)| any.downcast_ref::<R::Target>())
+    }
+
+    /// What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the
+    /// graph saved, in the order they were given (Rails `association(:r).nested_attributes_target`):
+    /// `None` for an entry that was rejected. Empty when the graph attached none under `R`.
+    #[must_use]
+    pub fn nested_target<R>(&self, _relation: R) -> Vec<Option<R::Target>>
+    where
+        R: crate::load::Relation<Source = M>,
+        R::Target: Model,
+    {
+        self.kept
+            .iter()
+            .filter(|(name, _)| *name == R::NAME)
+            .find_map(|(_, any)| any.downcast_ref::<Vec<Option<R::Target>>>())
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The record as stored.

@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_equality is equal to other distinct nodes"
 class = "Arel::Nodes::DistinctTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["recon:was:na(R09)"]
 
 [[test]]
@@ -21,5 +21,5 @@ area = "arel"
 ruby = "test_equality is not equal with other nodes"
 class = "Arel::Nodes::DistinctTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["recon:was:na(R09)"]

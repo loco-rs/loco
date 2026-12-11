@@ -21,8 +21,8 @@ area = "adapters"
 ruby = "test_reconnection_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_bad_connection"
@@ -41,8 +41,8 @@ area = "adapters"
 ruby = "test_bad_connection_to_postgres_database"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_0_return"
@@ -51,8 +51,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_0_return"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_native_exception"
@@ -61,8 +61,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_native_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R14)"
-decision = "D2921"
+status = "port"
+decision = "D2947"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reconnect"

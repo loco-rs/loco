@@ -11,6 +11,7 @@ use loco_orm::prelude::*;
 #[model(table = "authors")]
 #[belongs_to(author_address: XdAuthorAddress)]
 #[has_many(posts: XdPost, foreign_key = author_id)]
+#[has_many(posts_by_id: XdPost, foreign_key = author_id, scope = |q| q.order_by(XdPost::id))]
 #[has_many(tags: XdTag, through = posts, source = tags)]
 #[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = |q| q.distinct())]
 #[has_many(author_favorites: XdAuthorFavorite, foreign_key = author_id)]
@@ -217,3 +218,183 @@ pub struct XdPostTaggingI {
     pub type_: Option<String>,
 }
 crate::ser_model!(XdPostTaggingI);
+
+// ---- `counter_cache_updates_in_memory_after_update_with_inverse_of_enabled` (has_many_associations_test.rb:1424)
+
+/// `Category`: `has_many :categorizations, counter_cache: true` over `categories.categorizations_count`.
+#[model(table = "categories")]
+#[has_many(categorizations: XdCategorization, foreign_key = category_id, counter_cache = categorizations_count)]
+pub struct XdCategory {
+    pub id: Id<XdCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(XdCategory);
+
+/// `Categorization`: `belongs_to :category`.
+#[model(table = "categorizations")]
+#[belongs_to(category: XdCategory)]
+pub struct XdCategorization {
+    pub id: Id<XdCategorization>,
+    pub category_id: Option<Id<XdCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<i64>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(XdCategorization);
+
+// ---- belongs_to with `select(:id)` (belongs_to_associations_test.rb:597, 602) -------------------
+
+/// `Author` read through `select(:id)`: a model of the one column.
+#[model(table = "authors")]
+pub struct XdAuthorOnlyId {
+    pub id: Id<XdAuthorOnlyId>,
+}
+crate::ser_model!(XdAuthorOnlyId);
+
+/// `Post`: `belongs_to :author_with_select, -> { select(:id) }, class_name: "Author"`.
+#[model(table = "posts")]
+#[belongs_to(author_with_select: XdAuthorOnlyId, foreign_key = author_id)]
+pub struct XdPostWithSelect {
+    pub id: Id<XdPostWithSelect>,
+    pub author_id: Option<Id<XdAuthorOnlyId>>,
+}
+crate::ser_model!(XdPostWithSelect);
+
+/// `Firm` read through `select("id")`: the key and the single-table-inheritance `type`.
+#[model(table = "companies")]
+pub struct XdFirmOnlyId {
+    pub id: Id<XdFirmOnlyId>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XdFirmOnlyId);
+
+/// `Client`: `belongs_to :firm_with_select, -> { select("id") }, class_name: "Firm", foreign_key: "firm_id"`.
+#[model(table = "companies")]
+#[belongs_to(firm_with_select: XdFirmOnlyId, foreign_key = firm_id)]
+pub struct XdClientWithSelect {
+    pub id: Id<XdClientWithSelect>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<XdFirmOnlyId>>,
+}
+crate::ser_model!(XdClientWithSelect);
+
+// ---- `taking_with_inverse_of` (has_many_associations_test.rb:724) ---------------------------------
+
+/// `Zine`: `has_many :interests, inverse_of: :zine`.
+#[model(table = "zines")]
+#[has_many(interests: XdInterest, foreign_key = zine_id, inverse_of = zine)]
+pub struct XdZine {
+    pub id: Id<XdZine>,
+    pub title: Option<String>,
+}
+crate::ser_model!(XdZine);
+
+/// `Interest`: `belongs_to :zine, inverse_of: :interests`.
+#[model(table = "interests")]
+#[belongs_to(zine: XdZine, foreign_key = zine_id)]
+pub struct XdInterest {
+    pub id: Id<XdInterest>,
+    pub topic: Option<String>,
+    pub zine_id: Option<Id<XdZine>>,
+}
+crate::ser_model!(XdInterest);
+
+// ---- `counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns` (has_many_associations_test.rb:1407)
+
+/// `UserCommentsCount`: `has_many :comments, as: :commentable, class_name: "CommentOverlappingCounterCache"`.
+#[model(table = "user_comments_counts")]
+#[has_many(comments: XdOverlap, as = commentable)]
+pub struct XdUserCount {
+    pub id: Id<XdUserCount>,
+    #[column(default)]
+    pub comments_count: Option<i32>,
+}
+crate::ser_model!(XdUserCount);
+
+/// `PostCommentsCount`: `has_many :comments, class_name: "CommentOverlappingCounterCache"`.
+#[model(table = "post_comments_counts")]
+#[has_many(comments: XdOverlap, foreign_key = post_comments_count_id)]
+pub struct XdPostCount {
+    pub id: Id<XdPostCount>,
+    #[column(default)]
+    pub comments_count: Option<i32>,
+}
+crate::ser_model!(XdPostCount);
+
+/// `CommentOverlappingCounterCache`: two belongs_to over one counter column name, one of them polymorphic.
+#[model(table = "comment_overlapping_counter_caches")]
+#[belongs_to(user_comments_count: XdUserCount, foreign_key = user_comments_count_id, counter_cache = comments_count)]
+#[belongs_to(post_comments_count: XdPostCount, foreign_key = post_comments_count_id)]
+pub struct XdOverlap {
+    pub id: Id<XdOverlap>,
+    pub user_comments_count_id: Option<Id<XdUserCount>>,
+    pub post_comments_count_id: Option<Id<XdPostCount>>,
+    #[morph_to(XdUserCount = "UserCommentsCount", counter_cache = comments_count)]
+    pub commentable: Option<XdCommentableOverlap>,
+}
+crate::ser_model!(XdOverlap);
+
+// ---- in-memory replacement (has_many_associations_test.rb:2973) -----------------------------------
+
+/// `Car`: `has_many :bulbs`.
+#[model(table = "cars")]
+#[has_many(bulbs: XdBulb, foreign_key = car_id)]
+pub struct XdCar {
+    pub id: Id<XdCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(XdCar);
+
+/// `Bulb` (`bulb.rb`, `default_scope { where(name: "defaulty") }`): `belongs_to :car`.
+#[model(table = "bulbs")]
+#[belongs_to(car: XdCar)]
+pub struct XdBulb {
+    #[column(name = "ID")]
+    pub id: Id<XdBulb>,
+    pub car_id: Option<Id<XdCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(XdBulb);
+
+// ---- `find_should_append_to_association_order` (has_many_associations_test.rb:673) -------------------
+
+/// `Firm`: `has_many :clients_sorted_desc, -> { order("id DESC") }, class_name: "Client"`.
+#[model(table = "companies")]
+#[has_many(clients_sorted_desc: XdClient, foreign_key = client_of, scope = |q| q.order_by(XdClient::id.desc()))]
+pub struct XdFirm {
+    pub id: Id<XdFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdFirm);
+
+/// `Client` (`companies`).
+#[model(table = "companies")]
+pub struct XdClient {
+    pub id: Id<XdClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub client_of: Option<Id<XdFirm>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XdClient);

@@ -93,3 +93,7 @@ pub mod xg;
 /// Unit XC (D2226): raw SQL text inside association scopes (`src/ar/assoc/xc.rs`).
 #[path = "../../../src/ar/assoc/xc.rs"]
 pub mod xc;
+
+/// Unit XF: a graph that refers to a sibling attachment (`src/ar/assoc/xf2.rs`).
+#[path = "../../../src/ar/assoc/xf2.rs"]
+pub mod xf2;

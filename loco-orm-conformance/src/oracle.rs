@@ -610,7 +610,21 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
                         .iter()
                         .flat_map(|t| t["compiles"].as_array().cloned().unwrap_or_default())
                         .collect();
-                    json!({ "line": row.line, "compiles": compiles })
+                    // The expansions' assertions follow in the same order (an `assert` on
+                    // the template's own line), numbered afresh per line.
+                    let mut per_line: std::collections::HashMap<u64, u64> =
+                        std::collections::HashMap::new();
+                    let assertions: Vec<Value> = many
+                        .iter()
+                        .flat_map(|t| t["assertions"].as_array().cloned().unwrap_or_default())
+                        .map(|mut a| {
+                            let n = per_line.entry(a["line"].as_u64().unwrap_or(0)).or_insert(0);
+                            a["occurrence"] = json!(*n);
+                            *n += 1;
+                            a
+                        })
+                        .collect();
+                    json!({ "line": row.line, "compiles": compiles, "assertions": assertions })
                 }
                 // A `define_method("test_…_#{fmt}")` template: the first expansion serves the row.
                 [] if !arel && row.ruby.contains("#{") => (*many[0]).clone(),
@@ -1995,8 +2009,20 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
+        matches!(
+            kind.as_str(),
+            "assert"
+                | "assert_equal"
+                | "assert_empty"
+                | "refute_nil"
+                | "assert_same"
+                | "refute_same"
+                | "assert_predicate"
+                | "assert_instance_of"
+                | "assert_kind_of"
+                | "refute_predicate"
+        ),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil/assert_same/refute_same",
         st.id
     );
     assert!(

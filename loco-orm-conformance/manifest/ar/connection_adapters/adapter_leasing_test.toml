@@ -21,8 +21,8 @@ area = "adapters"
 ruby = "test_lease_twice"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2943"
+status = "port"
+decision = "D2949"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_expire_mutates_in_use"

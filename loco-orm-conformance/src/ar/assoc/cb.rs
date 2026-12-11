@@ -153,6 +153,7 @@ pub static BULB_CAR_ID: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(No
 /// `Car`: `has_one :bulb`.
 #[model(table = "cars")]
 #[has_one(bulb: CbBulb, foreign_key = car_id)]
+#[has_many(bulbs: CbBulb, foreign_key = car_id)]
 pub struct CbCar {
     pub id: Id<CbCar>,
     pub name: Option<String>,

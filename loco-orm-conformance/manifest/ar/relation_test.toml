@@ -193,7 +193,7 @@ area = "querying"
 ruby = "test_references_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "relation__test_references_values_dont_duplicate"
@@ -202,7 +202,7 @@ area = "querying"
 ruby = "test_references_values_dont_duplicate"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "relation__test_merging_a_hash_into_a_relation"

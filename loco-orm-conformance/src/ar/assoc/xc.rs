@@ -30,3 +30,128 @@ pub struct XcTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XcTagging);
+
+/// `Client` read from `companies` (no associations).
+#[model(table = "companies")]
+pub struct XcClient {
+    pub id: Id<XcClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(XcClient);
+
+/// `Firm`: `has_many :clients_sorted_desc, -> { order "id DESC" }, class_name: "Client"`: the order is text.
+#[model(table = "companies")]
+#[has_many(clients_sorted_desc: XcClient, foreign_key = firm_id,
+    scope = |q| q.order_by(loco_orm::sql::raw_expr::<i64>("id DESC")))]
+pub struct XcFirm {
+    pub id: Id<XcFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(XcFirm);
+
+/// `Author`: `has_many :posts_with_comments_sorted_by_comment_id, -> { includes(:comments).order("comments.id") }, class_name: "Post"`.
+#[model(table = "authors")]
+#[has_many(posts_with_comments_sorted_by_comment_id: crate::ar::assoc::k1::Post, foreign_key = author_id,
+    scope = |q| q.left_join(crate::ar::assoc::k1::Post::comments).order_by(crate::ar::assoc::k1::Comment::id))]
+#[has_many(posts: crate::ar::assoc::k1::Post, foreign_key = author_id)]
+#[has_many(comments_for_first_author: crate::ar::assoc::k1::Comment, through = posts, source = comments,
+    scope = |q| q.join(crate::ar::assoc::k1::Comment::post).filter(loco_orm::raw::condition("posts.author_id = 1")))]
+#[has_many(categorizations: crate::ar::assoc::k1::Categorization, foreign_key = author_id)]
+#[has_many(categories: crate::ar::assoc::k1::Category, through = categorizations, source = category)]
+pub struct XcAuthor {
+    pub id: Id<XcAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(XcAuthor);
+
+/// `VerySpecialComment < Comment`, read from `comments`.
+#[model(table = "comments")]
+#[belongs_to(post: XcPost)]
+pub struct XcVsComment {
+    pub id: Id<XcVsComment>,
+    pub post_id: Id<XcPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<chrono::NaiveDateTime>,
+    pub deleted_at: Option<chrono::NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(XcVsComment);
+
+/// `Post`: `has_one :very_special_comment_with_string_joins, -> { joins("JOIN posts AS p1 ON comments.post_id = p1.id")
+/// .where.not(p1: { id: 999999 }) }, class_name: "VerySpecialComment"`.
+#[model(table = "posts")]
+#[has_one(very_special_comment_with_string_joins: XcVsComment, foreign_key = post_id,
+    scope = |q| q.filter(XcVsComment::type_.eq("VerySpecialComment"))
+        .join_sql("JOIN posts AS p1 ON comments.post_id = p1.id")
+        .filter(loco_orm::raw::condition("p1.id != 999999")))]
+pub struct XcPost {
+    pub id: Id<XcPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<chrono::NaiveDateTime>,
+}
+crate::ser_model!(XcPost);
