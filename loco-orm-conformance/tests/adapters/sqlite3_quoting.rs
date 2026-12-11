@@ -96,3 +96,82 @@ async fn adapters__sqlite3__quoting__test_quoted_time_normalizes_date_qualified_
         &quoting::quote(&half_past_noon(), Dialect::Sqlite).unwrap(),
     );
 }
+
+// The rows that were `na(R04)` (unit XN, D3302).
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quote_numeric_infinity() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `BigDecimal(Float::INFINITY)` (L102, L103) cannot exist: a `Decimal` is always finite.
+    check(
+        "L100",
+        &quoting::quote(&Bind::F64(f64::INFINITY), Dialect::Sqlite).unwrap(),
+    );
+    check(
+        "L101",
+        &quoting::quote(&Bind::F64(f64::NEG_INFINITY), Dialect::Sqlite).unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quote_float_nan() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `BigDecimal(Float::NAN)` (L108) cannot exist: a `Decimal` is always a number.
+    check(
+        "L107",
+        &quoting::quote(&Bind::F64(f64::NAN), Dialect::Sqlite).unwrap(),
+    );
+}
+
+/// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")` moved to January 1st with its offset kept: the time
+/// of day quoted is that instant in the connection's zone, dated `2000-01-01`.
+fn offset_time() -> chrono::DateTime<chrono::FixedOffset> {
+    use chrono::TimeZone as _;
+    chrono::FixedOffset::east_opt(4 * 3600 + 1800)
+        .unwrap()
+        .with_ymd_and_hms(2000, 1, 1, 0, 0, 0)
+        .unwrap()
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quoted_time_dst_utc() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let time_of_day = offset_time().with_timezone(&chrono::Utc).time();
+    let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
+    check("L81", &quoted.trim_matches('\''));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_quoted_time_dst_local() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let zone = loco_orm::rails_time::Zone::named("America/New_York").unwrap();
+    let time_of_day = zone.local(offset_time().with_timezone(&chrono::Utc)).time();
+    let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
+    check("L94", &quoted.trim_matches('\''));
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__quoting__test_type_cast_binary_encoding_without_logger() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // A text bind goes to the driver as it is (no re-encoding step exists to log about).
+    let hex = "188e035910fdc0e683f80ebc61a82bb6".to_owned();
+    match quoting::type_cast(Bind::Text(hex), Dialect::Sqlite) {
+        Bind::Text(text) => check("L36", &text),
+        other => panic!("not text: {other:?}"),
+    }
+}
