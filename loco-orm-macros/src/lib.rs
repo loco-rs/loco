@@ -5952,8 +5952,17 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
-        let alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
-        let alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
+        // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
+        // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
+        let id_value_alias = self.fields.iter().any(|f| f.column == "id")
+            && !self.fields.iter().any(|f| f.column == "id_value")
+            && !self.aliases.iter().any(|(a, _)| a == "id_value");
+        let mut alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
+        let mut alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
+        if id_value_alias {
+            alias_names.push("id_value");
+            alias_targets.push("id");
+        }
         let attribute_names: Vec<&str> = self
             .fields
             .iter()

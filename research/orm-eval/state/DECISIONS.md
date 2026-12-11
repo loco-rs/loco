@@ -2804,6 +2804,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2220 | XC | Query::join_sql / from_text, IrreversibleOrderText; joins/from text rows | decisions/D2220.md |
 | D2221 | XC | order text across tables with eager_load, distinct text order columns, Select count under eager has_many, unscope with Arel.sql | decisions/D2221.md |
 | D2222 | XC | references_values / is_eager_loading; with(..) promoted to a join when the query names its table | decisions/D2222.md |
+| D2223 | XC | string joins: duplicate join text is one join, raw joins in UPDATE FROM, order_values, readonly and scoping rows | decisions/D2223.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2868,8 +2869,15 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2147 | XB | transaction events on a held Connection; reconnect-restart and failed-rollback rows port; 2 stay | decisions/D2147.md |
 | D2938 | XJ | base_test connected_to/connecting_to/connected_to_many: 7 rows ported; the rest keep na(R07) with reasons | decisions/D2938.md |
 | D3033 | XK | dbconsole traces (sqlite3 + postgresql, 6 tests each) recorded for XN | decisions/D3033.md |
+| D2148 | XB | encryptable_record R17 rows reviewed: 2 port (lossy bytes, cast type), 5 keep with reasons | decisions/D2148.md |
+| D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
+| D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
+| D2149 | XB | na(R17) batch 5: 6 runtime-table_name rows -> compile-fail; other reviewed keeps listed | decisions/D2149.md |
 | D2939 | XJ | database_selector: 4 rows ported; a read request prevents writes even on the writing role | decisions/D2939.md |
 | D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
 | D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
 | D3036 | XK | query_logs: ConnectionId in QueryContext (tag sees the executing connection), 2 ports + invalid-encoding compile-fail; query_logs complete | decisions/D3036.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
+| D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
+| D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
+| D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |

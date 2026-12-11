@@ -84,6 +84,10 @@ pub(crate) trait SlotConn: Send + 'static {
     fn ping(&mut self) -> Fut<'_, bool>;
     /// Close it (Rails `disconnect!`).
     fn close(self) -> Fut<'static, ()>;
+    /// Run one statement that returns no rows (Rails `execute`): the pin's `BEGIN`, `SAVEPOINT`, `ROLLBACK`.
+    fn execute<'a>(&'a mut self, _sql: &'a str) -> Fut<'a, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
     /// The server's process number for this connection, where the server has one (PostgreSQL).
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
         Box::pin(async { None })
@@ -241,6 +245,52 @@ struct State<C> {
 
 /// A task's lease: sticky once `lease_connection` asked for it (it stays until released); `with_connection` makes one
 /// that is given back when its block ends.
+/// The pinned connection and the transaction it holds open.
+struct Pinned<C: SlotConn> {
+    /// `None` while an operation has the lease out.
+    lease: Option<Lease<C>>,
+    id: u64,
+    depth: usize,
+    txn_open: bool,
+    /// The lock number, set by the first pin that asked for one and kept until the last unpin.
+    lock: Option<u64>,
+}
+
+/// What a connection's `current_transaction` is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransactionKind {
+    /// No transaction (`NullTransaction`).
+    Null,
+    /// The outermost transaction (`RealTransaction`).
+    Real,
+    /// A nested one (`SavepointTransaction`).
+    Savepoint,
+}
+
+pub(crate) type AfterCheckout = Arc<dyn Fn() -> Result<()> + Send + Sync>;
+pub(crate) type ConnectGate = Arc<dyn Fn() -> Fut<'static, ()> + Send + Sync>;
+pub(crate) type IdHook = Arc<dyn Fn(u64) -> Result<()> + Send + Sync>;
+/// Rails' `ActiveSupport.error_reporter`: an error the pool handled, and where it came from.
+pub(crate) type Reporter = Arc<dyn Fn(&Error, &str) + Send + Sync>;
+
+/// Rails' `PoolConfig`: the environment, role and shard a pool was made for.
+#[derive(Clone, Debug)]
+pub struct Identity {
+    pub env_name: String,
+    pub role: String,
+    pub shard: String,
+}
+
+impl Default for Identity {
+    fn default() -> Self {
+        Self {
+            env_name: "development".to_owned(),
+            role: "writing".to_owned(),
+            shard: "default".to_owned(),
+        }
+    }
+}
+
 struct LeaseEntry<C: SlotConn> {
     lease: Lease<C>,
     sticky: bool,
@@ -254,6 +304,21 @@ struct Inner<C: SlotConn> {
     clock: Mutex<Clock>,
     /// Rails' per-thread leases (`lease_connection`): the slot each task holds, keyed by the task.
     leases: Mutex<std::collections::HashMap<u64, LeaseEntry<C>>>,
+    /// Rails' `@pinned_connection`: one connection every checkout and lease returns, inside a transaction.
+    pinned: Mutex<Option<Pinned<C>>>,
+    /// The tasks whose `lease_connection` is the pinned connection.
+    pinned_owners: Mutex<std::collections::HashSet<u64>>,
+    next_lock: AtomicU64,
+    /// The task that made the pool (Rails `@original_context`).
+    original_context: AtomicU64,
+    /// Awaited before each new connection is opened (a test's seam: Rails patches `new_connection`).
+    before_connect: Mutex<Option<ConnectGate>>,
+    /// Rails' `:checkout, :after` callback; an error leaves the lease unmade.
+    after_checkout: Mutex<Option<AfterCheckout>>,
+    before_checkin: Mutex<Option<AfterCheckout>>,
+    on_disconnect: Mutex<Option<IdHook>>,
+    reporter: Mutex<Option<Reporter>>,
+    identity: Mutex<Identity>,
     closed: AtomicBool,
     /// Connections being closed in the background.
     closing: std::sync::atomic::AtomicUsize,
@@ -355,6 +420,16 @@ impl<C: SlotConn> SlotPool<C> {
                 after_release: Mutex::new(None),
                 clock: Mutex::new(clock),
                 leases: Mutex::new(std::collections::HashMap::new()),
+                pinned: Mutex::new(None),
+                pinned_owners: Mutex::new(std::collections::HashSet::new()),
+                next_lock: AtomicU64::new(1),
+                original_context: AtomicU64::new(Self::owner()),
+                before_connect: Mutex::new(None),
+                after_checkout: Mutex::new(None),
+                before_checkin: Mutex::new(None),
+                on_disconnect: Mutex::new(None),
+                reporter: Mutex::new(None),
+                identity: Mutex::new(Identity::default()),
                 closed: AtomicBool::new(false),
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
@@ -538,11 +613,17 @@ impl<C: SlotConn> SlotPool<C> {
             });
         }
         let owner = Self::owner();
+        if let Some(id) = self.pinned_id() {
+            self.ensure_pinned_connected().await?;
+            lock(&self.inner.pinned_owners).insert(owner);
+            return Ok(id);
+        }
         if let Some(entry) = lock(&self.inner.leases).get_mut(&owner) {
             entry.sticky = true;
             return Ok(entry.lease.id);
         }
         let lease = self.checkout_lazy().await?;
+        self.run_after_checkout()?;
         let id = lease.id;
         lock(&self.inner.leases).insert(
             owner,
@@ -563,10 +644,15 @@ impl<C: SlotConn> SlotPool<C> {
                 phase: crate::error::Phase::BeforeSend,
             });
         }
+        if let Some(id) = self.pinned_id() {
+            self.ensure_pinned_connected().await?;
+            return Ok((id, false));
+        }
         if let Some(entry) = lock(&self.inner.leases).get(&owner) {
             return Ok((entry.lease.id, false));
         }
         let lease = self.checkout_lazy().await?;
+        self.run_after_checkout()?;
         let id = lease.id;
         lock(&self.inner.leases).insert(
             owner,
@@ -594,15 +680,200 @@ impl<C: SlotConn> SlotPool<C> {
         drop(entry);
     }
 
+    fn run_after_checkout(&self) -> Result<()> {
+        let hook = lock(&self.inner.after_checkout).clone();
+        hook.map_or(Ok(()), |f| f())
+    }
+
+    pub(crate) fn set_after_checkout(&self, hook: Option<AfterCheckout>) {
+        *lock(&self.inner.after_checkout) = hook;
+    }
+
+    pub(crate) fn set_before_connect(&self, gate: Option<ConnectGate>) {
+        *lock(&self.inner.before_connect) = gate;
+    }
+
+    pub(crate) fn set_before_checkin(&self, hook: Option<AfterCheckout>) {
+        *lock(&self.inner.before_checkin) = hook;
+    }
+
+    pub(crate) fn set_on_disconnect(&self, hook: Option<IdHook>) {
+        *lock(&self.inner.on_disconnect) = hook;
+    }
+
+    pub(crate) fn set_reporter(&self, reporter: Option<Reporter>) {
+        *lock(&self.inner.reporter) = reporter;
+    }
+
+    pub(crate) fn identity(&self) -> Identity {
+        lock(&self.inner.identity).clone()
+    }
+
+    pub(crate) fn set_identity(&self, identity: Identity) {
+        *lock(&self.inner.identity) = identity;
+    }
+
+    /// The pinned connection's slot, if the pool is pinned.
+    pub(crate) fn pinned_id(&self) -> Option<u64> {
+        lock(&self.inner.pinned).as_ref().map(|p| p.id)
+    }
+
+    /// Run `f` on the pinned lease, which is out of its cell while `f` runs.
+    async fn with_pinned<R>(&self, f: impl AsyncFnOnce(&mut Lease<C>) -> R) -> Option<R> {
+        let mut lease = lock(&self.inner.pinned).as_mut()?.lease.take()?;
+        let out = f(&mut lease).await;
+        if let Some(p) = lock(&self.inner.pinned).as_mut() {
+            p.lease = Some(lease);
+        }
+        Some(out)
+    }
+
+    /// Rails `checkout_and_verify` of the pinned connection: reconnect it if it was disconnected.
+    pub(crate) async fn ensure_pinned_connected(&self) -> Result<()> {
+        self.with_pinned(async |lease| lease.connect().await)
+            .await
+            .unwrap_or(Ok(()))
+    }
+
+    /// Rails `pin_connection!(lock_thread)`: the connection every checkout and lease returns from now on, with a
+    /// transaction (a savepoint when already pinned) open on it.
+    pub(crate) async fn pin_connection(&self, lock_thread: bool) -> Result<()> {
+        if lock(&self.inner.pinned).is_none() {
+            let owner = Self::owner();
+            let taken = lock(&self.inner.leases).remove(&owner);
+            let lease = match taken {
+                Some(entry) => {
+                    lock(&self.inner.pinned_owners).insert(owner);
+                    entry.lease
+                }
+                None => self.checkout_lazy().await?,
+            };
+            let id = lease.id;
+            *lock(&self.inner.pinned) = Some(Pinned {
+                lease: Some(lease),
+                id,
+                depth: 0,
+                txn_open: false,
+                lock: None,
+            });
+        }
+        let depth = {
+            let mut guard = lock(&self.inner.pinned);
+            let Some(pinned) = guard.as_mut() else {
+                return Ok(());
+            };
+            pinned.depth += 1;
+            if lock_thread && pinned.lock.is_none() {
+                pinned.lock = Some(self.inner.next_lock.fetch_add(1, Ordering::Relaxed));
+            }
+            pinned.depth
+        };
+        let sql = if depth == 1 {
+            "BEGIN".to_owned()
+        } else {
+            format!("SAVEPOINT active_record_{}", depth - 1)
+        };
+        self.with_pinned(async |lease| lease.run(&sql).await)
+            .await
+            .unwrap_or(Ok(()))?;
+        if depth == 1 {
+            if let Some(p) = lock(&self.inner.pinned).as_mut() {
+                p.txn_open = true;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `unpin_connection!`: roll the pin's transaction back; `false` when something already ended it.
+    pub(crate) async fn unpin_connection(&self) -> Result<bool> {
+        let (depth, open) = {
+            let mut guard = lock(&self.inner.pinned);
+            let Some(pinned) = guard.as_mut() else {
+                return Err(Error::Configuration(
+                    "There isn't a pinned connection".to_owned(),
+                ));
+            };
+            let before = pinned.depth;
+            pinned.depth -= 1;
+            (before, pinned.txn_open)
+        };
+        let clean = open;
+        if open {
+            let sql = if depth == 1 {
+                "ROLLBACK".to_owned()
+            } else {
+                format!("ROLLBACK TO SAVEPOINT active_record_{}", depth - 1)
+            };
+            self.with_pinned(async |lease| lease.run(&sql).await)
+                .await
+                .unwrap_or(Ok(()))?;
+        }
+        if depth == 1 {
+            let done = lock(&self.inner.pinned).take();
+            lock(&self.inner.pinned_owners).clear();
+            drop(done);
+        }
+        Ok(clean)
+    }
+
+    /// Rails `connection.commit_transaction` / `rollback_transaction` of the pinned connection's outermost transaction.
+    pub(crate) async fn end_pinned_transaction(&self, id: u64, commit: bool) -> Result<()> {
+        let open = lock(&self.inner.pinned)
+            .as_ref()
+            .is_some_and(|p| p.id == id && p.txn_open && p.depth == 1);
+        if !open {
+            return Ok(());
+        }
+        let sql = if commit { "COMMIT" } else { "ROLLBACK" };
+        self.with_pinned(async |lease| lease.run(sql).await)
+            .await
+            .unwrap_or(Ok(()))?;
+        if let Some(p) = lock(&self.inner.pinned).as_mut() {
+            p.txn_open = false;
+        }
+        Ok(())
+    }
+
+    /// Rails `connection.current_transaction`.
+    pub(crate) fn transaction_kind(&self, id: u64) -> TransactionKind {
+        match lock(&self.inner.pinned).as_ref() {
+            Some(p) if p.id == id && p.txn_open => {
+                if p.depth <= 1 {
+                    TransactionKind::Real
+                } else {
+                    TransactionKind::Savepoint
+                }
+            }
+            _ => TransactionKind::Null,
+        }
+    }
+
+    /// Rails `connection.lock`: the lock's number, `None` for the `NullLock`.
+    pub(crate) fn lock_of(&self, id: u64) -> Option<u64> {
+        lock(&self.inner.pinned)
+            .as_ref()
+            .filter(|p| p.id == id)
+            .and_then(|p| p.lock)
+    }
+
     /// Rails `release_connection`: this task's lease goes back to the pool.
     pub(crate) fn release_connection(&self) {
-        let entry = lock(&self.inner.leases).remove(&Self::owner());
+        let owner = Self::owner();
+        lock(&self.inner.pinned_owners).remove(&owner);
+        let entry = lock(&self.inner.leases).remove(&owner);
         drop(entry);
     }
 
     /// Rails `active_connection?`: this task holds a lease.
     pub(crate) fn active_connection(&self) -> bool {
-        lock(&self.inner.leases).contains_key(&Self::owner())
+        let owner = Self::owner();
+        lock(&self.inner.leases).contains_key(&owner)
+            || lock(&self.inner.pinned_owners).contains(&owner)
+    }
+
+    /// Rails `permanent_lease?`: this task has no lease that is a block's, or an error's, to give back.
+    pub(crate) fn permanent_lease(&self) -> bool {
+        !lock(&self.inner.leases).contains_key(&Self::owner())
     }
 
     /// Rails `connection.close` of a leased connection: the lease of slot `id` goes back, whoever holds it.
@@ -715,6 +986,13 @@ impl<C: SlotConn> SlotPool<C> {
 
     async fn checkout_lazy_within(&self, timeout: Duration, started: Instant) -> Result<Lease<C>> {
         let grant = self.acquire(timeout, started).await?;
+        if matches!(grant, Grant::Room(_)) {
+            // A new slot is being made (Rails `new_connection`): concurrent checkouts make theirs side by side.
+            let gate = lock(&self.inner.before_connect).clone();
+            if let Some(gate) = gate {
+                gate().await;
+            }
+        }
         let (id, raw) = match grant {
             Grant::Slot(id, raw) => (id, raw),
             Grant::Room(id) => (id, None),
@@ -742,15 +1020,23 @@ impl<C: SlotConn> SlotPool<C> {
             if self.is_closed() {
                 return Err(Error::PoolClosed);
             }
-            state.activated = true;
             // A group action holds the pool: this checkout waits for it, behind any caller already queued.
             if state.exclusive.is_none() {
                 if let Some(id) = state.available.pop() {
                     let raw = Self::take_raw(&mut state, id);
                     return Ok(Grant::Slot(id, raw));
                 }
-                let size = state.metas.len() + state.maintaining;
-                if settings.max.is_none_or(|max| size < max) {
+                let size = state.metas.len();
+                // Connections in maintenance come back soon: wait for one rather than open another (Rails
+                // `try_to_queue_for_background_connection`).
+                let behind_maintenance = state.maintaining > state.waiters.len();
+                if !behind_maintenance && settings.max.is_none_or(|max| size < max) {
+                    // Rails: the pool wakes up when a thread other than its creator uses it, or it has connections.
+                    if !state.metas.is_empty()
+                        || Self::owner() != self.inner.original_context.load(Ordering::Relaxed)
+                    {
+                        state.activated = true;
+                    }
                     let meta = self.inner.new_meta(settings.max_jitter);
                     let id = meta.id;
                     state.metas.push(meta);
@@ -902,8 +1188,12 @@ impl<C: SlotConn> SlotPool<C> {
             return;
         }
         let settings = self.inner.settings();
-        while let Some((wid, tx)) = state.waiters.pop_front() {
-            let size = state.metas.len() + state.maintaining;
+        // Waiters that a connection in maintenance will serve when it returns do not get a new slot.
+        while state.waiters.len() > state.maintaining {
+            let Some((wid, tx)) = state.waiters.pop_front() else {
+                break;
+            };
+            let size = state.metas.len();
             if !settings.max.is_none_or(|max| size < max) {
                 state.waiters.push_front((wid, tx));
                 break;
@@ -1055,12 +1345,15 @@ impl<C: SlotConn> SlotPool<C> {
         let started = Instant::now();
         self.reap();
         // The caller's own connections are taken at once: it cannot return them while it waits.
+        let pinned = self.pinned_id();
         let own: Vec<u64> = {
             let owner = Self::owner();
             lock(&self.inner.leases)
                 .get(&owner)
-                .map(|e| vec![e.lease.id])
-                .unwrap_or_default()
+                .map(|e| e.lease.id)
+                .into_iter()
+                .chain(pinned)
+                .collect()
         };
         let notify = Arc::new(tokio::sync::Notify::new());
         // One group action at a time.
@@ -1144,21 +1437,22 @@ impl<C: SlotConn> SlotPool<C> {
             self.reap();
         }
         // Take the group action's hold off, and decide what happens to what it collected.
-        let (collected, stranded) = {
+        let (collected, stranded, order) = {
             let mut state = lock(&self.inner.state);
             if counted {
                 state.group_waiting -= 1;
             }
+            let order: Vec<u64> = state.metas.iter().map(|m| m.id).collect();
             let ex = state.exclusive.take();
             let collected = ex.map(|e| e.collected).unwrap_or_default();
             let ids: Vec<u64> = collected.iter().map(|(id, _)| *id).collect();
             let stranded: Vec<u64> = state
                 .metas
                 .iter()
-                .filter(|m| !ids.contains(&m.id))
+                .filter(|m| !ids.contains(&m.id) && Some(m.id) != pinned)
                 .map(|m| m.id)
                 .collect();
-            (collected, stranded)
+            (collected, stranded, order)
         };
         if timed_out && !force {
             // Restore the pool as it was, and report.
@@ -1167,7 +1461,7 @@ impl<C: SlotConn> SlotPool<C> {
                 if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                     m.in_use = false;
                     m.raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
-                    state.available.push(id);
+                    Self::park_or_serve(&mut state, id);
                 }
             }
             let mut state = lock(&self.inner.state);
@@ -1175,7 +1469,8 @@ impl<C: SlotConn> SlotPool<C> {
             drop(state);
             return Err(Error::ExclusiveConnectionTimeout { timeout });
         }
-        let mut closing = Vec::new();
+        let mut closing: Vec<(u64, C)> = Vec::new();
+        let mut removed: Vec<u64> = Vec::new();
         {
             let mut state = lock(&self.inner.state);
             for (id, conn) in collected {
@@ -1190,14 +1485,20 @@ impl<C: SlotConn> SlotPool<C> {
                         m.in_use = false;
                         m.raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
                     }
-                    state.available.push(id);
+                    Self::park_or_serve(&mut state, id);
                 } else {
                     state.metas.retain(|m| m.id != id);
-                    closing.extend(conn);
+                    removed.push(id);
+                    closing.extend(conn.map(|c| (id, c)));
                 }
             }
             // Leases that did not come back are taken from their holders (Rails `steal!`).
             state.metas.retain(|m| !stranded.contains(&m.id));
+            removed.extend(stranded.iter().copied());
+            if !reloadable_only {
+                // Stop maintaining the minimum size until reactivated.
+                state.activated = false;
+            }
             self.make_room(&mut state);
         }
         let taken: Vec<_> = {
@@ -1213,7 +1514,57 @@ impl<C: SlotConn> SlotPool<C> {
                 .collect()
         };
         drop(taken);
-        for conn in closing {
+        // The pinned connection stays the pool's, disconnected: the next checkout reconnects it (Rails `disconnect!`).
+        if let Some(id) = pinned {
+            if let Some(conn) = self
+                .with_pinned(async |lease| lease.conn.take())
+                .await
+                .flatten()
+            {
+                closing.push((id, conn));
+            }
+            if let Some(m) = lock(&self.inner.state)
+                .metas
+                .iter_mut()
+                .find(|m| m.id == id)
+            {
+                m.connected_since = None;
+                m.last_activity = None;
+            }
+        }
+        // Each connection, in the pool's order: one that was in use is checked in (its holder loses it), then all are
+        // disconnected. A failure is reported and the rest go on (Rails `error_reporter.handle`).
+        let before_checkin = lock(&self.inner.before_checkin).clone();
+        let on_disconnect = lock(&self.inner.on_disconnect).clone();
+        let reporter = lock(&self.inner.reporter).clone();
+        let report = |e: &Error| {
+            if let Some(r) = &reporter {
+                r(e, "active_record.connection_pool");
+            }
+        };
+        for id in order {
+            let was_removed = removed.contains(&id);
+            if !was_removed && Some(id) != pinned {
+                continue;
+            }
+            if stranded.contains(&id) {
+                if let Some(hook) = &before_checkin {
+                    if let Err(e) = hook() {
+                        report(&e);
+                    }
+                }
+            }
+            if let Some(hook) = &on_disconnect {
+                if let Err(e) = hook(id) {
+                    report(&e);
+                }
+            }
+            let pos = closing.iter().position(|(cid, _)| *cid == id);
+            if let Some(pos) = pos {
+                closing.remove(pos).1.close().await;
+            }
+        }
+        for (_, conn) in closing {
             conn.close().await;
         }
         Ok(())
@@ -1245,7 +1596,7 @@ impl<C: SlotConn> SlotPool<C> {
             let id = {
                 let mut state = lock(&self.inner.state);
                 let settings = self.inner.settings();
-                let size = state.metas.len() + state.maintaining;
+                let size = state.metas.len();
                 if state.metas.len() >= min || !settings.max.is_none_or(|max| size < max) {
                     break;
                 }
@@ -1267,66 +1618,118 @@ impl<C: SlotConn> SlotPool<C> {
     /// (Rails `sequential_maintenance`). `work` returns whether to keep the connection.
     async fn maintain<S, W>(&self, select: S, work: W) -> usize
     where
-        S: Fn(&SlotInfo) -> bool,
+        S: Fn(&SlotInfo, usize) -> bool,
         W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch>,
     {
         let mut done = Vec::new();
-        loop {
-            let (id, mut conn) = {
-                let mut state = lock(&self.inner.state);
-                if self.is_closed() {
-                    break;
-                }
-                let pick = state.available.iter().rev().copied().find(|id| {
-                    !done.contains(id)
-                        && state
-                            .metas
-                            .iter()
-                            .find(|m| m.id == *id)
-                            .is_some_and(|m| select(&self.inner.info(m)))
-                });
-                let Some(id) = pick else {
-                    break;
-                };
-                state.available.retain(|a| *a != id);
-                state.maintaining += 1;
-                let conn = Self::take_raw(&mut state, id);
-                (id, conn)
-            };
-            let touched = work(&mut conn).await;
-            done.push(id);
-            let now = self.inner.now();
-            let mut state = lock(&self.inner.state);
-            state.maintaining -= 1;
-            if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
-                match conn {
-                    Some(c) => {
-                        m.raw = Some(Box::new(c));
-                        match touched {
-                            Touch::Connected => {
-                                m.connected_since = Some(now);
-                                m.last_activity = Some(now);
-                                m.verified = true;
-                                m.allow_preconnect = true;
-                            }
-                            Touch::Pinged => {
-                                m.last_activity = Some(now);
-                                m.verified = true;
-                            }
-                            Touch::Nothing => {}
-                        }
-                    }
-                    None => {
-                        m.connected_since = None;
-                        m.last_activity = None;
-                        m.verified = false;
-                    }
-                }
-                m.in_use = false;
-            }
-            state.available.push(id);
-        }
+        while self.maintain_step(&select, &work, &mut done, None).await {}
         done.len()
+    }
+
+    /// One round of Rails' `sequential_maintenance`: the idle slots `select` (given the slot and how many slots are
+    /// available) accepts, least idle first, minus those `done` already; the first is taken out as in use, shown to `visit`
+    /// (with the number of slots then available), given to `work`, and returned, to the first waiting checkout when
+    /// there is one. `false` when nothing was left to do.
+    async fn maintain_step<S, W>(
+        &self,
+        select: &S,
+        work: &W,
+        done: &mut Vec<u64>,
+        visit: Option<&(dyn Fn(SlotInfo, usize) -> Fut<'static, ()> + Sync)>,
+    ) -> bool
+    where
+        S: Fn(&SlotInfo, usize) -> bool,
+        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch>,
+    {
+        let (id, mut conn, seen) = {
+            let mut state = lock(&self.inner.state);
+            if self.is_closed() {
+                return false;
+            }
+            let available = state.available.len();
+            let mut candidates: Vec<(u64, f64)> = state
+                .available
+                .iter()
+                .copied()
+                .filter_map(|id| {
+                    let m = state.metas.iter().find(|m| m.id == id)?;
+                    let info = self.inner.info(m);
+                    select(&info, available).then_some((id, info.seconds_idle))
+                })
+                .collect();
+            candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let Some(id) = candidates
+                .into_iter()
+                .map(|(id, _)| id)
+                .find(|id| !done.contains(id))
+            else {
+                return false;
+            };
+            state.available.retain(|a| *a != id);
+            state.maintaining += 1;
+            let conn = Self::take_raw(&mut state, id);
+            let seen = state
+                .metas
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| (self.inner.info(m), state.available.len()));
+            (id, conn, seen)
+        };
+        if let (Some(visit), Some((info, available))) = (visit, seen) {
+            visit(info, available).await;
+        }
+        let touched = work(&mut conn).await;
+        done.push(id);
+        let now = self.inner.now();
+        let mut state = lock(&self.inner.state);
+        state.maintaining -= 1;
+        if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
+            match conn {
+                Some(c) => {
+                    m.raw = Some(Box::new(c));
+                    match touched {
+                        Touch::Connected => {
+                            m.connected_since = Some(now);
+                            m.last_activity = Some(now);
+                            m.verified = true;
+                            m.allow_preconnect = true;
+                        }
+                        Touch::Pinged => {
+                            m.last_activity = Some(now);
+                            m.verified = true;
+                        }
+                        Touch::Nothing => {}
+                    }
+                }
+                None => {
+                    m.connected_since = None;
+                    m.last_activity = None;
+                    m.verified = false;
+                }
+            }
+            m.in_use = false;
+        }
+        // A checkout that queued behind the maintenance gets the slot first (Rails `return_from_maintenance`).
+        Self::park_or_serve(&mut state, id);
+        true
+    }
+
+    /// The slot `id` (idle, its connection in the meta) goes to the first waiting checkout, else to the idle stack.
+    fn park_or_serve(state: &mut State<C>, id: u64) {
+        while let Some((_, tx)) = state.waiters.pop_front() {
+            let raw = Self::take_raw(state, id);
+            match tx.send(Grant::Slot(id, raw)) {
+                Ok(()) => return,
+                Err(Grant::Slot(_, back)) => {
+                    if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
+                        m.in_use = false;
+                        m.raw = back.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+                    }
+                }
+                Err(Grant::Room(_)) => {}
+            }
+        }
+        state.available.push(id);
     }
 
     /// Rails `retire_old_connections`: disconnect slots connected longer than `max_age`
@@ -1334,7 +1737,7 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn retire_old_connections(&self, max_age: Option<Duration>) -> usize {
         let max_age = max_age.map_or(f64::INFINITY, |d| d.as_secs_f64());
         self.maintain(
-            move |s| {
+            move |s, _| {
                 s.connection_age
                     .is_some_and(|age| age >= max_age * (1.0 - s.pool_jitter))
             },
@@ -1354,7 +1757,7 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn preconnect(&self) -> usize {
         let connect = Arc::clone(&self.inner.connect);
         self.maintain(
-            |s| (!s.connected || !s.verified) && s.allow_preconnect,
+            |s, _| (!s.connected || !s.verified) && s.allow_preconnect,
             move |conn| {
                 let connect = Arc::clone(&connect);
                 Box::pin(async move {
@@ -1378,7 +1781,7 @@ impl<C: SlotConn> SlotPool<C> {
             return 0;
         };
         self.maintain(
-            move |s| {
+            move |s, _| {
                 s.seconds_since_last_activity.unwrap_or(0.0) > threshold * (1.0 - s.pool_jitter)
             },
             |conn| {
@@ -1476,6 +1879,15 @@ impl<C: SlotConn> Lease<C> {
         // The pool is told the slot is checked out: a cancelled connect leaves it returned, not lost.
         self.conn = self.pool.verify_raw(id, raw, wait).await?;
         Ok(())
+    }
+
+    /// Run one statement on the connection, connecting it first.
+    pub(crate) async fn run(&mut self, sql: &str) -> Result<()> {
+        self.connect().await?;
+        match self.conn.as_mut() {
+            Some(conn) => conn.execute(sql).await,
+            None => Ok(()),
+        }
     }
 
     /// Whether the slot holds a live connection (Rails `connected?`).
@@ -1588,6 +2000,25 @@ pub(crate) trait PoolOps: Send + Sync {
     fn set_automatic_reconnect(&self, on: bool);
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
     fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
+    fn permanent_lease(&self) -> bool;
+    fn maintenance_step<'a>(
+        &'a self,
+        done: &'a mut Vec<u64>,
+        select: &'a (dyn Fn(&SlotInfo, usize) -> bool + Sync),
+        visit: &'a (dyn Fn(SlotInfo, usize) -> Fut<'static, ()> + Sync),
+    ) -> Fut<'a, bool>;
+    fn pin_connection(&self, lock_thread: bool) -> Fut<'_, Result<()>>;
+    fn unpin_connection(&self) -> Fut<'_, Result<bool>>;
+    fn end_pinned_transaction(&self, id: u64, commit: bool) -> Fut<'_, Result<()>>;
+    fn transaction_kind(&self, id: u64) -> TransactionKind;
+    fn lock_of(&self, id: u64) -> Option<u64>;
+    fn set_after_checkout(&self, hook: Option<AfterCheckout>);
+    fn set_before_checkin(&self, hook: Option<AfterCheckout>);
+    fn set_before_connect(&self, gate: Option<ConnectGate>);
+    fn set_on_disconnect(&self, hook: Option<IdHook>);
+    fn set_reporter(&self, reporter: Option<Reporter>);
+    fn identity(&self) -> Identity;
+    fn set_identity(&self, identity: Identity);
 }
 
 impl<C: SlotConn> PoolOps for SlotPool<C> {
@@ -1682,10 +2113,84 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
         Self::set_automatic_reconnect(self, on);
     }
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
-        Box::pin(async move { Ok(Box::new(self.checkout_lazy().await?) as Box<dyn LeaseOps>) })
+        Box::pin(async move {
+            if let Some(id) = self.pinned_id() {
+                self.ensure_pinned_connected().await?;
+                return Ok(Box::new(PinnedRef {
+                    pool: self.clone(),
+                    id,
+                }) as Box<dyn LeaseOps>);
+            }
+            Ok(Box::new(self.checkout_lazy().await?) as Box<dyn LeaseOps>)
+        })
+    }
+    fn permanent_lease(&self) -> bool {
+        Self::permanent_lease(self)
+    }
+    fn maintenance_step<'a>(
+        &'a self,
+        done: &'a mut Vec<u64>,
+        select: &'a (dyn Fn(&SlotInfo, usize) -> bool + Sync),
+        visit: &'a (dyn Fn(SlotInfo, usize) -> Fut<'static, ()> + Sync),
+    ) -> Fut<'a, bool> {
+        fn nothing<C>(_: &mut Option<C>) -> Fut<'_, Touch> {
+            Box::pin(async { Touch::Nothing })
+        }
+        Box::pin(async move {
+            self.maintain_step(
+                &|i: &SlotInfo, n| select(i, n),
+                &nothing::<C>,
+                done,
+                Some(visit),
+            )
+            .await
+        })
+    }
+    fn pin_connection(&self, lock_thread: bool) -> Fut<'_, Result<()>> {
+        Box::pin(Self::pin_connection(self, lock_thread))
+    }
+    fn unpin_connection(&self) -> Fut<'_, Result<bool>> {
+        Box::pin(Self::unpin_connection(self))
+    }
+    fn end_pinned_transaction(&self, id: u64, commit: bool) -> Fut<'_, Result<()>> {
+        Box::pin(Self::end_pinned_transaction(self, id, commit))
+    }
+    fn transaction_kind(&self, id: u64) -> TransactionKind {
+        Self::transaction_kind(self, id)
+    }
+    fn lock_of(&self, id: u64) -> Option<u64> {
+        Self::lock_of(self, id)
+    }
+    fn set_after_checkout(&self, hook: Option<AfterCheckout>) {
+        Self::set_after_checkout(self, hook);
+    }
+    fn set_before_checkin(&self, hook: Option<AfterCheckout>) {
+        Self::set_before_checkin(self, hook);
+    }
+    fn set_before_connect(&self, gate: Option<ConnectGate>) {
+        Self::set_before_connect(self, gate);
+    }
+    fn set_on_disconnect(&self, hook: Option<IdHook>) {
+        Self::set_on_disconnect(self, hook);
+    }
+    fn set_reporter(&self, reporter: Option<Reporter>) {
+        Self::set_reporter(self, reporter);
+    }
+    fn identity(&self) -> Identity {
+        Self::identity(self)
+    }
+    fn set_identity(&self, identity: Identity) {
+        Self::set_identity(self, identity);
     }
     fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Box<dyn LeaseOps>>> {
         Box::pin(async move {
+            if let Some(id) = self.pinned_id() {
+                self.ensure_pinned_connected().await?;
+                return Ok(Box::new(PinnedRef {
+                    pool: self.clone(),
+                    id,
+                }) as Box<dyn LeaseOps>);
+            }
             Ok(
                 Box::new(self.checkout_lazy_within(timeout, Instant::now()).await?)
                     as Box<dyn LeaseOps>,
@@ -1749,4 +2254,54 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
     fn abandon(self: Box<Self>) {
         Lease::abandon(*self);
     }
+}
+
+/// What `pool.checkout` returns while the pool is pinned: the pinned connection itself, not a lease on it, so
+/// returning it takes nothing from the pool.
+struct PinnedRef<C: SlotConn> {
+    pool: SlotPool<C>,
+    id: u64,
+}
+
+impl<C: SlotConn> LeaseOps for PinnedRef<C> {
+    fn id(&self) -> u64 {
+        self.id
+    }
+    fn connect(&mut self) -> Fut<'_, Result<()>> {
+        Box::pin(self.pool.ensure_pinned_connected())
+    }
+    fn connected(&self) -> bool {
+        self.pool
+            .slots()
+            .iter()
+            .any(|s| s.id == self.id && s.connected)
+    }
+    fn discard(&mut self) {}
+    fn detach(&mut self) {}
+    fn info(&self) -> Option<SlotInfo> {
+        self.pool.slots().into_iter().find(|s| s.id == self.id)
+    }
+    fn ping(&mut self) -> Fut<'_, bool> {
+        Box::pin(async move {
+            self.pool
+                .with_pinned(async |lease| match lease.conn.as_mut() {
+                    Some(c) => c.ping().await,
+                    None => false,
+                })
+                .await
+                .unwrap_or(false)
+        })
+    }
+    fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
+        Box::pin(async move {
+            self.pool
+                .with_pinned(async |lease| match lease.conn.as_mut() {
+                    Some(c) => c.backend_pid().await,
+                    None => None,
+                })
+                .await
+                .flatten()
+        })
+    }
+    fn abandon(self: Box<Self>) {}
 }

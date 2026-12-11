@@ -3764,6 +3764,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
 - D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
 - D2222 (XC): `Query::references` records, `references_values()` / `is_eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
+- D2223 (XC): `join_sql` dedupes identical text; `update_all` over a text join is `UPDATE .. FROM`; `Query::order_values(dialect)`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
