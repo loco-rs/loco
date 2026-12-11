@@ -322,7 +322,9 @@ area = "adapters"
 ruby = "test_partial_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_partial_index_on_column_named_like_keyword"
@@ -331,7 +333,9 @@ area = "adapters"
 ruby = "test_partial_index_on_column_named_like_keyword"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_index"
@@ -340,7 +344,9 @@ area = "adapters"
 ruby = "test_include_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_multiple_columns_index"
@@ -349,7 +355,9 @@ area = "adapters"
 ruby = "test_include_multiple_columns_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_keyword_column_name"
@@ -358,7 +366,9 @@ area = "adapters"
 ruby = "test_include_keyword_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_escaped_quotes_column_name"
@@ -367,7 +377,9 @@ area = "adapters"
 ruby = "test_include_escaped_quotes_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_expression_index"
@@ -376,7 +388,9 @@ area = "adapters"
 ruby = "test_expression_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_opclass"
@@ -385,7 +399,9 @@ area = "adapters"
 ruby = "test_index_with_opclass"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_invalid_index"
@@ -403,7 +419,9 @@ area = "adapters"
 ruby = "test_index_with_not_distinct_nulls"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_keyword_column_name"
@@ -412,7 +430,9 @@ area = "adapters"
 ruby = "test_index_keyword_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_column_name"
@@ -421,7 +441,9 @@ area = "adapters"
 ruby = "test_index_escaped_quotes_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_comment_on_table_with_schema"
@@ -430,7 +452,9 @@ area = "adapters"
 ruby = "test_index_with_comment_on_table_with_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2724"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_zero_orders"
