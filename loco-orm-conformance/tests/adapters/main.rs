@@ -29,6 +29,7 @@ mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
 mod pg_timestamp;
+mod pg_type_dumps;
 mod pg_utils;
 mod pg_uuid;
 mod pg_uuid_dump;

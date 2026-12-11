@@ -994,7 +994,11 @@ impl DumpColumn {
                     DumpType::Jsonb => "jsonb",
                     _ => "text",
                 };
-                format!("t.array({n}, |e| {{ e.{element}(); }})")
+                if let DumpType::Decimal(Some((p, sc))) = &**inner {
+                    format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
+                } else {
+                    format!("t.array({n}, |e| {{ e.{element}(); }})")
+                }
             }
             // Written after the table, as an `ALTER TABLE .. ADD COLUMN`.
             DumpType::Other(_) => return String::new(),
