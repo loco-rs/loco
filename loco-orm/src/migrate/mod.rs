@@ -24,6 +24,7 @@ mod dump;
 pub use dump::range_schema_literal;
 mod files;
 mod internal_metadata;
+mod copy;
 mod live;
 mod names;
 mod probe;
@@ -50,6 +51,7 @@ pub use dump::{DumpOptions, SchemaDump};
 pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
+pub use copy::CopyTable;
 pub use internal_metadata::InternalMetadata;
 pub use names::TableNames;
 pub use recorded::{

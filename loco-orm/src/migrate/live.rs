@@ -36,7 +36,7 @@ fn unsupported(feature: &'static str) -> Error {
     }
 }
 
-fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
+pub(super) fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
     Statement {
         local: false,
         reports: Vec::new(),
@@ -51,6 +51,19 @@ fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
 
 /// `table` as the live database has it; `None` when there is no such table.
 pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Live>> {
+    read_with(exec, table, false).await
+}
+
+/// [`read`] for a copy (`copy_table`): a generated column is kept with its expression.
+pub(super) async fn read_for_copy<E: Executor>(exec: &E, table: &str) -> Result<Option<Live>> {
+    read_with(exec, table, true).await
+}
+
+async fn read_with<E: Executor>(
+    exec: &E,
+    table: &str,
+    generated: bool,
+) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?
@@ -59,7 +72,9 @@ pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Li
     };
     let sql = exec
         .__fetch(text_stmt(
-            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            "SELECT sql FROM (SELECT type, name, sql FROM sqlite_master \
+             UNION ALL SELECT type, name, sql FROM sqlite_temp_master) \
+             WHERE type = 'table' AND name = ?1",
             vec![Bind::Text(table.to_owned())],
         ))
         .await?
@@ -75,7 +90,7 @@ pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Li
         .into_iter()
         .filter(|i| i.name.starts_with("sqlite_autoindex"))
         .collect::<Vec<_>>();
-    let def = table_def(&db, &sql, &automatic)?;
+    let def = table_def(&db, &sql, &automatic, generated)?;
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
@@ -160,11 +175,23 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
     })
 }
 
-fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef> {
+fn table_def(
+    db: &DbTable,
+    sql: &str,
+    automatic: &[DbIndex],
+    generated: bool,
+) -> Result<TableDef> {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {
-        columns.push(column_def(&db.name, c, sql, key.len() == 1, automatic)?);
+        columns.push(column_def(
+            &db.name,
+            c,
+            sql,
+            key.len() == 1,
+            automatic,
+            generated,
+        )?);
     }
     Ok(TableDef {
         name: db.name.clone(),
@@ -293,8 +320,9 @@ fn column_def(
     sql: &str,
     single_key: bool,
     automatic: &[DbIndex],
+    generated: bool,
 ) -> Result<ColumnDef> {
-    if c.generated.is_some() {
+    if c.generated.is_some() && !generated {
         return Err(unsupported(
             "rebuilding a SQLite table with a generated column no migration created",
         ));
@@ -331,5 +359,9 @@ fn column_def(
     def.unique = automatic
         .iter()
         .any(|u| u.columns.len() == 1 && u.columns[0] == c.name);
+    if let Some(expression) = &c.generated {
+        def.generated = Some(expression.clone());
+        def.generated_virtual = c.generated_virtual;
+    }
     Ok(def)
 }

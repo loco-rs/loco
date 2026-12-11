@@ -808,6 +808,17 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(())
     }
 
+    /// Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
+    /// included), defaults, keys and indexes, and `from`'s rows. PostgreSQL is `Unsupported`.
+    pub async fn copy_table(
+        &self,
+        from: &str,
+        to: &str,
+        options: &super::CopyTable,
+    ) -> Result<()> {
+        super::copy::copy_table(self.exec, from, to, options).await
+    }
+
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.
     pub async fn extension_enabled(&self, name: &str) -> Result<bool> {
         if !self.postgres() {
