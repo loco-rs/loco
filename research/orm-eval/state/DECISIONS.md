@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3516 | XP | Arel::BindError and Arel::EmptyJoinError mapped to Error::Configuration | decisions/D3516.md |
+| D3515 | XP | raw insert values, raw SET, string joins, text-named CTEs, arel raises loader: 13 arel rows ported | decisions/D3515.md |
 | D3514 | XP | relations_test outside 1894-1981: find_on_hash_conditions and blank having ported (a blank having adds no HAVING) | decisions/D3514.md |
 | D3616 | XQ | dup_without_primary_key and PG hstore_with_serialized_attributes ported; serialized blob frozen payload stays na(R09) | decisions/D3616.md |
 | D2725 | XH | PG connection_test settings rows (5), client_min_messages=warning at connect; type_lookup rows skip on PG | decisions/D2725.md |

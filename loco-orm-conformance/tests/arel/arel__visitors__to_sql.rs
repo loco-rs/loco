@@ -872,8 +872,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_withrecursive_han
 // `BoundSqlLiteral.new` does when it is built; `check_raises` reads the trace's `raises`. ----
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_refuses_mixed_binds(
-) {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_refuses_mixed_binds()
+{
     let _cx = Cx::arel().await;
     let r = loco_orm::raw::condition("id = ? AND name = :name")
         .bind(1_i64)

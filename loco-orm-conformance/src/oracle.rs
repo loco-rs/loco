@@ -2051,7 +2051,11 @@ pub fn check_raises<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>)
         st.id
     );
     let Key { line, occ, inner } = parse_key(key);
-    assert!(inner.is_none(), "oracle: `{}`: key {key} cannot be nested", st.id);
+    assert!(
+        inner.is_none(),
+        "oracle: `{}`: key {key} cannot be nested",
+        st.id
+    );
     let counter = st.seen.entry((line + 1_000_000, true)).or_insert(0);
     let occ = occ.unwrap_or(*counter);
     *counter = occ + 1;
@@ -2076,7 +2080,12 @@ pub fn check_raises<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>)
         panic!("oracle: `{id}` at {key}: Rails raised {class}, which oracle/mappings.toml does not map");
     };
     let held = result.as_ref().err().is_some_and(|e| {
-        want.iter().any(|w| *w == e.label()) && e.to_string() == message
+        let text = e.to_string();
+        // `Display` leads with the label (`configuration: ..`); the message is what follows.
+        let bare = text
+            .strip_prefix(&format!("{}: ", e.label()))
+            .unwrap_or(&text);
+        want.iter().any(|w| *w == e.label()) && bare == message
     });
     let ok = if perturb_on() { !held } else { held };
     if ok {

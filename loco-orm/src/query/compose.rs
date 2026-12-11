@@ -614,7 +614,11 @@ impl<S, T> Select<S, T> {
 
     /// [`with_text_cte`](Self::with_text_cte) as `WITH RECURSIVE` (Rails `manager.with(:recursive, ..)`).
     #[must_use]
-    pub fn with_text_cte_recursive<S2, T2>(self, name: &'static str, select: Select<S2, T2>) -> Self {
+    pub fn with_text_cte_recursive<S2, T2>(
+        self,
+        name: &'static str,
+        select: Select<S2, T2>,
+    ) -> Self {
         self.push_text_cte(name, select.ast, None, true)
     }
 

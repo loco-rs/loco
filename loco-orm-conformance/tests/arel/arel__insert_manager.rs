@@ -93,7 +93,10 @@ async fn arel__insert_manager__test_insert_noop_for_empty_list() {
 // ---- SQL literals as inserted values (unit XP, D3515): `raw::insert_values` writes
 // `loco_orm::raw::InsertValue::literal(..)` as it is. The statements are compiled, not run (`*` is no value). ----
 
-fn compiled(cx: &Cx, q: &impl loco_orm_conformance::sql::Renders) -> loco_orm_conformance::sql::Sql {
+fn compiled(
+    cx: &Cx,
+    q: &impl loco_orm_conformance::sql::Renders,
+) -> loco_orm_conformance::sql::Sql {
     loco_orm_conformance::sql::Sql::of(q, cx.db().dialect())
 }
 
@@ -111,9 +114,18 @@ async fn arel__insert_manager__test_insert_works_with_multiple_values() {
     // `create_values_list([%w{1 david}, %w{2 kir}, ["3", Arel.sql("DEFAULT")]])`
     let q = loco_orm::raw::insert_values("users")
         .columns(["id", "name"])
-        .row([loco_orm::raw::InsertValue::bound("1"), loco_orm::raw::InsertValue::bound("david")])
-        .row([loco_orm::raw::InsertValue::bound("2"), loco_orm::raw::InsertValue::bound("kir")])
-        .row([loco_orm::raw::InsertValue::bound("3"), loco_orm::raw::InsertValue::literal("DEFAULT")]);
+        .row([
+            loco_orm::raw::InsertValue::bound("1"),
+            loco_orm::raw::InsertValue::bound("david"),
+        ])
+        .row([
+            loco_orm::raw::InsertValue::bound("2"),
+            loco_orm::raw::InsertValue::bound("kir"),
+        ])
+        .row([
+            loco_orm::raw::InsertValue::bound("3"),
+            loco_orm::raw::InsertValue::literal("DEFAULT"),
+        ]);
     check_sql("L39", &compiled(&cx, &q));
 }
 
