@@ -2881,3 +2881,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
 | D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |
+| D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
