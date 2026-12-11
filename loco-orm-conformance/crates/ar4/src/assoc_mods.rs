@@ -93,3 +93,7 @@ pub mod xg;
 /// Unit XC (D2226): raw SQL text inside association scopes (`src/ar/assoc/xc.rs`).
 #[path = "../../../src/ar/assoc/xc.rs"]
 pub mod xc;
+
+/// Unit XC (D2227): module-nested reflection targets (`src/ar/assoc/xc_reflection.rs`).
+#[path = "../../../src/ar/assoc/xc_reflection.rs"]
+pub mod xc_reflection;
