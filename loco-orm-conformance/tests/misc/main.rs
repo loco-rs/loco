@@ -27,6 +27,7 @@ mod database_selector;
 mod database_tasks_current;
 mod database_url;
 mod database_url_env;
+mod disconnect_all;
 mod fixture_set_file;
 mod fixtures_accessors;
 mod fixtures_connections;

@@ -13,8 +13,26 @@ use crate::exec::{Connection, Db, Executor};
 use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
-const LOCK_KEY: &str =
-    "hashtext(current_database() || '.' || current_schema() || '.schema_migrations')";
+/// Rails' `Migrator::MIGRATOR_SALT`.
+const MIGRATOR_SALT: i64 = 2_053_462_845;
+
+/// Rails' `generate_migrator_advisory_lock_id`: `Zlib.crc32(current_database) * MIGRATOR_SALT`, a
+/// positive number below 2^63 (the same id for every Rails release, so two migrators exclude each other).
+#[must_use]
+pub fn advisory_lock_id(database: &str) -> i64 {
+    let mut crc = 0xFFFF_FFFF_u32;
+    for byte in database.bytes() {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    i64::from(!crc) * MIGRATOR_SALT
+}
 const POLL: Duration = Duration::from_millis(100);
 
 /// What `repair` records for a dirty migration.
@@ -199,6 +217,8 @@ struct Session {
     table: String,
     /// Set once the lock is released; a session dropped before that was cancelled mid-run.
     released: bool,
+    /// PostgreSQL: the advisory lock the session holds ([`advisory_lock_id`]).
+    lock_id: i64,
 }
 
 impl Drop for Session {
@@ -414,13 +434,23 @@ impl Session {
         .map(|_| ())
     }
 
-    async fn release(mut self) {
+    async fn release(self) {
         // Releasing is best effort: the lock and the pragma end with the connection.
+        let _ = self.release_checked().await;
+    }
+
+    /// Release the lock, and say so when the database did not have it (Rails'
+    /// `ConcurrentMigrationError`, `RELEASE_LOCK_FAILED_MESSAGE`).
+    async fn release_checked(mut self) -> Result<()> {
+        let mut outcome = Ok(());
         match self.dialect {
             Dialect::Postgres => {
-                let _ = self
-                    .fetch(format!("SELECT pg_advisory_unlock({LOCK_KEY})"), Vec::new())
-                    .await;
+                if self.lock_id != 0 {
+                    let unlocked = self.unlock().await;
+                    if !unlocked.unwrap_or(true) {
+                        outcome = Err(Error::ConcurrentMigration);
+                    }
+                }
             }
             _ => {
                 if let Some(ms) = self.busy_timeout {
@@ -429,6 +459,40 @@ impl Session {
             }
         }
         self.released = true;
+        outcome
+    }
+
+    /// `pg_advisory_unlock` of the session's lock: `false` when it did not hold it.
+    async fn unlock(&self) -> Result<bool> {
+        let rows = self
+            .fetch(
+                format!("SELECT pg_advisory_unlock({})", self.lock_id),
+                Vec::new(),
+            )
+            .await?;
+        match rows.first() {
+            Some(row) => Ok(row.get_bool(0)?.unwrap_or(false)),
+            None => Ok(false),
+        }
+    }
+}
+
+/// The advisory lock a migration run holds, as [`Migrator::with_advisory_lock`] hands it out.
+pub struct AdvisoryLock(Session);
+
+impl AdvisoryLock {
+    /// The lock's id ([`advisory_lock_id`]).
+    #[must_use]
+    pub const fn id(&self) -> i64 {
+        self.0.lock_id
+    }
+
+    /// Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held.
+    ///
+    /// # Errors
+    /// The database's.
+    pub async fn release(&self) -> Result<bool> {
+        self.0.unlock().await
     }
 }
 
@@ -634,17 +698,26 @@ impl<'a> Migrator<'a> {
             busy_timeout: None,
             table: self.ledger.clone(),
             released: false,
+            lock_id: 0,
         };
         let (dirty_default, applied_type) = match dialect {
             Dialect::Postgres => ("false", "timestamp(6)"),
             _ => ("0", "timestamp"),
         };
         if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
+            let rows = session
+                .fetch("SELECT current_database()::text", Vec::new())
+                .await?;
+            let database = match rows.first() {
+                Some(row) => row.get_string(0)?.unwrap_or_default(),
+                None => String::new(),
+            };
+            session.lock_id = advisory_lock_id(&database);
             let started = Instant::now();
             loop {
                 let rows = session
                     .fetch(
-                        format!("SELECT pg_try_advisory_lock({LOCK_KEY})"),
+                        format!("SELECT pg_try_advisory_lock({})", session.lock_id),
                         Vec::new(),
                     )
                     .await?;
@@ -704,8 +777,43 @@ impl<'a> Migrator<'a> {
     {
         let session = self.open().await?;
         let result = f(&session).await;
-        session.release().await;
-        result
+        let released = session.release_checked().await;
+        let value = result?;
+        released.map(|()| value)
+    }
+
+    /// Rails `with_advisory_lock { .. }`: run `f` holding the migrator's lock (PostgreSQL), and
+    /// fail with `Error::ConcurrentMigration` when the lock is not there to release afterwards.
+    ///
+    /// # Errors
+    /// `f`'s, or `Error::ConcurrentMigration`.
+    pub async fn with_advisory_lock<T>(
+        &self,
+        f: impl AsyncFnOnce(&AdvisoryLock) -> Result<T>,
+    ) -> Result<T> {
+        let lock = AdvisoryLock(self.open().await?);
+        let result = f(&lock).await;
+        let released = lock.0.release_checked().await;
+        let value = result?;
+        released.map(|()| value)
+    }
+
+    /// Rails `generate_migrator_advisory_lock_id`: the id of the lock this run takes.
+    ///
+    /// # Errors
+    /// `Error::Unsupported` where there are no advisory locks (SQLite), or the database's.
+    pub async fn advisory_lock_id(&self) -> Result<i64> {
+        self.with_advisory_lock(async |lock| {
+            if lock.0.dialect == Dialect::Postgres {
+                Ok(lock.id())
+            } else {
+                Err(Error::Unsupported {
+                    feature: "advisory locks",
+                    dialect: lock.0.dialect,
+                })
+            }
+        })
+        .await
     }
 
     /// Apply every pending migration, in version order.

@@ -2488,7 +2488,9 @@ the ambient connection (R07) and have no counterpart.
   `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
   and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
   and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
-  transaction, connection or replica from it keeps it. No thread-local state. `BEGIN`, `SAVEPOINT`,
+  transaction, connection or replica from it keeps it. A dedicated `Connection` names itself in the context
+  (`QueryContext::connection() -> Option<ConnectionId>`, `Connection::id()`; Rails `context[:connection]`) unless the
+  context already names one (`with_connection`, D3036). No thread-local state. `BEGIN`, `SAVEPOINT`,
   `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment (D250); `COMMIT` and `ROLLBACK` are
   sqlx's own text and stay bare. That is a divergence, not a design choice (Rails tags them too): the
   remaining part of gap `query-log-control-statements` (UPSTREAM U3).
@@ -3549,6 +3551,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 10.17 Adapter tasks (D3105)
 
 `DatabaseTasks::register_task(pattern, Arc<dyn AdapterTask>)` is Rails' `register_task(/pattern/, klass)`: the task whose pattern the URL scheme contains handles `create_with`, `drop_with`, `purge_with`, `charset_with`, `collation_with`, `structure_dump` and `structure_load`. A later registration wins over earlier ones and over the built-in SQLite and PostgreSQL tasks; an adapter with none is `Error::Configuration`. `DatabaseTasks::migrate` clears the schema cache afterward (`schema_cache.clear!`); `version_check(fn)` replaces the target-version check (Rails stubs `check_target_version`).
+
+### 10.18 Migration lock and versions (D3105)
+
+The migrator holds PostgreSQL advisory lock `crc32(current_database) * 2053462845` (`advisory_lock_id`, `Migrator::advisory_lock_id`), Rails' `generate_migrator_advisory_lock_id`: two migrators of one database exclude each other whatever their schema. `Migrator::with_advisory_lock(|lock| ..)` runs a block under it; a lock that is not there to release is `Error::ConcurrentMigration` (`ConcurrentMigrationError`, label `migration_locked`, as `MigrationLocked`). `Compat::version()` is the Rails release a level is (`Migration.current_version` is `Compat::Current.version()`); `Schema::compat_level()` reads the level back; `TableBuilder::table_name()` is Rails' `t.name`. `Schema::datetime_type` and `DumpOptions::datetime_type` set `datetime_type` for one migration or one dump; the dump writes `t.datetime` for a zoned column and `t.timestamp_naive` for a naive one while it is `Timestamptz`. `DumpOptions::force_cascade()` writes `create_table_force_cascade`.
 
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
