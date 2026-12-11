@@ -1,9 +1,9 @@
 //! `adapters/postgresql/serial_test.rb`, the column rows (`pg-serial`). The schema-dump rows
-//! are ported with the dumper's.
+//! are ported with `Db::dump_schema` over the one table.
 use loco_orm::reflect::{DbColumn, Reflect};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
@@ -150,4 +150,115 @@ async fn adapters__postgresql__serial__test_serial_columns_2() {
         "L145",
     )
     .await;
+}
+
+/// `dump_table_schema table`.
+async fn dump_table(m: &Mig, table: &str) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_shorthand() {
+    if rails_skipped() {
+        return;
+    }
+    let m = serials(false).await;
+    check_match(
+        "L39",
+        &dump_table(&m, "postgresql_serials").await,
+        r#"t\.serial\("seq"\);"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_not_serial() {
+    if rails_skipped() {
+        return;
+    }
+    let m = serials(false).await;
+    check_match(
+        "L44",
+        &dump_table(&m, "postgresql_serials").await,
+        r#"t\.integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_serials_id_seq'::regclass\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_shorthand_2() {
+    if rails_skipped() {
+        return;
+    }
+    let m = serials(true).await;
+    check_match(
+        "L81",
+        &dump_table(&m, "postgresql_big_serials").await,
+        r#"t\.bigserial\("seq"\);"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_not_bigserial() {
+    if rails_skipped() {
+        return;
+    }
+    let m = serials(true).await;
+    check_match(
+        "L86",
+        &dump_table(&m, "postgresql_big_serials").await,
+        r#"t\.big_integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_big_serials_id_seq'::regclass\)"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_collided_sequence_name() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table_force("foo_bar", |t| {
+            t.serial("baz_id");
+        });
+        s.create_table_force("foo", |t| {
+            t.serial("bar_id");
+            t.bigserial("bar_baz_id");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    let out = dump_table(&m, "foo").await;
+    check_match("L120", &out, r#"t\.serial\("bar_id"\);"#);
+    check_match("L121", &out, r#"t\.bigserial\("bar_baz_id"\);"#);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__serial__test_schema_dump_with_long_table_name() {
+    if rails_skipped() {
+        return;
+    }
+    let table = "long_table_name_to_test_sequence_name_detection_for_serial_cols";
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table_force(
+            "long_table_name_to_test_sequence_name_detection_for_serial_cols",
+            |t| {
+                t.serial("seq");
+                t.bigserial("bigseq");
+            },
+        );
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    let out = dump_table(&m, table).await;
+    check_match(
+        "L151",
+        &out,
+        r#"create_table\("long_table_name_to_test_sequence_name_detection_for_serial_cols""#,
+    );
+    check_match("L152", &out, r#"t\.serial\("seq"\);"#);
+    check_match("L153", &out, r#"t\.bigserial\("bigseq"\);"#);
 }
