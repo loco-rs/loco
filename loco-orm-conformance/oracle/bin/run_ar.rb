@@ -35,5 +35,27 @@ if ENV["ORACLE_NO_ISOLATION"] == "1" && defined?(ActiveSupport::Testing::Isolati
   ActiveSupport::Testing::Isolation::Forking.prepend(in_process)
   ActiveSupport::Testing::Isolation::Subprocess.prepend(in_process)
 end
+# ORACLE_ISOLATION_CARRY=1: keep the fork (a test that removes and reloads constants must not do so here) and carry
+# what the child recorded back to this process through a temporary file.
+if ENV["ORACLE_ISOLATION_CARRY"] == "1" && defined?(ActiveSupport::Testing::Isolation)
+  require "tempfile"
+  carry = Module.new do
+    def run_in_isolation(&blk)
+      Tempfile.create("oracle-carry") do |file|
+        path = file.path
+        status, result = super() do
+          blk.call
+          File.binwrite(path, Marshal.dump(Oracle.instance_variable_get(:@tests).values))
+        end
+        mine = Oracle.instance_variable_get(:@tests)
+        (Marshal.load(File.binread(path)) rescue []).each do |entry|
+          Oracle.store(entry) unless mine.key?(entry["id"])
+        end
+        [status, result]
+      end
+    end
+  end
+  ActiveSupport::Testing::Isolation::Forking.prepend(carry)
+end
 # ORACLE_ONLY: a minitest `-n` pattern; bin/record_isolated.sh records just those tests on a clean database.
 ARGV.replace(["--seed", seed] + (ENV["ORACLE_ONLY"] ? ["-n", ENV["ORACLE_ONLY"]] : []))
