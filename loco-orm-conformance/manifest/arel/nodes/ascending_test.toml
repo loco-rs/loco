@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_reverse"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__ascending__test_direction"
