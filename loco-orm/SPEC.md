@@ -3540,6 +3540,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
 
+### 10.16 Compatibility levels (D3104)
+
+`Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references` unindexed, 5.0 integer `id`/`references`, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
+
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.

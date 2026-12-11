@@ -2240,6 +2240,15 @@ impl TableBuilder {
     /// `change_table` only: remove the foreign key to `ref_table`, columns inferred
     /// as in `foreign_key_to`.
     pub fn remove_foreign_key_to(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+        // `Migration[8.0]`: the table definition's `remove_foreign_key(to_table)` passes
+        // `_skip_column_match`, which `defined_for?` compares as an option of the key, so no
+        // key is found (`compatibility.rb` V8_0, `test_remove_foreign_key_on_8_0`).
+        if self.compat <= Compat::V8_0 {
+            self.errors.push(format!(
+                "Table '{}' has no foreign key for {ref_table}",
+                self.name
+            ));
+        }
         let fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
         self.push_foreign_key(fk, true)
     }
