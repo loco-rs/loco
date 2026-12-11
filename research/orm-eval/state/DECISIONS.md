@@ -4,6 +4,16 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2725 | XH | PG connection_test settings rows (5), client_min_messages=warning at connect; type_lookup rows skip on PG | decisions/D2725.md |
+| D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
+| D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
+| D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
+| D2312 | XD | Rails-shaped slot connection pool (lazy slots, LIFO/FIFO, group actions, leases, pinning, maintenance) replaces sqlx's pool; `loco_orm::connection_pool`; connection_pool_test 79 rows ported | decisions/D2312.md |
+| D2405 | XE | `ActiveModel::RangeError` mapped to `Error::ValueOutOfRange`; unsigned_integer_test (3 rows) ported over `cast::unsigned_integer_serialize` | decisions/D2405.md |
+| D2724 | XH | PG postgresql_adapter_test index rows (12) ported over Reflect::indexes | decisions/D2724.md |
+| D2723 | XH | SchemaCache (dump_to/load, gzip, ignored tables, clear) built; 8 schema_cache_test rows ported | decisions/D2723.md |
+| D3512 | XP | arel R03: sql_literal count/equality/any/all ported on raw_expr; 4 insert_manager SQL-literal values compile-fail | decisions/D3512.md |
+| D3511 | XP | arel R03: to_sql BoundSqlLiteral 6 rows ported on raw::condition (new RawCond::bind_items for value / bound-literal lists) | decisions/D3511.md |
 | D2722 | XH | PG enum_test dump rows (5) ported; dump writes Rails' custom-types comment | decisions/D2722.md |
 | D2721 | XH | PG uuid_test column-default and dump rows (7) ported | decisions/D2721.md |
 | D2720 | XH | PG serial_test schema-dump rows (6) ported over Db::dump_schema | decisions/D2720.md |
@@ -2805,6 +2815,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2221 | XC | order text across tables with eager_load, distinct text order columns, Select count under eager has_many, unscope with Arel.sql | decisions/D2221.md |
 | D2222 | XC | references_values / is_eager_loading; with(..) promoted to a join when the query names its table | decisions/D2222.md |
 | D2223 | XC | string joins: duplicate join text is one join, raw joins in UPDATE FROM, order_values, readonly and scoping rows | decisions/D2223.md |
+| D2224 | XC | Select::with_related (belongs_to preloaded under a projection), Keyed::find_present | decisions/D2224.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2877,7 +2888,18 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
 | D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |
 | D3036 | XK | query_logs: ConnectionId in QueryContext (tag sees the executing connection), 2 ports + invalid-encoding compile-fail; query_logs complete | decisions/D3036.md |
+| D3037 | XK | ConnectionId from the pooled slot (distinct while held, stable on reuse); reconnect takes a new slot | decisions/D3037.md |
+| D3038 | XK | Arel recorder records assert_raises (`raises`) in arel traces (BoundSqlLiteral BindError) | decisions/D3038.md |
+| D3039 | XK | Nested test runs record into the outer test; fixtures_test database_env_variable re-recorded (2 assertions) | decisions/D3039.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
 | D2620 | XG | query_cache_test and postgresql/range_test "one global connection" rows re-checked: 16 + 1 probe + 9 ported (QueryCacheSetting, CacheGroup, zone-aware ranges); the rest keep reasons | decisions/D2620.md |
+| D2623 | XG | oracle mapping Psych::SyntaxError -> Error::Decode; yaml_column load_doesnt_swallow_yaml_exceptions becomes a port |
+| D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
+| D2152 | XB | `ActiveRecordError` also maps to `Error::Unsupported` in oracle/mappings.toml (own commit) | decisions/D2152.md |
+| D2153 | XB | delete_all through a CTE raises (Rails wins); persistence/misc/transactions R05/R10/R11/R15/R16/R18 na rows re-checked: 4 ports, 4 compile-fail, rest kept with reasons | decisions/D2153.md |
+| D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
+| D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
+| D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
+| D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |

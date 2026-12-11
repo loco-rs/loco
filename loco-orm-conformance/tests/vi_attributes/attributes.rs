@@ -413,3 +413,23 @@ async fn attributes__test_immutable_strings_by_default_retains_limit_information
         &column_limit(&cx, ViUnoverloaded::overloaded_string_with_limit).await,
     );
 }
+
+/// `type_for_attribute(:overloaded_float) == type_for_attribute(:x)` of an `alias_attribute`: the alias is a
+/// second name for the column, so it is one column of one type (the compiler holds the types, the names show it
+/// is the one column).
+#[tokio::test]
+async fn attributes__test_type_for_attribute_supports_attribute_aliases() {
+    use loco_orm_conformance::ar::assoc::xq::YamlTopic;
+    let _cx = Cx::new(&[]).await;
+    same_column_type(YamlTopic::heading, YamlTopic::title);
+    loco_orm_conformance::oracle::check_held(
+        "L75",
+        &["assert_equal"],
+        column_name(YamlTopic::heading) == column_name(YamlTopic::title),
+    );
+}
+
+/// The column a field names.
+fn column_name<C: Column>(_: C) -> &'static str {
+    C::NAME
+}

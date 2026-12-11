@@ -7,7 +7,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
@@ -128,26 +128,6 @@ impl From<bool> for SessionValue {
             Self::Off
         }
     }
-}
-
-/// `age` shortened by a random share of up to `fraction` of itself.
-fn jittered(age: Duration, fraction: f64) -> Duration {
-    let fraction = if fraction.is_finite() {
-        fraction.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    if fraction == 0.0 {
-        return age;
-    }
-    let bits = u64::from_le_bytes(
-        uuid::Uuid::new_v4().as_bytes()[..8]
-            .try_into()
-            .unwrap_or([0; 8]),
-    );
-    #[allow(clippy::cast_precision_loss)]
-    let unit = (bits >> 11) as f64 / (1u64 << 53) as f64;
-    age.mul_f64(1.0 - fraction * unit)
 }
 
 static STRICT_STRINGS_BY_DEFAULT: std::sync::atomic::AtomicBool =
@@ -2175,7 +2155,11 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
-        let id = crate::query_logs::ConnectionId::next();
+        let id = crate::query_logs::ConnectionId::of(
+            Arc::as_ptr(&self.inner) as usize,
+            replica,
+            conn.slot_id(),
+        );
         Ok(Connection {
             replica,
             id,
@@ -2191,6 +2175,7 @@ impl Db {
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
             events: StdMutex::new(None),
+            health: StdMutex::new(Health::fresh()),
         })
     }
 
@@ -2925,6 +2910,28 @@ pub struct Connection {
     /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
     /// `Started`, and how it ends.
     events: StdMutex<Option<Arc<TxEvents>>>,
+    /// What this connection knows about its own health (Rails `@verified`, `@last_activity`): a statement
+    /// on a connection that is neither verified nor used within `VERIFY_TIMEOUT` is preceded by a check.
+    health: StdMutex<Health>,
+}
+
+/// Rails `verify_timeout` (2 seconds): a connection used this recently is trusted without a check.
+const VERIFY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A held connection's own bookkeeping of whether it can be trusted (D2151).
+#[derive(Clone, Copy, Debug)]
+struct Health {
+    verified: bool,
+    last_activity: Option<Instant>,
+}
+
+impl Health {
+    fn fresh() -> Self {
+        Self {
+            verified: true,
+            last_activity: Some(Instant::now()),
+        }
+    }
 }
 
 /// One transaction on a held [`Connection`]: begun (`open`), its `BEGIN` sent (`materialized`), a write run in it (`dirty`).
@@ -2953,7 +2960,12 @@ impl Connection {
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     pub async fn verify(&self) -> Result<()> {
         let mut conn = self.conn.lock().await;
+        self.verify_locked(&mut conn).await
+    }
+
+    async fn verify_locked(&self, conn: &mut driver::Conn) -> Result<()> {
         if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
+            self.trusted();
             return Ok(());
         }
         let was = *lock(&self.tx);
@@ -2977,10 +2989,75 @@ impl Connection {
                 dirty: false,
             };
             if was.materialized {
-                self.materialize(&mut conn).await?;
+                self.materialize(conn).await?;
             }
         }
+        self.trusted();
         Ok(())
+    }
+
+    /// The connection answered: it is verified and was just used (Rails `@verified = true`,
+    /// `@last_activity = now`).
+    fn trusted(&self) {
+        *lock(&self.health) = Health::fresh();
+    }
+
+    /// A statement ran: the connection was just used (Rails `@last_activity = now`).
+    fn touched(&self) {
+        lock(&self.health).last_activity = Some(Instant::now());
+    }
+
+    /// Something went wrong that may have broken the connection (a failed statement that is not a
+    /// query error, or a statement future dropped half way): it can no longer be trusted on the
+    /// strength of recent use (Rails `@last_activity = nil; @verified = false`).
+    fn distrust(&self) {
+        *lock(&self.health) = Health {
+            verified: false,
+            last_activity: None,
+        };
+    }
+
+    /// Rails `clean!`, what a pool does when it hands a connection out: nothing is known about it
+    /// since it was last used.
+    pub fn clean(&self) {
+        lock(&self.health).verified = false;
+    }
+
+    /// Rails `verified?`: the connection answered since it was handed out.
+    #[must_use]
+    pub fn is_verified(&self) -> bool {
+        lock(&self.health).verified
+    }
+
+    /// Rails `seconds_since_last_activity`: `None` when it never talked to the server or was distrusted.
+    #[must_use]
+    pub fn seconds_since_last_activity(&self) -> Option<f64> {
+        lock(&self.health)
+            .last_activity
+            .map(|at| at.elapsed().as_secs_f64())
+    }
+
+    /// Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago.
+    pub fn set_last_activity_ago(&self, ago: Duration) {
+        lock(&self.health).last_activity = Instant::now().checked_sub(ago);
+    }
+
+    /// Before a statement (Rails `with_raw_connection`): a connection that is verified, or was used within
+    /// the verify timeout, is trusted; otherwise it is checked first, and replaced when dead, because the
+    /// statement cannot be retried safely.
+    async fn ensure_trusted(&self, conn: &mut driver::Conn) -> Result<()> {
+        let health = *lock(&self.health);
+        let recent = health
+            .last_activity
+            .is_some_and(|at| at.elapsed() < VERIFY_TIMEOUT);
+        if health.verified || recent || self.dialect == Dialect::Sqlite {
+            return Ok(());
+        }
+        // A connection holding writes of an open transaction cannot be replaced, only run and hoped.
+        if lock(&self.tx).dirty {
+            return Ok(());
+        }
+        self.verify_locked(conn).await
     }
 
     /// Rails `connection.active?`: whether the server still answers on this connection. A
@@ -3331,17 +3408,22 @@ impl Executor for Connection {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.ensure_trusted(&mut conn).await?;
             self.materialize(&mut conn).await?;
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
-            instrument::fetched(traced, conn.fetch(statement).await)
+            let flight = InFlight::new(self);
+            let out = instrument::fetched(traced, conn.fetch(statement).await);
+            flight.finish(&out);
+            out
         }
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
             self.revive(&mut conn).await?;
+            self.ensure_trusted(&mut conn).await?;
             self.materialize(&mut conn).await?;
             {
                 let mut t = lock(&self.tx);
@@ -3350,11 +3432,46 @@ impl Executor for Connection {
             self.hooks.report(&statement.reports)?;
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
-            instrument::executed(traced, conn.execute(statement).await)
+            let flight = InFlight::new(self);
+            let out = instrument::executed(traced, conn.execute(statement).await);
+            flight.finish(&out);
+            out
         }
     }
 }
 impl Primary for Connection {}
+
+/// A statement on a held connection that has not finished: dropped before it does (a cancelled
+/// future, Rails' non-`StandardError` interrupt), the connection is distrusted and checked before its
+/// next statement (D2151).
+struct InFlight<'a> {
+    on: &'a Connection,
+    armed: bool,
+}
+
+impl<'a> InFlight<'a> {
+    fn new(on: &'a Connection) -> Self {
+        Self { on, armed: true }
+    }
+
+    /// The statement finished: a connection-level failure distrusts the connection, anything else
+    /// (a query error) is a statement that talked to the server.
+    fn finish<T>(mut self, out: &Result<T>) {
+        self.armed = false;
+        match out {
+            Err(Error::ConnectionLost { .. }) => self.on.distrust(),
+            _ => self.on.touched(),
+        }
+    }
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.on.distrust();
+        }
+    }
+}
 
 /// The rows a delete call chain is deleting: `(table, key)`.
 pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
@@ -4855,33 +4972,6 @@ impl Executor for Savepoint<'_> {
 }
 impl InTransaction for Savepoint<'_> {}
 impl Primary for Savepoint<'_> {}
-
-#[cfg(test)]
-mod jitter_tests {
-    use super::jittered;
-    use std::time::Duration;
-
-    /// Rails `test_jitter_evaluation` / `test_max_age_with_jitter`: the lifetime shrinks by a share
-    /// of at most `fraction` of itself, so a connection retires between `age * (1 - fraction)` and
-    /// `age`; the draws spread (retirements do not all land on one instant); `0` and out-of-range
-    /// fractions never lengthen or break the age.
-    #[test]
-    fn jitter_range_and_spread() {
-        let age = Duration::from_secs(100);
-        assert_eq!(jittered(age, 0.0), age);
-        assert_eq!(jittered(age, -1.0), age);
-        assert_eq!(jittered(age, f64::NAN), age);
-        let draws: Vec<Duration> = (0..200).map(|_| jittered(age, 0.5)).collect();
-        assert!(draws
-            .iter()
-            .all(|d| *d >= Duration::from_secs(50) && *d <= age));
-        let min = draws.iter().min().copied().unwrap_or(age);
-        let max = draws.iter().max().copied().unwrap_or(age);
-        assert!(max - min > Duration::from_secs(10), "{min:?}..{max:?}");
-        // above 1 clamps to 1: never shorter than zero
-        assert!((0..50).all(|_| jittered(age, 9.0) <= age));
-    }
-}
 
 /// What a lazy association read on a strict-loading row does (Rails
 /// `ActiveRecord.action_on_strict_loading_violation`): fail with `Error::StrictLoading`

@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `bar` found for struct `loco_orm_conformance::ar::assoc::r1::Post` in the current scope
+ --> tests/ui/relation__mutation__test_regroup.rs:7:63
+  |
+7 |     let _ = Post::query().group_by(Post::title).regroup(Post::bar);
+  |                                                               ^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::r1::Post`
