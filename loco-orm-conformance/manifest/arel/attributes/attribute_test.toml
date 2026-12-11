@@ -808,9 +808,9 @@ area = "arel"
 ruby = "test_#between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -819,9 +819,9 @@ area = "arel"
 ruby = "test_#between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range"
@@ -1054,9 +1054,9 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -1065,9 +1065,9 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66"
-tags = ["g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D3534"
+tags = ["g2:was:na(R12)", "pp:was:port", "d3534:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range"

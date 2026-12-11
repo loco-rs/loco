@@ -1411,3 +1411,48 @@ pub struct Foo {
     pub id: Id<Foo>,
     pub other_id: String,
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_endless_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.between(Float::INFINITY..)`: a range that starts at +Infinity holds no value
+    let q = FloatUser::filter(FloatUser::score.in_range(f64::INFINITY..)).select(FloatUser::id);
+    check_node_sql("L684", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.between(..-Float::INFINITY)`
+    let q =
+        FloatUser::filter(FloatUser::score.in_range(..=f64::NEG_INFINITY)).select(FloatUser::id);
+    check_node_sql("L691", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_endless_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.not_between(Float::INFINITY..)`
+    let q = FloatUser::filter(FloatUser::score.not_in_range(f64::INFINITY..)).select(FloatUser::id);
+    check_node_sql("L917", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity(
+) {
+    let cx = Cx::arel().await;
+    // `attribute.not_between(..-Float::INFINITY)`
+    let q = FloatUser::filter(FloatUser::score.not_in_range(..=f64::NEG_INFINITY))
+        .select(FloatUser::id);
+    check_node_sql("L924", &Sql::of(&q, cx.db().dialect()));
+}
+
+/// A float column for the rows whose range ends at `Float::INFINITY` (the statement is only compiled).
+#[model(table = "users")]
+pub struct FloatUser {
+    pub id: Id<FloatUser>,
+    pub score: f64,
+}
