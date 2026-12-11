@@ -12,7 +12,7 @@ ruby = "test_generated_association_methods_module_name"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_generated_relation_methods_module_name"
@@ -22,7 +22,7 @@ ruby = "test_generated_relation_methods_module_name"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_no_anonymous_modules"
@@ -32,7 +32,7 @@ ruby = "test_no_anonymous_modules"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_arel_attribute_normalization"
@@ -202,7 +202,7 @@ ruby = "test_previously_changed_dup"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_preserving_time_objects"
@@ -231,8 +231,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -242,8 +242,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -253,8 +253,8 @@ area = "misc"
 ruby = "test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -275,7 +275,7 @@ ruby = "test_custom_mutator"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_initialize_with_attributes"
@@ -668,8 +668,9 @@ area = "misc"
 ruby = "test_comparison_with_different_objects_in_array"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "compile-fail"
+decision = "D3609"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_readonly_attributes"
@@ -740,7 +741,7 @@ ruby = "test_respect_internal_encoding"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_non_valid_identifier_column_name"
@@ -769,8 +770,8 @@ area = "misc"
 ruby = "test_attributes_on_dummy_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3027"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -867,7 +868,7 @@ ruby = "test_dup_with_aggregate_of_same_name_as_attribute"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_dup_does_not_copy_associations"
@@ -1124,8 +1125,9 @@ area = "misc"
 ruby = "test_switching_between_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "compile-fail"
+decision = "D3609"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_clear_cache_when_setting_table_name"
@@ -1134,8 +1136,9 @@ area = "misc"
 ruby = "test_clear_cache_when_setting_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D255"
+status = "compile-fail"
+decision = "D3609"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "base__test_dont_clear_sequence_name_when_setting_explicitly"
@@ -1156,7 +1159,7 @@ ruby = "test_dont_clear_inheritance_column_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_set_table_name_symbol_converted_to_string"
@@ -1252,7 +1255,7 @@ ruby = "test_all"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_all_with_conditions"
@@ -1343,7 +1346,7 @@ ruby = "test_find_on_abstract_base_class_doesnt_use_type_condition"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_assert_queries_count"
@@ -1393,7 +1396,7 @@ ruby = "test_marshal_round_trip"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshal_inspected_round_trip"
@@ -1403,7 +1406,7 @@ ruby = "test_marshal_inspected_round_trip"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshal_new_record_round_trip"
@@ -1413,7 +1416,7 @@ ruby = "test_marshal_new_record_round_trip"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshalling_with_associations_6_1"
@@ -1423,7 +1426,7 @@ ruby = "test_marshalling_with_associations_6_1"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshalling_with_associations_7_1"
@@ -1433,7 +1436,7 @@ ruby = "test_marshalling_with_associations_7_1"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshal_between_processes"
@@ -1443,7 +1446,7 @@ ruby = "test_marshal_between_processes"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_marshalling_new_record_round_trip_with_associations"
@@ -1453,7 +1456,7 @@ ruby = "test_marshalling_new_record_round_trip_with_associations"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_attribute_names"
@@ -1583,7 +1586,7 @@ ruby = "test_default_values_are_deeply_dupped"
 class = "BasicsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_scoped_can_take_a_values_hash"
@@ -1593,7 +1596,7 @@ ruby = "test_scoped_can_take_a_values_hash"
 class = "BasicsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_connection_handler_can_be_overridden"
@@ -1735,7 +1738,7 @@ ruby = "test_when_#reload_called,_ignored_columns'_attribute_methods_are_not_def
 class = "BasicsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type"
@@ -1825,7 +1828,7 @@ ruby = "test_#present?_and_#blank?_on_ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
 status = "na(R09)"
-decision = "D255"
+decision = "D3609"
 
 [[test]]
 id = "base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes"

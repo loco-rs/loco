@@ -3,6 +3,7 @@ use crate::common::{column, dump_foos};
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
 use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6, ViFooTz};
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
 
 /// `Time.now.change(nsec: 123456789)`.
@@ -380,4 +381,122 @@ async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
         "L212",
         &made.happened_at.map(|t| t.date_naive().to_string()),
     );
+}
+
+// ---- time-zone aware (D3027): `with_timezone_config aware_attributes: true, zone: "Pacific Time (US & Canada)"` ----
+
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr};
+
+/// `foos` with zone-aware `created_at` (precision 0) and `updated_at` (precision 4).
+#[model(table = "foos")]
+pub struct ZoneFoo {
+    pub id: Id<ZoneFoo>,
+    #[timestamp(none)]
+    #[column(precision = 0)]
+    pub created_at: Option<Attr<ZonedAttr>>,
+    #[timestamp(none)]
+    #[column(precision = 4)]
+    pub updated_at: Option<Attr<ZonedAttr>>,
+}
+
+async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
+    let m = if timestamptz {
+        let mut m = Mig::new().await;
+        m.apply(|s| {
+            s.create_table("foos", |t| {
+                t.id();
+                t.timestamp("created_at").precision(0);
+                t.timestamp("updated_at").precision(4);
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create foos: {e}"));
+        m
+    } else {
+        foos(Some(0), Some(4)).await
+    };
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific, async {
+        let date = pacific.show(
+            NaiveDate::from_ymd_opt(2014, 8, 17)
+                .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
+                .expect("a valid time")
+                .and_utc(),
+        );
+        let given = |t: TimeWithZone| Attr::<ZonedAttr>::cast(t).unwrap().unwrap();
+        ZoneFoo::new()
+            .created_at(given(date))
+            .updated_at(given(date))
+            .create(m.db())
+            .await
+            .expect("ok");
+        let found = ZoneFoo::filter(ZoneFoo::created_at.eq(given(date)))
+            .first(m.db())
+            .await
+            .expect("ok");
+        check_passes(keys[0], found.is_some());
+        check(
+            keys[1],
+            &ZoneFoo::filter(ZoneFoo::updated_at.eq(given(date)))
+                .count(m.db())
+                .await
+                .unwrap(),
+        );
+        let foo = found.expect("ok");
+        let (created, updated) = (foo.created_at.unwrap().0, foo.updated_at.unwrap().0);
+        check(keys[2], &created.utc().timestamp());
+        check(keys[3], &created.to_rails_string());
+        check(keys[4], &updated.to_rails_string());
+        check(keys[5], &(created.utc().timestamp_subsec_micros()));
+        check(keys[6], &(updated.utc().timestamp_subsec_micros()));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware()
+{
+    zone_aware_precision(
+        ["L121", "L122", "L123", "L124", "L125", "L126", "L127"],
+        false,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware_using_timestamptz(
+) {
+    // `if current_adapter?(:PostgreSQLAdapter)`: no other dialect has a `timestamptz`.
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    zone_aware_precision(
+        ["L163", "L164", "L165", "L166", "L167", "L168", "L169"],
+        true,
+    )
+    .await;
+}
+
+#[model(table = "foos")]
+pub struct ZoneHappened {
+    pub id: Id<ZoneHappened>,
+    pub happened_at: Option<Attr<ZonedAttr>>,
+}
+
+#[tokio::test]
+async fn date_time_precision__test_writing_a_time_with_zone_attribute_timestamptz() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific, async {
+        // `Time.zone.now`, written to an aware attribute and read back from the draft.
+        let now = pacific.show(chrono::Utc::now());
+        let cast = Attr::<ZonedAttr>::cast(now).unwrap().unwrap().0;
+        check("L224", &cast.zone());
+        let _ = ZoneHappened::new().happened_at(Attr::<ZonedAttr>::cast(now).unwrap().unwrap());
+    })
+    .await;
 }

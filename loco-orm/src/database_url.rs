@@ -285,6 +285,51 @@ impl Adapters {
 #[derive(Clone, Debug, Default)]
 pub struct DatabaseConfigs {
     envs: Vec<(String, DatabaseUrl, bool)>,
+    /// The other named configurations of an environment (Rails' `primary`, `replica`, `animals`, ..).
+    named: Vec<EnvConfig>,
+}
+
+/// One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`).
+#[derive(Clone, Debug)]
+pub struct EnvConfig {
+    /// The environment it belongs to (`development`, `test`, ..).
+    pub env_name: String,
+    /// Its name within the environment (`primary`, `replica`, ..).
+    pub name: String,
+    /// Its connection settings.
+    pub url: DatabaseUrl,
+    /// A replica (Rails `replica: true`).
+    pub replica: bool,
+    /// Whether database tasks (create, migrate, ..) run on it (Rails `database_tasks`, default `true`).
+    pub database_tasks: bool,
+}
+
+impl EnvConfig {
+    /// A replica or a configuration without database tasks is hidden from `configs_for` unless asked for.
+    #[must_use]
+    pub fn hidden(&self) -> bool {
+        self.replica || !self.database_tasks
+    }
+
+    /// The database it names.
+    #[must_use]
+    pub fn database(&self) -> Option<&str> {
+        self.url.database_name()
+    }
+}
+
+/// What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). The current environment
+/// (`RAILS_ENV`) is a value the caller passes, not ambient state: it is the environment a `name`-only query means.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ConfigsFor<'a> {
+    /// Only this environment.
+    pub env_name: Option<&'a str>,
+    /// Only this name (the current environment when `env_name` is `None`).
+    pub name: Option<&'a str>,
+    /// Include replicas and configurations without database tasks.
+    pub include_hidden: bool,
+    /// The current environment.
+    pub current_env: Option<&'a str>,
 }
 
 impl DatabaseConfigs {
@@ -300,6 +345,90 @@ impl DatabaseConfigs {
         self.envs.retain(|(n, ..)| n != name);
         self.envs.push((name.to_owned(), config, false));
         self
+    }
+
+    /// Add a named configuration of environment `env` (Rails' second level of `database.yml`).
+    #[must_use]
+    pub fn named(mut self, env: &str, name: &str, url: DatabaseUrl) -> Self {
+        self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
+            replica: false,
+            database_tasks: true,
+        });
+        self
+    }
+
+    /// [`DatabaseConfigs::named`] as a replica or without database tasks (a hidden configuration).
+    #[must_use]
+    pub fn named_hidden(
+        mut self,
+        env: &str,
+        name: &str,
+        url: DatabaseUrl,
+        replica: bool,
+        database_tasks: bool,
+    ) -> Self {
+        self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
+            replica,
+            database_tasks,
+        });
+        self
+    }
+
+    /// Rails `configurations.empty?`.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.envs.is_empty() && self.named.is_empty()
+    }
+
+    /// Every configuration, in the order given: an environment's single entry is its `primary`.
+    #[must_use]
+    pub fn configurations(&self) -> Vec<EnvConfig> {
+        let mut out: Vec<EnvConfig> = self
+            .envs
+            .iter()
+            .map(|(env, url, _)| EnvConfig {
+                env_name: env.clone(),
+                name: "primary".to_owned(),
+                url: url.clone(),
+                replica: false,
+                database_tasks: true,
+            })
+            .collect();
+        out.extend(self.named.iter().cloned());
+        out
+    }
+
+    /// Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for.
+    #[must_use]
+    pub fn configs_for(&self, query: ConfigsFor<'_>) -> Vec<EnvConfig> {
+        let env = query.env_name.or(if query.name.is_some() {
+            query.current_env
+        } else {
+            None
+        });
+        self.configurations()
+            .into_iter()
+            .filter(|c| env.is_none_or(|e| c.env_name == e))
+            .filter(|c| query.name.is_none_or(|n| c.name == n))
+            .filter(|c| query.include_hidden || !c.hidden())
+            .collect()
+    }
+
+    /// Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one
+    /// of environment `env`.
+    #[must_use]
+    pub fn find_db_config(&self, env: &str, current_env: &str) -> Option<EnvConfig> {
+        let all = self.configurations();
+        all.iter()
+            .find(|c| c.env_name == current_env && c.name == env)
+            .or_else(|| all.iter().find(|c| c.env_name == env))
+            .cloned()
     }
 
     /// The settings of environment `name` given as a URL (Rails `url:` sub-key, or a string

@@ -12,6 +12,7 @@ ruby = "test_persisted"
 class = "ActiveRecord::CloneTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 
 [[test]]
 id = "clone__test_stays_frozen"
@@ -31,6 +32,7 @@ ruby = "test_shallow"
 class = "ActiveRecord::CloneTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3608"
 
 [[test]]
 id = "clone__test_freezing_a_cloned_model_does_not_freeze_clone"

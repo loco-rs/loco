@@ -207,6 +207,10 @@ pub struct ConnectOptions {
     shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
+    lazy_pool: bool,
+    slot_keepalive: Option<Duration>,
+    reaping: Option<Option<Duration>>,
+    unlimited: bool,
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
@@ -269,7 +273,7 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
-            max_age_jitter: 0.0,
+            max_age_jitter: 0.2,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -279,6 +283,10 @@ impl ConnectOptions {
             shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
+            lazy_pool: false,
+            slot_keepalive: None,
+            reaping: None,
+            unlimited: false,
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
@@ -590,6 +598,38 @@ impl ConnectOptions {
         self
     }
 
+    /// Rails `keepalive`: the reaper pings a slot silent this long (less its jitter) and disconnects it when it does not
+    /// answer. `None` (the default) never does.
+    #[must_use]
+    pub const fn slot_keepalive(mut self, after: Option<Duration>) -> Self {
+        self.slot_keepalive = after;
+        self
+    }
+
+    /// Rails `reaping_frequency`: how often the pool's reaper runs; `None` is no reaper (`reaping_frequency: nil`).
+    /// Unset, it is the least of 20 s, `idle_timeout` and `max_lifetime`.
+    #[must_use]
+    pub const fn reaping_frequency(mut self, every: Option<Duration>) -> Self {
+        self.reaping = Some(every);
+        self
+    }
+
+    /// Rails `max_connections: nil` or `-1`: the pool opens as many connections as are asked for.
+    #[must_use]
+    pub const fn unlimited_connections(mut self, on: bool) -> Self {
+        self.unlimited = on;
+        self
+    }
+
+    /// Build the pool as Rails does: no connection is kept open after the first check and the pool
+    /// is not active, so `min_connections` slots are made only by `connection_pool().prepopulate()`
+    /// once it is (`activate`), as Rails' reaper does. Default off: connecting opens the minimum at once.
+    #[must_use]
+    pub const fn lazy_pool(mut self, on: bool) -> Self {
+        self.lazy_pool = on;
+        self
+    }
+
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
     /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
     /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
@@ -797,6 +837,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
         false
+    }
+
+    /// Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run
+    /// in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`).
+    fn transaction_uuid(&self) -> Option<String> {
+        None
     }
     /// The transaction or savepoint statements run in, for writes that must hold records
     /// of other types behind one erased handle (a hook's `Pending` children, D416).
@@ -1695,10 +1741,12 @@ impl Db {
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
+            lazy: options.lazy_pool,
+            keepalive: options.slot_keepalive,
+            reaping: options.reaping,
+            unlimited: options.unlimited,
+            max_age_jitter: options.max_age_jitter,
         };
-        if let Some(age) = config.max_lifetime {
-            config.max_lifetime = Some(jittered(age, options.max_age_jitter));
-        }
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config)
             .await
@@ -1843,6 +1891,16 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Like [`Db::on_statement`], for a subscriber that can fail: the first `Err` a subscriber
+    /// returns is the result of the statement it saw, as it came (Rails does not translate an
+    /// exception raised inside a `sql.active_record` subscriber).
+    pub fn on_statement_fallible<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) -> Result<()> + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_fallible(Arc::new(hook));
     }
 
     /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
@@ -2210,6 +2268,7 @@ impl Db {
                 invalidated: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
+                uuid: std::sync::OnceLock::new(),
                 callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
@@ -2343,6 +2402,12 @@ impl Db {
             binds: Vec::new(),
         };
         self.__fetch(statement).await.map(|_| ())
+    }
+
+    /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance (D2312).
+    #[must_use]
+    pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
+        crate::connection_pool::PoolHandle::new(self.inner.pool.share())
     }
 
     /// The pool's cached columns of `table`, if read (the schema cache; D1906).
@@ -3178,6 +3243,8 @@ pub(crate) struct TxCore {
     open: TxOpen,
     /// The pool this transaction came from: an `after_commit_in` hook writes on it (D395).
     pool: Db,
+    /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
+    uuid: std::sync::OnceLock<String>,
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -3321,7 +3388,7 @@ impl Drop for TxOpen {
         if self.open.load(Ordering::Relaxed)
             && let Some(p) = self.hooks.start_control("ROLLBACK", self.dialect)
         {
-            p.finished(&Ok(()));
+            let _ = p.finished(&Ok(()));
         }
     }
 }
@@ -3562,6 +3629,7 @@ impl TxCore {
             depth,
             joinable,
             rollback_only: AtomicBool::new(false),
+            uuid: std::sync::OnceLock::new(),
         };
         let sends = explicit || !self.plan.lazy;
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
@@ -3802,6 +3870,16 @@ impl Transaction<'_> {
             self.core.invalidated.store(true, Ordering::Relaxed);
         }
         out
+    }
+
+    /// Rails `Transaction#uuid`: a random (v4) UUID naming this transaction, made the first time it
+    /// is asked for and the same for every later call. A statement outside a transaction has none
+    /// (Rails' `NULL_TRANSACTION.uuid` is `nil`): see [`Executor::transaction_uuid`].
+    #[must_use]
+    pub fn uuid(&self) -> &str {
+        self.core
+            .uuid
+            .get_or_init(|| uuid::Uuid::new_v4().to_string())
     }
 
     /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
@@ -4185,6 +4263,9 @@ impl Executor for Transaction<'_> {
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Tx(self))
     }
+    fn transaction_uuid(&self) -> Option<String> {
+        Some(self.uuid().to_owned())
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -4242,6 +4323,8 @@ impl Primary for Transaction<'_> {}
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
     pub(crate) core: &'a TxCore,
+    /// Rails `SavepointTransaction#uuid`: its own, made when first asked for.
+    uuid: std::sync::OnceLock<String>,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -4533,6 +4616,13 @@ impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))
+    }
+    fn transaction_uuid(&self) -> Option<String> {
+        Some(
+            self.uuid
+                .get_or_init(|| uuid::Uuid::new_v4().to_string())
+                .clone(),
+        )
     }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }

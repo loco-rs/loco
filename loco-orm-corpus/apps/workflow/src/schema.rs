@@ -93,6 +93,7 @@ impl Callbacks for Project {
     fn callbacks(chain: &mut Chain<Self>) {
         // `has_many :tasks` (autosave) is declared before the callbacks: its autosave runs first among the after_* ones.
         // `has_many :tasks` (autosave) is declared before the callbacks: its autosave runs first among the after_* ones.
+        chain.commit_in_reverse_order();
         chain
             .autosave(Project::tasks)
             .dependents()
@@ -158,6 +159,8 @@ pub struct Task {
 
 impl Callbacks for Task {
     fn callbacks(chain: &mut Chain<Self>) {
+        // The recording ran ActiveRecord with its own default: commit callbacks in reverse.
+        chain.commit_in_reverse_order();
         chain
             .before_save(|_| {
                 ev("T.before_save");

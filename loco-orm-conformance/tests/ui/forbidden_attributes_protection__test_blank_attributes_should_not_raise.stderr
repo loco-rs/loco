@@ -1,0 +1,14 @@
+error[E0599]: no method named `assign_attributes` found for struct `PersonChanges<T>` in the current scope
+  --> tests/ui/forbidden_attributes_protection__test_blank_attributes_should_not_raise.rs:18:29
+   |
+ 6 | #[model(table = "people")]
+   | -------------------------- method `assign_attributes` not found for this struct
+...
+18 |     let _ = person.change().assign_attributes(params()).update(db).await;
+   |                             ^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `attribute` with a similar name
+   |
+18 -     let _ = person.change().assign_attributes(params()).update(db).await;
+18 +     let _ = person.change().attribute(params()).update(db).await;
+   |

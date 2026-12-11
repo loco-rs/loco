@@ -1,7 +1,7 @@
 //! Pools, connections, statement execution, row access and error translation. The
 //! only module that names `sqlx` (SPEC §1.3).
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -13,6 +13,7 @@ mod copy;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
+pub(crate) mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 pub(crate) mod warnings;
@@ -45,6 +46,48 @@ pub(crate) fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
     {
         let _ = name;
         None
+    }
+}
+
+#[cfg(feature = "sqlite")]
+pub(crate) type SqlitePool = slots::SlotPool<sqlx::SqliteConnection>;
+#[cfg(feature = "sqlite")]
+pub(crate) type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
+#[cfg(feature = "postgres")]
+pub(crate) type PgPool = slots::SlotPool<sqlx::PgConnection>;
+#[cfg(feature = "postgres")]
+pub(crate) type PgLease = slots::Lease<sqlx::PgConnection>;
+
+#[cfg(feature = "sqlite")]
+impl slots::SlotConn for sqlx::SqliteConnection {
+    fn ping(&mut self) -> slots::Fut<'_, bool> {
+        Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
+    }
+    fn close(self) -> slots::Fut<'static, ()> {
+        Box::pin(async move {
+            let _ = sqlx::Connection::close(self).await;
+        })
+    }
+}
+
+#[cfg(feature = "postgres")]
+impl slots::SlotConn for sqlx::PgConnection {
+    fn ping(&mut self) -> slots::Fut<'_, bool> {
+        Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
+    }
+    fn close(self) -> slots::Fut<'static, ()> {
+        Box::pin(async move {
+            let _ = sqlx::Connection::close(self).await;
+        })
+    }
+    fn backend_pid(&mut self) -> slots::Fut<'_, Option<i64>> {
+        Box::pin(async move {
+            sqlx::query_scalar::<_, i32>("SELECT pg_backend_pid()")
+                .fetch_one(&mut *self)
+                .await
+                .ok()
+                .map(i64::from)
+        })
     }
 }
 
@@ -87,6 +130,16 @@ pub struct PoolConfig {
     pub client_timeout: Option<Duration>,
     /// SQLite: rows buffered between a connection's worker thread and the caller.
     pub row_buffer_size: usize,
+    /// Rails' pool: nothing kept open after the first check, not active (see `ConnectOptions::lazy_pool`).
+    pub lazy: bool,
+    /// Rails `keepalive`.
+    pub keepalive: Option<Duration>,
+    /// Rails `reaping_frequency`: `None` unset, `Some(None)` no reaper.
+    pub reaping: Option<Option<Duration>>,
+    /// `max_connections: nil`.
+    pub unlimited: bool,
+    /// Rails `pool_jitter`.
+    pub max_age_jitter: f64,
 }
 
 /// SQLite `journal_mode`.
@@ -160,9 +213,9 @@ fn disabled(feature: &'static str) -> Error {
 /// A connection pool.
 pub enum Pool {
     #[cfg(feature = "sqlite")]
-    Sqlite(sqlx::SqlitePool),
+    Sqlite(SqlitePool),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::PgPool, PgOpts),
+    Postgres(PgPool, PgOpts),
 }
 
 /// Rows handed over one at a time (D927). Over a pool the statement runs on a connection the
@@ -202,6 +255,16 @@ impl Drop for RowCursor {
 const CURSOR_AHEAD: usize = 16;
 
 impl Pool {
+    /// The pool's Rails-shaped operations, whatever its dialect.
+    pub(crate) fn ops(&self) -> &dyn slots::PoolOps {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool,
+        }
+    }
+
     /// Replace this pool's warning policy and return the previous one. SQLite has no server
     /// notices, so it keeps nothing and returns the default.
     pub(crate) fn set_warnings(
@@ -262,9 +325,9 @@ pub struct PgOpts {
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
 #[cfg(feature = "postgres")]
-fn discard_if_lost<T>(conn: &mut sqlx::pool::PoolConnection<sqlx::Postgres>, out: &Result<T>) {
+fn discard_if_lost<T>(conn: &mut PgLease, out: &Result<T>) {
     if matches!(out, Err(Error::ConnectionLost { .. })) {
-        conn.close_on_drop();
+        conn.discard();
     }
 }
 
@@ -290,21 +353,11 @@ async fn bounded<T>(
 /// a blackhole is `ConnectionLost` too (D631). Otherwise the wait is `acquire_timeout`: a
 /// saturated pool is waiting for a free connection, not for the network.
 #[cfg(feature = "postgres")]
-async fn pg_acquire(
-    pool: &sqlx::PgPool,
-    opts: &PgOpts,
-) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>> {
+async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
     use std::sync::atomic::Ordering;
     let work = async {
         // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
-        let started = Instant::now();
-        pool.acquire().await.map_err(|e| {
-            with_wait(
-                translate_for(e, Dialect::Postgres, true),
-                pool.options().get_acquire_timeout(),
-                started.elapsed(),
-            )
-        })
+        pool.checkout().await
     };
     let out = match opts.timeout {
         // The ping that sets the flag runs after the release, so an acquire already waiting
@@ -332,9 +385,9 @@ async fn pg_acquire(
 /// One pooled connection.
 pub enum Conn {
     #[cfg(feature = "sqlite")]
-    Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
+    Sqlite(SqliteLease),
     #[cfg(feature = "postgres")]
-    Postgres(Option<sqlx::pool::PoolConnection<sqlx::Postgres>>, PgOpts),
+    Postgres(Option<PgLease>, PgOpts),
 }
 
 /// An open transaction. Dropping it rolls back.
@@ -379,7 +432,10 @@ impl Pool {
     pub(crate) async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
+            Self::Sqlite(pool) => {
+                let mut conn = sqlite_acquire(pool).await?;
+                sqlite::fetch(&mut *conn, statement).await
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
@@ -425,7 +481,10 @@ impl Pool {
     pub(crate) async fn fetch_first(&self, statement: Statement) -> Result<Option<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
+            Self::Sqlite(pool) => {
+                let mut conn = sqlite_acquire(pool).await?;
+                sqlite::fetch_first(&mut *conn, statement).await
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
@@ -444,7 +503,10 @@ impl Pool {
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
+            Self::Sqlite(pool) => {
+                let mut conn = sqlite_acquire(pool).await?;
+                sqlite::execute(&mut *conn, statement).await
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
@@ -510,45 +572,33 @@ impl Pool {
     /// connection in use keeps its statements until it is next cleared.
     pub(crate) async fn clear_statements(&self) {
         use sqlx::Connection as _;
+        macro_rules! clear {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                // A connection that has just finished a statement may still be on its way back to
+                // the pool: wait a moment for it (only when the pool has one open).
+                if $pool.size() > 0
+                    && let Ok(Ok(conn)) = tokio::time::timeout(
+                        std::time::Duration::from_millis(100),
+                        $pool.checkout_within(std::time::Duration::from_millis(100)),
+                    )
+                    .await
+                {
+                    held.push(conn);
+                }
+                while let Some(conn) = $pool.try_checkout().await {
+                    held.push(conn);
+                }
+                for conn in &mut held {
+                    conn.clear_cached_statements().await.ok();
+                }
+            }};
+        }
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => {
-                let mut held = Vec::new();
-                // A connection that has just finished a statement may still be on its way back to
-                // the pool: wait a moment for it (only when the pool has one open).
-                if pool.size() > 0
-                    && let Ok(Ok(conn)) =
-                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
-                            .await
-                {
-                    held.push(conn);
-                }
-                while let Some(conn) = pool.try_acquire() {
-                    held.push(conn);
-                }
-                for conn in &mut held {
-                    conn.clear_cached_statements().await.ok();
-                }
-            }
+            Self::Sqlite(pool) => clear!(pool),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => {
-                let mut held = Vec::new();
-                // A connection that has just finished a statement may still be on its way back to
-                // the pool: wait a moment for it (only when the pool has one open).
-                if pool.size() > 0
-                    && let Ok(Ok(conn)) =
-                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
-                            .await
-                {
-                    held.push(conn);
-                }
-                while let Some(conn) = pool.try_acquire() {
-                    held.push(conn);
-                }
-                for conn in &mut held {
-                    conn.clear_cached_statements().await.ok();
-                }
-            }
+            Self::Postgres(pool, _) => clear!(pool),
         }
     }
 
@@ -558,25 +608,20 @@ impl Pool {
         macro_rules! flush {
             ($pool:expr) => {{
                 let mut held = Vec::new();
-                while let Some(conn) = $pool.try_acquire() {
+                while let Some(conn) = $pool.try_checkout().await {
                     held.push(conn);
                 }
-                let before = $pool.size() as usize;
                 let mut closed = 0;
                 for (n, conn) in held.iter_mut().enumerate() {
                     if n >= keep {
-                        conn.close_on_drop();
+                        conn.discard();
                         closed += 1;
                     }
                 }
                 drop(held);
-                // Rails `disconnect!` is done when it returns: the pool counts them closed
-                // only once the sockets are (sqlx closes in the background), so wait for it.
-                let goal = before.saturating_sub(closed);
-                let started = Instant::now();
-                while ($pool.size() as usize) > goal && started.elapsed() < Duration::from_secs(5) {
-                    tokio::time::sleep(Duration::from_millis(2)).await;
-                }
+                // Rails `disconnect!` is done when it returns: the sockets close in the background,
+                // so wait for them.
+                $pool.settle_closing().await;
                 closed
             }};
         }
@@ -605,13 +650,13 @@ impl Pool {
         macro_rules! ping {
             ($pool:expr) => {{
                 let mut held = Vec::new();
-                while let Some(conn) = $pool.try_acquire() {
+                while let Some(conn) = $pool.try_checkout().await {
                     held.push(conn);
                 }
                 let mut closed = 0;
                 for conn in &mut held {
                     if conn.ping().await.is_err() {
-                        conn.close_on_drop();
+                        conn.discard();
                         closed += 1;
                     }
                 }
@@ -650,9 +695,9 @@ impl Pool {
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => (pool.size(), pool.num_idle()),
+            Self::Sqlite(pool) => (pool.size() as u32, pool.num_idle()),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => (pool.size(), pool.num_idle()),
+            Self::Postgres(pool, _) => (pool.size() as u32, pool.num_idle()),
         }
     }
 }
@@ -664,11 +709,11 @@ impl Conn {
     pub(crate) fn discard(&mut self) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.close_on_drop(),
+            Self::Sqlite(conn) => conn.discard(),
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, _) => {
-                if let Some(conn) = conn.take() {
-                    drop(conn.detach());
+                if let Some(mut conn) = conn.take() {
+                    conn.discard();
                 }
             }
         }
@@ -679,9 +724,9 @@ impl Conn {
     pub(crate) fn retire(&mut self) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.close_on_drop(),
+            Self::Sqlite(conn) => conn.discard(),
             #[cfg(feature = "postgres")]
-            Self::Postgres(Some(conn), _) => conn.close_on_drop(),
+            Self::Postgres(Some(conn), _) => conn.discard(),
             #[cfg(feature = "postgres")]
             Self::Postgres(None, _) => {}
         }
@@ -700,7 +745,7 @@ impl Conn {
                 )
                 .await;
                 if let (Err(Error::ConnectionLost { .. }), Some(c)) = (&out, conn.as_mut()) {
-                    c.close_on_drop();
+                    c.discard();
                 }
                 out
             }
@@ -1099,6 +1144,11 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
             by: TimeoutSource::Server,
         }),
+        // SQLITE_READONLY (8) and its subcodes: a write on a database opened `mode=ro`. Rails'
+        // `translate_exception` maps "attempt to write a readonly database" to `ReadOnlyError`.
+        (Dialect::Sqlite, Some("8" | "264" | "520" | "776" | "1032" | "1288" | "1544")) => {
+            Some(Error::read_only(""))
+        }
         // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
         // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
         (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),
@@ -1409,17 +1459,8 @@ pub(super) fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Er
 }
 
 #[cfg(feature = "sqlite")]
-async fn sqlite_acquire(
-    pool: &sqlx::SqlitePool,
-) -> Result<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
-    let started = Instant::now();
-    pool.acquire().await.map_err(|e| {
-        with_wait(
-            translate(e, Dialect::Sqlite),
-            pool.options().get_acquire_timeout(),
-            started.elapsed(),
-        )
-    })
+async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
+    pool.checkout().await
 }
 
 /// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through

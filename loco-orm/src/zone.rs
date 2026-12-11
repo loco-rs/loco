@@ -357,8 +357,11 @@ impl TimeZone {
     /// A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column).
     #[must_use]
     pub fn parse_time_of_day(&self, text: &str) -> Option<TimeWithZone> {
-        let t = NaiveTime::parse_from_str(text.trim(), "%H:%M:%S%.f")
-            .or_else(|_| NaiveTime::parse_from_str(text.trim(), "%H:%M"))
+        let text = text.trim();
+        let t = NaiveTime::parse_from_str(text, "%H:%M:%S%.f")
+            .or_else(|_| NaiveTime::parse_from_str(text, "%H:%M"))
+            .or_else(|_| NaiveTime::parse_from_str(&text.to_uppercase(), "%I:%M:%S%p"))
+            .or_else(|_| NaiveTime::parse_from_str(&text.to_uppercase(), "%I:%M%p"))
             .ok()?;
         Some(self.at(NaiveDate::from_ymd_opt(2000, 1, 1)?.and_time(t)))
     }
@@ -418,6 +421,51 @@ impl TimeWithZone {
         self.time_zone().offset_at(self.instant).local_minus_utc() / 3600
     }
 
+    /// `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, isdst, zone]` as Ruby gives it
+    /// (`wday` counts from Sunday = 0, `yday` from 1).
+    #[must_use]
+    pub fn to_a(&self) -> (u32, u32, u32, u32, u32, i32, u32, u32, bool, String) {
+        use chrono::{Datelike, Timelike};
+        let w = self.time();
+        let dst = match self.zone.0 {
+            Kind::Tz(tz) => {
+                use chrono_tz::OffsetComponents;
+                tz.offset_from_utc_datetime(&self.instant.naive_utc())
+                    .dst_offset()
+                    .num_seconds()
+                    != 0
+            }
+            Kind::Fixed(_) => false,
+        };
+        (
+            w.second(),
+            w.minute(),
+            w.hour(),
+            w.day(),
+            w.month(),
+            w.year(),
+            w.weekday().num_days_from_sunday(),
+            w.ordinal(),
+            dst,
+            self.zone(),
+        )
+    }
+
+    /// `zone`: the zone's abbreviation at this instant (`PST`, `PDT`, `UTC`), as Rails' `Time#zone`.
+    #[must_use]
+    pub fn zone(&self) -> String {
+        match self.zone.0 {
+            Kind::Tz(tz) => {
+                use chrono_tz::OffsetName;
+                tz.offset_from_utc_datetime(&self.instant.naive_utc())
+                    .abbreviation()
+                    .unwrap_or_default()
+                    .to_owned()
+            }
+            Kind::Fixed(_) => String::new(),
+        }
+    }
+
     /// `to_s`: `2007-12-31 16:00:00 -0800`, or `... UTC` in UTC.
     #[must_use]
     pub fn to_rails_string(&self) -> String {
@@ -443,6 +491,21 @@ impl TimeWithZone {
             instant: self.instant,
             zone,
         }
+    }
+}
+
+impl crate::types::Precision for TimeWithZone {
+    fn truncated(self, digits: u32) -> Self {
+        Self {
+            instant: crate::types::Precision::truncated(self.instant, digits),
+            zone: self.zone,
+        }
+    }
+}
+
+impl<T: AttributeType<Value = TimeWithZone>> crate::types::Precision for Attr<T> {
+    fn truncated(self, digits: u32) -> Self {
+        Self(crate::types::Precision::truncated(self.0, digits))
     }
 }
 
