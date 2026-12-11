@@ -1,15 +1,10 @@
 {
  "ok": false,
  "failures": [
+  "n/a grew without a decision: arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor deferred(bitwise-ops) -> na(R17)",
   "n/a grew without a decision: associations__deprecation__test_report_warns_in_warn_mode deferred(deprecated-associations) -> na(R13)",
   "n/a grew without a decision: associations__deprecation__test_report_warns_in_warn_mode_2 deferred(deprecated-associations) -> na(R13)",
   "n/a grew without a decision: associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works deferred(autosave) -> na(R17)",
-  "n/a grew without a decision: associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of deferred(inverse-of) -> na(R09)",
-  "n/a grew without a decision: associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of deferred(inverse-of) -> na(R09)",
-  "n/a grew without a decision: bind_parameter__test_statement_cache deferred(statement-cache) -> na(R13)",
-  "n/a grew without a decision: bind_parameter__test_statement_cache_with_find deferred(statement-cache) -> na(R13)",
-  "n/a grew without a decision: bind_parameter__test_statement_cache_with_find_by deferred(statement-cache) -> na(R13)",
-  "n/a grew without a decision: bind_parameter__test_statement_cache_with_query_cache deferred(statement-cache) -> na(R13)",
   "n/a grew without a decision: bind_parameter__test_too_many_binds_with_query_cache port -> na(R17)",
   "n/a grew without a decision: dirty__test_changed_attributes_should_be_preserved_if_save_failure deferred(dirty-tracking) -> na(R17)",
   "n/a grew without a decision: migration__test_create_table_with_force_true_does_not_drop_nonexisting_table deferred(ddl-if-exists) -> na(R07)",

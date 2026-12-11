@@ -691,3 +691,18 @@ async fn migration__index__test_remove_index_with_column_array_which_does_not_ex
         &index_exists(m.db(), "testings", &["foo", "bar"], Some("foo"), None).await,
     );
 }
+
+#[tokio::test]
+async fn migration__index__test_add_index_attribute_length_limit() {
+    let mut m = setup().await;
+    // `length: { foo: 10, bar: nil }`: a prefix length on `foo` only (`bar` has none).
+    m.apply(|s| {
+        s.add_index("testings", ["foo", "bar"]).length("foo", 10);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    check(
+        "L233",
+        &m.catalog().index_exists("testings", &["foo", "bar"]).await,
+    );
+}
