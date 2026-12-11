@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 fn probe() {
-    Topic::present();
+    Topic::is_present_class();
 }
 
 fn main() {}
