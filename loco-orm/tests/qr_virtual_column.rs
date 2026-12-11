@@ -118,8 +118,8 @@ async fn dbs(name: &str) -> Vec<Db> {
 /// postgresql `test_virtual_column_with_full_inserts` and sqlite3's: an insert that names every
 /// writable column still succeeds, the generated one is left to the database.
 #[allow(non_snake_case)]
-async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts() {
-    for db in dbs("qrv_full").await {
+async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts(tag: &str) {
+    for db in dbs(&format!("qrv_full_{tag}")).await {
         setup(&db).await;
         VirtualColumn::new()
             .name(Some("Rails".to_owned()))
@@ -396,7 +396,7 @@ async fn adapters__postgresql__virtual_column__test_virtual_column_does_not_dedu
 #[tokio::test]
 #[allow(non_snake_case)]
 async fn adapters__postgresql__virtual_column__test_virtual_column_with_full_inserts() {
-    adapters__virtual_column_test__test_virtual_column_with_full_inserts().await;
+    adapters__virtual_column_test__test_virtual_column_with_full_inserts("pg").await;
 }
 
 #[tokio::test]
@@ -454,7 +454,7 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_with_comma_in_de
 #[tokio::test]
 #[allow(non_snake_case)]
 async fn adapters__sqlite3__virtual_column__test_virtual_column_with_full_inserts() {
-    adapters__virtual_column_test__test_virtual_column_with_full_inserts().await;
+    adapters__virtual_column_test__test_virtual_column_with_full_inserts("lite").await;
 }
 
 /// `F` keeps the shared helper import used when no test needs a `change` migration.
