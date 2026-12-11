@@ -97,9 +97,9 @@ pub use integration::{
 pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
-mod unprepared;
 pub mod messages;
 pub mod types;
+mod unprepared;
 pub mod upsert;
 pub mod validate;
 
