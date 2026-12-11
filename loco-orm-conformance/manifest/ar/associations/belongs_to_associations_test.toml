@@ -1131,9 +1131,9 @@ area = "associations"
 ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_clearing_an_association_clears_the_associations_inverse"
