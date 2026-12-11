@@ -11,6 +11,36 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 561011226477475683,
+          "value": 561011226477475683,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 16,
+          "at": 16,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": 561011226477475683,
+          "value": -4501251580388747045,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     },
     {
@@ -21,6 +51,22 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 23,
+          "at": 23,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 561011226477475683,
+          "value": -486187128177919425,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
       ]
     }
   ],

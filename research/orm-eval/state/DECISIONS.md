@@ -2913,6 +2913,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3040 | XK | pg array test_mutate_array ported (trace existed; was na(R17)) | decisions/D3040.md |
 | D3041 | XK | Arel recorder records value assertions (`assertions`); table_test literal SQL + sql_literal_test kind_of | decisions/D3041.md |
 | D3042 | XK | WhereClause assertion values recorded as SQL (`__where_clause`), 6 files, sqlite+pg | decisions/D3042.md |
+| D3044 | XK | Arel traces record all value assertions; nodes as whole-node SQL (observed: node_sql), 772 tests, 59 files | decisions/D3044.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |

@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 8,
+          "at": 8,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "EXTRACT(DATE FROM \"users\".\"timestamp\")",
+          "value": "EXTRACT(DATE FROM \"users\".\"timestamp\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -63,6 +74,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 16,
+          "at": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo",
+          "value": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -73,6 +95,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Extract",
+            "sql": {
+              "postgresql": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              },
+              "mysql": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              },
+              "sqlite": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Extract",
+            "sql": {
+              "postgresql": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              },
+              "mysql": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              },
+              "sqlite": {
+                "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -83,6 +143,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 34,
+          "at": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
       ]
     },
     {
@@ -93,6 +164,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 40,
+          "at": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
       ]
     }
   ],

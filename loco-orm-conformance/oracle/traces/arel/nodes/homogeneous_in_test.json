@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN (?, ?)",
+          "value": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN (?, ?)",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +73,17 @@
               "sql": "\"users\".\"name\" IN (?, ?)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IN (?, ?)",
+          "value": "\"users\".\"name\" IN (?, ?)",
+          "passed": true
         }
       ]
     }

@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"name\" = ?",
+          "value": "UPDATE \"users\" SET \"name\" = ?",
+          "passed": true
+        }
       ]
     },
     {
@@ -63,6 +74,20 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 22,
+          "at": 22,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "LIMIT 10",
+            "options": 0
+          },
+          "value": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)",
+          "passed": true
+        }
       ]
     },
     {
@@ -73,6 +98,52 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 51,
+          "at": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        },
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 1,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Group"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Group"
+          },
+          "passed": true
+        },
+        {
+          "line": 54,
+          "at": 54,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "posts.id",
+          "value": "posts.id",
+          "passed": true
+        },
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": [
+            "count(posts.id) >= 2"
+          ],
+          "value": [
+            "count(posts.id) >= 2"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -83,6 +154,52 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 68,
+          "at": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        },
+        {
+          "line": 70,
+          "at": 70,
+          "occurrence": 1,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Group"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Group"
+          },
+          "passed": true
+        },
+        {
+          "line": 71,
+          "at": 71,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "posts.id",
+          "value": "posts.id",
+          "passed": true
+        },
+        {
+          "line": 72,
+          "at": 72,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": [
+            "count(posts.id) >= 2"
+          ],
+          "value": [
+            "count(posts.id) >= 2"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -93,6 +210,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 36,
+          "at": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "count(posts.id) >= 2"
+          ],
+          "value": [
+            "count(posts.id) >= 2"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -103,6 +235,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 163,
+          "at": 163,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"foo\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"foo\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -113,6 +283,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 167,
+          "at": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"foo\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Attributes::Attribute",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "mysql": {
+                "sql": "\"users\".\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"users\".\"foo\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -143,6 +351,17 @@
               "sql": "UPDATE \"users\" SET \"name\" = NULL"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 82,
+          "at": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"name\" = NULL",
+          "value": "UPDATE \"users\" SET \"name\" = NULL",
+          "passed": true
         }
       ]
     },
@@ -175,6 +394,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 90,
+          "at": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET foo = bar",
+          "value": "UPDATE \"users\" SET foo = bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -206,6 +436,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 98,
+          "at": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'",
+          "value": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'",
+          "passed": true
+        }
       ]
     },
     {
@@ -216,6 +457,50 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 106,
+          "at": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -247,6 +532,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 114,
+          "at": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\"",
+          "value": "UPDATE \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -257,6 +553,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 119,
+          "at": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "sql": "UPDATE \"users\""
+              },
+              "mysql": {
+                "sql": "UPDATE \"users\""
+              },
+              "sqlite": {
+                "sql": "UPDATE \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "sql": "UPDATE \"users\""
+              },
+              "mysql": {
+                "sql": "UPDATE \"users\""
+              },
+              "sqlite": {
+                "sql": "UPDATE \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -287,6 +621,17 @@
               "sql": "UPDATE \"users\" FROM INNER JOIN \"posts\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 132,
+          "at": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" INNER JOIN \"posts\"",
+          "value": "UPDATE \"users\" INNER JOIN \"posts\"",
+          "passed": true
         }
       ]
     },
@@ -319,6 +664,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 142,
+          "at": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" WHERE \"users\".\"id\" = 1",
+          "value": "UPDATE \"users\" WHERE \"users\".\"id\" = 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -329,6 +685,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 151,
+          "at": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::UpdateManager",
+            "sql": {
+              "postgresql": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     }
   ],
