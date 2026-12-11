@@ -257,7 +257,8 @@ assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().fir
 `Fixtures::table::<M>(yaml)` rejects a file whose `_fixture: model_class:` names another model. `Fixtures::table_as::<M>(yaml)` loads the file as `M` whatever it names, the way Rails' `set_fixture_class bad_posts: Post` prevails over the file's own `model_class`. An unquoted all-zero scalar (`000`, which Psych reads as the octal integer 0) is the integer 0 in an integer column.
 
 ```rust,no_run
-# use loco_orm::fixtures::Fixtures; # fn f() -> loco_orm::Result<()> {
+# use loco_orm::fixtures::Fixtures;
+# fn f() -> loco_orm::Result<()> {
 # #[loco_orm::model(table = "posts")] struct Post { id: loco_orm::Id<Post>, title: String }
 let fx = Fixtures::new().table_as::<Post>("_fixture:\n  model_class: BadPostModel\n\nwelcome:\n  title: Welcome\n")?;
 # Ok(()) }
