@@ -412,3 +412,25 @@ async fn arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_par
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_should_support_distinct_on() {
+    let cx = Cx::arel().await;
+    // `SelectCore` with `DistinctOn.new(Arel.sql("aaron"))`: a statement of nothing else.
+    let q = loco_orm::raw::select_text().distinct_on_sql("aaron");
+    check_sql(
+        "L15",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_should_support_distinct() {
+    let cx = Cx::arel().await;
+    // `SelectCore` with `Distinct.new`.
+    let q = loco_orm::raw::select_text().distinct();
+    check_sql(
+        "L15",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

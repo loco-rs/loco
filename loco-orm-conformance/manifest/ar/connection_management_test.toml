@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_app_delegation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "na(R14)"
+status = "compile-fail"
 decision = "D2134"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "adapters"
 ruby = "test_body_responds_to_each"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "def"
-status = "na(R14)"
+status = "compile-fail"
 decision = "D2134"
 
 [[test]]
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_proxy_is_polite_to_its_body_and_responds_to_it"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "na(R14)"
+status = "compile-fail"
 decision = "D2134"
 
 [[test]]
@@ -111,5 +111,5 @@ area = "adapters"
 ruby = "test_doesn't_mutate_the_original_response"
 class = "ActiveRecord::ConnectionAdapters::ConnectionManagementTest"
 kind = "test"
-status = "na(R14)"
+status = "compile-fail"
 decision = "D2134"

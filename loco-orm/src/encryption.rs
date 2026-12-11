@@ -1092,3 +1092,26 @@ where
         }
     }
 }
+
+/// The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails
+/// `ActiveRecord::Encryption::AutoFilteredParameters`): `model.column` in the dot notation, the model's underscored
+/// name. A column named in `excluded` (`excluded_from_filter_parameters`) is left out.
+#[must_use]
+pub fn auto_filtered_parameters<M: crate::model::Model>(excluded: &[&str]) -> Vec<String> {
+    let mut model = String::new();
+    for (at, c) in M::NAME.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if at > 0 {
+                model.push('_');
+            }
+            model.push(c.to_ascii_lowercase());
+        } else {
+            model.push(c);
+        }
+    }
+    M::COLUMNS
+        .iter()
+        .filter(|c| c.encryption.is_some() && !excluded.contains(&c.name))
+        .map(|c| format!("{model}.{}", c.name))
+        .collect()
+}

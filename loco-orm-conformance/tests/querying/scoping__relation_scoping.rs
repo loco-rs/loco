@@ -898,3 +898,35 @@ pub struct OrderedDeveloper {
     pub legacy_created_on: Option<NaiveDateTime>,
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_scope_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `SpecialPostWithDefaultScope.Special::unscoped_all()`: a named scope that leaves the default scope.
+    let rows = Special::unscoped_all().all(&tx).await.unwrap();
+    check("L340", &RelOf("SpecialPostWithDefaultScope", &rows));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoping_with_query_method_works_in_the_scope_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `SpecialPostWithDefaultScope.Special::authorless()`: a named scope that leaves the default scope.
+    let rows = Special::authorless().all(&tx).await.unwrap();
+    check("L345", &RelOf("SpecialPostWithDefaultScope", &rows));
+}
+
+use loco_orm_conformance::ar::assoc::l1::SpecialPostWithDefaultScope as Special;
+
+/// A relation of any model as the oracle records it: its class and the rows it loads.
+struct RelOf<'a, M>(&'a str, &'a [M]);
+
+impl<M: Ser> Ser for RelOf<'_, M> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__relation": self.0,
+            "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+        })
+    }
+}

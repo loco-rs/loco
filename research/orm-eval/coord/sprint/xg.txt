@@ -1,0 +1,6 @@
+# XG sprint: ports that may still fail after the keep-going verify (written without running).
+adapters__postgresql__postgresql_adapter__test_only_reload_type_map_once_for_every_unrecognized_type  counts 2/1/2 need a pg_type read on the first unknown OID (loco-orm reads none: 1/1/1)
+adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newly_defined_types  L615 expects DROP TYPE to be followed by a `from pg_type` read (loco-orm sends only the DROP)
+adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_behavior_ignore  L717 reads the sqlx notice event as libpq's stderr line
+asynchronous_queries__test_async_query_cache  Cached over a Db: is_scheduled false after a cached count
+asynchronous_queries__test_async_query_foreground_fallback  load_now statement event is_async false

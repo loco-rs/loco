@@ -1,0 +1,15 @@
+error[E0271]: type mismatch resolving `<[&str; 3] as IntoIterator>::Item == Cond<User>`
+ --> tests/ui/arel__select_manager__test_should_create_and_nodes.rs:8:34
+  |
+8 |     let _ = Cond::<User>::all_of(["foo", "bar", "baz"]);
+  |             -------------------- ^^^^^^^^^^^^^^^^^^^^^ expected `Cond<User>`, found `&str`
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = note: expected struct `loco_orm::Cond<loco_orm_conformance::arel::User>`
+          found reference `&str`
+note: required by a bound in `loco_orm::Cond::<S>::all_of`
+ --> $WORKSPACE/loco-orm/src/expr.rs
+  |
+  |     pub fn all_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
+  |                                   ^^^^^^^^^^^ required by this bound in `Cond::<S>::all_of`
