@@ -163,9 +163,9 @@ area = "querying"
 ruby = "test_merge!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D118"
-tags = ["spec-gap:11:merge"]
+status = "compile-fail"
+decision = "D3507"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
 id = "relation__mutation__test_merge_with_a_proc"
@@ -174,9 +174,9 @@ area = "querying"
 ruby = "test_merge_with_a_proc"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D118"
-tags = ["spec-gap:11:merge"]
+status = "port"
+decision = "D3507"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
 
 [[test]]
 id = "relation__mutation__test_none"

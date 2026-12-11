@@ -61,4 +61,6 @@ area = "querying"
 ruby = "test_does_not_mutate"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)"]

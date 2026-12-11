@@ -3752,6 +3752,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
 - D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
 - D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
+- D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
@@ -3776,3 +3777,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
 - D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
+- D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.

@@ -51,6 +51,9 @@ pub struct Base(pub &'static str);
 #[derive(Clone, Default)]
 pub struct Registry {
     databases: Arc<BTreeMap<(Base, ShardKey), Db>>,
+    caches: crate::exec::CacheGroup,
+    /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
+    writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
 }
 
 impl Registry {
@@ -68,6 +71,29 @@ impl Registry {
         self
     }
 
+    /// The group of query caches of the application: a cache put in it with
+    /// [`Cached::in_group`](crate::Cached::in_group) is emptied by a write through any other
+    /// (Rails clears the query cache of every pool when one writes).
+    #[must_use]
+    pub const fn cache_group(&self) -> &crate::exec::CacheGroup {
+        &self.caches
+    }
+
+    /// Every database registered, in base and shard order (Rails `connection_pool_list(:all)`).
+    #[must_use]
+    pub fn pools(&self) -> Vec<&Db> {
+        self.databases.values().collect()
+    }
+
+    /// [`Registry::connect`] with a writing role only: routing to the reading role of that shard is
+    /// `Error::ConnectionNotDefined` (Rails `connects_to shards: { two: { writing: :default } }`).
+    #[must_use]
+    pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+        Arc::make_mut(&mut self.databases).insert((base, shard), db);
+        Arc::make_mut(&mut self.writing_only).insert((base, shard));
+        self
+    }
+
     /// The shards registered for `base`, in name order.
     #[must_use]
     pub fn shards(&self, base: Base) -> Vec<ShardKey> {
@@ -75,6 +101,34 @@ impl Registry {
             .keys()
             .filter(|(b, _)| *b == base)
             .map(|(_, s)| *s)
+            .collect()
+    }
+
+    /// Rails `Base.shard_keys`: the shards a `connects_to shards:` named, without the default shard. Empty for a base
+    /// that connects to one database.
+    #[must_use]
+    pub fn shard_keys(&self, base: Base) -> Vec<ShardKey> {
+        self.shards(base)
+            .into_iter()
+            .filter(|s| *s != ShardKey::DEFAULT)
+            .collect()
+    }
+
+    /// Rails `Base.sharded?`: the base connects to named shards.
+    #[must_use]
+    pub fn sharded(&self, base: Base) -> bool {
+        !self.shard_keys(base).is_empty()
+    }
+
+    /// Rails `connected_to_all_shards`: the executor of every shard of `base` under `scope`, in shard order. A base with
+    /// no named shard has none.
+    ///
+    /// # Errors
+    /// As [`Registry::route`].
+    pub fn route_all_shards(&self, base: Base, scope: &Scope) -> Result<Vec<Routed>> {
+        self.shard_keys(base)
+            .into_iter()
+            .map(|shard| self.route(base, &scope.shard(shard)))
             .collect()
     }
 
@@ -110,14 +164,19 @@ impl Registry {
                 prevent = Some(p);
             }
         }
-        let db = self.databases.get(&(base, shard)).cloned().ok_or_else(|| {
-            // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
-            Error::ConnectionNotDefined {
-                connection_name: base.0.to_owned(),
-                shard: shard.0.to_owned(),
-                role: role_name(role).to_owned(),
-            }
-        })?;
+        let db = self
+            .databases
+            .get(&(base, shard))
+            .filter(|_| role == Role::Writing || !self.writing_only.contains(&(base, shard)))
+            .cloned()
+            .ok_or_else(|| {
+                // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
+                Error::ConnectionNotDefined {
+                    connection_name: base.0.to_owned(),
+                    shard: shard.0.to_owned(),
+                    role: role_name(role).to_owned(),
+                }
+            })?;
         Ok(Routed {
             db,
             base,

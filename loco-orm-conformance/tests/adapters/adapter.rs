@@ -757,3 +757,15 @@ async fn adapter__test_type_to_sql_returns_a_string_for_unmapped_types() {
     );
     check("L363", &sql.expect("type_to_sql"));
 }
+
+// A row that was `na(R13)` (unit XN, D3303): a `sql.active_record` subscriber that raises.
+#[tokio::test]
+async fn adapter__test_exceptions_from_notifications_are_not_translated() {
+    let cx = Cx::new(&[]).await;
+    let original = "This StandardError shouldn't get translated";
+    cx.db()
+        .on_statement_fallible(move |_| Err(Error::Configuration(original.to_owned())));
+    let result = raw::execute("SELECT 1").run(cx.db()).await;
+    check_err("L278", &result);
+    check_err("L281", &result);
+}

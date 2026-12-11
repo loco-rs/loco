@@ -84,8 +84,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting SQL literal"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:na(R13)"]
+status = "port"
+tags = ["t1e:was:na(R13)", "xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable"
@@ -94,8 +95,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should not change retryable if SQL literal is marked as retryable"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:na(R13)"]
+status = "port"
+tags = ["t1e:was:na(R13)", "xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_if_sql_literal_is_not_retryable"
@@ -144,8 +146,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should mark collector as non-retryable when visiting delete statement node"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:na(R13)"]
+status = "port"
+tags = ["t1e:was:na(R13)", "xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
@@ -385,7 +388,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Integer"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_hash"
@@ -404,7 +409,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Set"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_bigdecimal"
@@ -432,7 +439,9 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_NilClass"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_unsupported_input_should_raise_unsupportedvisiterror"

@@ -1327,8 +1327,7 @@ area = "persistence"
 ruby = "test_update_columns_changing_id"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "compile-fail"
 tags = ["spec:6.3"]
 
 [[test]]
@@ -1474,9 +1473,9 @@ area = "persistence"
 ruby = "test_instantiate_creates_a_new_instance"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R03)"
-decision = "D126"
-tags = ["was:na(R05)", "t3:was:deferred(sti)"]
+status = "port"
+decision = "D3506"
+tags = ["was:na(R05)", "t3:was:deferred(sti)", "d3506:was:na(R03)"]
 
 [[test]]
 id = "persistence__test_reload_removes_custom_selects"
@@ -1485,9 +1484,9 @@ area = "persistence"
 ruby = "test_reload_removes_custom_selects"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"]
+status = "port"
+decision = "D3506"
+tags = ["was:na(R11)", "t1e:was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "persistence__test_find_via_reload"

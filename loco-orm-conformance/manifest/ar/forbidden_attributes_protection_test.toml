@@ -11,8 +11,7 @@ area = "attributes"
 ruby = "test_forbidden_attributes_cannot_be_used_for_mass_assignment"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -31,8 +30,7 @@ area = "attributes"
 ruby = "test_forbidden_attributes_cannot_be_used_for_sti_inheritance_column"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -62,8 +60,7 @@ area = "attributes"
 ruby = "test_blank_attributes_should_not_raise"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -73,8 +70,7 @@ area = "attributes"
 ruby = "test_create_with_checks_permitted"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -102,8 +98,7 @@ area = "attributes"
 ruby = "test_where_checks_permitted"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -131,8 +126,7 @@ area = "attributes"
 ruby = "test_where_not_checks_permitted"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:12.7"]
 
 [[test]]
