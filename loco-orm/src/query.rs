@@ -984,6 +984,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast
     }
 
+    /// The statement and the loads a scope asked for (`-> { with(..) }`).
+    pub(crate) fn into_ast_and_loads(self) -> (SelectAst, L) {
+        (self.ast, self.loads)
+    }
+
     pub(crate) fn filter_node(mut self, node: Node) -> Self {
         self.ast.and_filter(node);
         self
