@@ -2840,3 +2840,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2935 | XJ | Db::pool_id / Routed::pool_id; fixtures writing_and_reading same rows (2) ported | decisions/D2935.md |
 | D2936 | XJ | connection_handler_test: 16 rows ported on Registry/DatabaseConfigs (default_env, pool lookups, cleanup); rest keep na(R07) with reasons | decisions/D2936.md |
 | D2143 | XB | na(R17) audit batch 3: 4 attribute/validation rows that need no connection -> port | decisions/D2143.md |
+| D2937 | XJ | connection_handlers_multi_db: 10 writing/reading rows ported (Registry configs, pool_ids, acquire_role); 3 custom-role rows stay | decisions/D2937.md |

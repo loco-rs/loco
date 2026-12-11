@@ -53,6 +53,8 @@ pub struct Registry {
     databases: Arc<BTreeMap<(Base, ShardKey), Db>>,
     /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
     writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
+    /// The configuration each role of a `(base, shard)` was opened from (Rails `pool.db_config`).
+    configs: Arc<BTreeMap<(Base, ShardKey, bool), crate::database_url::EnvConfig>>,
 }
 
 impl Registry {
@@ -77,6 +79,42 @@ impl Registry {
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self
+    }
+
+    /// Record the configuration `role` of `(base, shard)` was opened from (Rails `retrieve_connection_pool(..).db_config`).
+    #[must_use]
+    pub fn with_config(
+        mut self,
+        base: Base,
+        shard: ShardKey,
+        role: Role,
+        config: crate::database_url::EnvConfig,
+    ) -> Self {
+        Arc::make_mut(&mut self.configs).insert((base, shard, role == Role::Reading), config);
+        self
+    }
+
+    /// Rails `connection_pool_list(role)`: the identity of every pool that serves `role` (`None` is every role: the writing
+    /// pools, then the reading ones), in registration order of base and shard. A reading role that shares the writing pool
+    /// has no pool of its own and is not listed twice.
+    #[must_use]
+    pub fn pool_ids(&self, role: Option<Role>) -> Vec<u64> {
+        let mut out = Vec::new();
+        for ((base, shard), db) in self.databases.iter() {
+            let reading_listed = !self.writing_only.contains(&(*base, *shard));
+            for r in [Role::Writing, Role::Reading] {
+                if role.is_some_and(|want| want != r) {
+                    continue;
+                }
+                if r == Role::Reading
+                    && (!reading_listed || db.pool_id(r) == db.pool_id(Role::Writing))
+                {
+                    continue;
+                }
+                out.push(db.pool_id(r));
+            }
+        }
+        out
     }
 
     /// The shards registered for `base`, in name order.
@@ -331,6 +369,15 @@ impl Routed {
     #[must_use]
     pub const fn role(&self) -> Role {
         self.role
+    }
+
+    /// The configuration this role was registered with ([`Registry::with_config`]).
+    #[must_use]
+    pub fn db_config(&self, registry: &Registry) -> Option<crate::database_url::EnvConfig> {
+        registry
+            .configs
+            .get(&(self.base, self.shard, self.role == Role::Reading))
+            .cloned()
     }
 
     /// The identity of the pool this executor sends to ([`Db::pool_id`] for its role).
