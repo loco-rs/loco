@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3528 | XP | sprint: 31 attribute_test rows on node SQL; Loco in_range(..) is 1=1, a..=a is equality, new not_in_range | decisions/D3528.md |
 | D3527 | XP | sprint: check_node_sql + partial-statement builders; 11 arel rows on node-SQL | decisions/D3527.md |
 | D2406 | XE | `Tracked<M>` in-place dirty tracking, attributes by name, `AttributeMethods`, `Error::NoMethod` + NoMethodError mapping | decisions/D2406.md |
 | D3526 | XP | sprint: 2 arel table readers; verdict on the remaining node-object rows | decisions/D3526.md |

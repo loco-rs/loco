@@ -935,3 +935,328 @@ async fn arel__attributes__attribute__test_does_not_match_all_should_create_a_gr
         ),
     );
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_standard_range() {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(1)..=Id::new(3));
+    check_node_sql(
+        "L567",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(..=Id::new(3));
+    check_node_sql(
+        "L580",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(..=Id::new(3));
+    check_node_sql(
+        "L590",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(..Id::new(3));
+    check_node_sql(
+        "L600",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(..Id::new(3));
+    check_node_sql(
+        "L610",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_infinite_range() {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range::<_, Id<User>>(..);
+    check_node_sql(
+        "L620",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_infinite_range()
+{
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range::<_, Id<User>>(..);
+    check_node_sql(
+        "L627",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(0)..);
+    check_node_sql(
+        "L634",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(..=Id::new(0));
+    check_node_sql(
+        "L644",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(0)..);
+    check_node_sql(
+        "L654",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_implicitly_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(0)..);
+    check_node_sql(
+        "L664",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(0)..);
+    check_node_sql(
+        "L674",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range() {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(0)..Id::new(3));
+    check_node_sql(
+        "L698",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_where_the_begin_and_end_are_equal(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_range(Id::new(1)..=Id::new(1));
+    check_node_sql(
+        "L714",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_standard_range() {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(Id::new(1)..=Id::new(3));
+    check_node_sql(
+        "L805",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(..=Id::new(3));
+    check_node_sql(
+        "L823",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(..=Id::new(3));
+    check_node_sql(
+        "L833",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(..Id::new(3));
+    check_node_sql(
+        "L843",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(..Id::new(3));
+    check_node_sql(
+        "L853",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_infinite_range() {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range::<_, Id<User>>(..);
+    check_node_sql(
+        "L863",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_infinite_range(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range::<_, Id<User>>(..);
+    check_node_sql(
+        "L870",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(Id::new(0)..);
+    check_node_sql(
+        "L877",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(..=Id::new(0));
+    check_node_sql(
+        "L887",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(Id::new(0)..);
+    check_node_sql(
+        "L897",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_ending_at_infinity(
+) {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(Id::new(0)..);
+    check_node_sql(
+        "L907",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range()
+{
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_range(Id::new(0)..Id::new(3));
+    check_node_sql(
+        "L931",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_can_be_constructed_with_a_list() {
+    let cx = Cx::arel().await;
+    let cond = User::id.in_list([Id::new(1), Id::new(2), Id::new(3)]);
+    check_node_sql(
+        "L737",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_list() {
+    let cx = Cx::arel().await;
+    let cond = User::id.not_in_list([Id::new(1), Id::new(2), Id::new(3)]);
+    check_node_sql(
+        "L974",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_eq_all_should_create_a_grouping_node_2() {
+    let cx = Cx::arel().await;
+    let cond = loco_orm::Cond::all_of([User::id.eq(Id::new(1)), User::id.eq(Id::new(2))]);
+    check_node_sql(
+        "L1040",
+        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_asc_should_create_an_ascending_node() {
+    let cx = Cx::arel().await;
+    let q = User::query().order_by(User::id.asc()).select(User::id);
+    check_node_sql("L1056", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_desc_should_create_a_descending_node() {
+    let cx = Cx::arel().await;
+    let q = User::query().order_by(User::id.desc()).select(User::id);
+    check_node_sql("L1072", &Sql::of(&q, cx.db().dialect()));
+}
