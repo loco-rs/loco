@@ -197,7 +197,9 @@ area = "persistence"
 ruby = "test_dup_without_primary_key"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3616"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_record_not_persisted_after_rollback_transaction"

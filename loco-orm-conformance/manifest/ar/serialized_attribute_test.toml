@@ -433,7 +433,7 @@ ruby = "test_is_not_changed_when_stored_in_blob_frozen_payload"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "na(R09)"
-decision = "D254"
+decision = "D3616"
 
 [[test]]
 id = "serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil"
