@@ -77,7 +77,7 @@ area = "querying"
 ruby = "test_where_values_hash_with_in_clause"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__test_has_values"

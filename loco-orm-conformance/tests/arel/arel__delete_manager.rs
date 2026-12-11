@@ -29,3 +29,14 @@ async fn arel__delete_manager__test_handles_limit_properly() {
     n.expect("delete");
     check_sql("L13", &sql);
 }
+
+#[tokio::test]
+async fn arel__delete_manager__test_from_chains() {
+    let cx = Cx::arel().await;
+    // `dm.from(table)` returns the manager: `DELETE FROM "users"`
+    let q = loco_orm::raw::delete_from("users");
+    check_node_sql(
+        "L27",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

@@ -35,7 +35,7 @@ macro_rules! named {
 }
 
 /// `enum :status, [:proposed, :written, :published]`.
-#[db_enum(int)]
+#[db_enum(int, on(EBook::status))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
@@ -44,7 +44,7 @@ pub enum BStatus {
 named!(BStatus { Proposed => "proposed", Written => "written", Published => "published" });
 
 /// `enum :nullable_status, [:single, :married]`.
-#[db_enum(int)]
+#[db_enum(int, on(EBook::nullable_status))]
 pub enum NullableStatus {
     Single = 0,
     Married = 1,
@@ -52,7 +52,7 @@ pub enum NullableStatus {
 named!(NullableStatus { Single => "single", Married => "married" });
 
 /// `enum :language, [:english, :spanish, :french], prefix: :in`.
-#[db_enum(int)]
+#[db_enum(int, on(EBook::language, prefix = "in"))]
 pub enum Language {
     English = 0,
     Spanish = 1,
@@ -61,7 +61,11 @@ pub enum Language {
 named!(Language { English => "english", Spanish => "spanish", French => "french" });
 
 /// `enum :author_visibility, [:visible, :invisible], prefix: true` (and `illustrator_visibility`).
-#[db_enum(int)]
+#[db_enum(
+    int,
+    on(EBook::author_visibility, prefix = true),
+    on(EBook::illustrator_visibility, prefix = true)
+)]
 pub enum Visibility {
     Visible = 0,
     Invisible = 1,
@@ -69,7 +73,7 @@ pub enum Visibility {
 named!(Visibility { Visible => "visible", Invisible => "invisible" });
 
 /// `enum :font_size, [:small, :medium, :large], prefix: :with, suffix: true`.
-#[db_enum(int)]
+#[db_enum(int, on(EBook::font_size, prefix = "with", suffix = true))]
 pub enum FontSize {
     Small = 0,
     Medium = 1,
@@ -78,7 +82,7 @@ pub enum FontSize {
 named!(FontSize { Small => "small", Medium => "medium", Large => "large" });
 
 /// `enum :difficulty, [:easy, :medium, :hard], suffix: :to_read`.
-#[db_enum(int)]
+#[db_enum(int, on(EBook::difficulty, suffix = "to_read"))]
 pub enum Difficulty {
     Easy = 0,
     Medium = 1,
@@ -87,7 +91,7 @@ pub enum Difficulty {
 named!(Difficulty { Easy => "easy", Medium => "medium", Hard => "hard" });
 
 /// `enum :cover, { hard: "hard", soft: "soft" }`.
-#[db_enum(text)]
+#[db_enum(text, on(EBook::cover))]
 pub enum Cover {
     Hard,
     Soft,
@@ -95,7 +99,7 @@ pub enum Cover {
 named!(Cover { Hard => "hard", Soft => "soft" });
 
 /// `enum :symbol_status, { proposed: :proposed, published: :published }, prefix: true`.
-#[db_enum(text)]
+#[db_enum(text, on(EBook::symbol_status, prefix = true))]
 pub enum SymbolStatus {
     Proposed,
     Published,

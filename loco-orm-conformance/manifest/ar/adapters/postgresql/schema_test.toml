@@ -317,7 +317,7 @@ area = "adapters"
 ruby = "test_dump_indexes_for_schema_one"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_dump_indexes_for_schema_two"
@@ -326,7 +326,7 @@ area = "adapters"
 ruby = "test_dump_indexes_for_schema_two"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_dump_indexes_for_schema_multiple_schemas_in_search_path"
@@ -335,7 +335,7 @@ area = "adapters"
 ruby = "test_dump_indexes_for_schema_multiple_schemas_in_search_path"
 class = "SchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_dump_indexes_for_table_with_scheme_specified_in_name"
@@ -564,7 +564,7 @@ area = "adapters"
 ruby = "test_text_defaults_in_new_schema_when_overriding_domain"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_string_defaults_in_new_schema_when_overriding_domain"
@@ -573,7 +573,7 @@ area = "adapters"
 ruby = "test_string_defaults_in_new_schema_when_overriding_domain"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_decimal_defaults_in_new_schema_when_overriding_domain"
@@ -582,7 +582,7 @@ area = "adapters"
 ruby = "test_decimal_defaults_in_new_schema_when_overriding_domain"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_bpchar_defaults_in_new_schema_when_overriding_domain"
@@ -591,7 +591,7 @@ area = "adapters"
 ruby = "test_bpchar_defaults_in_new_schema_when_overriding_domain"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_text_defaults_after_updating_column_default"
@@ -600,7 +600,7 @@ area = "adapters"
 ruby = "test_text_defaults_after_updating_column_default"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_default_containing_quote_and_colons"
@@ -609,7 +609,7 @@ area = "adapters"
 ruby = "test_default_containing_quote_and_colons"
 class = "DefaultsUsingMultipleSchemasAndDomainTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_rename_table"

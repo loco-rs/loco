@@ -1198,9 +1198,8 @@ area = "attributes"
 ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2143"
-tags = ["spec:12.1"]
+status = "compile-fail"
+decision = "D2406"
 
 [[test]]
 id = "attribute_methods__test_attribute_names_on_a_new_record"

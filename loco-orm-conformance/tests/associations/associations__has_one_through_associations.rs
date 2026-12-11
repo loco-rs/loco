@@ -857,3 +857,65 @@ async fn associations__has_one_through_associations__test_assigning_has_one_thro
         .unwrap();
     check("L417", &via_speedometer);
 }
+
+// ---- unit XI (D2811): the next read after the through key changes ------------------------------------------
+
+/// `minivan.dashboard`, then `speedometer_id = s2`: the loaded target is stale and the next read is the other dashboard (`:389`-`:395`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes(
+) {
+    use loco_orm_conformance::ar::assoc::t1::Speedometer;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let read = || minivan.related(Minivan::dashboard).first(&tx);
+    let loaded = read().await.unwrap();
+    check_held(
+        "L389",
+        &["refute_predicate"],
+        read().await.unwrap() == loaded,
+    );
+    check("L390", &loaded);
+    Minivan::filter(Minivan::minivan_id.eq("m1"))
+        .change()
+        .speedometer_id(Some("s2".to_owned()))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let again = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L394", &["assert_predicate"], again != loaded);
+    check("L395", &again);
+}
+
+/// A minivan with no speedometer has no dashboard; once `speedometer_id` is set, the next read finds it (`:406`, `:407`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let minivan = Minivan::new().minivan_id("mnew").create(&tx).await.unwrap();
+    let nil = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    Minivan::filter(Minivan::minivan_id.eq("mnew"))
+        .change()
+        .speedometer_id(Some("s2".to_owned()))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let minivan = Minivan::find("mnew", &tx).await.unwrap();
+    let again = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L406", &["assert_predicate"], again != nil);
+    check("L407", &again);
+}

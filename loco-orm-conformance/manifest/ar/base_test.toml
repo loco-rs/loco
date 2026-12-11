@@ -709,8 +709,7 @@ area = "misc"
 ruby = "test_readonly_attributes_when_configured_to_not_raise"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-attribute-write"]
 
 [[test]]
@@ -1382,8 +1381,7 @@ area = "misc"
 ruby = "test_clear_cache!"
 class = "BasicsTest"
 kind = "def"
-status = "na(R10)"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_marshal_round_trip"
@@ -1654,8 +1652,7 @@ area = "misc"
 ruby = "test_resetting_column_information_doesn't_remove_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R10)"
-decision = "D255"
+status = "port"
 
 [[test]]
 id = "base__test_ignored_columns_are_not_present_in_columns_hash"

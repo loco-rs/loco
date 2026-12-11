@@ -821,3 +821,54 @@ async fn arel__select_manager__test_projections_reads_projections() {
     ));
     check("L1086", &q.select_values());
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_ast_should_return_the_ast() {
+    let cx = Cx::arel().await;
+    // `mgr.from table; mgr.ast`
+    let q = loco_orm::raw::select_text().from_sql("\"users\"");
+    check_node_sql("L370", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_order_chains() {
+    let cx = Cx::arel().await;
+    // `manager.order(table["id"])` returns the manager: its statement so far
+    let q = loco_orm::raw::select_text().order_sql("\"users\".\"id\"");
+    check_node_sql("L428", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_group_chains() {
+    let cx = Cx::arel().await;
+    // `manager.group(table["id"])` returns the manager
+    let q = loco_orm::raw::select_text().group_sql("\"users\".\"id\"");
+    check_node_sql("L705", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_take_chains() {
+    let cx = Cx::arel().await;
+    // `manager.take(1)` returns the manager
+    let q = loco_orm::raw::select_text().limit(1);
+    check_node_sql("L1117", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_distinct_chains() {
+    let cx = Cx::arel().await;
+    // `manager.distinct` and `manager.distinct(false)` return the manager
+    check_node_sql(
+        "L1189",
+        &compiled(&cx, &loco_orm::raw::select_text().distinct()),
+    );
+    check_node_sql("L1190#1", &compiled(&cx, &loco_orm::raw::select_text()));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_comment_chains() {
+    let cx = Cx::arel().await;
+    // `manager.comment("selecting")` returns the manager
+    let q = loco_orm::raw::select_text().comment("selecting");
+    check_node_sql("L1218", &compiled(&cx, &q));
+}

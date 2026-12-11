@@ -563,6 +563,26 @@ impl Hooks {
         Ok(())
     }
 
+    /// Rails' `schema_cache.size`: how many tables the cache holds something for.
+    pub fn schema_cache_size(&self) -> usize {
+        let columns = self
+            .column_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len();
+        let indexes = self
+            .index_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len();
+        let defaults = self
+            .default_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len();
+        columns + indexes + defaults
+    }
+
     /// Rails' `schema_cache.clear!`.
     pub fn clear_schema_cache(&self) {
         self.verified_targets

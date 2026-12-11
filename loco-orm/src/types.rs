@@ -1250,6 +1250,26 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn from_int(value: i32) -> Option<Self>;
 }
 
+/// Whether a column field holds an enum value, for a column that is nullable (`Option<E>`) or not (`E`): the predicate
+/// `#[db_enum(.., on(Model::column))]` generates (Rails `book.published?`).
+#[doc(hidden)]
+pub trait EnumHolds<E> {
+    /// The field holds `value`.
+    fn holds(&self, value: &E) -> bool;
+}
+
+impl<E: PartialEq> EnumHolds<E> for E {
+    fn holds(&self, value: &E) -> bool {
+        self == value
+    }
+}
+
+impl<E: PartialEq> EnumHolds<E> for Option<E> {
+    fn holds(&self, value: &E) -> bool {
+        self.as_ref() == Some(value)
+    }
+}
+
 /// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
 /// label, whatever the column stores. A text or native enum's label is its stored text; an
 /// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).

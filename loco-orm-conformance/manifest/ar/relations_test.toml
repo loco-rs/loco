@@ -198,7 +198,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_without_select_does_not_change_the_select"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D181"
 tags = ["spec:type-guaranteed:from-alias"]
 
@@ -271,7 +271,7 @@ area = "querying"
 ruby = "test_select_with_subquery_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -302,7 +302,7 @@ area = "querying"
 ruby = "test_group_with_subquery_string_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_eager_loading_in_from"
@@ -586,7 +586,7 @@ area = "querying"
 ruby = "test_reorder_deduplication"
 class = "RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_reorder_by_aliased_attributes"
@@ -875,7 +875,7 @@ area = "querying"
 ruby = "test_includes_with_select"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D3611"
 tags = ["d3600:was:na(R09)"]
 
@@ -1131,7 +1131,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:in-query-single-column"]
 
@@ -2458,7 +2458,7 @@ area = "querying"
 ruby = "test_relations_with_cached_arel_can't_be_mutated_[internal_API]"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "compile-fail"
 decision = "D3611"
 
 [[test]]
@@ -2883,7 +2883,7 @@ area = "querying"
 ruby = "test_#{method}_with_blank_value"
 class = "RelationTest"
 kind = "test"
-status = "na(R12)"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_multiple_find_or_create_by_within_transactions"

@@ -143,7 +143,7 @@ area = "querying"
 ruby = "test_reverse_order!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "relation__mutation__test_create_with"

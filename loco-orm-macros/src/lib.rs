@@ -11788,18 +11788,216 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     })
 }
 
+/// One `on(Model::column, ..)` binding of a `#[db_enum]`: Rails' `enum :column, [..], prefix:, suffix:, scopes:,
+/// instance_methods:` on the model that owns the column.
+struct EnumBinding {
+    model: syn::Path,
+    column: syn::Ident,
+    prefix: Option<String>,
+    suffix: Option<String>,
+    scopes: bool,
+    instance_methods: bool,
+}
+
+/// `prefix = true` (the column's name), `prefix = "in"` (that text).
+fn enum_affix(value: &Expr, column: &str) -> Result<Option<String>> {
+    match value {
+        Expr::Lit(lit) => match &lit.lit {
+            syn::Lit::Bool(b) if b.value => Ok(Some(column.to_owned())),
+            syn::Lit::Bool(_) => Ok(None),
+            syn::Lit::Str(text) => Ok(Some(text.value())),
+            _ => Err(Error::new(
+                value.span(),
+                "expected `true`, `false` or a string",
+            )),
+        },
+        _ => Err(Error::new(
+            value.span(),
+            "expected `true`, `false` or a string",
+        )),
+    }
+}
+
+fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut iter = metas.iter();
+    let Some(Meta::Path(target)) = iter.next() else {
+        return Err(Error::new(
+            list.span(),
+            "`on(Model::column, ..)` starts with the column: `on(Book::status)`",
+        ));
+    };
+    let mut segments: Vec<_> = target.segments.iter().cloned().collect();
+    let Some(last) = segments.pop() else {
+        return Err(Error::new(
+            target.span(),
+            "`on(Model::column)` names a column",
+        ));
+    };
+    if segments.is_empty() {
+        return Err(Error::new(
+            target.span(),
+            "`on(Model::column)` names a model and a column",
+        ));
+    }
+    let model = syn::Path {
+        leading_colon: target.leading_colon,
+        segments: segments.into_iter().collect(),
+    };
+    let column = last.ident;
+    let column_text = column.unraw().to_string();
+    let mut out = EnumBinding {
+        model,
+        column,
+        prefix: None,
+        suffix: None,
+        scopes: true,
+        instance_methods: true,
+    };
+    for meta in iter {
+        match meta {
+            Meta::NameValue(pair) if pair.path.is_ident("prefix") => {
+                out.prefix = enum_affix(&pair.value, &column_text)?;
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("suffix") => {
+                out.suffix = enum_affix(&pair.value, &column_text)?;
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("scopes") => {
+                out.scopes = !matches!(&pair.value, Expr::Lit(l) if matches!(&l.lit, syn::Lit::Bool(b) if !b.value));
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("instance_methods") => {
+                out.instance_methods = !matches!(&pair.value, Expr::Lit(l) if matches!(&l.lit, syn::Lit::Bool(b) if !b.value));
+            }
+            other => {
+                return Err(Error::new(
+                    other.span(),
+                    "`on(..)` takes `prefix = true | \"text\"`, `suffix = true | \"text\"`, `scopes = false` and `instance_methods = false`",
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The scopes, predicates and bang setters Rails' `enum` generates for one bound column.
+fn enum_methods(
+    binding: &EnumBinding,
+    enum_name: &syn::Ident,
+    variants: &[syn::Ident],
+    method_names: &[Option<String>],
+    krate: &Tokens,
+) -> Tokens {
+    let model = &binding.model;
+    let column = &binding.column;
+    let model_text = model
+        .segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_default();
+    let names: Vec<String> = variants
+        .iter()
+        .zip(method_names)
+        .map(|(v, given)| {
+            format!(
+                "{}{}{}",
+                binding
+                    .prefix
+                    .as_ref()
+                    .map_or(String::new(), |p| format!("{p}_")),
+                given
+                    .clone()
+                    .unwrap_or_else(|| snake_case(&v.unraw().to_string())),
+                binding
+                    .suffix
+                    .as_ref()
+                    .map_or(String::new(), |s| format!("_{s}")),
+            )
+        })
+        .collect();
+    let mut items = Vec::new();
+    let mut warnings = Vec::new();
+    for (variant, name) in variants.iter().zip(&names) {
+        if binding.scopes {
+            let positive = syn::Ident::new(name, variant.span());
+            items.push(quote! {
+                /// The rows whose column holds this value (Rails' generated scope).
+                #[allow(non_snake_case)]
+                pub fn #positive() -> #krate::Query<#model> {
+                    <#model as #krate::Model>::query()
+                        .filter(#model::#column.eq(#enum_name::#variant))
+                }
+            });
+            let negative_name = format!("not_{name}");
+            if names.iter().any(|other| *other == negative_name) {
+                // Rails logs the clash and keeps the declared value's scope.
+                warnings.push(format!(
+                    "Enum element '{negative_name}' in {model_text} uses the prefix 'not_'. This has caused a conflict with auto generated negative scopes. Avoid using enum elements starting with 'not' where the positive form is also an element."
+                ));
+            } else {
+                let negative = syn::Ident::new(&negative_name, variant.span());
+                items.push(quote! {
+                    /// The rows whose column holds anything else (Rails' generated `not_` scope).
+                    #[allow(non_snake_case)]
+                    pub fn #negative() -> #krate::Query<#model> {
+                        <#model as #krate::Model>::query()
+                            .filter(#model::#column.ne(#enum_name::#variant))
+                    }
+                });
+            }
+        }
+        if binding.instance_methods {
+            let predicate = syn::Ident::new(&format!("is_{name}"), variant.span());
+            let setter = syn::Ident::new(&format!("set_{name}"), variant.span());
+            items.push(quote! {
+                /// Whether the column holds this value (Rails' generated predicate).
+                #[allow(non_snake_case)]
+                pub fn #predicate(&self) -> bool {
+                    #krate::__private::EnumHolds::holds(&self.#column, &#enum_name::#variant)
+                }
+                /// Store this value and return the saved row (Rails' generated bang setter).
+                #[allow(non_snake_case)]
+                pub async fn #setter<X>(&self, db: &X) -> #krate::Result<#model>
+                where
+                    X: #krate::Executor + #krate::__private::Suits<<#model as #krate::Model>::Write>,
+                {
+                    <#model as #krate::__private::Record>::change(self)
+                        .#column(#enum_name::#variant)
+                        .update(db)
+                        .await
+                }
+            });
+        }
+    }
+    let warnings_fn = syn::Ident::new(&format!("{}_enum_warnings", column.unraw()), column.span());
+    quote! {
+        impl #model {
+            #(#items)*
+            /// What Rails logs when the enum's values clash with the generated negative scopes.
+            pub fn #warnings_fn() -> ::std::vec::Vec<&'static str> {
+                ::std::vec![#(#warnings),*]
+            }
+        }
+    }
+}
+
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
     // `snake_case` variant name for an integer or float one.
     let item: ItemEnum = syn::parse2(input.clone())?;
     let mut by_name = false;
     let mut krate_path = None;
+    let mut bindings = Vec::new();
+    let mut kept = Vec::new();
     if !args.is_empty() {
-        for meta in &syn::parse::Parser::parse2(
+        for meta in syn::parse::Parser::parse2(
             Punctuated::<Meta, Token![,]>::parse_terminated,
             args.clone(),
         )? {
-            match meta {
+            match &meta {
+                Meta::List(list) if list.path.is_ident("on") => {
+                    bindings.push(enum_binding(list)?);
+                    continue;
+                }
                 Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => {
                     by_name = true
                 }
@@ -11808,9 +12006,25 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 }
                 _ => {}
             }
+            kept.push(meta);
         }
     }
-    let core = db_enum_core(args, input)?;
+    let args = quote!(#(#kept),*);
+    // `#[method_name("American_Bobtail")]`: the name Rails' enum methods carry for a value whose key is not an identifier.
+    let mut stripped = item.clone();
+    let mut method_names: Vec<Option<String>> = Vec::new();
+    for variant in &mut stripped.variants {
+        let mut given = None;
+        for attr in &variant.attrs {
+            if attr.path().is_ident("method_name") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                given = Some(lit.value());
+            }
+        }
+        variant.attrs.retain(|a| !a.path().is_ident("method_name"));
+        method_names.push(given);
+    }
+    let core = db_enum_core(args, stripped.to_token_stream())?;
     let krate = crate_tokens(krate_path.as_ref());
     let name = &item.ident;
     let mut idents = Vec::new();
@@ -11832,8 +12046,13 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         idents.push(variant.ident.clone());
         labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
+    let methods: Vec<Tokens> = bindings
+        .iter()
+        .map(|binding| enum_methods(binding, name, &idents, &method_names, &krate))
+        .collect();
     Ok(quote! {
         #core
+        #(#methods)*
         impl #krate::__private::EnumLabels for #name {
             const LABELS: &'static [&'static str] = &[#(#labels),*];
             fn label(&self) -> &'static str {
