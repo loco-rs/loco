@@ -43,4 +43,5 @@ mod associations__nested_through_associations;
 mod common;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod ea;
+mod hmt_xn;
 mod strict_loading;

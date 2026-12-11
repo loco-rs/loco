@@ -1115,6 +1115,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.offset
     }
 
+    /// Take the terms the default scope of `J` adds off this query (Rails `FirstPost.unscoped { .. }` around a read that
+    /// reaches `J` through a link): the scope of a model the query joins, not of the query's own.
+    #[must_use]
+    pub fn unscope_default_of<J: Model>(mut self) -> Self {
+        crate::load::lift_default_scope::<J>(&mut self.ast);
+        self
+    }
+
     /// Rails `order_values`: each order term as text. A raw text term is its text with its values written in
     /// (`Arel.sql("title LIKE ?", "%suffix")` is `title LIKE '%suffix'`); a column is `"table"."column"` (`DESC` when
     /// descending).

@@ -16,7 +16,7 @@ pub(crate) use graph::validates as validates_children;
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
     IntoChild, Kid, Kids, Member, NestedError, NewValues, Owner, Parent, Pending, RawTarget,
-    SetIds, Through,
+    SetIds, Shared, Through,
 };
 pub use nested::{
     __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,

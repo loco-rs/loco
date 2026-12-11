@@ -1,0 +1,431 @@
+//! `associations/has_many_through_associations_test.rb` rows taken over in the sprint (unit XN, D1970).
+use loco_orm::Graph;
+use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::t1::hmt::{Person, Post};
+use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
+
+const FIXTURES: &[&str] = &[
+    "posts",
+    "readers",
+    "people",
+    "comments",
+    "authors",
+    "categories",
+    "taggings",
+    "tags",
+    "owners",
+    "pets",
+    "toys",
+    "jobs",
+    "references",
+    "companies",
+    "members",
+    "author_addresses",
+    "subscribers",
+    "books",
+    "subscriptions",
+    "developers",
+    "categorizations",
+    "essays",
+    "clubs",
+    "memberships",
+    "organizations",
+];
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_include() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `person = Person.new; post = Post.new; person.posts << post; assert_includes person.posts, post`
+    let graph = Graph::create(Person::new()).through(Person::posts, Post::new());
+    check_held(
+        "L225",
+        &["assert_includes"],
+        graph.targets(Person::posts).len() == 1,
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_uses_the_through_model_to_create_transactions(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(2, &tx).await.unwrap();
+    let david = Person::find(1, &tx).await.unwrap();
+    let michael = Person::find(2, &tx).await.unwrap();
+    // `post.people = [person, other_person]`: one transaction, on the join model.
+    let (done, _sql, control) =
+        capture_counted(post.assoc(CPost::people).replace(&[david, michael], &tx)).await;
+    done.unwrap();
+    check("L937", &((control / 2) as i64));
+}
+
+// ---- a post whose author is set but not saved: through reads over the author (`Post.new.author = mary`) ----------------
+
+#[model(table = "authors")]
+#[has_many(books: XtBook, foreign_key = author_id)]
+#[has_many(subscriptions: XtSubscription, through = books, source = subscriptions)]
+pub struct XtAuthor {
+    pub id: Id<XtAuthor>,
+    pub name: String,
+}
+
+#[model(table = "books")]
+#[has_many(subscriptions: XtSubscription, foreign_key = book_id)]
+pub struct XtBook {
+    pub id: Id<XtBook>,
+    pub author_id: Option<Id<XtAuthor>>,
+    pub name: Option<String>,
+}
+
+#[model(table = "subscriptions")]
+pub struct XtSubscription {
+    pub id: Id<XtSubscription>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<Id<XtBook>>,
+}
+loco_orm_conformance::ser_model!(XtSubscription);
+
+/// `Post` with `has_many :subscriptions, through: :author` (an author with `has_many :subscriptions, through: :books`).
+#[model(table = "posts")]
+#[belongs_to(author: XtAuthor)]
+#[has_many(subscriptions: XtSubscription, through = author, source = subscriptions)]
+pub struct XtPost {
+    pub id: Id<XtPost>,
+    pub author_id: Option<Id<XtAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_single_has_many_through_association_with_unpersisted_parent_instance(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for (author, name, first, key) in [
+        (
+            2_i64,
+            "essays on single has many through associations 1",
+            0_u64,
+            "L1605",
+        ),
+        (
+            3,
+            "essays on single has many through associations 2",
+            1,
+            "L1612",
+        ),
+    ] {
+        let author = XtAuthor::find(author, &tx).await.unwrap();
+        // `post.author = author` on a new post: the author is the post's link, the post is not stored.
+        let post = XtPost::new().author_id(Some(author.id));
+        let book = author
+            .assoc(XtAuthor::books)
+            .create(XtBook::new().name(name), &tx)
+            .await
+            .unwrap();
+        let subscription = XtSubscription::query()
+            .order_by(XtSubscription::id)
+            .offset(first)
+            .limit(1)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        book.assoc(XtBook::subscriptions)
+            .push(&subscription, &tx)
+            .await
+            .unwrap();
+        let read = post.related(XtPost::subscriptions).all(&tx).await.unwrap();
+        check(key, &read);
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_get_ids_for_has_many_through_with_conditions_should_not_preload(
+) {
+    use loco_orm_conformance::ar::ij::TaggedPost;
+    use loco_orm_conformance::sql::capture;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    loco_orm::raw::execute(
+        "INSERT INTO taggings (tag_id, taggable_type, taggable_id) VALUES (2, 'Post', 1)",
+    )
+    .run(&tx)
+    .await
+    .unwrap();
+    let welcome = TaggedPost::find(1, &tx).await.unwrap();
+    // `posts(:welcome).misc_tag_ids`: one read of the keys, no preload statement behind it.
+    let (ids, sql) = capture(welcome.related(TaggedPost::misc_tags).ids(&tx)).await;
+    ids.unwrap();
+    check("L903", &((sql.statements.len() - 1) as i64));
+}
+
+// ---- built records through a graph: `person.references.build.build_job`, `author.posts.build.comments.build` ---------
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_include_method_in_association_through_should_return_true_for_instance_added_with_build(
+) {
+    use loco_orm_conformance::ar::assoc::t1::hmt::{Job, Reference};
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `person = Person.new; reference = person.references.build; job = reference.build_job; person.jobs.include?(job)`
+    let graph = Graph::create(Person::new()).has_many(
+        Person::references,
+        Graph::create(Reference::new()).belongs_to(Reference::job, Job::new()),
+    );
+    check_held(
+        "L1092",
+        &["assert_includes"],
+        graph.through_targets(Person::jobs).len() == 1,
+    );
+}
+
+#[model(table = "authors")]
+#[has_many(posts: XtAPost, foreign_key = author_id)]
+#[has_many(comments: XtAComment, through = posts, source = comments)]
+pub struct XtAAuthor {
+    pub id: Id<XtAAuthor>,
+    pub name: String,
+}
+
+#[model(table = "posts")]
+#[has_many(comments: XtAComment, foreign_key = post_id)]
+pub struct XtAPost {
+    pub id: Id<XtAPost>,
+    pub author_id: Option<Id<XtAAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+
+#[model(table = "comments")]
+pub struct XtAComment {
+    pub id: Id<XtAComment>,
+    pub post_id: Option<Id<XtAPost>>,
+    pub body: Option<String>,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_include_method_in_association_through_should_return_true_for_instance_added_with_nested_builds(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `author = Author.new; post = author.posts.build; comment = post.comments.build; author.comments.include?(comment)`
+    let graph = Graph::create(XtAAuthor::new()).has_many(
+        XtAAuthor::posts,
+        Graph::create(XtAPost::new()).has_many(XtAPost::comments, XtAComment::new()),
+    );
+    check_held(
+        "L1099",
+        &["assert_includes"],
+        graph.through_targets(XtAAuthor::comments).len() == 1,
+    );
+}
+
+// ---- `organization.posts.build` through a has_one author ----------------------------------------------------------
+
+#[model(table = "organizations")]
+#[has_one(author: XtOrgAuthor, foreign_key = organization_id, primary_key = name)]
+#[has_many(posts: XtAPost, through = author, source = posts)]
+pub struct XtOrg {
+    pub id: Id<XtOrg>,
+    pub name: Option<String>,
+}
+
+#[model(table = "authors")]
+#[has_many(posts: XtAPost, foreign_key = author_id)]
+pub struct XtOrgAuthor {
+    pub id: Id<XtOrgAuthor>,
+    pub name: String,
+    pub organization_id: Option<String>,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_for_has_many_through_association()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let nsa = XtOrg::filter(XtOrg::name.eq("No Such Agency"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let author = nsa
+        .related(XtOrg::author)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let direct = author.assoc(XtOrgAuthor::posts).build(XtAPost::new());
+    let through = nsa
+        .assoc(XtOrg::posts)
+        .build_through(XtAPost::new(), &tx)
+        .await
+        .unwrap();
+    check_held(
+        "L1467",
+        &["assert_equal"],
+        direct.get(XtAPost::author_id) == through.get(XtAPost::author_id)
+            && through.get(XtAPost::author_id).is_some(),
+    );
+}
+
+/// `Post` with `has_many :books, through: :author` and `has_many :subscriptions, through: :books` (a through of a through).
+#[model(table = "posts")]
+#[belongs_to(author: XtAuthor)]
+#[has_many(books: XtBook, through = author, source = books)]
+#[has_many(subscriptions: XtSubscription, through = books, source = subscriptions)]
+pub struct XtNestedPost {
+    pub id: Id<XtNestedPost>,
+    pub author_id: Option<Id<XtAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_nested_has_many_through_association_with_unpersisted_parent_instance(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for (author, name, first, key) in [
+        (
+            2_i64,
+            "essays on nested has many through associations 1",
+            0_u64,
+            "L1628",
+        ),
+        (
+            3,
+            "essays on nested has many through associations 2",
+            1,
+            "L1635",
+        ),
+    ] {
+        let author = XtAuthor::find(author, &tx).await.unwrap();
+        let post = XtNestedPost::new().author_id(Some(author.id));
+        let book = author
+            .assoc(XtAuthor::books)
+            .create(XtBook::new().name(name), &tx)
+            .await
+            .unwrap();
+        let subscription = XtSubscription::query()
+            .order_by(XtSubscription::id)
+            .offset(first)
+            .limit(1)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        book.assoc(XtBook::subscriptions)
+            .push(&subscription, &tx)
+            .await
+            .unwrap();
+        let read = post
+            .related(XtNestedPost::subscriptions)
+            .all(&tx)
+            .await
+            .unwrap();
+        check(key, &read);
+    }
+}
+
+// ---- one new member reached from two owners (`club.simple_members.build`, `program.members << member`) ---------------
+
+#[model(table = "clubs")]
+#[has_many(program_offerings: XtOffering, foreign_key = club_id)]
+#[has_many(programs: XtProgram, through = program_offerings, source = program)]
+#[has_many(simple_memberships: XtMembership, foreign_key = club_id)]
+#[has_many(simple_members: XtMember, through = simple_memberships, source = simple_member)]
+pub struct XtClub {
+    pub id: Id<XtClub>,
+    pub name: Option<String>,
+}
+
+#[model(table = "members")]
+pub struct XtMember {
+    pub id: Id<XtMember>,
+    pub name: Option<String>,
+}
+
+#[model(table = "memberships")]
+#[belongs_to(club: XtClub)]
+#[belongs_to(simple_member: XtMember, foreign_key = member_id)]
+pub struct XtMembership {
+    pub id: Id<XtMembership>,
+    pub club_id: Option<Id<XtClub>>,
+    pub member_id: Option<Id<XtMember>>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+#[model(table = "program_offerings")]
+#[belongs_to(club: XtClub)]
+#[belongs_to(program: XtProgram)]
+pub struct XtOffering {
+    pub id: Id<XtOffering>,
+    pub club_id: Option<Id<XtClub>>,
+    pub program_id: Option<Id<XtProgram>>,
+}
+
+#[model(table = "programs")]
+#[has_many(enrollments: XtEnrollment, foreign_key = program_id)]
+#[has_many(members: XtMember, through = enrollments, source = member)]
+pub struct XtProgram {
+    pub id: Id<XtProgram>,
+    pub name: Option<String>,
+}
+
+#[model(table = "enrollments")]
+#[belongs_to(program: XtProgram)]
+#[belongs_to(member: XtMember)]
+pub struct XtEnrollment {
+    pub id: Id<XtEnrollment>,
+    pub program_id: Option<Id<XtProgram>>,
+    pub member_id: Option<Id<XtMember>>,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_from_same_parent_to_same_child_creates_join_models(
+) {
+    use loco_orm::Shared;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The one new member goes into the club's simple members and into the program's members; the program goes into the club's programs.
+    let member = Shared::new(XtMember::new().name("Jane Doe"));
+    let club = Graph::create(XtClub::new().name("Awesome Rails Club"))
+        .through(
+            XtClub::programs,
+            Graph::create(XtProgram::new().name("Learn Ruby on Rails"))
+                .through(XtProgram::members, member.clone()),
+        )
+        .through(XtClub::simple_members, member)
+        .save(&tx)
+        .await
+        .unwrap();
+    let program = club
+        .related(XtClub::programs)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1589",
+        &program
+            .related(XtProgram::enrollments)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1590",
+        &club
+            .related(XtClub::simple_memberships)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+}
