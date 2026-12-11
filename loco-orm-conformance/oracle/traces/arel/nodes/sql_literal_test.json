@@ -21,6 +21,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 85,
+          "at": 85,
+          "expected": [
+            "ArgumentError"
+          ],
+          "error": "ArgumentError",
+          "message": "Expected Arel node"
+        }
       ]
     },
     {

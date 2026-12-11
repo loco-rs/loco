@@ -1296,6 +1296,18 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 604,
+          "at": 604,
+          "expected": [
+            "Arel::EmptyJoinError"
+          ],
+          "error": "Arel::EmptyJoinError",
+          "message": "Arel::EmptyJoinError"
+        }
       ]
     },
     {
