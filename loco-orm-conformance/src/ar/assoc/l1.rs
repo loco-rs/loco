@@ -27,6 +27,21 @@ pub struct SpecialPostWithDefaultScope {
 }
 crate::ser_model!(SpecialPostWithDefaultScope);
 
+impl SpecialPostWithDefaultScope {
+    /// `scope :unscoped_all, -> { unscoped { all } }`: the typed answer to a scope that leaves the
+    /// default scope is a named scope built from `unscoped()` (D3539).
+    #[must_use]
+    pub fn unscoped_all() -> Query<Self> {
+        Self::unscoped()
+    }
+
+    /// `scope :authorless, -> { unscoped { where(author_id: 0) } }`.
+    #[must_use]
+    pub fn authorless() -> Query<Self> {
+        Self::unscoped().filter(Self::author_id.eq(0_i64))
+    }
+}
+
 fn special(q: Query<SpecialPostWithDefaultScope>) -> Query<SpecialPostWithDefaultScope> {
     q.filter(SpecialPostWithDefaultScope::id.in_list([Id::new(1), Id::new(5), Id::new(6)]))
 }

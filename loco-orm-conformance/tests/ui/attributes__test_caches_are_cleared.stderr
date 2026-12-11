@@ -1,0 +1,18 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/attributes__test_caches_are_cleared.rs:4:5
+  |
+4 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no associated function or constant named `attribute` found for struct `loco_orm_conformance::models::Topic` in the current scope
+ --> tests/ui/attributes__test_caches_are_cleared.rs:8:12
+  |
+8 |     Topic::attribute("wibble");
+  |            ^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::models::Topic`
+  |
+help: there is an associated function `has_attribute` with a similar name
+  |
+8 |     Topic::has_attribute("wibble");
+  |            ++++

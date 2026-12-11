@@ -41,9 +41,10 @@ area = "arel"
 ruby = "test_should support DISTINCT ON"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3539"
 dialects = ["postgres"]
-tags = ["t1e:was:port"]
+tags = ["t1e:was:port", "d3539:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_should_support_distinct"
@@ -52,8 +53,9 @@ area = "arel"
 ruby = "test_should support DISTINCT"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3539"
+tags = ["t1e:was:port", "d3539:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_encloses_lateral_queries_in_parens"

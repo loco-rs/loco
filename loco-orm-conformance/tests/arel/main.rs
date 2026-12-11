@@ -13,14 +13,14 @@
     clippy::type_complexity
 )]
 
-/// `arel/attributes_test.rb`: 3 manifest rows, 0 `port`.
-mod xb_to_sql;
-mod arel__attributes {}
+mod arel__attributes;
 /// `arel/attributes/attribute_test.rb`: 128 manifest rows, 82 `port`.
 mod arel__attributes__attribute;
 /// `arel/attributes/math_test.rb`: 10 manifest rows, 10 `port`.
 mod arel__attributes__math;
 mod arel__collectors;
+/// `arel/attributes_test.rb`: 3 manifest rows, 0 `port`.
+mod xb_to_sql;
 /// `arel/collectors/bind_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__collectors__bind {}
 /// `arel/collectors/composite_test.rb`: 2 manifest rows, 0 `port`.
@@ -45,6 +45,7 @@ mod arel__nodes__and {}
 mod arel__nodes__as {}
 mod xc_nodes;
 mod xc_nodes2;
+mod xc_nodes3;
 /// `arel/nodes/ascending_test.rb`: 7 manifest rows, 0 `port`.
 mod arel__nodes__ascending {}
 /// `arel/nodes/bin_test.rb`: 5 manifest rows, 0 `port`.

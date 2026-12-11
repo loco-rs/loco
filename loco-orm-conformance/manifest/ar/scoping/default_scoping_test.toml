@@ -198,9 +198,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_create"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R08)"
-decision = "D109"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3539"
+tags = ["was:na(R06)", "d3539:was:na(R08)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_runs_on_select"
@@ -242,9 +242,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_update"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R08)"
-decision = "D109"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3539"
+tags = ["was:na(R06)", "d3539:was:na(R08)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update"
@@ -264,9 +264,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_update"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R08)"
-decision = "D109"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3539"
+tags = ["was:na(R06)", "d3539:was:na(R08)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_update_columns"
@@ -308,9 +308,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_destroy"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R08)"
-decision = "D109"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3539"
+tags = ["was:na(R06)", "d3539:was:na(R08)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_destroy"
@@ -330,9 +330,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_destroy"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R08)"
-decision = "D109"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D3539"
+tags = ["was:na(R06)", "d3539:was:na(R08)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_reload"

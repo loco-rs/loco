@@ -26,4 +26,5 @@ mod record;
 mod schemes;
 mod serializers;
 mod uniqueness;
+mod xg_configurable;
 mod xq_cipher_inspect;

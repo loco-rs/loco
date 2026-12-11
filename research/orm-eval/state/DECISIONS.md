@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3539 | XP | sprint: scoping / predicate builder / serialized attribute / quoting / attributes / arel attributes + postgres rows (compile-checked) | decisions/D3539.md |
 | D3538 | XP | sprint: arel nodes case_test equality x2 on compiled SQL (window_test left to XC) | decisions/D3538.md |
 | D3537 | XP | sprint: 8 factory/crud rows on subject SQL, 3 joins-without-ON compile-fail probes | decisions/D3537.md |
 | D3536 | XP | sprint: 7 manager-state rows on subject SQL | decisions/D3536.md |
@@ -50,6 +51,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2738 | XH | SchemaReader::pg_type (PG type map by OID, array/range subtypes); 3 type_lookup rows | decisions/D2738.md |
 | D2739 | XH | Rails-guarded create_enum; multi-schema dump qualifies enum columns; 4 enum_test rows + base columns_hash row | decisions/D2739.md |
 | D2740 | XH | #[column(stored(..Parent, keys))]; store per-subclass row | decisions/D2740.md |
+| D2742 | XH | compile-fail probe: execute(nil) | decisions/D2742.md |
+| D2743 | XH | schema_cache encode_with sorts members row | decisions/D2743.md |
+| D2744 | XH | ConnectOptions schema_cache_path + lazily_load_schema_cache; Db::schema_cache_loaded/version; lazy load row | decisions/D2744.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -73,6 +77,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3115 | XL | relation_scoping_test: `Query::scoping_all_queries`, `Scoped::{reload, delete, apply, scoping_with}`, `Changes::within`; 10 rows ported, ambient rows stay na | decisions/D3115.md |
 | D3116 | XL | sprint batch: `Query::values`/`is_empty_scope`/`scope_opt`, enum reserved names, `Unsaved::attributes`, `Reflect::sequence_name`, `Saved::dup`, `Collection::write` with `Deprecation`; many ports and probes (compile-checked only) | decisions/D3116.md |
 | D3117 | XL | inverse_associations: `klass_of`, polymorphic `inverse_of`, `after_find_with`/`after_initialize_with`, five ports (compile-checked only) | decisions/D3117.md |
+| D3628 | XL | postgresql_adapter/connection second opinion: 1 compile-fail, 3 ports, 2 kept na(R10) | decisions/D3628.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
@@ -2881,6 +2886,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2224 | XC | Select::with_related (belongs_to preloaded under a projection), Keyed::find_present | decisions/D2224.md |
 | D2225 | XC | raw SQL beside an include: from text with eager_load, with+references+order text, tables_in_string for join text, blank order dropped | decisions/D2225.md |
 | D2226 | XC | Scope join text on every association read path (`HopScope.raw_joins`); string-join / from(relation) / arel node ports; Ruby-protocol arel node rows na(R09) | decisions/D2226.md |
+| D2227 | XC | arel node values: Cte/TableName/Fragments, raw statement PartialEq and update order/limit/key; factory_methods ported | decisions/D2227.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
@@ -2942,6 +2948,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2810 | XI | has_one assignment failures: Error::HasOneNotSaved, set/set_new in a savepoint with validated release; 4 rows | decisions/D2810.md |
 | D2811 | XI | has_one_through 383/398 stale_target ported as FK change + re-read | decisions/D2811.md |
 | D2812 | XI | belongs_to_associations_test 465/1541/1622/1631 ported | decisions/D2812.md |
+| D2813 | XI | inverse_associations 519/527/706/971/983/993 and inheritance 60/64/161/180 ported; compute_type, AbstractModel/Base, Instantiable (310/317 compile-fail) | decisions/D2813.md |
 | D2811 | XI | has_one_through stale_target/through rows ported, Graph::through_parent | decisions/D2811.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |
@@ -2975,6 +2982,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3052 | XK | test_fixtures_test: nested Minitest classes recorded; transactional rows ported (Cx::tx rolled back vs cx.db kept) | decisions/D3052.md |
 | D3053 | XK | token purposes keyed by base class; token_for finds-through-subclass ported | decisions/D3053.md |
 | D3054 | XK | R10/R13 second pass: pg enum schemas x4, schema_cache marshal/encode_with, deprecation warn-mode x2 ported | decisions/D3054.md |
+| D3056 | XK | arel select_manager/table/update_manager string-operand rows (12) as compile-fail probes | decisions/D3056.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |

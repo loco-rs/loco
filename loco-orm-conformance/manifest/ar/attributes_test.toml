@@ -182,8 +182,8 @@ area = "attributes"
 ruby = "test_caches_are_cleared"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3539"
 tags = ["spec:type-guaranteed:static-attributes"]
 
 [[test]]
@@ -264,8 +264,8 @@ area = "attributes"
 ruby = "test_attributes_added_after_subclasses_load_are_inherited"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3539"
 tags = ["spec:type-guaranteed:static-attributes"]
 
 [[test]]
@@ -336,8 +336,8 @@ area = "attributes"
 ruby = "test_attributes_do_not_require_a_type"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R04)"
-decision = "D254"
+status = "compile-fail"
+decision = "D3539"
 
 [[test]]
 id = "attributes__test_attributes_do_not_require_a_connection_is_established"

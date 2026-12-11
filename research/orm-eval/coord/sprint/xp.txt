@@ -1,3 +1,6 @@
 arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_quotes_nested_arrays: second compile binds a Vec as one array item; Loco refuses array binds on SQLite ("array columns is not supported on Sqlite")
 arel__insert_manager__test_insert_inserts_false: Rails writes 'f', Loco binds a boolean (no closed-list reason); not run yet
 arel__attributes__attribute__test_contains_should_create_a_contains_node / overlaps: PostgreSQL arrays (SQLite refuses array binds); Rails' text is the uncast JSON literal
+quoting__test_quote_string / quoting__test_quote_string_no_column: Rails' abstract quoter doubles a backslash; loco's quote_string does not (D3539)
+relation__predicate_builder__test_registering_new_handlers_for_joins: the alias of a scoped belongs_to join (`regexp_topic`) is unverified (D3539)
+arel__attributes__test_responds_to_lower: check_node_sql of a bare attribute (Rails records the expressions array) is unverified (D3539)
