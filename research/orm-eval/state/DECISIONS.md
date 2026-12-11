@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3538 | XP | sprint: arel nodes case_test equality x2 on compiled SQL (window_test left to XC) | decisions/D3538.md |
 | D3537 | XP | sprint: 8 factory/crud rows on subject SQL, 3 joins-without-ON compile-fail probes | decisions/D3537.md |
 | D3536 | XP | sprint: 7 manager-state rows on subject SQL | decisions/D3536.md |
 | D3535 | XP | sprint: the remaining arel rows named with their reasons | decisions/D3535.md |
@@ -47,6 +48,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2736 | XH | Reflect::sequence_name_of; Base::attribute_names/columns_hash, Error::TableNotSpecified | decisions/D2736.md |
 | D2737 | XH | SchemaCache::load reads Rails YAML dumps; 2 schema_cache rows | decisions/D2737.md |
 | D2738 | XH | SchemaReader::pg_type (PG type map by OID, array/range subtypes); 3 type_lookup rows | decisions/D2738.md |
+| D2739 | XH | Rails-guarded create_enum; multi-schema dump qualifies enum columns; 4 enum_test rows + base columns_hash row | decisions/D2739.md |
+| D2740 | XH | #[column(stored(..Parent, keys))]; store per-subclass row | decisions/D2740.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -78,6 +81,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3625 | XQ | relations_test relation_with_private_kernel_method ported (fails on shape; sprint list) | decisions/D3625.md |
 | D3626 | XQ | per-Db one-shot BEGIN/COMMIT/ROLLBACK fault hook; 4 transactions_test rows ported | decisions/D3626.md |
 | D3627 | XQ | base dup_with_aggregate ported; remaining XQ R09 rows listed as Ruby-only | decisions/D3627.md |
+| D3630 | XA | primary_class_test: Registry primary class; test_databases/hot_compat re-triaged (overrules D2134) | decisions/D3630.md |
 | D3611 | XQ | `TableBuilder::table_name`; change_table table_name_set + inverse reciprocal-name load ported; 4 loaded-relation rows compile-fail (E0382); 2 -> R02, 2 -> R03; 119 Ruby-protocol rows stay na(R09); migrator lock-id divergence flagged | decisions/D3611.md |
 | D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
@@ -2971,6 +2975,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3051 | XK | MessageVerifiers public lookup + STI inheritance (SignedFamily); signed_id verifier rows ported | decisions/D3051.md |
 | D3052 | XK | test_fixtures_test: nested Minitest classes recorded; transactional rows ported (Cx::tx rolled back vs cx.db kept) | decisions/D3052.md |
 | D3053 | XK | token purposes keyed by base class; token_for finds-through-subclass ported | decisions/D3053.md |
+| D3054 | XK | R10/R13 second pass: pg enum schemas x4, schema_cache marshal/encode_with, deprecation warn-mode x2 ported | decisions/D3054.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
@@ -2992,13 +2997,15 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2157 | XB | sprint: associations_test: 4 target-merging rows port; 13 rows in all: Graph::load_target keeps built and marked records through a load | decisions/D2157.md |
 | D2158 | XB | sprint (compile-checked only): cache_key over a raw select, birds_with_add_load rows, touch_later without before_committed | decisions/D2158.md |
 | D2159 | XB | arel/visitors/to_sql_test na rows classified (Ruby collector, Ruby text, generic visitor, untyped nodes); decision ids set | decisions/D2159.md |
-| D2160 | XB | sprint: relation_test (Query::empty_scope, 4 ports, 3 probes) and eager_test (3 ports, 1 probe) | decisions/D2160.md |
+| D2160 | XB | sprint: relation_test skip_preloading port, values-hash probe (rest already ported upstream) | decisions/D2160.md |
+| D2161 | XB | sprint: to_sql retryable ×5, relations_test finders/references flips, test_fixtures doesnt_rely port; rest kept na | decisions/D2161.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3307 | XN | fixtures leftovers: most already ported; logger_level_invariant ported; pool rows stay na(R14); database_env row waits on a trace | decisions/D3307.md |
 | D3308 | XN | oracle mappings: NameError = Error::Configuration; sqlite collation stays na (NoMethodError) | decisions/D3308.md |
 | D3309 | XN | relations_test / where_clause_test sprint rows: ported, compile-fail probes, na reasons | decisions/D3309.md |
 | D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
 | D3311 | XN | has_one set_tracked, touch rows, new_with_values; build_and_create na (no ambient scope) | decisions/D3311.md |
+| D3312 | XN | has_many_through sprint rows: build_through, through_targets, Shared | decisions/D3312.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |

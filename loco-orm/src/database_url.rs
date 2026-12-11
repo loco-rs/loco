@@ -271,6 +271,16 @@ impl DatabaseUrl {
         self.database.as_deref().or_else(|| self.param("dbname"))
     }
 
+    /// Rails `db_config._database=`: name the database, in the place it was named (`database`, else the
+    /// `dbname` parameter).
+    pub fn set_database_name(&mut self, name: &str) {
+        if self.database.is_some() || !self.params.iter().any(|(k, _)| k == "dbname") {
+            self.database = Some(name.to_owned());
+        } else if let Some((_, v)) = self.params.iter_mut().find(|(k, _)| k == "dbname") {
+            *v = name.to_owned();
+        }
+    }
+
     /// The value of query parameter `key`.
     #[must_use]
     pub fn param(&self, key: &str) -> Option<&str> {
@@ -393,6 +403,12 @@ impl std::fmt::Debug for CustomConfig {
 type ConfigHandler = std::sync::Arc<dyn Fn(&EnvConfig) -> Option<CustomConfig> + Send + Sync>;
 
 impl EnvConfig {
+    /// Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned off).
+    #[must_use]
+    pub const fn runs_database_tasks(&self) -> bool {
+        !self.replica && self.database_tasks
+    }
+
     /// A replica or a configuration without database tasks is hidden from `configs_for` unless asked for.
     #[must_use]
     pub fn hidden(&self) -> bool {
@@ -546,6 +562,26 @@ impl DatabaseConfigs {
             config.custom = self.handlers.iter().find_map(|h| h(config));
         }
         out
+    }
+
+    /// Rails `configs_for(env_name:, include_hidden: true).each { |c| c._database = .. }`: give every
+    /// configuration of `env` the database name `rename` makes of its current one. Each keeps its place,
+    /// so the order of the configurations does not change.
+    pub fn rename_databases(&mut self, env: &str, mut rename: impl FnMut(&str) -> String) {
+        for (name, url, _) in &mut self.envs {
+            if name == env {
+                if let Some(db) = url.database_name().map(str::to_owned) {
+                    url.set_database_name(&rename(&db));
+                }
+            }
+        }
+        for config in &mut self.named {
+            if config.env_name == env {
+                if let Some(db) = config.url.database_name().map(str::to_owned) {
+                    config.url.set_database_name(&rename(&db));
+                }
+            }
+        }
     }
 
     /// Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for.
@@ -983,5 +1019,57 @@ mod dbconsole_tests {
             (cmd.program.as_str(), cmd.args),
             ("sqlitecli", vec!["/app/y/config/db.sqlite3".to_owned()])
         );
+    }
+}
+
+// ---- parallel-test databases (Rails `ActiveRecord::TestDatabases`) ------------------------------
+
+/// The parallel-test database hooks.
+pub struct TestDatabases;
+
+impl TestDatabases {
+    /// Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`
+    /// (replicas included) is renamed `<database>_<i>`, and `reconstruct` runs for each one that
+    /// runs database tasks (Rails `reconstruct_from_schema`). The order of the configurations is kept.
+    ///
+    /// # Errors
+    /// The first error `reconstruct` returns.
+    pub fn create_and_load_schema(
+        configs: &mut DatabaseConfigs,
+        i: usize,
+        env_name: &str,
+        mut reconstruct: impl FnMut(&EnvConfig, &DatabaseConfigs) -> Result<()>,
+    ) -> Result<()> {
+        configs.rename_databases(env_name, |db| format!("{db}_{i}"));
+        let all = configs.configs_for(ConfigsFor {
+            env_name: Some(env_name),
+            include_hidden: true,
+            ..ConfigsFor::default()
+        });
+        for config in all {
+            if config.runs_database_tasks() {
+                reconstruct(&config, configs)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails
+    /// `ActiveSupport.parallelize_test_databases`) is on.
+    ///
+    /// # Errors
+    /// As [`TestDatabases::create_and_load_schema`].
+    pub fn after_fork(
+        configs: &mut DatabaseConfigs,
+        i: usize,
+        env_name: &str,
+        parallelize: bool,
+        reconstruct: impl FnMut(&EnvConfig, &DatabaseConfigs) -> Result<()>,
+    ) -> Result<()> {
+        if parallelize {
+            Self::create_and_load_schema(configs, i, env_name, reconstruct)
+        } else {
+            Ok(())
+        }
     }
 }

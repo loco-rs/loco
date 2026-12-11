@@ -1,0 +1,19 @@
+error[E0308]: mismatched types
+  --> tests/ui/querying_scoping__named_scoping__test_scopes_name_is_relation_method.rs:23:35
+   |
+23 |     let _ = Post::query().explain(true);
+   |                           ------- ^^^^ expected `&_`, found `bool`
+   |                           |
+   |                           arguments to this method are incorrect
+   |
+   = note: expected reference `&_`
+                   found type `bool`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+   |                  ^^^^^^^
+help: consider borrowing here
+   |
+23 |     let _ = Post::query().explain(&true);
+   |                                   +
