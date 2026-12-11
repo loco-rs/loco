@@ -1648,37 +1648,19 @@ pub fn set_datetime_type(ty: DatetimeType) {
     }
 }
 
-thread_local! {
-    static DATETIME_TYPE_SCOPED: std::cell::Cell<Option<DatetimeType>> =
-        const { std::cell::Cell::new(None) };
-}
-
-/// Rails' `with_postgresql_datetime_type(type) { .. }`: [`datetime_type`] is `ty` on this thread until
-/// the guard drops, and other threads keep the process-wide setting.
-#[must_use]
-pub struct DatetimeTypeGuard(Option<DatetimeType>);
-
-/// Scope [`datetime_type`] to `ty` on the current thread.
-pub fn scoped_datetime_type(ty: DatetimeType) -> DatetimeTypeGuard {
-    DatetimeTypeGuard(DATETIME_TYPE_SCOPED.with(|c| c.replace(Some(ty))))
-}
-
-impl Drop for DatetimeTypeGuard {
-    fn drop(&mut self) {
-        DATETIME_TYPE_SCOPED.with(|c| c.set(self.0));
-    }
-}
-
 /// The `datetime_type` setting.
 #[must_use]
 pub fn datetime_type() -> DatetimeType {
-    DATETIME_TYPE_SCOPED
-        .with(std::cell::Cell::get)
-        .unwrap_or_else(|| DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default())
+    DATETIME_TYPE.lock().map(|t| *t).unwrap_or_default()
 }
 
 fn datetime_col() -> ColType {
-    match datetime_type() {
+    datetime_col_for(None)
+}
+
+/// What `datetime` makes with `datetime_type` set for this migration (`None`: the process-wide setting).
+fn datetime_col_for(setting: Option<DatetimeType>) -> ColType {
+    match setting.unwrap_or_else(datetime_type) {
         DatetimeType::Timestamp => ColType::DateTime,
         DatetimeType::Timestamptz => ColType::Timestamp,
         DatetimeType::Named(name) => ColType::Pg(PgKind::Composite(name)),
@@ -1688,15 +1670,19 @@ fn datetime_col() -> ColType {
 impl ColumnBuilder {
     /// `Migration[6.1]` and older: a datetime column that names no precision has none (Rails'
     /// `options[:precision] ||= nil`, `compatibility.rb`); later releases give it six digits.
-    pub(super) fn legacy_precision(&mut self, compat: Compat) {
+    pub(super) fn legacy_precision(&mut self, compat: Compat, setting: Option<DatetimeType>) {
         // `Migration[5.0]` and older: `add_column :id, :primary_key` is `serial`, not `bigserial`.
         if compat <= Compat::V5_0 && matches!(&self.def.ty, ColType::Raw(t) if t == "bigserial") {
             self.def.ty = ColType::Raw("serial".to_owned());
         }
         // `Migration[6.1]` and older on PostgreSQL: `:datetime` was `:timestamp`, whatever
         // `datetime_type` says (`PostgreSQLCompat.compatible_timestamp_type`).
-        if compat <= Compat::V6_1 && self.datetime_alias {
-            self.def.ty = ColType::DateTime;
+        if self.datetime_alias {
+            self.def.ty = if compat <= Compat::V6_1 {
+                ColType::DateTime
+            } else {
+                datetime_col_for(setting)
+            };
         }
         if compat <= Compat::V6_1
             && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
@@ -1728,10 +1714,10 @@ impl TableBuilder {
 
     /// A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`].
     pub fn datetime(&mut self, name: &str) -> &mut ColumnBuilder {
-        let compat = self.compat;
-        let column = self.push_column(name, datetime_col());
+        let (compat, setting) = (self.compat, self.datetime_type);
+        let column = self.push_column(name, datetime_col_for(setting));
         column.datetime_alias = true;
-        column.legacy_precision(compat);
+        column.legacy_precision(compat, setting);
         column
     }
 }
@@ -1776,6 +1762,7 @@ pub struct TableBuilder {
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
     compat: Compat,
+    datetime_type: Option<DatetimeType>,
     probe: Probe,
     /// What the migration recorded before this block (probes see its effects).
     prior: Vec<Op>,
@@ -1981,6 +1968,7 @@ impl TableBuilder {
         Self {
             key_prefix: PrimaryKeyPrefix::Id,
             compat: Compat::Current,
+            datetime_type: None,
             name: name.to_owned(),
             change,
             columns: Vec::new(),
@@ -2007,7 +1995,7 @@ impl TableBuilder {
     fn push_column(&mut self, name: &str, ty: ColType) -> &mut ColumnBuilder {
         let at = self.columns.len();
         let mut column = ColumnBuilder::new(name, ty);
-        column.legacy_precision(self.compat);
+        column.legacy_precision(self.compat, self.datetime_type);
         self.columns.push(column);
         self.items.push(TableItem::Column(at));
         &mut self.columns[at]
@@ -3364,7 +3352,7 @@ impl ChangeColumnBuilder {
     fn new(table: &str, name: &str, compat: Compat, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
         let mut to = ColumnBuilder::untyped(name);
         f(&mut to);
-        to.legacy_precision(compat);
+        to.legacy_precision(compat, None);
         Self {
             compat,
             table: table.to_owned(),
@@ -3668,6 +3656,8 @@ pub struct Schema {
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
     pub(super) compat: Compat,
+    /// `datetime_type` for this migration (`None`: the process-wide setting).
+    pub(super) datetime_type: Option<DatetimeType>,
     pub(super) probe: Probe,
 }
 
@@ -3759,6 +3749,13 @@ impl Schema {
         self.key_prefix = prefix;
     }
 
+    /// Rails' `with_postgresql_datetime_type(setting) { .. }` for this migration only: what
+    /// `datetime` means, without touching the process-wide [`set_datetime_type`].
+    pub const fn datetime_type(&mut self, setting: DatetimeType) -> &mut Self {
+        self.datetime_type = Some(setting);
+        self
+    }
+
     /// The Rails release the operations after this call are written for (`Migration[5.2]`,
     /// D3104): its defaults apply until the next call. A migration declares it once with
     /// [`Change::compat`](super::Change::compat).
@@ -3803,6 +3800,7 @@ impl Schema {
         let mut t = TableBuilder::new(name, false);
         t.key_prefix = self.key_prefix;
         t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let mut spec = TableSpec::of(&def, &indexes);
@@ -3931,6 +3929,7 @@ impl Schema {
         let mut t = TableBuilder::new(name, false);
         t.key_prefix = self.key_prefix;
         t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
         let spec = TableSpec::of(&def, &indexes);
@@ -3986,6 +3985,7 @@ impl Schema {
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
         t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
         t.probe = self.probe.clone();
         t.prior = self.finish().0;
         f(&mut t);
@@ -4002,6 +4002,7 @@ impl Schema {
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
         t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
         t.probe = self.probe.clone();
         t.prior = self.finish().0;
         f(&mut t);
@@ -4036,7 +4037,7 @@ impl Schema {
     pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
-        c.legacy_precision(self.compat);
+        c.legacy_precision(self.compat, self.datetime_type);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, false));
     }
@@ -4051,7 +4052,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
-        c.legacy_precision(self.compat);
+        c.legacy_precision(self.compat, self.datetime_type);
         let (column, index) = c.finish(table, &mut self.errors);
         self.push(add_column_op(table, column, index, true));
     }
@@ -4076,7 +4077,7 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
-        c.legacy_precision(self.compat);
+        c.legacy_precision(self.compat, self.datetime_type);
         let (column, index) = c.finish(table, &mut self.errors);
         let mut op = add_column_op(table, column, index, false);
         op = op.invert();

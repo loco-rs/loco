@@ -127,6 +127,7 @@ pub struct DumpOptions {
     prefix: String,
     suffix: String,
     force_cascade: bool,
+    datetime_type: Option<super::DatetimeType>,
 }
 
 impl std::fmt::Debug for DumpOptions {
@@ -190,6 +191,14 @@ impl DumpOptions {
         self
     }
 
+    /// Dump as if `datetime_type` were `setting` (Rails' `with_postgresql_datetime_type { dump }`);
+    /// the process-wide setting otherwise.
+    #[must_use]
+    pub const fn datetime_type(mut self, setting: super::DatetimeType) -> Self {
+        self.datetime_type = Some(setting);
+        self
+    }
+
     /// Do not dump foreign keys (Rails `foreign_keys: false`).
     #[must_use]
     pub const fn without_foreign_keys(mut self) -> Self {
@@ -231,6 +240,8 @@ pub struct SchemaDump {
     pub dialect: Dialect,
     /// Write `create_table_force_cascade` ([`DumpOptions::force_cascade`]).
     pub force_cascade: bool,
+    /// `datetime_type` the names below follow.
+    pub datetime_type: super::DatetimeType,
     pub extensions: Vec<String>,
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
@@ -249,6 +260,7 @@ impl Db {
         let mut dump = SchemaDump {
             dialect: self.dialect(),
             force_cascade: options.force_cascade,
+            datetime_type: options.datetime_type.unwrap_or_else(super::datetime_type),
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
             virtual_tables: schema.virtual_tables().await?,
@@ -444,10 +456,6 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         }
         _ => DumpType::Other(text.to_owned()),
     }
-}
-
-fn timestamptz_setting() -> bool {
-    super::datetime_type() == super::DatetimeType::Timestamptz
 }
 
 fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
@@ -846,7 +854,7 @@ fn action(a: &str) -> String {
 
 impl DumpColumn {
     /// `t.string("name").limit(10).null().default("x");`
-    fn render(&self, sole_key: bool, dialect: Dialect) -> String {
+    fn render(&self, sole_key: bool, dialect: Dialect, timestamptz: bool) -> String {
         let n = rust_str(&self.name);
         let mut tail = String::new();
         let mut call = match &self.ty {
@@ -909,7 +917,7 @@ impl DumpColumn {
                 }
                 // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
                 // as `datetime`).
-                if timestamptz_setting() {
+                if timestamptz {
                     format!("t.datetime({n})")
                 } else {
                     format!("t.timestamp({n})")
@@ -920,7 +928,7 @@ impl DumpColumn {
                     tail.push_str(&t);
                 }
                 // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
-                if timestamptz_setting() {
+                if timestamptz {
                     format!("t.timestamp_naive({n})")
                 } else {
                     format!("t.datetime({n})")
@@ -1199,7 +1207,11 @@ impl SchemaDump {
             let _ = writeln!(out, "        t.comment({});", rust_str(c));
         }
         for column in &columns {
-            let line = column.render(sole, self.dialect);
+            let line = column.render(
+                sole,
+                self.dialect,
+                self.datetime_type == super::DatetimeType::Timestamptz,
+            );
             if !line.is_empty() {
                 let _ = writeln!(out, "        {line}");
             }

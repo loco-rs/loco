@@ -8,7 +8,7 @@
 //! `s.create_table("x", |t| {`, `null: false` is the absence of `.null()`, a Rails
 //! `id: false` is a table without `t.id()`, `t.index [..], name:` is
 //! `t.index([..]).name(..)`.
-use loco_orm::migrate::{Compat, DumpOptions};
+use loco_orm::migrate::{Compat, DatetimeType, DumpOptions};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -1034,19 +1034,18 @@ async fn schema_dumper__test_schema_dump_oid_type() {
     );
 }
 
-/// `with_postgresql_datetime_type(:timestamptz)`: the setting on this thread only.
-fn timestamptz() -> loco_orm::migrate::DatetimeTypeGuard {
-    loco_orm::migrate::scoped_datetime_type(loco_orm::migrate::DatetimeType::Timestamptz)
-}
+/// `with_postgresql_datetime_type(:timestamptz)`: `datetime` is the zoned type in this migration
+/// and in this dump.
+const TIMESTAMPTZ: DatetimeType = DatetimeType::Timestamptz;
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_with_timestamptz_datetime_format() {
     if rails_skipped() {
         return;
     }
-    let _setting = timestamptz();
     let mut m = Mig::new().await;
     m.apply(|s| {
+        s.datetime_type(TIMESTAMPTZ);
         s.create_table("timestamps", |t| {
             t.id();
             t.datetime("this_should_remain_datetime");
@@ -1057,7 +1056,13 @@ async fn schema_dumper__test_schema_dump_with_timestamptz_datetime_format() {
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
-    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .only(&["timestamps"])
+            .datetime_type(TIMESTAMPTZ),
+    )
+    .await;
     check(
         "L672",
         &out.contains(r#"t.datetime("this_should_remain_datetime")"#),
@@ -1110,9 +1115,9 @@ async fn schema_dumper__test_timestamps_schema_dump_before_rails_7_with_timestam
     if rails_skipped() {
         return;
     }
-    let _setting = timestamptz();
     let mut m = Mig::new().await;
     m.apply(|s| {
+        s.datetime_type(TIMESTAMPTZ);
         s.compat(Compat::V6_1);
         s.create_table("timestamps", |t| {
             t.id();
@@ -1123,7 +1128,13 @@ async fn schema_dumper__test_timestamps_schema_dump_before_rails_7_with_timestam
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
-    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .only(&["timestamps"])
+            .datetime_type(TIMESTAMPTZ),
+    )
+    .await;
     check(
         "L734",
         &out.contains(r#"t.timestamp_naive("this_should_change_to_timestamp")"#),
@@ -1158,8 +1169,13 @@ async fn schema_dumper__test_schema_dump_when_changing_datetime_type_for_an_exis
     check("L761", &out.contains(r#"t.datetime("default_format")"#));
     check("L762", &out.contains(r#"t.datetime("without_time_zone")"#));
     check("L763", &out.contains(r#"t.timestamp("with_time_zone")"#));
-    let _setting = timestamptz();
-    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .only(&["timestamps"])
+            .datetime_type(TIMESTAMPTZ),
+    )
+    .await;
     check(
         "L769",
         &out.contains(r#"t.timestamp_naive("default_format")"#),
@@ -1207,9 +1223,9 @@ async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_co
 /// `add_column .., :datetime` and `.., "datetime"` (a type spelled as a string) are one call
 /// in loco-orm: the type is a method, not a name.
 async fn legacy_add_columns_with_setting() -> (Mig, String) {
-    let _setting = timestamptz();
     let mut m = Mig::new().await;
     m.apply(|s| {
+        s.datetime_type(TIMESTAMPTZ);
         s.compat(Compat::V6_1);
         s.create_table("timestamps", |t| {
             t.id();
@@ -1223,7 +1239,13 @@ async fn legacy_add_columns_with_setting() -> (Mig, String) {
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
-    let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .only(&["timestamps"])
+            .datetime_type(TIMESTAMPTZ),
+    )
+    .await;
     (m, out)
 }
 

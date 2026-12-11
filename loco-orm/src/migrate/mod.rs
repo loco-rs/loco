@@ -61,11 +61,11 @@ pub use recorded::{
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
-    create_unlogged_tables, datetime_type, exclusion_constraint_name, scoped_datetime_type,
-    set_create_unlogged_tables, set_datetime_type, unique_constraint_name, ChangeColumnBuilder,
-    ChangeNullBuilder, Collation, ColumnBuilder, Columns, Compat, DatetimeType, DatetimeTypeGuard,
-    DefaultValue, ExclusionBuilder, ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix,
-    ReferenceBuilder, Schema, SelectSource, TableBuilder, UniqueBuilder,
+    create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,
+    set_datetime_type, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder, Collation,
+    ColumnBuilder, Columns, Compat, DatetimeType, DefaultValue, ExclusionBuilder,
+    ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema,
+    SelectSource, TableBuilder, UniqueBuilder,
 };
 pub use schema_migration::{normalize_migration_number, SchemaMigration};
 pub use tasks::{
