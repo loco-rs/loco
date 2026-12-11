@@ -111,3 +111,11 @@ dialect = "all"
 reason = "empty-projection"
 rails = 'SELECT FROM "users" ORDER BY foo'
 loco = 'SELECT "users"."id" FROM "users" ORDER BY foo'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
+key = "L1157"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = '"foo"."id" = (select 1)'
+loco = 'SELECT "foo"."id" FROM "foo" WHERE "foo"."id" = ((select 1))'
