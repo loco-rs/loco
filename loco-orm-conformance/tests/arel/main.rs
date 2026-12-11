@@ -126,7 +126,7 @@ mod arel__update_manager;
 /// `arel/visitors/dispatch_contamination_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__visitors__dispatch_contamination {}
 /// `arel/visitors/dot_test.rb`: 20 manifest rows, 0 `port`.
-mod arel__visitors__dot {}
+mod arel__visitors__dot;
 /// `arel/visitors/mysql_test.rb`: 22 manifest rows, 0 `port`.
 mod arel__visitors__mysql {}
 /// `arel/visitors/postgres_test.rb`: 38 manifest rows, 14 `port`.
