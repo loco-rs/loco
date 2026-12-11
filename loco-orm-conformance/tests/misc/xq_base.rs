@@ -125,3 +125,28 @@ async fn base__test_scoped_can_take_a_values_hash() {
         .select_values();
     check("L1716", &values);
 }
+
+/// `dev = developer_with_aggregate.find(1); dup = dev.dup`: the copy carries the salary, is not stored, takes a new
+/// salary of its own, and stores as a new row. (The `composed_of` value-object lines have no counterpart: the column is the value.)
+#[tokio::test]
+async fn base__test_dup_with_aggregate_of_same_name_as_attribute() {
+    use loco_orm::Model as _;
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let dev = XqAllDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let dup = XqAllDeveloper::new_from(&dev);
+    check("L1019", &dup.attribute(XqAllDeveloper::salary));
+    check_held(
+        "L1020",
+        &["refute_predicate"],
+        dup.attribute(XqAllDeveloper::id).is_none(),
+    );
+    let dup = dup.salary(Some(42));
+    check("L1026", &dup.attribute(XqAllDeveloper::salary));
+    let saved = dup.create(&tx).await;
+    check_held("L1028", &["assert"], saved.is_ok());
+    let saved = saved.unwrap();
+    let stored = XqAllDeveloper::find(saved.id, &tx).await.is_ok();
+    check_held("L1029", &["assert_predicate"], stored);
+    check_held("L1030", &["refute_equal"], saved.id != dev.id);
+}

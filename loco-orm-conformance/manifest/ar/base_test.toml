@@ -866,8 +866,8 @@ area = "misc"
 ruby = "test_dup_with_aggregate_of_same_name_as_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D3627"
 
 [[test]]
 id = "base__test_dup_does_not_copy_associations"
