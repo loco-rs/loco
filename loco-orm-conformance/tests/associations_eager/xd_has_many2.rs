@@ -500,3 +500,23 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
     check("L2609", &(*first.id.get()));
     check("L2610", &first.approved);
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_should_append_to_association_order() {
+    use loco_orm_conformance::ar::assoc::xd::{XdClient, XdFirm};
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = XdFirm::find(Id::new(1), &tx).await.unwrap();
+    // `companies(:first_firm).clients_sorted_desc.order("companies.id")`: the relation's own order
+    // comes first, the call's order after it.
+    let ordered = firm
+        .related(XdFirm::clients_sorted_desc)
+        .order_by(XdClient::id);
+    let sql = Sql::of(&ordered, cx.db().dialect());
+    let text = sql.statements[0].to_lowercase().replace('"', "");
+    check_held(
+        "L675",
+        &["assert_equal"],
+        text.contains("order by companies.id desc, companies.id"),
+    );
+}

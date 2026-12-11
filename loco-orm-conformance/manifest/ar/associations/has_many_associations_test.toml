@@ -551,9 +551,9 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R03)"
-decision = "D466"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R03)", "t1e:was:port", "t1f:was:deferred(sti)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_dynamic_find_should_respect_association_order"
