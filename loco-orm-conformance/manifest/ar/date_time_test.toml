@@ -11,8 +11,8 @@ area = "attributes"
 ruby = "test_default_timezone_validation"
 class = "DateTimeTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
+decision = "D3024"
 tags = ["spec:12.20"]
 
 [[test]]

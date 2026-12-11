@@ -628,7 +628,7 @@ area = "querying"
 ruby = "test_unscope_errors_with_invalid_value"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D109"
 tags = ["spec-gap:11:unscope"]
 
@@ -639,7 +639,7 @@ area = "querying"
 ruby = "test_unscope_errors_with_non_where_hash_keys"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D109"
 tags = ["spec-gap:11:unscope"]
 
@@ -650,7 +650,7 @@ area = "querying"
 ruby = "test_unscope_errors_with_non_symbol_or_hash_arguments"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D109"
 tags = ["spec-gap:11:unscope"]
 

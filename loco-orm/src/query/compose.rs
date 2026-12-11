@@ -181,14 +181,37 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// The SQL this query sends to `all`, for logs and tests. Binds stay
     /// placeholders. A construct the dialect lacks is `Error::Unsupported`.
-    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
-        sql_of(&self.ast, dialect)
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
+        sql_of(&self.sent(), dialect)
     }
 
     /// [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
     /// order: exactly what `all` sends.
-    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
-        sql_with_binds(&self.ast, dialect)
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)>
+    where
+        L: LoadSet<M>,
+    {
+        sql_with_binds(&self.sent(), dialect)
+    }
+
+    /// The statement `all` sends: with an `eager_load` the model's columns and the joined tables', each aliased
+    /// `tN_rM` as Rails does (`to_sql` of an eager-loading relation is that statement).
+    fn sent(&self) -> SelectAst
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.ast.clone();
+        let extra = self.loads.eager_columns();
+        if !extra.is_empty() {
+            let mut columns = model_columns::<M>();
+            columns.extend(extra);
+            ast.columns = columns;
+            ast.kind = crate::ast::StatementKind::EagerLoad;
+        }
+        ast
     }
 
     /// Rails `to_sql`: the SQL with every value written in place as a literal. For logs and
@@ -202,8 +225,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// A read of every column of the model is written `"table".*`, as Rails does, unless the
     /// model is `#[model(enumerate_columns)]`; any other select list is written out.
-    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
-        let mut ast = self.ast.clone();
+    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.sent();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
         if !M::ENUMERATE_COLUMNS
             && !M::IGNORED_COLUMNS
@@ -646,12 +672,18 @@ impl<M: Model, S, L> Locked<M, S, L> {
     }
 
     /// The SQL this locked query sends.
-    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
         self.query.to_sql(dialect)
     }
 
     /// The SQL this locked query sends, with the values bound to its placeholders.
-    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)>
+    where
+        L: LoadSet<M>,
+    {
         self.query.to_sql_with_binds(dialect)
     }
 

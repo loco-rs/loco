@@ -130,7 +130,7 @@ area = "validations"
 ruby = "test_throw_away_typing"
 class = "ValidationsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -183,7 +183,7 @@ area = "validations"
 ruby = "test_numericality_validation_checks_against_raw_value"
 class = "ValidationsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 
 [[test]]
 id = "validations__test_numericality_validator_wont_be_affected_by_custom_getter"

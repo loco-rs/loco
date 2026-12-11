@@ -297,7 +297,7 @@ area = "misc"
 ruby = "test_initialize_with_invalid_attribute"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -468,7 +468,7 @@ area = "misc"
 ruby = "test_utc_as_time_zone_and_new"
 class = "BasicsTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]

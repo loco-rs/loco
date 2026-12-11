@@ -1370,6 +1370,14 @@ impl RawCond {
         Ok(out)
     }
 
+    /// The text with its values as a select-list or `ORDER BY` expression of Rust type `T` (Rails
+    /// `Arel.sql("REPLACE(title, ?, ?)", "misc", "zzzz")` in `order`, `pluck` or `select`). A read that carries it is
+    /// not retryable unless [`retryable`](Self::retryable) was called.
+    #[must_use]
+    pub fn expr<T: SqlType>(self) -> crate::expr::Expr<(), T, crate::types::Nullable> {
+        crate::expr::Expr::from_node(self.into_node())
+    }
+
     pub(crate) fn into_node(self) -> crate::ast::Node {
         let retryable = self.retryable;
         let (text, binds) = self.expand(", ");
