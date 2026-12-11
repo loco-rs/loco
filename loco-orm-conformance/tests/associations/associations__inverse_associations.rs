@@ -930,3 +930,97 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         interest.polymorphic_human().is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
     );
 }
+
+// ---- unit XI (D2809): inverse introspection and in-memory targets -----------------------------------------
+
+/// `main.branches.create!`, then `topic = feature.branches.build`: the built branch's parent is `feature`, whose parent is `main` (`:854`).
+#[tokio::test]
+async fn associations__inverse_associations__test_recursive_model_has_many_inversing() {
+    use loco_orm_conformance::ar::assoc::xi::XiBranch;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let main = XiBranch::new().create(&tx).await.unwrap();
+    let feature = main
+        .assoc(XiBranch::branches)
+        .create(XiBranch::new(), &tx)
+        .await
+        .unwrap();
+    let mut branches = feature.assoc(XiBranch::branches).collection();
+    let topic = branches.build(XiBranch::new());
+    // `topic.branch` is `feature`, `.branch` is `main`.
+    let parent = XiBranch::find(topic.get(XiBranch::branch_id).unwrap(), &tx)
+        .await
+        .unwrap();
+    // The id is a sequence's state (Rails does not flag it volatile): compared masked.
+    loco_orm_conformance::oracle::check_sequence_ids(
+        "L854",
+        &parent
+            .related(XiBranch::branch)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap(),
+        "id",
+    );
+}
+
+/// `interest.build_human`: the parent's `interests` holds the interest before and after the save (`:919`, `:921`).
+#[tokio::test]
+async fn associations__inverse_associations__test_building_has_many_parent_association_inverses_one_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let graph = Graph::create(Interest::new()).belongs_to(Interest::human, Human::new());
+    check("L919", &(graph.inverse_size(Interest::human) as i64));
+    let interest = graph.save(&tx).await.unwrap();
+    let human = interest
+        .related(Interest::human)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L921",
+        &human.related(Human::interests).count(&tx).await.unwrap(),
+    );
+}
+
+/// `Cpk::Order.new(book: book)`: the book's `order` is set by the inverse, so it is loaded (`:635`).
+#[tokio::test]
+async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiAuthor, XiBook, XiOrder};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let order = Graph::create(XiOrder::new().shop_id(0).status("paid"))
+        .has_one(XiOrder::book, XiBook::new().id(1).title("The Rails Way"));
+    check("L635", &order.inverse_loaded(XiOrder::book));
+    // The save: author, then the book, whose autosaved order is written first and keys the book.
+    let book = Graph::create(XiBook::new().id(1).title("The Rails Way"))
+        .belongs_to(XiBook::order, XiOrder::new().shop_id(0).status("paid"));
+    let author = Graph::create(XiAuthor::new().name("John"))
+        .has_many(XiAuthor::books, book)
+        .save(&tx)
+        .await
+        .unwrap();
+    let saved = author
+        .related(XiAuthor::books)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_order_of(&saved, &tx).await;
+}
+
+async fn check_order_of(book: &loco_orm_conformance::ar::assoc::xi::XiBook, tx: &impl Executor) {
+    use loco_orm_conformance::ar::assoc::xi::XiBook;
+    let order = book
+        .related(XiBook::order)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    if order.status.as_deref() != Some("paid") {
+        panic!("the saved book's order is not the one built");
+    }
+}

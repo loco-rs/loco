@@ -1234,6 +1234,10 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
 
 /// Replace `attr` of every record of a relation (`records[*].attributes.<attr>`) by the mask.
 fn mask_record_attr(v: &mut Value, attr: &str) {
+    // One record (`{"__record": .., "attributes": ..}`), not a relation of them.
+    if let Some(cell) = v.get_mut("attributes").and_then(|a| a.get_mut(attr)) {
+        *cell = json!({ "__masked": true });
+    }
     let Some(rows) = v.get_mut("records").and_then(Value::as_array_mut) else {
         return;
     };

@@ -438,3 +438,91 @@ pub struct CbPInterest {
     pub polymorphic_human: Option<CbPInterestHuman>,
 }
 crate::ser_model!(CbPInterest);
+
+// ---- inverse_associations_test (D2809) -------------------------------------------------------
+
+/// `Branch`: `has_many :branches`, `belongs_to :branch, optional: true`, each naming the other as its inverse.
+#[model(table = "branches")]
+#[has_many(branches: XiBranch, foreign_key = branch_id, inverse_of = branch)]
+#[belongs_to(branch: XiBranch, inverse_of = branches)]
+pub struct XiBranch {
+    pub id: Id<XiBranch>,
+    pub branch_id: Option<Id<XiBranch>>,
+}
+crate::ser_model!(XiBranch);
+
+/// `Cpk::Order` with `has_one :book`, whose `belongs_to :order` is its inverse.
+#[model(table = "cpk_orders", key = (shop_id, id))]
+#[has_one(book: XiBook, foreign_key = (shop_id, order_id), inverse_of = order)]
+pub struct XiOrder {
+    pub shop_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(XiOrder);
+
+/// `Cpk::Book`: `belongs_to :order, foreign_key: [:shop_id, :order_id], autosave: true`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(order: XiOrder, foreign_key = (shop_id, order_id), autosave, inverse_of = book)]
+pub struct XiBook {
+    pub author_id: Id<XiAuthor>,
+    pub id: i32,
+    pub title: Option<String>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(XiBook);
+
+/// `Cpk::Author`: `has_many :books`.
+#[model(table = "cpk_authors")]
+#[has_many(books: XiBook, foreign_key = author_id)]
+pub struct XiAuthor {
+    pub id: Id<XiAuthor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(XiAuthor);
+
+// ---- eager_load_includes_full_sti_class_test (D2809) ------------------------------------------
+
+/// `Namespaced::Post` with `store_full_class_name = true`: a polymorphic reference to it stores `Namespaced::Post`.
+#[model(table = "posts")]
+#[has_one(tagging: XiNsTagging, as = taggable)]
+pub struct XiNsPostFull {
+    pub id: Id<XiNsPostFull>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiNsPostFull);
+
+/// `Namespaced::Post` with `store_full_class_name = false`: it stores the demodulized `Post`.
+#[model(table = "posts")]
+#[has_one(tagging: XiNsTagging, as = taggable)]
+pub struct XiNsPostShort {
+    pub id: Id<XiNsPostShort>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(XiNsPostShort);
+
+/// `Tagging`: `belongs_to :taggable, polymorphic: true`; the two spellings of the namespaced post.
+#[model(table = "taggings")]
+pub struct XiNsTagging {
+    pub id: Id<XiNsTagging>,
+    pub tag_id: Option<i32>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(XiNsPostFull = "Namespaced::Post", XiNsPostShort = "Post")]
+    pub taggable: XiNsTaggingTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(XiNsTagging);
