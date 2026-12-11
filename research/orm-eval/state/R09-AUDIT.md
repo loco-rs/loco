@@ -135,3 +135,4 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
 - DONE D3611: change_table table_name_set + inverse reciprocal load ported; loaded-relation 4 compile-fail; relations 2 -> R02,
   2 -> R03; 119 rows stay R09. Open (see D3611 "Left out"): migrator advisory lock id (runner divergence), recorder inverse_of,
   habtm deprecated associations 2, core virtual_field, associations inspect 2, dup 4, hstore serialized, serialized blob frozen.
+- DONE D3612: dup 2 ported, 1 R09; open: dup_without_primary_key.
