@@ -541,7 +541,8 @@ area = "adapters"
 ruby = "test_raise_error_when_cannot_translate_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "compile-fail"
+decision = "D2742"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_translate_no_connection_exception_to_not_established"

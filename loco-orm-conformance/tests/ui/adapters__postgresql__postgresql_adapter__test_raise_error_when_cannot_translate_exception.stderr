@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapters__postgresql__postgresql_adapter__test_raise_error_when_cannot_translate_exception.rs:8:26
+  |
+8 |     let _ = raw::execute(None);
+  |             ------------ ^^^^ expected `&str`, found `Option<_>`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected reference `&str`
+                  found enum `Option<_>`
+note: function defined here
+ --> $WORKSPACE/loco-orm/src/raw.rs
+  |
+  | pub fn execute(text: &str) -> RawExecute {
+  |        ^^^^^^^
