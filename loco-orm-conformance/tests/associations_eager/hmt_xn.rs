@@ -429,3 +429,236 @@ async fn associations__has_many_through_associations__test_has_many_through_from
             .unwrap(),
     );
 }
+
+#[model(table = "ratings")]
+#[belongs_to(comment: XtAComment)]
+pub struct XtRating {
+    pub id: Id<XtRating>,
+    pub comment_id: Option<Id<XtAComment>>,
+    pub value: Option<i32>,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = XtAAuthor::find(2, &tx).await.unwrap();
+    // `author.comments.ratings`: the ratings of the comments the author reaches through posts.
+    let ratings = XtRating::query()
+        .join(XtRating::comment)
+        .merge_joined(mary.related(XtAAuthor::comments));
+    loco_orm_conformance::oracle::check_relation_sql(
+        "L958",
+        &loco_orm_conformance::sql::Sql::of(&ratings, tx.dialect()),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_scope_is_affected_by_unscoping()
+{
+    use loco_orm_conformance::ar::assoc::h4::{HFirstAuthor, HFirstPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HFirstAuthor::find(1, &tx).await.unwrap();
+    // `FirstPost.unscoped { author.comments_on_first_posts }` reads every comment of the author's posts, as `author.comments` does.
+    let mut comments = david
+        .related(HFirstAuthor::comments_on_first_posts)
+        .unscope_default_of::<HFirstPost>()
+        .all(&tx)
+        .await
+        .unwrap();
+    comments.sort_by_key(|c| c.id);
+    check("L1537", &comments);
+}
+
+// ---- `Author.joins({ comments_for_first_author: :post }, "inner join posts posts_alias on ..").eager_load(:categories)` ----
+
+loco_orm::alias!(
+    /// Rails' `posts_comments_2`: the second read of `posts` under `comments_for_first_author`.
+    pub PostsComments2 = loco_orm_conformance::ar::assoc::t3::Post as "posts_comments_2"
+);
+
+#[model(table = "authors")]
+#[has_many(posts: loco_orm_conformance::ar::assoc::t3::Post, foreign_key = author_id)]
+#[has_many(comments_for_first_author: loco_orm_conformance::ar::assoc::t3::Comment, through = posts, source = comments,
+    scope = |q| q.join(loco_orm_conformance::ar::assoc::t3::Comment::post).filter(loco_orm_conformance::ar::assoc::t3::Post::author_id.eq(Id::<loco_orm_conformance::ar::assoc::t3::Author>::new(1))))]
+#[has_many(categorizations: loco_orm_conformance::ar::ht::HtCategorization, foreign_key = author_id)]
+#[has_many(categories: loco_orm_conformance::ar::ht::HtCategory, through = categorizations, source = category)]
+pub struct XtJAuthor {
+    pub id: Id<XtJAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+loco_orm_conformance::ser_model!(XtJAuthor);
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_accept_string_and_hash_join(
+) {
+    use loco_orm_conformance::ar::assoc::t3;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = XtJAuthor::query()
+        .join(XtJAuthor::comments_for_first_author)
+        .join_alias::<PostsComments2, _, _>(t3::Comment::post)
+        .join_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
+        .eager_load(XtJAuthor::categories)
+        .order_by(XtJAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1518", &found.as_ref().map(|a| &**a));
+}
+
+// ---- `Book has_many :subscribers, through: :subscriptions` over a subscriber keyed by `nick` (the test's anonymous classes) ----
+
+#[model(table = "subscribers")]
+pub struct XtSubscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+    #[column(name = "id")]
+    pub ident: Option<i32>,
+    #[column(default)]
+    pub books_count: i32,
+    #[column(default)]
+    pub update_count: i32,
+}
+
+#[model(table = "subscriptions")]
+#[belongs_to(subscriber: XtSubscriber, foreign_key = subscriber_id)]
+pub struct XtSub2 {
+    pub id: Id<XtSub2>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<i32>,
+}
+
+#[model(table = "books")]
+#[has_many(subscriptions: XtSub2, foreign_key = book_id)]
+#[has_many(subscribers: XtSubscriber, through = subscriptions, source = subscriber)]
+pub struct XtSBook {
+    pub id: Id<XtSBook>,
+    pub name: Option<String>,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_singleton_has_many_through() {
+    use loco_orm_conformance::ar::assoc::t1::hmt::Book;
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `anonbook = book.first; namebook = Book.find(anonbook.id)`: the same row through two classes.
+    let anonbook = XtSBook::query()
+        .order_by(XtSBook::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let namebook = Book::find(anonbook.id.get().to_owned(), &tx).await.unwrap();
+    let subscribers = anonbook
+        .related(XtSBook::subscribers)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L159", &(subscribers.len() as i64));
+    // `assert_instance_of subscriber, s` for each: a typed read yields the model.
+    for s in &subscribers {
+        check_held("L161", &["assert_instance_of"], !s.nick.is_empty());
+    }
+    let mut nicks: Vec<String> = subscribers.iter().map(|s| s.nick.clone()).collect();
+    nicks.sort();
+    let _ = namebook;
+    check("L163", &nicks);
+}
+
+// ---- composite keys: a stale target, and a build through a singular link ----------------------------------------------
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_cpk_stale_target() {
+    use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+    use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements as Book;
+    use loco_orm_conformance::oracle::check_held;
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    let book = Book::new()
+        .author_id(1)
+        .id(2)
+        .shop_id(Some(1))
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `book.order_agreements.load; book.order = Cpk::Order.new`: the through key changed under the loaded target.
+    let mut agreements = book.assoc(Book::order_agreements).collection();
+    agreements.load(&tx).await.unwrap();
+    let mut reassigned = book.clone();
+    reassigned.shop_id = None;
+    reassigned.order_id = None;
+    check_held(
+        "L1719",
+        &["assert_predicate"],
+        agreements.stale_target(&reassigned),
+    );
+}
+
+#[model(table = "cpk_orders", key = (shop_id, id))]
+#[has_one(book: loco_orm_conformance::ar::cr::CrBook, foreign_key = (shop_id, order_id))]
+#[has_many(chapters: loco_orm_conformance::ar::cr::CrChapter, through = book, source = chapters)]
+pub struct XtSingularOrder {
+    pub shop_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub status: Option<String>,
+    #[column(default)]
+    pub books_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_cpk_association_build_through_singular()
+{
+    use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = XtSingularOrder::new()
+        .shop_id(1)
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = order
+        .assoc(XtSingularOrder::book)
+        .create(CrBook::new().author_id(Id::new(3)).id(4), &tx)
+        .await
+        .unwrap();
+    // `chapter = order.chapters.build; chapter.book == book`
+    let chapter = order
+        .assoc(XtSingularOrder::chapters)
+        .build_through(CrChapter::new(), &tx)
+        .await
+        .unwrap();
+    let found = CrBook::find(
+        (
+            chapter.get(CrChapter::author_id).unwrap(),
+            chapter.get(CrChapter::book_id).unwrap(),
+        ),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let _ = book;
+    check("L1727", &found);
+}
