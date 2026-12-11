@@ -60,6 +60,16 @@ pub(crate) type PgLease = slots::Lease<sqlx::PgConnection>;
 
 #[cfg(feature = "sqlite")]
 impl slots::SlotConn for sqlx::SqliteConnection {
+    fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
+        let sql = sql.to_owned();
+        Box::pin(async move {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(&mut *self)
+                .await
+                .map(|_| ())
+                .map_err(|e| translate(e, Dialect::Sqlite))
+        })
+    }
     fn ping(&mut self) -> slots::Fut<'_, bool> {
         Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
     }
@@ -72,6 +82,16 @@ impl slots::SlotConn for sqlx::SqliteConnection {
 
 #[cfg(feature = "postgres")]
 impl slots::SlotConn for sqlx::PgConnection {
+    fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
+        let sql = sql.to_owned();
+        Box::pin(async move {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(&mut *self)
+                .await
+                .map(|_| ())
+                .map_err(|e| translate(e, Dialect::Postgres))
+        })
+    }
     fn ping(&mut self) -> slots::Fut<'_, bool> {
         Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
     }

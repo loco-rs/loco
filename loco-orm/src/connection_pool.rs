@@ -12,7 +12,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::driver::slots::{Clock, LeaseOps, PoolOps, Tweak};
+pub use crate::driver::slots::TransactionKind;
+use crate::driver::slots::{Clock, Identity, LeaseOps, PoolOps, Tweak};
 use crate::error::Result;
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
@@ -57,6 +58,20 @@ pub struct ConnectionPoolStat {
     pub checkout_timeout: Duration,
 }
 
+fn info_of(s: crate::driver::slots::SlotInfo) -> ConnectionInfo {
+    ConnectionInfo {
+        id: s.id,
+        in_use: s.in_use,
+        connected: s.connected,
+        connection_age: s.connection_age,
+        seconds_since_last_activity: s.seconds_since_last_activity,
+        seconds_idle: s.seconds_idle,
+        allow_preconnect: s.allow_preconnect,
+        verified: s.verified,
+        pool_jitter: s.pool_jitter,
+    }
+}
+
 /// A handle on a [`Db`](crate::Db)'s pool.
 #[derive(Clone)]
 pub struct PoolHandle {
@@ -77,21 +92,30 @@ impl PoolHandle {
     /// Rails `pool.connections`.
     #[must_use]
     pub fn connections(&self) -> Vec<ConnectionInfo> {
-        self.ops()
-            .slots()
-            .into_iter()
-            .map(|s| ConnectionInfo {
-                id: s.id,
-                in_use: s.in_use,
-                connected: s.connected,
-                connection_age: s.connection_age,
-                seconds_since_last_activity: s.seconds_since_last_activity,
-                seconds_idle: s.seconds_idle,
-                allow_preconnect: s.allow_preconnect,
-                verified: s.verified,
-                pool_jitter: s.pool_jitter,
-            })
-            .collect()
+        self.ops().slots().into_iter().map(info_of).collect()
+    }
+
+    /// Rails `pool.send(:sequential_maintenance, select) { |conn| .. }`, stepped: each [`Maintenance::step`] takes out
+    /// the first idle connection `select` accepts (it is shown the connection and how many are available), shows it
+    /// to `visit` as in use, and returns it.
+    pub fn sequential_maintenance(
+        &self,
+        select: impl Fn(&ConnectionInfo, usize) -> bool + Send + Sync + 'static,
+        visit: impl Fn(
+                ConnectionInfo,
+                usize,
+            ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Maintenance {
+        Maintenance {
+            pool: self.clone(),
+            done: Vec::new(),
+            select: Box::new(select),
+            visit: Box::new(visit),
+            pending: true,
+        }
     }
 
     /// Rails `pool.stat`.
@@ -198,6 +222,121 @@ impl PoolHandle {
     /// Rails `pool.automatic_reconnect = ..`.
     pub fn set_automatic_reconnect(&self, on: bool) {
         self.ops().set_automatic_reconnect(on);
+    }
+
+    /// Rails `pool.connected?`: some slot has a live connection.
+    #[must_use]
+    pub fn connected(&self) -> bool {
+        self.connections().iter().any(|c| c.connected)
+    }
+
+    /// Rails `pool.permanent_lease?`: this task holds no lease that is a block's, or an error's, to give back.
+    #[must_use]
+    pub fn permanent_lease(&self) -> bool {
+        self.ops().permanent_lease()
+    }
+
+    /// Rails `pool.pin_connection!(lock_thread)`: from now on every checkout and lease is this one connection, which
+    /// has a transaction open (a savepoint when pinned already). `lock_thread` gives it a real lock until the last
+    /// unpin.
+    ///
+    /// # Errors
+    /// The connection error.
+    pub async fn pin_connection(&self, lock_thread: bool) -> Result<()> {
+        self.ops().pin_connection(lock_thread).await
+    }
+
+    /// Rails `pool.unpin_connection!`: roll the pin's transaction back. `true` when it was still open; `false`
+    /// when something committed or rolled it back first.
+    ///
+    /// # Errors
+    /// `Error::Configuration` ("There isn't a pinned connection") when nothing is pinned.
+    pub async fn unpin_connection(&self) -> Result<bool> {
+        self.ops().unpin_connection().await
+    }
+
+    /// Rails `AbstractAdapter.set_callback(:checkout, :after, ..)`: runs when this task leases a new connection; an
+    /// error is the lease's error and leaves no lease behind.
+    pub fn set_after_checkout(&self, hook: Option<Arc<dyn Fn() -> Result<()> + Send + Sync>>) {
+        self.ops().set_after_checkout(hook);
+    }
+
+    /// Rails `AbstractAdapter.set_callback(:checkin, :before, ..)`: runs when `disconnect` takes a connection that is
+    /// in use; an error is reported and the disconnect goes on.
+    pub fn set_before_checkin(&self, hook: Option<Arc<dyn Fn() -> Result<()> + Send + Sync>>) {
+        self.ops().set_before_checkin(hook);
+    }
+
+    /// Runs for each connection `disconnect` closes, with the slot's number (Rails `connection.disconnect!`); an error
+    /// is reported and the disconnect goes on.
+    pub fn set_on_disconnect(&self, hook: Option<Arc<dyn Fn(u64) -> Result<()> + Send + Sync>>) {
+        self.ops().set_on_disconnect(hook);
+    }
+
+    /// Rails `ActiveSupport.error_reporter.subscribe`: told of each error the pool handled and went on from, with its
+    /// source (`"active_record.connection_pool"`).
+    pub fn set_error_reporter(
+        &self,
+        reporter: Option<Arc<dyn Fn(&crate::error::Error, &str) + Send + Sync>>,
+    ) {
+        self.ops().set_reporter(reporter);
+    }
+
+    /// Awaited before each connection the pool opens (Rails tests patch `new_connection` to hold connecting threads).
+    pub fn set_before_connect(
+        &self,
+        gate: Option<
+            Arc<
+                dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+                    + Send
+                    + Sync,
+            >,
+        >,
+    ) {
+        self.ops().set_before_connect(gate);
+    }
+
+    /// Rails `pool.role`.
+    #[must_use]
+    pub fn role(&self) -> String {
+        self.ops().identity().role
+    }
+
+    /// Rails `pool.shard`.
+    #[must_use]
+    pub fn shard(&self) -> String {
+        self.ops().identity().shard
+    }
+
+    /// The environment the pool was made for (Rails `db_config.env_name`).
+    #[must_use]
+    pub fn env_name(&self) -> String {
+        self.ops().identity().env_name
+    }
+
+    /// Name the pool's environment, role and shard (Rails `PoolConfig.new(Base, db_config, role, shard)`).
+    pub fn set_identity(&self, env_name: &str, role: &str, shard: &str) {
+        self.ops().set_identity(Identity {
+            env_name: env_name.to_owned(),
+            role: role.to_owned(),
+            shard: shard.to_owned(),
+        });
+    }
+
+    /// Rails `pool.inspect`: the environment, role and (unless it is the default) shard; never the settings, which
+    /// hold the credentials.
+    #[must_use]
+    pub fn inspect(&self) -> String {
+        let id = self.ops().identity();
+        let shard = if id.shard == "default" {
+            String::new()
+        } else {
+            format!(" shard=:{}", id.shard)
+        };
+        format!(
+            "#<loco_orm::connection_pool::PoolHandle env_name=\"{}\" role=:{}{shard}>",
+            id.env_name, id.role
+        )
     }
 
     /// Rails `pool.automatic_reconnect`.
@@ -497,6 +636,47 @@ impl LeasedConnection {
         self.info().is_some_and(|i| i.in_use)
     }
 
+    /// Rails `connection.role`: the pool's.
+    #[must_use]
+    pub fn role(&self) -> String {
+        self.pool.role()
+    }
+
+    /// Rails `connection.shard`: the pool's.
+    #[must_use]
+    pub fn shard(&self) -> String {
+        self.pool.shard()
+    }
+
+    /// Rails `connection.current_transaction`.
+    #[must_use]
+    pub fn current_transaction(&self) -> TransactionKind {
+        self.pool.ops().transaction_kind(self.id)
+    }
+
+    /// Rails `connection.lock`: the number of the pin's lock, `None` for the `NullLock`. Two locks are the same
+    /// lock when the numbers are.
+    #[must_use]
+    pub fn lock(&self) -> Option<u64> {
+        self.pool.ops().lock_of(self.id)
+    }
+
+    /// Rails `connection.commit_transaction` of the pinned connection's outermost transaction.
+    ///
+    /// # Errors
+    /// The database's error.
+    pub async fn commit_transaction(&self) -> Result<()> {
+        self.pool.ops().end_pinned_transaction(self.id, true).await
+    }
+
+    /// Rails `connection.rollback_transaction` of the pinned connection's outermost transaction.
+    ///
+    /// # Errors
+    /// The database's error.
+    pub async fn rollback_transaction(&self) -> Result<()> {
+        self.pool.ops().end_pinned_transaction(self.id, false).await
+    }
+
     /// Rails `connected?`.
     #[must_use]
     pub fn connected(&self) -> bool {
@@ -522,5 +702,52 @@ impl std::fmt::Debug for LeasedConnection {
         f.debug_struct("LeasedConnection")
             .field("id", &self.id)
             .finish()
+    }
+}
+
+type SelectFn = Box<dyn Fn(&ConnectionInfo, usize) -> bool + Send + Sync>;
+type VisitFn = Box<
+    dyn Fn(ConnectionInfo, usize) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// A maintenance pass over the pool's idle connections, one connection per step (Rails `sequential_maintenance`,
+/// whose rounds an executor schedules one after another).
+pub struct Maintenance {
+    pool: PoolHandle,
+    done: Vec<u64>,
+    select: SelectFn,
+    visit: VisitFn,
+    pending: bool,
+}
+
+impl Maintenance {
+    /// Whether another round is scheduled: true until a round finds nothing left to do.
+    #[must_use]
+    pub const fn pending(&self) -> bool {
+        self.pending
+    }
+
+    /// One round: `true` when it maintained a connection.
+    pub async fn step(&mut self) -> bool {
+        let select = &self.select;
+        let visit = &self.visit;
+        let worked = self
+            .pool
+            .ops()
+            .maintenance_step(
+                &mut self.done,
+                &|slot, n| select(&info_of(slot.clone()), n),
+                &|slot, n| visit(info_of(slot), n),
+            )
+            .await;
+        self.pending = worked;
+        worked
+    }
+
+    /// Run the rounds until nothing is left (Rails with no async executor).
+    pub async fn run(&mut self) {
+        while self.step().await {}
     }
 }

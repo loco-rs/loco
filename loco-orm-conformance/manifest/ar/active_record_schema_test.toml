@@ -22,8 +22,7 @@ area = "migrations"
 ruby = "test_schema_without_version_is_the_current_version_schema"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
@@ -33,8 +32,7 @@ area = "migrations"
 ruby = "test_schema_version_accessor"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
@@ -55,8 +53,7 @@ area = "migrations"
 ruby = "test_schema_define_with_table_name_prefix"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
@@ -108,6 +105,7 @@ ruby = "test_schema_load_for_index_visibility"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R15)"
+decision = "disabled indexes (`enabled: false`, disable_index / enable_index) exist on MySQL only: `supports_disabling_indexes?` is false on SQLite and PostgreSQL, so Rails records no test (D3105)"
 
 [[test]]
 id = "active_record_schema__test_timestamps_with_and_without_zones"

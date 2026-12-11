@@ -210,7 +210,7 @@ ruby = "test_won't_change_the_encoding_of_strings"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
 status = "na(R17)"
-decision = "D1801"
+decision = "D2148"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
@@ -330,7 +330,7 @@ ruby = "test_forces_UTF-8_encoding_for_deterministic_attributes_by_default"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
 status = "na(R17)"
-decision = "D1801"
+decision = "D2148"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
@@ -341,7 +341,7 @@ ruby = "test_forces_encoding_for_deterministic_attributes_based_on_the_configure
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
 status = "na(R17)"
-decision = "D1801"
+decision = "D2148"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
@@ -351,8 +351,7 @@ area = "encryption"
 ruby = "test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1801"
+status = "port"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
@@ -363,7 +362,7 @@ ruby = "test_forced_encoding_for_deterministic_attributes_can_be_disabled"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
 status = "na(R17)"
-decision = "D1801"
+decision = "D2148"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
@@ -392,7 +391,7 @@ ruby = "test_can_dump_and_load_records_that_use_encryption"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
 status = "na(R17)"
-decision = "D1815"
+decision = "D2148"
 tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]
@@ -456,8 +455,7 @@ area = "encryption"
 ruby = "test_type_method_returns_cast_type"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1815"
+status = "port"
 tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]

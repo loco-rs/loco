@@ -209,6 +209,7 @@ pub struct ConnectOptions {
     row_buffer_size: Option<usize>,
     lazy_pool: bool,
     slot_keepalive: Option<Duration>,
+    pool_identity: Option<(String, String, String)>,
     reaping: Option<Option<Duration>>,
     unlimited: bool,
     copy_threshold: Option<Option<usize>>,
@@ -286,6 +287,7 @@ impl ConnectOptions {
             row_buffer_size: None,
             lazy_pool: false,
             slot_keepalive: None,
+            pool_identity: None,
             reaping: None,
             unlimited: false,
             copy_threshold: None,
@@ -620,6 +622,13 @@ impl ConnectOptions {
     #[must_use]
     pub const fn unlimited_connections(mut self, on: bool) -> Self {
         self.unlimited = on;
+        self
+    }
+
+    /// Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them.
+    #[must_use]
+    pub fn pool_identity(mut self, env_name: &str, role: &str, shard: &str) -> Self {
+        self.pool_identity = Some((env_name.to_owned(), role.to_owned(), shard.to_owned()));
         self
     }
 
@@ -1769,6 +1778,9 @@ impl Db {
         let pool = driver::Pool::connect(&config)
             .await
             .map_err(|e| connect_error(e, &config.url))?;
+        if let Some((env, role, shard)) = &options.pool_identity {
+            crate::connection_pool::PoolHandle::new(pool.share()).set_identity(env, role, shard);
+        }
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
         }
@@ -2144,13 +2156,18 @@ impl Db {
             let _wait = Waiting::enter(&self.inner.waiting);
             self.pool_of(replica).acquire().await?
         };
+        let id = crate::query_logs::ConnectionId::next();
         Ok(Connection {
             replica,
+            id,
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
-            context: self.query_context.clone(),
+            context: Some(Arc::new(crate::query_logs::ContextSlot::for_connection(
+                self.query_context.as_deref(),
+                id,
+            ))),
             home: self.clone(),
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
@@ -2869,6 +2886,7 @@ impl Executor for RoleDb {
 
 /// One dedicated connection. Statements issued concurrently are serialised.
 pub struct Connection {
+    id: crate::query_logs::ConnectionId,
     conn: Mutex<driver::Conn>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
@@ -2896,6 +2914,15 @@ struct ConnTx {
 }
 
 impl Connection {
+    /// This connection's identity: what a query-log tag sees as [`QueryContext::connection`] for the statements
+    /// it runs (Rails compares connection objects).
+    ///
+    /// [`QueryContext::connection`]: crate::query_logs::QueryContext::connection
+    #[must_use]
+    pub const fn id(&self) -> crate::query_logs::ConnectionId {
+        self.id
+    }
+
     /// Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
     /// `pg_terminate_backend`), put a fresh one from the same pool in its place. The old one is
     /// closed, not returned to the pool. The next statement runs on the new connection.
