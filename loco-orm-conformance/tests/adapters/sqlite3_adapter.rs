@@ -762,7 +762,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
     check("L527", &id.unwrap());
 }
 
-/// Rails' `assert_logged`: `[sql, name, binds]` of every statement `f` sent, `SCHEMA` reads left out.
+/// Rails' `assert_logged`: `[sql, name, binds]` of every statement `f` sent.
 async fn logged(
     db: &loco_orm::Db,
     f: impl std::future::Future<Output = ()>,
@@ -770,13 +770,11 @@ async fn logged(
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
     db.on_statement(move |e| {
-        if e.name().as_deref() != Some("SCHEMA") {
-            log.lock().unwrap().push((
-                e.sql().to_owned(),
-                e.name().unwrap_or_default(),
-                e.binds().iter().map(|b| format!("{b:?}")).collect(),
-            ));
-        }
+        log.lock().unwrap().push((
+            e.sql().to_owned(),
+            e.name().unwrap_or_default(),
+            e.binds().iter().map(|b| format!("{b:?}")).collect(),
+        ));
     });
     f.await;
     let out = seen.lock().unwrap().clone();
@@ -799,4 +797,66 @@ async fn adapters__sqlite3__sqlite3_adapter__test_select_rows_logged() {
     })
     .await;
     check("L572", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_insert_logged() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let log = logged(m.db(), async {
+        raw::insert("INSERT INTO ex (number) VALUES (10)")
+            .named("foo")
+            .returning_primary_key()
+            .run(m.db())
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L509", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_tables_logs_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let log = logged(m.db(), async {
+        m.db().schema().tables().await.unwrap();
+    })
+    .await;
+    check("L608", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_table_exists_logs_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let mut exists = false;
+    let log = logged(m.db(), async {
+        exists = m.db().schema().table_exists("ex").await.unwrap();
+    })
+    .await;
+    check("L614", &exists);
+    check("L614", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_indexes_logs() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let log = logged(m.db(), async {
+        m.db().schema().indexes("ex").await.unwrap();
+    })
+    .await;
+    check("L659", &log);
 }
