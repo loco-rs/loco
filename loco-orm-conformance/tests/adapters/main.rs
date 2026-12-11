@@ -66,6 +66,7 @@ mod sqlite3_collation;
 mod sqlite3_copy_table;
 mod sqlite3_quoting;
 mod type_lookup;
+mod xb_verify;
 
 // unit XM (D3203..)
 mod adapter_explain;
