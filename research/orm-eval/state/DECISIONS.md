@@ -15,6 +15,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3519 | XP | na(R12) re-audit: 7 rows ported (where_values_hash, eager_loading, where.not text), the other 57 with a reason per row | decisions/D3519.md |
 | D3518 | XP | json_attribute invalid JSON + 2 arel assertion rows ported; arel `assertions` read by the oracle | decisions/D3518.md |
 | D3517 | XP | na(R14) re-audit outside XN/XB files: no buildable observable, all stay na with reasons | decisions/D3517.md |
+| D3691 | coord | layers.py: `tracked` (XE dirty tracking) ranks 6, the API layer | decisions/D3691.md |
 | D3624 | coord | NameError → Configuration, Exception → any Loco error; NoMethodError unmapped | decisions/D3624.md |
 | D3516 | XP | Arel::BindError and Arel::EmptyJoinError mapped to Error::Configuration | decisions/D3516.md |
 | D3515 | XP | raw insert values, raw SET, string joins, text-named CTEs, arel raises loader: 13 arel rows ported | decisions/D3515.md |
