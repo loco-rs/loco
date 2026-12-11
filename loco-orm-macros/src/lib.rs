@@ -11631,8 +11631,10 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let q = quote!(#krate::query);
     let mut nodes = Vec::new();
     let mut reads = Vec::new();
+    let mut names = Vec::new();
     for field in &mut fields.named {
         let ident = field.ident.clone().expect("named field");
+        names.push(ident.to_string());
         let mut expr: Option<Expr> = None;
         let mut kept = Vec::new();
         for attr in std::mem::take(&mut field.attrs) {
@@ -11656,6 +11658,12 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
     Ok(quote! {
         #item
+
+        impl #impl_generics #name #ty_generics #where_clause {
+            /// The attributes a row of this select carries, in select order (Rails
+            /// `record.attributes.keys` of a custom select).
+            pub const ATTRIBUTE_NAMES: &'static [&'static str] = &[#(#names),*];
+        }
 
         impl #impl_generics #q::ProjectionOf<#model> for #name #ty_generics #where_clause {
             fn __nodes(out: &mut #q::ProjectionNodes) {

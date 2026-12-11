@@ -170,9 +170,9 @@ area = "persistence"
 ruby = "test_lock_column_is_mass_assignable"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D61"
-tags = ["was:na(R11)"]
+status = "port"
+decision = "D3507"
+tags = ["was:na(R11)", "d3507:was:na(R03)"]
 
 [[test]]
 id = "locking__test_lock_without_default_sets_version_to_zero"

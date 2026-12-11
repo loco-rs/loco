@@ -128,6 +128,16 @@ impl<M: Model> Unsaved<M> {
 }
 
 impl<M: Model> Unsaved<M> {
+    /// The value the new record holds for `column` (Rails `record.attribute` on a new record):
+    /// what the shape set, else the table's default, else `None`.
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
+        self.binds
+            .get(at)
+            .and_then(<C::Type as crate::types::SqlType>::from_bind)
+    }
+
     /// The key's binds when every part of it is set (Rails `id` present), else `None`.
     fn full_key(&self) -> Option<Vec<&Bind>> {
         let keys: Vec<&Bind> = M::COLUMNS
