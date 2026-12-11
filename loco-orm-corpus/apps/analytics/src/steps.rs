@@ -864,21 +864,10 @@ async fn a21(db: &Db) -> Value {
 /// Path of the SQLite file under test, set by `main` (steps take only a `&Db`).
 pub static DB_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-/// analytics.22 replica_write_rejected. SPEC: on SQLite a second read-only connection
-/// (`mode=ro`) stands in for the replica; a typed write on it fails with `Error::ReadOnly`
-/// (a typed write on `db.replica()` does not compile: writes need `Primary`).
+/// analytics.22 replica_write_rejected. SPEC: a typed write on the replica is refused with
+/// `read_only`. The Ruby step uses `while_preventing_writes`, so this does too (a SQLite file
+/// opened `mode=ro` is `StatementInvalid` in Rails, not `ReadOnlyError`).
 async fn a22(db: &Db) -> Value {
-    // PG has no read-only connection option; the guard (`while_preventing_writes`) is the
-    // typed stand-in there.
-    let ro_sqlite = if db.dialect() == loco_orm::Dialect::Sqlite {
-        Some(
-            Db::connect(&format!("sqlite:{}?mode=ro", DB_PATH.get().unwrap()))
-                .await
-                .unwrap(),
-        )
-    } else {
-        None
-    };
     let t = now();
     let r = Event::new()
         .property_id(1)
@@ -891,10 +880,7 @@ async fn a22(db: &Db) -> Value {
         .path("/replica")
         .device("desktop")
         .is_bot(false);
-    let r = match &ro_sqlite {
-        Some(ro) => r.create(ro).await,
-        None => r.create(&db.preventing_writes()).await,
-    };
+    let r = r.create(&db.preventing_writes()).await;
     json!({"error": r.unwrap_err().label()})
 }
 

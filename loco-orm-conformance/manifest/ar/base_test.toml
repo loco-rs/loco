@@ -1147,8 +1147,7 @@ area = "misc"
 ruby = "test_dont_clear_sequence_name_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1168,8 +1167,7 @@ area = "misc"
 ruby = "test_set_table_name_symbol_converted_to_string"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1179,8 +1177,7 @@ area = "misc"
 ruby = "test_quoted_table_name_after_set_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D406"
+status = "compile-fail"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
