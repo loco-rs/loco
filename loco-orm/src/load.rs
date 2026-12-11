@@ -2352,6 +2352,9 @@ where
     fn eager() -> Self::Eager {
         I::eager()
     }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
+    }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
@@ -2391,6 +2394,9 @@ where
     type Eager = (StrictMark, I::Eager);
     fn eager() -> Self::Eager {
         (StrictMark, I::eager())
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
     }
     fn info() -> Option<RelationInfo> {
         I::info()
