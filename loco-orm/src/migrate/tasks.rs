@@ -21,6 +21,17 @@ pub enum SchemaFile {
     Named(String),
 }
 
+/// Rails `query_cache:` of a database config: `false`, a size, or a word (`forever`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QueryCacheSetting {
+    /// `query_cache: false`.
+    Off,
+    /// `query_cache: 42`.
+    Size(u64),
+    /// Any other word.
+    Named(String),
+}
+
 /// What a schema file holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaFormat {
@@ -45,6 +56,12 @@ pub struct DbConfig {
     pub database_tasks: bool,
     /// Rails `seeds:`; `None` is the default, which seeds the `primary` database only.
     pub seeds: Option<bool>,
+    /// Rails `replica:`; `None` when the URL does not say.
+    pub replica: Option<bool>,
+    /// Rails `query_cache:`; `None` leaves the default.
+    pub query_cache: Option<QueryCacheSetting>,
+    /// Rails `use_metadata_table:`; default `true`.
+    pub use_metadata_table: bool,
     /// The directory a relative SQLite file is under (Rails' `root` argument to
     /// `create` / `drop`); `None` leaves the path as written.
     pub root: Option<PathBuf>,
@@ -96,8 +113,49 @@ impl DbConfig {
             schema_cache_path: None,
             database_tasks: true,
             seeds: None,
+            replica: None,
+            query_cache: None,
+            use_metadata_table: true,
             root: None,
         }
+    }
+
+    /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136):
+    /// `schema_dump` (`false` disables the dump, another value names the file), `query_cache`
+    /// (`false`, a count, or a word), `replica` (`false` is `false`, any other value `true`),
+    /// `database_tasks` and `use_metadata_table` (`false` is `false`, anything else `true`) and `seeds`
+    /// (`false` / `true`).
+    #[must_use]
+    pub fn from_url(name: &str, url: &str) -> Self {
+        let mut config = Self::named(name, url);
+        let Some(query) = url.split_once('?').map(|(_, q)| q) else {
+            return config;
+        };
+        for (key, value) in query.split('&').filter_map(|pair| pair.split_once('=')) {
+            match key {
+                "schema_dump" => {
+                    config.schema_dump = if value == "false" {
+                        SchemaFile::Disabled
+                    } else {
+                        SchemaFile::Named(value.to_owned())
+                    };
+                }
+                "query_cache" => {
+                    config.query_cache = Some(match value {
+                        "false" => QueryCacheSetting::Off,
+                        other => other
+                            .parse::<u64>()
+                            .map_or_else(|_| QueryCacheSetting::Named(other.to_owned()), QueryCacheSetting::Size),
+                    });
+                }
+                "replica" => config.replica = Some(value != "false"),
+                "database_tasks" => config.database_tasks = value != "false",
+                "seeds" => config.seeds = Some(value != "false"),
+                "use_metadata_table" => config.use_metadata_table = value != "false",
+                _ => {}
+            }
+        }
+        config
     }
 
     /// Resolve a relative SQLite file under `root` (Rails `File.join(root, database)`).

@@ -3760,3 +3760,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2134 (XB): na(R14) audit, batch 2: `ConnectOptions` and `DatabaseUrl` no longer show a password in `Debug` (`exec::redact_url`); connection_handler invalid adapter, hash_config validate/inspect and encryption config_test rows -> port.
 
 - D2135 (XB): na(R14) audit, batch 3: `merge_and_resolve_default_url_config_test` (25 rows -> port against `DatabaseConfigs`: the environment is a value, not `ENV`); `Adapters` treats `custom_protocol` and `custom-protocol` as one scheme.
+- D2136 (XB): `migrate::DbConfig::from_url(name, url)` reads `schema_dump`, `query_cache`, `replica`, `database_tasks`, `seeds`, `use_metadata_table` from the URL query; `QueryCacheSetting {Off, Size, Named}`.
