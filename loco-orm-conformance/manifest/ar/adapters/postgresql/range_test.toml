@@ -512,8 +512,7 @@ area = "adapters"
 ruby = "test_infinity_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "compile-fail"
-decision = "D1820"
+status = "port"
 tags = ["d1820:was:deferred(pg-range)", "ui:be_range_float_infinity_on_int"]
 
 [[test]]

@@ -710,3 +710,24 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump_execution_fa
             .is_some_and(|e| e.to_string().contains(&command)),
     );
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_rake__test_db_create_with_error_prints_message() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `establish_connection` raises: no server answers at the address the configuration names.
+    let cfg = DbConfig::primary("postgres://127.0.0.1:1/my-app-db");
+    let created = DatabaseTasks::create_reported(&cfg).await.map(|_| ());
+    loco_orm_conformance::oracle::check_err("L102", &created);
+    let printed = created.err().map(|e| format!("{e}\n")).unwrap_or_default();
+    loco_orm_conformance::oracle::check_match(
+        "L103",
+        &printed,
+        &format!(
+            "Couldn't create '{}' database. Please check your configuration.",
+            cfg.database()
+        ),
+    );
+}

@@ -128,3 +128,21 @@ async fn arel__table__test_new_should_accept_literal_sql() {
     let rel = User::query().from_raw("generate_series(4, 2)");
     check("L127", &rel.source_text().map(str::to_owned));
 }
+
+#[tokio::test]
+async fn arel__table__test_should_have_a_name() {
+    let _cx = Cx::arel().await;
+    // `@relation.name`
+    check("L178", &<User as loco_orm::Model>::TABLE.to_owned());
+}
+
+#[tokio::test]
+async fn arel__table__test_when_given_a_symbol_manufactures_an_attribute_if_the_symbol_names_an_attribute_within_the_relation(
+) {
+    let _cx = Cx::arel().await;
+    // `@relation[:id].name`
+    fn column_name<C: loco_orm::Column>(_: C) -> &'static str {
+        C::NAME
+    }
+    check("L185", &column_name(User::id).to_owned());
+}

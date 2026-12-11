@@ -215,6 +215,7 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], generated: bool) ->
             .collect(),
         temporary: false,
         unlogged: false,
+        options: None,
     })
 }
 

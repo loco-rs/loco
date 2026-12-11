@@ -568,7 +568,7 @@ area = "fixtures"
 ruby = "test_reloading_fixtures_through_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -849,7 +849,7 @@ area = "fixtures"
 ruby = "test_this_should_run_cleanly"
 class = "ManyToManyFixturesWithClassDefined"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -859,7 +859,7 @@ area = "fixtures"
 ruby = "test_no_rollback_in_teardown_unless_transaction_active"
 class = "FixturesBrokenRollbackTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]
@@ -1125,7 +1125,7 @@ area = "fixtures"
 ruby = "test_supports_sti"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_sti_with_respective_files"
@@ -1134,7 +1134,7 @@ area = "fixtures"
 ruby = "test_supports_sti_with_respective_files"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resolves_enums_in_sti_subclasses"
@@ -1227,7 +1227,7 @@ area = "fixtures"
 ruby = "test_inserts_fixtures_excluded_by_a_default_scope"
 class = "FixturesWithDefaultScopeTest"
 kind = "test"
-status = "na(R06)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope"
@@ -1236,7 +1236,7 @@ area = "fixtures"
 ruby = "test_allows_access_to_fixtures_excluded_by_a_default_scope"
 class = "FixturesWithDefaultScopeTest"
 kind = "test"
-status = "na(R06)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes"

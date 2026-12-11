@@ -1,0 +1,80 @@
+error[E0277]: `person::born_at` is not a list of timestamp columns of `Person`
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:12
+   |
+15 |     person.touch_columns(Person::born_at, db).await
+   |            ^^^^^^^^^^^^^ `touch_columns` takes one column, or a tuple of columns, of `Person` that are `Timestamp` or `NaiveDateTime`
+   |
+help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A,)
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns::{anon_assoc#0}`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:5
+   |
+15 |     person.touch_columns(Person::born_at, db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A,)
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+note: required by a bound in `touch_columns`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+   |        ------------- required by a bound in this associated function
+...
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:47
+   |
+15 |     person.touch_columns(Person::born_at, db).await
+   |                                               ^^^^^ unsatisfied trait bound
+   |
+help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
+   |
+ 7 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A,)
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+note: required by a bound in `touch_columns`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+   |        ------------- required by a bound in this associated function
+...
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

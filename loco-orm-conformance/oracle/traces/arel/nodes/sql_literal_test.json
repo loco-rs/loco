@@ -24,6 +24,21 @@
           "value": {
             "__class": "Arel::Nodes::Fragments"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Fragments",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM users"
+              },
+              "mysql": {
+                "sql": "SELECT * FROM users"
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM users"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -369,6 +384,7 @@
           "value": {
             "__class": "Arel::Nodes::SqlLiteral"
           },
+          "subject": "foo",
           "passed": true
         }
       ]

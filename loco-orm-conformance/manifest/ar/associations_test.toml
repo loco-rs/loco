@@ -582,9 +582,9 @@ area = "associations"
 ruby = "test_reload_returns_association"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__test_proxy_association_accessor"
@@ -614,9 +614,9 @@ area = "associations"
 ruby = "test_getting_a_scope_from_an_association"
 class = "AssociationProxyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D115"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__test_proxy_object_is_cached"

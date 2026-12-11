@@ -12,6 +12,7 @@
 use chrono::{Datelike, Timelike};
 use loco_orm_conformance::ar::assoc::p1::{StampedBook, StampedShip};
 use loco_orm_conformance::models::Book;
+use loco_orm_conformance::oracle::{check_err, check_match};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
@@ -813,4 +814,87 @@ async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
         .unwrap();
     let found = Book::find(book_row.id, &tx).await;
     check("L245", &found.map(|b| b.external_id));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `unique_by: :cats` names no column: it does not compile (occurrence 0 of each check).
+    // `[:author_id, :isbn]` and `:author_id` are columns with no unique index of their own.
+    let by_pair = Book::upsert_many([book("Rework")])
+        .on_conflict((Book::author_id, Book::isbn))
+        .ignore()
+        .run(&tx)
+        .await;
+    check_err("L252#1", &by_pair);
+    check_match(
+        "L255#1",
+        &by_pair.unwrap_err().to_string(),
+        "No unique index found for \\[:author_id, :isbn\\]",
+    );
+    let by_pair = Book::upsert_many([book("Rework")])
+        .on_conflict((Book::author_id, Book::isbn))
+        .update_all_columns()
+        .run(&tx)
+        .await;
+    check_err("L257#1", &by_pair);
+    check_match(
+        "L260#1",
+        &by_pair.unwrap_err().to_string(),
+        "No unique index found for \\[:author_id, :isbn\\]",
+    );
+    let by_one = Book::upsert_many([book("Rework")])
+        .on_conflict(Book::author_id)
+        .ignore()
+        .run(&tx)
+        .await;
+    check_err("L252#2", &by_one);
+    check_match(
+        "L255#2",
+        &by_one.unwrap_err().to_string(),
+        "No unique index found for author_id",
+    );
+    let by_one = Book::upsert_many([book("Rework")])
+        .on_conflict(Book::author_id)
+        .update_all_columns()
+        .run(&tx)
+        .await;
+    check_err("L257#2", &by_one);
+    check_match(
+        "L260#2",
+        &by_one.unwrap_err().to_string(),
+        "No unique index found for author_id",
+    );
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key(
+) {
+    use loco_orm_conformance::ar::assoc::ck::CkCart;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let row = || CkCart::new().id(2).shop_id(1).title("My cart");
+    let inserted = CkCart::upsert_many([row()])
+        .on_conflict(CkCart::id)
+        .ignore()
+        .run(&tx)
+        .await;
+    check_err("L297", &inserted);
+    check_match(
+        "L300",
+        &inserted.unwrap_err().to_string(),
+        "No unique index found for id",
+    );
+    let upserted = CkCart::upsert_many([row()])
+        .on_conflict(CkCart::id)
+        .update_all_columns()
+        .run(&tx)
+        .await;
+    check_err("L302", &upserted);
+    check_match(
+        "L305",
+        &upserted.unwrap_err().to_string(),
+        "No unique index found for id",
+    );
 }

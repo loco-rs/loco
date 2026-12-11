@@ -24,6 +24,21 @@
           "value": {
             "__class": "Arel::Nodes::Not"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Not",
+            "sql": {
+              "postgresql": {
+                "sql": "NOT (\"users\".\"id\" = 10)"
+              },
+              "mysql": {
+                "sql": "NOT (\"users\".\"id\" = 10)"
+              },
+              "sqlite": {
+                "sql": "NOT (\"users\".\"id\" = 10)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {

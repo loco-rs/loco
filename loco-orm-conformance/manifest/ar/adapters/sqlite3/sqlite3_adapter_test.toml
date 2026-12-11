@@ -108,8 +108,7 @@ area = "adapters"
 ruby = "test_connection_no_db"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "compile-fail"
-decision = "D1824"
+status = "port"
 tags = ["d1824:was:deferred(sqlite-config)", "ui:be_sqlite_no_db"]
 
 [[test]]

@@ -221,8 +221,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D186"
+status = "port"
 tags = ["spec:type-guaranteed:unique-by-columns"]
 
 [[test]]

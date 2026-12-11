@@ -49,6 +49,24 @@
           "value": {
             "__class": "Arel::Nodes::And"
           },
+          "subject": {
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -91,6 +109,24 @@
           "value": {
             "__class": "Arel::InsertManager"
           },
+          "subject": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         }
       ]
@@ -116,6 +152,24 @@
           "value": {
             "__class": "Arel::Nodes::InnerJoin"
           },
+          "subject": {
+            "__node": "Arel::Nodes::InnerJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -159,6 +213,24 @@
           "value": {
             "__class": "Arel::Nodes::FullOuterJoin"
           },
+          "subject": {
+            "__node": "Arel::Nodes::FullOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -202,6 +274,24 @@
           "value": {
             "__class": "Arel::Nodes::OuterJoin"
           },
+          "subject": {
+            "__node": "Arel::Nodes::OuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -245,6 +335,24 @@
           "value": {
             "__class": "Arel::Nodes::RightOuterJoin"
           },
+          "subject": {
+            "__node": "Arel::Nodes::RightOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -364,6 +472,21 @@
           "value": {
             "__class": "Arel::Nodes::Grouping"
           },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(SELECT)"
+              },
+              "mysql": {
+                "sql": "(SELECT FROM DUAL)"
+              },
+              "sqlite": {
+                "sql": "(SELECT)"
+              }
+            }
+          },
+          "observed": "node_sql",
           "passed": true
         },
         {
@@ -434,6 +557,7 @@
           "value": {
             "__class": "Arel::Nodes::SqlLiteral"
           },
+          "subject": "foo",
           "passed": true
         }
       ]

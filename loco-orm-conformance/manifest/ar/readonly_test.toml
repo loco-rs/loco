@@ -31,8 +31,7 @@ area = "persistence"
 ruby = "test_cant_touch_readonly_column"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "compile-fail"
 tags = ["spec:type-guaranteed:readonly-column-touch"]
 
 [[test]]
@@ -72,8 +71,7 @@ area = "persistence"
 ruby = "test_find_with_joins_option_does_not_imply_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R03)"
-decision = "D454"
+status = "port"
 tags = ["was:port"]
 
 [[test]]
@@ -136,8 +134,7 @@ area = "persistence"
 ruby = "test_readonly_scoping"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R03)"
-decision = "D454"
+status = "port"
 tags = ["was:port"]
 
 [[test]]
