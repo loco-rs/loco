@@ -263,7 +263,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
     .await
     .unwrap();
     let reg = Registry::new()
-        .with_default_shard(zero)
+        .with_default_shard(base, zero)
         .connect(base, zero, shard_zero)
         .with_config(base, zero, Role::Writing, named("primary"))
         .connect(base, one, shard_one)

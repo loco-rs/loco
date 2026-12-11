@@ -1028,6 +1028,10 @@ impl SelectAst {
 
     /// Add a `HAVING` condition with `AND`.
     pub fn and_having(&mut self, node: Node) {
+        // Rails `having("")` / `having([])`: a blank condition adds no `HAVING` (D3514).
+        if matches!(node, Node::Const(true)) {
+            return;
+        }
         self.having = Some(match self.having.take() {
             Some(existing) => existing.and(node),
             None => node,

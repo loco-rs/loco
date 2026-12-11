@@ -93,8 +93,9 @@ pub struct Registry {
     named: Arc<BTreeMap<(Base, ShardKey, &'static str), Db>>,
     /// What Rails calls `ActiveRecord.writing_role` / `reading_role`: `Writing` / `Reading` unless the application renamed them.
     roles: Option<(Role, Role)>,
-    /// Rails `ActiveRecord::Base.default_shard = ..`.
-    default_shard: Option<ShardKey>,
+    /// The shard a base uses when none is named: the one set with `with_default_shard`, else the first one it was connected to
+    /// (Rails `Base.default_shard`).
+    default_shards: Arc<BTreeMap<Base, ShardKey>>,
 }
 
 impl Registry {
@@ -109,7 +110,24 @@ impl Registry {
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
+        self.note_shard(base, shard);
         self
+    }
+
+    fn note_shard(&mut self, base: Base, shard: ShardKey) {
+        Arc::make_mut(&mut self.default_shards)
+            .entry(base)
+            .or_insert(shard);
+    }
+
+    /// Rails `Base.default_shard`: the first shard `base` was connected to (`connects_to shards: { not_default: .. }`), or
+    /// [`ShardKey::DEFAULT`] for a base with none.
+    #[must_use]
+    pub fn default_shard(&self, base: Base) -> ShardKey {
+        self.default_shards
+            .get(&base)
+            .copied()
+            .unwrap_or(ShardKey::DEFAULT)
     }
 
     /// The group of query caches of the application: a cache put in it with
@@ -132,6 +150,7 @@ impl Registry {
     pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
+        self.note_shard(base, shard);
         self
     }
 
@@ -146,6 +165,7 @@ impl Registry {
         db: Db,
     ) -> Self {
         Arc::make_mut(&mut self.named).insert((base, shard, role), db);
+        self.note_shard(base, shard);
         self
     }
 
@@ -179,17 +199,12 @@ impl Registry {
         Ok(())
     }
 
-    /// Rails `ActiveRecord::Base.default_shard = shard`: the shard a request without an explicit one runs on.
+    /// Rails `Base.default_shard = shard`: the shard `base` runs on when a request names none. Wins over the first
+    /// shard connected, whichever order the two calls come in.
     #[must_use]
-    pub fn with_default_shard(mut self, shard: ShardKey) -> Self {
-        self.default_shard = Some(shard);
+    pub fn with_default_shard(mut self, base: Base, shard: ShardKey) -> Self {
+        Arc::make_mut(&mut self.default_shards).insert(base, shard);
         self
-    }
-
-    /// Rails `ActiveRecord::Base.default_shard`.
-    #[must_use]
-    pub fn default_shard(&self) -> ShardKey {
-        self.default_shard.unwrap_or(ShardKey::DEFAULT)
     }
 
     /// The role of a write request (Rails `ActiveRecord.writing_role`).
@@ -292,7 +307,7 @@ impl Registry {
     /// resolves to is not registered for the base (Rails `ConnectionNotEstablished`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
         let mut role = self.writing_role();
-        let mut shard = self.default_shard();
+        let mut shard = self.default_shard(base);
         let mut prevent: Option<bool> = None;
         let mut prohibited = false;
         for layer in &scope.layers {
