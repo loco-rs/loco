@@ -468,7 +468,7 @@ async fn fixtures__test_fixtures_are_properly_loaded() {
     use loco_orm_conformance::models::Dog;
     // `fixtures :dogs, :other_dogs`: `dogs` on the primary database, `other_dogs` (model
     // `OtherDog`, table `dogs` too) on `arunit2`.
-    let cx = Cx::with_second(&[]).await;
+    let cx = Cx::isolated_with_second(&[]).await;
     let tx = cx.tx().await;
     let sets = FixtureSets::new()
         .on(
