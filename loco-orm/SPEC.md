@@ -2414,6 +2414,8 @@ binds; Loco hands typed values to a closure and has no global subscriber.
 
 **Bulk-write statement names (XK, D3021).** `StatementEvent::name()` also answers `Book Insert` (`InsertMany::single()`, Rails `insert`), `Book Bulk Insert` (`insert_many`, `insert_all`), `Book Upsert` (`Model::upsert`) and `Book Bulk Upsert` (`upsert_many`): `StatementKind::{Insert, BulkInsert, Upsert, BulkUpsert}`, the model's `NAME` as the prefix, as Rails' `payload[:name]` in `Book Bulk Insert (0.1ms) INSERT ...`. `run_asts`/`fetch_asts` take the label.
 
+**Quoting under `default_timezone` (XK, D3024).** `raw::quoting::quote_with_timezone(&Bind, Dialect, DefaultTimezone)` is `quote` with Rails' `quoted_date` zone: `Local` writes a `Timestamp` as the wall time of the process zone, `Utc` as UTC.
+
 **Typed statement and instantiation events (DT, D235).** `StatementEvent::operation() -> Operation`
 (`Select | Insert | Update | Delete | Transaction | Other`, the typed half of Rails' `payload[:name]`),
 `is_async()` (the statement ran for a `Query::load_async` handle, Rails `payload[:async]`) and `lock_wait()
@@ -3760,6 +3762,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
+- D2807 (XI): `eager_load` of a `strict_loading` association marks the joined rows; `strict_loading = false` on an association; `is_strict_loading_all()` / `is_strict_loading_n_plus_one_only()`; `StrictLoadingEvent::message()`, `Db::action_on_strict_loading_violation()`; `MethodKind::NestedAttributes` (nested writes report deprecated associations).
 - D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
 
 - D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
@@ -3771,3 +3774,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2137 (XB): `Fixtures::table_as::<M>(yaml)`: the model the caller names wins over `_fixture: model_class:`; an all-zero unquoted scalar is the integer 0 in an integer fixture column.
 - D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.
 - D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
+- D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).

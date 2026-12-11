@@ -1,0 +1,31 @@
+error[E0277]: column `loco_orm_conformance::arel::user::id` is `loco_orm::Id<loco_orm_conformance::arel::User>` and NOT NULL; it cannot take `RandomObject`
+  --> tests/ui/arel__attributes__attribute__test_not_in_can_be_constructed_with_a_random_object.rs:11:34
+   |
+11 |     let _ = User::id.not_in_list([RandomObject]);
+   |                      ----------- ^^^^^^^^^^^^^^ expected a `loco_orm::Id<loco_orm_conformance::arel::User>` value
+   |                      |
+   |                      required by a bound introduced by this call
+   |
+help: the trait `loco_orm::expr::Value<loco_orm_conformance::arel::user::id, loco_orm::Id<loco_orm_conformance::arel::User>>` is not implemented for `RandomObject`
+  --> tests/ui/arel__attributes__attribute__test_not_in_can_be_constructed_with_a_random_object.rs:8:1
+   |
+ 8 | struct RandomObject;
+   | ^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+             `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
+             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+           and $N others
+note: required by a bound in `loco_orm::Compare::not_in_list`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |     fn not_in_list<L>(self, values: L) -> Cond<Self::Scope>
+   |        ----------- required by a bound in this associated function
+...
+   |         L::Item: Value<Self, Self::Type>,
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::not_in_list`

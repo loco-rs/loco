@@ -814,7 +814,7 @@ area = "arel"
 ruby = "test_#in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["g2:was:na(R12)"]
 
 [[test]]
@@ -1055,7 +1055,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R04)"
+status = "compile-fail"
 tags = ["g2:was:na(R12)"]
 
 [[test]]
@@ -1212,8 +1212,9 @@ area = "arel"
 ruby = "test_type casting does not type cast by default"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-tags = ["g2:was:na(R12)"]
+status = "compile-fail"
+tags = ["g2:was:na(R12)", "xi:was:na(R12)"]
+decision = "D2807"
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_type_casts_when_given_an_explicit_caster"

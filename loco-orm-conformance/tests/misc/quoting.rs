@@ -899,3 +899,56 @@ async fn reserved_word__test_activerecord_introspection() {
     let columns: Vec<&str> = <RwGroup as Model>::COLUMNS.iter().map(|c| c.name).collect();
     check("L120", &columns);
 }
+
+// ---- `default_timezone = :local` (D3024): `Cx::in_zone` sets the process zone; `quote_with_timezone` writes a
+// timestamp as the wall time of that zone (Rails `quoted_date` of `t.getlocal`).
+
+fn quoted_local(db: &loco_orm::Db, t: loco_orm::Timestamp) -> String {
+    loco_orm::raw::quoting::quote_with_timezone(
+        &loco_orm::types::Bind::Timestamp(t),
+        db.dialect(),
+        loco_orm::exec::DefaultTimezone::Local,
+    )
+    .unwrap_or_else(|e| panic!("quote: {e}"))
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_timestamp_local() {
+    let cx = Cx::in_zone(&[], "UTC").await;
+    let db = cx.db();
+    // The recorder's process zone is UTC: `t.getlocal.to_fs(:db)` is the wall time of the recorded instant.
+    check_quoted_instant("L69", |rec| {
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
+            .unwrap_or_default()
+            .and_utc();
+        unquoted(&quoted_local(db, t), 19)
+    });
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_time_local() {
+    let cx = Cx::in_zone(&[], "UTC").await;
+    let db = cx.db();
+    // `quoted_time(t)`: the time of day of the local wall time, on 2000-01-01.
+    check_quoted_instant("L91", |rec| {
+        let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
+        let instant = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+            .unwrap_or_default()
+            .and_time(t)
+            .and_utc();
+        time_of_day(&quoted_local(db, instant))
+    });
+}
+
+#[tokio::test]
+async fn quoting__test_quoted_time_dst_local() {
+    let cx = Cx::in_zone(&[], "America/New_York").await;
+    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30").change(year: 2000, month: 1, day: 1)`: January, so the zone
+    // shows it at EST, not EDT: 2000-01-01 00:00 +04:30 is 14:30 on 1999-12-31 in New York.
+    let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
+    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 1, 1, 0, 0, 0)
+        .single()
+        .unwrap_or_else(|| panic!("time"))
+        .with_timezone(&chrono::Utc);
+    check("L116", &time_of_day(&quoted_local(cx.db(), t)));
+}

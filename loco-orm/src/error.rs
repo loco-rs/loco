@@ -753,6 +753,8 @@ pub enum MethodKind {
     Ids,
     /// The ids writer (`tire_ids=`).
     SetIds,
+    /// The nested-attributes writer (`tires_attributes=`, D2807).
+    NestedAttributes,
 }
 
 /// One use of a deprecated association, reported to the database handle that runs
@@ -790,6 +792,7 @@ impl AssociationUse {
                     MethodKind::Build => format!("build_{name}"),
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
+                    MethodKind::NestedAttributes => format!("{name}_attributes="),
                 };
                 format!("the method {method} was invoked")
             }
@@ -1404,10 +1407,7 @@ impl fmt::Display for Error {
                 model,
                 association,
                 target,
-            } => write!(
-                f,
-                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
-            ),
+            } => f.write_str(&strict_loading_message(model, association, target)),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::NoDatabase { name } => write!(
@@ -1845,3 +1845,10 @@ impl fmt::Display for MultiparameterErrors {
 }
 
 impl std::error::Error for MultiparameterErrors {}
+
+/// The text of Rails' `StrictLoadingViolationError`, for the error and for the log a `:log` action writes (D2807).
+pub(crate) fn strict_loading_message(model: &str, association: &str, target: &str) -> String {
+    format!(
+        "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
+    )
+}

@@ -48,6 +48,26 @@ pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
     })
 }
 
+/// [`quote`] under `ActiveRecord.default_timezone`: with [`DefaultTimezone::Local`] a timestamp is
+/// written as the wall time of the process zone (Rails `quoted_date` of `t.getlocal`), with
+/// [`DefaultTimezone::Utc`] as UTC; every other value is as [`quote`] writes it.
+///
+/// # Errors
+/// As [`quote`].
+pub fn quote_with_timezone(
+    value: &Bind,
+    dialect: Dialect,
+    zone: crate::exec::DefaultTimezone,
+) -> Result<String> {
+    match (value, zone) {
+        (Bind::Timestamp(t), crate::exec::DefaultTimezone::Local) => ddl::literal(
+            &Bind::NaiveDateTime(t.with_timezone(&chrono::Local).naive_local()),
+            dialect,
+        ),
+        _ => quote(value, dialect),
+    }
+}
+
 fn non_finite(v: f64) -> String {
     if v.is_nan() {
         "'NaN'".to_owned()
