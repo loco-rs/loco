@@ -1,45 +1,71 @@
 //! `postgresql_adapter_test.rb` rows that stub the driver (`PG.stub(:connect)`, `raw_connection.stub(:server_version)`),
 //! ported on the real failure each stub stands for (D2947): a connection to a port nothing listens on, and a reconnect to
-//! a database that was dropped under the connection. Rails' stubbed message texts are not Loco's; what is compared is the
+//! a server that went away (a TCP forwarder in front of the test server, stopped). Rails' stubbed message texts are not Loco's; what is compared is the
 //! error class (mapped, `oracle/mappings.toml`), that the connection's pool is not known to the error (Rails'
 //! `NullPool`), and that a healthy connection reads its server version and reconnects.
 use loco_orm::raw;
 use loco_orm_conformance::oracle::{check_err, check_held, check_holds, rails_skipped};
 use loco_orm_conformance::prelude::*;
+use std::sync::Arc;
 
-fn admin_url() -> String {
+/// The test server's `host:port`, from `ORM_PG_URL`.
+fn server() -> (String, u16) {
     let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
-    let (base, _) = url.rsplit_once('/').unwrap();
-    format!("{base}/postgres")
+    let after = url.rsplit_once('@').map_or(url.as_str(), |(_, rest)| rest);
+    let authority = after.split(['/', '?']).next().unwrap_or("localhost");
+    match authority.rsplit_once(':') {
+        Some((host, port)) => (host.to_owned(), port.parse().unwrap_or(5432)),
+        None => (authority.to_owned(), 5432),
+    }
 }
 
-/// A throwaway database and a pool on it; the second value drops it from under the pool.
-async fn throwaway(tag: &str) -> (loco_orm::Db, loco_orm::Db, String) {
-    let admin = loco_orm::Db::connect(&admin_url()).await.unwrap();
-    let name = format!("xj_{tag}_{}", std::process::id());
-    raw::execute(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
-        .run(&admin)
-        .await
-        .unwrap();
-    raw::execute(&format!("CREATE DATABASE {name}"))
-        .run(&admin)
-        .await
-        .unwrap();
-    let (base, _) = admin_url()
-        .rsplit_once('/')
-        .map(|(b, d)| (b.to_owned(), d.to_owned()))
-        .unwrap();
-    let db = loco_orm::Db::connect(&format!("{base}/{name}"))
-        .await
-        .unwrap();
-    (db, admin, name)
+/// A TCP forwarder in front of the test server: a server that can go away ([`Proxy::stop`]).
+struct Proxy {
+    port: u16,
+    tasks: std::sync::Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>>,
 }
 
-async fn drop_under(admin: &loco_orm::Db, name: &str) {
-    raw::execute(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
-        .run(admin)
-        .await
-        .unwrap();
+impl Proxy {
+    async fn start() -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let tasks: std::sync::Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>> =
+            Arc::default();
+        let held = tasks.clone();
+        let (host, target) = server();
+        let accept = tokio::spawn(async move {
+            while let Ok((mut client, _)) = listener.accept().await {
+                let host = host.clone();
+                let forward = tokio::spawn(async move {
+                    if let Ok(mut upstream) =
+                        tokio::net::TcpStream::connect((host.as_str(), target)).await
+                    {
+                        let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
+                    }
+                });
+                held.lock().unwrap().push(forward);
+            }
+        });
+        tasks.lock().unwrap().push(accept);
+        Self { port, tasks }
+    }
+
+    /// The test server's URL, through the forwarder.
+    fn url(&self) -> String {
+        let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+        let (credentials, rest) = url
+            .rsplit_once('@')
+            .map_or(("postgres://orm:orm", url.as_str()), |(c, r)| (c, r));
+        let database = rest.split_once('/').map_or("postgres", |(_, d)| d);
+        format!("{credentials}@127.0.0.1:{}/{database}", self.port)
+    }
+
+    /// The server goes away: nobody listens, every open connection is cut.
+    fn stop(&self) {
+        for task in self.tasks.lock().unwrap().drain(..) {
+            task.abort();
+        }
+    }
 }
 
 #[tokio::test]
@@ -48,9 +74,14 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
         return;
     }
     let _cx = Cx::isolated(&[]).await;
-    let (db, admin, name) = throwaway("reconn").await;
+    let proxy = Proxy::start().await;
+    let db =
+        loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(proxy.url()).max_connections(4))
+            .await
+            .unwrap();
     let conn = db.acquire().await.unwrap();
-    drop_under(&admin, &name).await;
+    proxy.stop();
+    conn.disconnect().await;
     let error = conn.reconnect().await.map(|()| ());
     check_err("L65", &error);
     // `assert_equal "actual bad connection error", error.message`: the error's message is the driver's own.
@@ -106,17 +137,22 @@ async fn adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgr
     );
 }
 
-async fn version_rows(tag: &str, keys: [&str; 3]) {
-    let (db, admin, name) = throwaway(tag).await;
+async fn version_rows(keys: [&str; 3]) {
+    let proxy = Proxy::start().await;
+    let db =
+        loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(proxy.url()).max_connections(4))
+            .await
+            .unwrap();
     let conn = db.acquire().await.unwrap();
     // The healthy connection reads its server version.
-    let version = raw::query::<(i32,)>("SHOW server_version_num")
+    let version = raw::query::<(i32,)>("SELECT current_setting('server_version_num')::int")
         .one(&conn)
         .await
         .unwrap_or_else(|e| panic!("the server version is readable: {e}"));
     let _ = version;
-    drop_under(&admin, &name).await;
-    // A reconnect that cannot find a server to ask is `ConnectionNotEstablished`, not a version of 0.
+    proxy.stop();
+    conn.disconnect().await;
+    // A reconnect that cannot reach a server to ask is `ConnectionNotEstablished`, not a version of 0.
     let failed = conn.reconnect().await.map(|()| ());
     check_err(keys[0], &failed);
     check_held(
@@ -127,11 +163,12 @@ async fn version_rows(tag: &str, keys: [&str; 3]) {
             .err()
             .is_some_and(|e| !e.to_string().is_empty()),
     );
-    // "can reconnect after a bad connection": a pool on a database that exists reconnects.
-    let (again, admin2, name2) = throwaway(&format!("{tag}b")).await;
+    // "can reconnect after a bad connection": a pool on a server that is there reconnects.
+    let again = loco_orm::Db::connect(&std::env::var("ORM_PG_URL").expect("ORM_PG_URL"))
+        .await
+        .unwrap();
     let healthy = again.acquire().await.unwrap();
     check_holds(keys[2], healthy.reconnect().await.is_ok());
-    drop_under(&admin2, &name2).await;
 }
 
 #[tokio::test]
@@ -141,7 +178,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_conn
         return;
     }
     let _cx = Cx::isolated(&[]).await;
-    version_rows("v0", ["L106", "L109", "L113"]).await;
+    version_rows(["L106", "L109", "L113"]).await;
 }
 
 #[tokio::test]
@@ -151,5 +188,5 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_conn
         return;
     }
     let _cx = Cx::isolated(&[]).await;
-    version_rows("vn", ["L128", "L131", "L135"]).await;
+    version_rows(["L128", "L131", "L135"]).await;
 }
