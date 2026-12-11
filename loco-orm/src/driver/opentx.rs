@@ -49,9 +49,19 @@ macro_rules! open_tx {
                 let Some(conn) = self.conn.as_mut() else {
                     return Ok(());
                 };
-                sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                let commit = sql.starts_with("COMMIT");
+                if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                     .execute(&mut **conn)
-                    .await?;
+                    .await
+                {
+                    // Rails: a `COMMIT` that raises is followed by `rollback_db_transaction`
+                    // (SQLite keeps the transaction open after a deferred-constraint failure; the
+                    // server answers "no transaction" where it has already ended it).
+                    if commit && sqlx::raw_sql("ROLLBACK").execute(&mut **conn).await.is_ok() {
+                        self.ended = true;
+                    }
+                    return Err(e);
+                }
                 self.ended = true;
                 Ok(())
             }

@@ -234,8 +234,8 @@ area = "transactions"
 ruby = "test_successful_with_return_outside_inner_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3621"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -561,8 +561,8 @@ area = "transactions"
 ruby = "test_rollback_when_commit_raises"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3621"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -987,8 +987,8 @@ area = "transactions"
 ruby = "test_the_uuid_is_lazily_computed"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
+status = "port"
+decision = "D3621"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]

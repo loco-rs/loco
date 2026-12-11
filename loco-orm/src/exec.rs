@@ -4166,6 +4166,13 @@ impl Transaction<'_> {
             .get_or_init(|| uuid::Uuid::new_v4().to_string())
     }
 
+    /// The UUID if [`uuid`](Self::uuid) has already made it, `None` before (what Rails reads as the
+    /// transaction's `@uuid`: a transaction that was never asked has none, nothing makes it eagerly).
+    #[must_use]
+    pub fn uuid_if_computed(&self) -> Option<&str> {
+        self.core.uuid.get().map(String::as_str)
+    }
+
     /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
     #[must_use]
     pub fn is_invalidated(&self) -> bool {
@@ -4407,7 +4414,17 @@ impl Transaction<'_> {
         let outcome = match sent {
             Ok(()) if begun => {
                 let text = open.control_text("COMMIT");
-                open.close(&text.clone(), tx.commit_with(text)).await
+                let rollback = open.control_text("ROLLBACK");
+                let (hooks, dialect) = (open.hooks.clone(), open.dialect);
+                let committed = open.close(&text.clone(), tx.commit_with(text)).await;
+                if committed.is_err()
+                    && let Some(p) = hooks.start_control(&rollback, dialect)
+                {
+                    // The driver rolled the failed commit back; the log sees that statement too
+                    // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
+                    let _ = p.finished(&Ok(()));
+                }
+                committed
             }
             Ok(()) => tx.commit().await,
             Err(e) => {
