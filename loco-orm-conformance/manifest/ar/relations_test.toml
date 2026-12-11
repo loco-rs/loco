@@ -909,8 +909,8 @@ area = "querying"
 ruby = "test_to_sql_on_eager_join"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D130"
+status = "port"
+decision = "D2522"
 tags = ["spec-gap:12.5"]
 
 [[test]]

@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3608 | XQ | `Transaction::uuid` / `Executor::transaction_uuid` built, 2 rows ported; 3 transaction-state rows compile-fail (E0382); transactions 11, clone 2, serialized 2 stay na(R09) | decisions/D3608.md |
 | D1995 | coordinator | oracle mapping: ActiveModel::MissingAttributeError = Error::MissingAttribute (persistence instantiate row) | decisions/D1995.md |
 | D3509 | XP | R03 audit: associations/* 9 rows ported (raw::condition on association queries, typed joined columns, raw_expr selects); verified via the querying binary while associations OOMs | decisions/D3509.md |
 | D3508 | XP | R03 audit: update_all ambiguous-column rows (2) ported (raw_expr set / raw::condition over a joined update) | decisions/D3508.md |
