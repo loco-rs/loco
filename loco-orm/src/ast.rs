@@ -758,7 +758,7 @@ pub struct SelectAst {
     pub from_table: Option<&'static str>,
     /// When set (and neither `from` nor `from_table` is), this source text is written after
     /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`, D768).
-    pub from_raw: Option<&'static str>,
+    pub from_raw: Option<String>,
     /// The model's table is read under this name (Rails `Relation.create(Model, table:
     /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
     /// statement names reads through the alias; the rewrite happens when the statement renders,
@@ -768,6 +768,8 @@ pub struct SelectAst {
     /// The select has no projection at all (Arel's `SELECT FROM ..`): `columns` is not read.
     pub bare: bool,
     pub joins: Vec<JoinAst>,
+    /// Joins written as SQL text (Rails `joins("LEFT JOIN a ON ..")`), after the typed joins; blank text is dropped.
+    pub raw_joins: Vec<String>,
     pub filter: Option<Node>,
     pub group_by: Vec<Node>,
     pub having: Option<Node>,
@@ -795,6 +797,8 @@ pub struct SelectAst {
     /// `reverse_order` found no order and no key to fall back on: the model's name, reported at render
     /// as `Error::IrreversibleOrder` (Rails `IrreversibleOrderError`).
     pub irreversible: Option<&'static str>,
+    /// A raw order text `reverse_order` could not reverse (`Error::IrreversibleOrderText`).
+    pub irreversible_text: Option<String>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -955,6 +959,7 @@ impl SelectAst {
             columns,
             bare: false,
             joins: Vec::new(),
+            raw_joins: Vec::new(),
             filter: None,
             group_by: Vec::new(),
             having: None,
@@ -976,6 +981,7 @@ impl SelectAst {
             disabled: None,
             pending: None,
             irreversible: None,
+            irreversible_text: None,
             reverse_fallback: None,
             eager_lead: 0,
             reordering: false,
