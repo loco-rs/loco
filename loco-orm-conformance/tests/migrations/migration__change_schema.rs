@@ -10,6 +10,7 @@ use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -439,10 +440,6 @@ async fn migration__change_schema__test_create_table_with_array_column() {
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
-    // PostgreSQL-only row (`dialects = ["postgres"]`): no SQLite trace is loaded.
-    if rails_skipped() {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
@@ -452,7 +449,15 @@ async fn migration__change_schema__test_add_column_with_postgresql_datetime_type
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `assert_equal :datetime, column.type` (L292), on every adapter.
     let foo = declared_type(&mut m, "testings", "foo").await;
+    let sql = foo.clone().unwrap_or_default().to_lowercase();
+    let ty = Sym::new(if sql.contains("timestamp") || sql.contains("datetime") {
+        "datetime"
+    } else {
+        "other"
+    });
+    check("L292", &ty);
     // `if current_adapter?(:PostgreSQLAdapter) .. else ..` (L294-L300).
     match Dialect::current() {
         Dialect::Postgres => check("L295", &foo),
