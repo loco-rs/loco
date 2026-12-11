@@ -65,7 +65,7 @@ pub use schema::{
     ForeignKeyBuilder, IndexBuilder, OnDelete, PrimaryKeyPrefix, ReferenceBuilder, Schema,
     SelectSource, TableBuilder, UniqueBuilder,
 };
-pub use schema_migration::SchemaMigration;
+pub use schema_migration::{normalize_migration_number, SchemaMigration};
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome,
     QueryCacheSetting, SchemaFile, SchemaFormat, TaskMessage,
