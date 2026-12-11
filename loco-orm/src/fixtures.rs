@@ -453,12 +453,26 @@ impl Fixtures {
         let expanded = self.expand(M::TABLE, yaml)?;
         let yaml = expanded.as_str();
         let (rows, model_class) = parse(M::TABLE, yaml, None)?;
-        self.push_table::<M>(rows, model_class)
+        self.push_table::<M>(rows, model_class, true)
     }
 
-    fn push_table<M: Model>(mut self, rows: Vec<Row>, model_class: Option<String>) -> Result<Self> {
+    /// [`table`](Self::table) with the model the caller names winning over the file's
+    /// `_fixture: model_class:` (Rails' `set_fixture_class bad_posts: Post`, which prevails
+    /// over a file that names another class). `table` rejects a file naming a different model.
+    pub fn table_as<M: Model>(self, yaml: &str) -> Result<Self> {
+        let expanded = self.expand(M::TABLE, yaml)?;
+        let (rows, model_class) = parse(M::TABLE, expanded.as_str(), None)?;
+        self.push_table::<M>(rows, model_class, false)
+    }
+
+    fn push_table<M: Model>(
+        mut self,
+        rows: Vec<Row>,
+        model_class: Option<String>,
+        strict: bool,
+    ) -> Result<Self> {
         let config_class = model_class.clone();
-        if let Some(class) = model_class {
+        if let Some(class) = model_class.filter(|_| strict) {
             let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
             if last(&class) != last(M::NAME) {
                 return Err(Error::Configuration(format!(
@@ -577,7 +591,7 @@ impl Fixtures {
         })?;
         let text = self.expand(M::TABLE, &text)?;
         let (rows, model_class) = parse(M::TABLE, &text, Some(path))?;
-        self.push_table::<M>(rows, model_class)
+        self.push_table::<M>(rows, model_class, true)
     }
 
     /// One table from every `*.yml` file under `dir`, at any depth (Rails reads
@@ -651,7 +665,7 @@ impl Fixtures {
                 }
             }
         }
-        self.push_table::<M>(rows, model_class)
+        self.push_table::<M>(rows, model_class, true)
     }
 
     fn expand(&self, table: &str, text: &str) -> Result<String> {
@@ -2659,7 +2673,20 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
         };
     }
     let wrong = |what: &str| format!("expected {what}, got {value:?}");
-    let int = || value.as_i64().ok_or_else(|| wrong("an integer"));
+    // Psych reads an unquoted `000` as the integer 0 (a YAML 1.1 octal); the YAML here keeps it
+    // as text. Only all-zero text is read so: `012` is 10 unquoted and 12 quoted in Rails, and the
+    // text cannot say which.
+    let int = || {
+        value
+            .as_i64()
+            .or_else(|| {
+                value
+                    .as_str()
+                    .filter(|t| !t.is_empty() && t.bytes().all(|b| b == b'0'))
+                    .map(|_| 0)
+            })
+            .ok_or_else(|| wrong("an integer"))
+    };
     Ok(match column.logical {
         L::Bool => Bind::Bool(value.as_bool().ok_or_else(|| wrong("a boolean"))?),
         L::SmallInt => Bind::I16(i16::try_from(int()?).map_err(|e| e.to_string())?),
