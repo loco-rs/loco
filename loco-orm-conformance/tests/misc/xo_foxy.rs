@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::xo::{
     Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure,
     TreasureLooter, TreasureRow,
 };
-use loco_orm_conformance::oracle::{self, check_holds, Instants};
+use loco_orm_conformance::oracle::{self, check_held, check_holds, Instants};
 use loco_orm_conformance::prelude::*;
 
 fn file(name: &str) -> PathBuf {
@@ -695,4 +695,47 @@ async fn fixtures__test_resolves_enums() {
     check("L1500", &(awdr.last_read == Some(LastRead::Read)));
     check("L1501", &(rfr.status == Some(BookStatus::Proposed)));
     check("L1502", &(ddd.status == Some(BookStatus::Published)));
+}
+
+// ---- XI (D2807): the `na(R05)` rows that read a fixture by label ----------------------------------------------
+
+/// `pirates(:redbeard)` keeps the `created_on` / `updated_on` its YAML gives (`:1383`).
+#[tokio::test]
+async fn fixtures__test_preserves_existing_fixture_data() {
+    setup!(tx, fx);
+    let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
+    check("L1384", &redbeard.created_on.map(|t| t.date()));
+    check("L1385", &redbeard.updated_on.map(|t| t.date()));
+}
+
+/// `ships(:interceptor).id` is the `id: 2` the YAML gives (`:1397`).
+#[tokio::test]
+async fn fixtures__test_preserves_existing_primary_key() {
+    setup!(tx, fx);
+    let interceptor: Ship = fx.get("interceptor", &tx).await.unwrap();
+    check("L1398", &interceptor.id);
+}
+
+/// The `breed` enum of `parrots(:george)`, `(:louis)` and `(:frederick)` is resolved from its name (`:1487`).
+#[tokio::test]
+async fn fixtures__test_resolves_enums_in_sti_subclasses() {
+    setup!(tx, fx);
+    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
+    let louis: LiveParrot = fx.get("louis", &tx).await.unwrap();
+    let frederick: LiveParrot = fx.get("frederick", &tx).await.unwrap();
+    check_held(
+        "L1488",
+        &["assert_predicate"],
+        george.breed == Some(Breed::Australian),
+    );
+    check_held(
+        "L1489",
+        &["assert_predicate"],
+        louis.breed == Some(Breed::African),
+    );
+    check_held(
+        "L1490",
+        &["assert_predicate"],
+        frederick.breed == Some(Breed::African),
+    );
 }

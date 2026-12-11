@@ -105,7 +105,13 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
 fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst {
     let terms = std::mem::take(&mut ast.order);
     if ast.limit.is_none() && ast.offset.is_none() {
-        ast.order = terms.into_iter().map(OrderAst::reversed).collect();
+        match compose::reverse_all(terms) {
+            Ok(reversed) => ast.order = reversed,
+            Err(order) => {
+                ast.irreversible_text = Some(order);
+                ast.irreversible = Some(M::NAME);
+            }
+        }
     } else {
         let mut reversed = Vec::with_capacity(terms.len());
         for (i, term) in terms.iter().enumerate() {
@@ -1360,6 +1366,17 @@ impl<M: Model, S, L> Query<M, S, L> {
             on: condition.node(),
         });
         self.rescope()
+    }
+
+    /// Join written as SQL text (Rails `joins("LEFT JOIN developers_projects ON developers.id = developers_projects.developer_id")`
+    /// and `joins(", projects")`): written after the typed joins as given. Blank text adds nothing (Rails `compact_blank`).
+    /// It names tables the typed scope does not know, so a condition on them is raw text too.
+    #[must_use]
+    pub fn join_sql(mut self, text: &str) -> Self {
+        if !text.trim().is_empty() {
+            self.ast.raw_joins.push(text.to_owned());
+        }
+        self
     }
 
     /// `INNER JOIN` a model on an explicit condition. The condition may read the

@@ -1370,3 +1370,54 @@ async fn migration__compatibility__test_legacy_add_foreign_key_with_deferrable_t
         ),
     );
 }
+
+#[tokio::test]
+async fn migration__compatibility__test_remove_foreign_key_on_8_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("sub_testings", |t| {
+            t.id();
+            t.references("testing_id", "testings").foreign_key(true);
+            t.references("experiment_id", "testings").foreign_key(true);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `change_table { t.remove_foreign_key :testings; t.remove_foreign_key :testings, column: :experiment_id }`.
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V8_0);
+            s.change_table("sub_testings", |t| {
+                t.remove_foreign_key_to("testings");
+                t.remove_foreign_key("experiment_id", "testings", "id");
+            });
+        })
+        .await;
+    check_err("L706", &r);
+    let keys = crate::catx::foreign_keys(&mut m, "sub_testings").await;
+    check("L712", &keys.len());
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_legacy_bigint_primary_key_should_not_be_auto_incremented() {
+    let mut m = Mig::new().await;
+    // `create_table :legacy_primary_keys, id: :bigint do |t| end`: `Migration[5.0]` gives it no default.
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("legacy_primary_keys", |t| {
+            t.big_integer("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let r = m
+        .execute("INSERT INTO legacy_primary_keys DEFAULT VALUES")
+        .await;
+    check_err("L1310", &r);
+    let dump = dump_of(&m, "legacy_primary_keys").await;
+    check_match(
+        "L1315",
+        &dump,
+        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.big_integer\("id"\)\.primary_key\(\)"#,
+    );
+}

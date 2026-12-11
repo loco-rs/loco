@@ -825,6 +825,10 @@ where
         errors: &mut ValidationErrors,
         db: &E,
     ) -> Result<()> {
+        // `tires_attributes=` on a `deprecated` association reports the use (D2807).
+        db.__report(&crate::load::uses_of_type::<R>(
+            crate::ast::UseContext::Method(crate::ast::MethodKind::NestedAttributes),
+        ))?;
         let prepared = if R::KIND == "belongs_to" {
             self.resolve_parent(
                 &current
