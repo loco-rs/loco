@@ -110,9 +110,9 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnModeTest"
 kind = "test"
-status = "na(R13)"
-decision = "D407"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D3054"
+tags = ["was:na(R13)", "was:na(R13)"]
 
 [[test]]
 id = "associations__deprecation__test_report_warns_in_warn_mode_2"
@@ -121,9 +121,9 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnBacktraceModeTest"
 kind = "test"
-status = "na(R13)"
-decision = "D407"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D3054"
+tags = ["was:na(R13)", "was:na(R13)"]
 
 [[test]]
 id = "associations__deprecation__test_report_does_not_assume_the_logger_is_present"

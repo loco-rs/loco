@@ -54,6 +54,9 @@ use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
+    if M::SELECT_STAR {
+        return vec![Node::TableStar(M::TABLE)];
+    }
     M::COLUMNS
         .iter()
         .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
@@ -1150,33 +1153,6 @@ impl<M: Model, S, L> Query<M, S, L> {
                 }),
             })
             .collect()
-    }
-
-    /// Rails `empty_scope?`: the query narrows, orders, groups or limits nothing (`Relation.new(Post)`
-    /// merged with itself), so it reads the table as it stands. A model's default scope makes a
-    /// query that starts from it not empty.
-    #[must_use]
-    pub fn empty_scope(&self) -> bool
-    where
-        L: LoadSet<M>,
-    {
-        let a = &self.ast;
-        a.filter.is_none()
-            && a.joins.is_empty()
-            && a.raw_joins.is_empty()
-            && a.group_by.is_empty()
-            && a.having.is_none()
-            && a.order.is_empty()
-            && a.limit.is_none()
-            && a.offset.is_none()
-            && !a.distinct
-            && a.distinct_on.is_empty()
-            && a.lock.is_none()
-            && a.ctes.is_empty()
-            && a.set_ops.is_empty()
-            && a.from_raw.is_none()
-            && a.references.is_empty()
-            && self.loads.size() == 0
     }
 
     /// Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of

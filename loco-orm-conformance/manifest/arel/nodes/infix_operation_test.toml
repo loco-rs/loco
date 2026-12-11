@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_construct"
 class = "Arel::Nodes::TestInfixOperation"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__infix_operation__test_operation_alias"
