@@ -172,8 +172,7 @@ area = "migrations"
 ruby = "test_check_constraint_exists_ensures_required_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R17)"
-decision = "D151"
+status = "compile-fail"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(check-exists-option-validation)"]
 
 [[test]]
@@ -261,6 +260,7 @@ ruby = "test_add_check_constraint_should_be_noop"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
 status = "na(R15)"
+decision = "check constraints are a no-op or NotImplementedError only on adapters without `supports_check_constraints?` (old MySQL); every recorded adapter supports them, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__check_constraint__test_remove_check_constraint_should_be_noop"
@@ -270,6 +270,7 @@ ruby = "test_remove_check_constraint_should_be_noop"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
 status = "na(R15)"
+decision = "check constraints are a no-op or NotImplementedError only on adapters without `supports_check_constraints?` (old MySQL); every recorded adapter supports them, so Rails records no test (D3105)"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraints_should_raise_not_implemented"
@@ -279,3 +280,4 @@ ruby = "test_check_constraints_should_raise_not_implemented"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
 status = "na(R15)"
+decision = "check constraints are a no-op or NotImplementedError only on adapters without `supports_check_constraints?` (old MySQL); every recorded adapter supports them, so Rails records no test (D3105)"

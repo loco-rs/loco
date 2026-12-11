@@ -124,6 +124,7 @@ pub(super) async fn connect(
         pool.set_activated(false);
     } else {
         // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+        pool.set_activated(true);
         pool.prepopulate().await.ok();
     }
     // Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`, `keepalive`;

@@ -1219,3 +1219,21 @@ tasks.structure_dump(&config, "structure.sql", None).await?;
 ```
 
 `migrate` clears the schema cache when it is done.
+
+## The migration lock (XL, D3105)
+
+A run holds PostgreSQL advisory lock `advisory_lock_id(current_database)`, the id Rails takes, so migrators of one database
+wait for each other. A block can hold it too, and a lock that is gone by the time it is released is an error.
+
+```rust,ignore
+let id = migrator.advisory_lock_id().await?;
+migrator
+    .with_advisory_lock(async |lock| {
+        // work done while no other migrator runs
+        lock.release().await.map(drop) // Err(Error::ConcurrentMigration) when the block returns
+    })
+    .await?;
+```
+
+`Schema::datetime_type(DatetimeType::Timestamptz)` and `DumpOptions::new().datetime_type(..)` set what `datetime` means for one
+migration or one dump, as Rails' `with_postgresql_datetime_type`; `DumpOptions::force_cascade()` writes `create_table_force_cascade`.

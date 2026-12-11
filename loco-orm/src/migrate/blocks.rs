@@ -115,6 +115,23 @@ impl Schema {
         }
     }
 
+    /// Rails' `transaction { .. }` inside `change`: the operations are recorded in order, and
+    /// reverted they are inverted in reverse order like any others. `Migration[6.1]` and older do
+    /// not invert the block: going down it replays the same operations (`invert_transaction`
+    /// returns the block as it is), so an `execute` inside it does not make the migration irreversible.
+    pub fn transaction(&mut self, f: impl FnOnce(&mut Self)) {
+        let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = self.compat;
+        f(&mut inner);
+        for mut op in self.absorb(&inner) {
+            if self.compat <= super::Compat::V6_1 {
+                op.irreversible = false;
+                op.inverse = Some((op.recorded.clone(), op.steps.clone()));
+            }
+            self.push(op);
+        }
+    }
+
     /// Rails' `up_only { .. }`: operations that run going up and are skipped going
     /// down (a backfill of a column the same migration adds).
     pub fn up_only(&mut self, f: impl FnOnce(&mut Self)) {

@@ -323,3 +323,54 @@ async fn active_record_schema__test_normalize_version() {
     check("L105", &normalize("0017"));
     check("L106", &normalize("20131219224947"));
 }
+
+#[tokio::test]
+async fn active_record_schema__test_schema_without_version_is_the_current_version_schema() {
+    let _m = Mig::new().await;
+    use loco_orm::migrate::{Compat, Schema};
+    let schema = Schema::new();
+    // `schema_class < Migration[current_version]`, `not < Migration[7.0]`, `< Schema::Definition`
+    // (the definition is the recorded `Schema` itself).
+    let current = Compat::find(&format!("{:.1}", Compat::Current.version()))
+        .map(|c| c == schema.compat_level());
+    check("L40", &current.unwrap_or(false));
+    check(
+        "L41",
+        &(schema.compat_level() <= Compat::V7_0).then_some(true),
+    );
+    check("L42", &schema.operations().is_empty());
+}
+
+#[tokio::test]
+async fn active_record_schema__test_schema_version_accessor() {
+    let _m = Mig::new().await;
+    use loco_orm::migrate::{Compat, Schema};
+    // `ActiveRecord::Schema[6.1]`
+    let mut schema = Schema::new();
+    schema.compat(Compat::find("6.1").unwrap_or_default());
+    check("L47", &(schema.compat_level() == Compat::V6_1));
+    check("L48", &schema.operations().is_empty());
+}
+
+#[tokio::test]
+async fn active_record_schema__test_schema_define_with_table_name_prefix() {
+    let m = Mig::new().await;
+    // `ActiveRecord::Base.table_name_prefix = "nep_"`: loco-orm names the table with the prefix.
+    define(&m, 7, |s| {
+        s.create_table("nep_fruits", |t| {
+            t.id();
+            t.string("color").null();
+            t.string("fruit_size").null();
+            t.string("texture").null();
+            t.string("flavor").null();
+        });
+    })
+    .await;
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    check(
+        "L77",
+        &loco_orm_conformance::mig::current_version(&migrator)
+            .await
+            .unwrap(),
+    );
+}

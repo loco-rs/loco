@@ -115,3 +115,20 @@ async fn connection_adapters__registration__test_resolve_allows_for_symbol_key()
     let _cx = Cx::new(&[]).await;
     resolve_fake(["L49", "L53", "L60"]);
 }
+
+#[tokio::test]
+async fn connection_adapters__registration__test_resolve_raises_if_the_adapter_is_using_the_pre_7_2_adapter_registration_api(
+) {
+    let _cx = Cx::new(&[]).await;
+    // `fake` is registered (the support adapter loaded before this test); `fake_legacy`, which used the
+    // pre-7.2 registration API, is not, so it is a name nothing answers to.
+    let mut registry = AdapterRegistry::default();
+    registry.register("fake", "FakeActiveRecordAdapter");
+    let result: loco_orm::Result<String> = registry.resolve("fake_legacy").map(str::to_owned);
+    check_err("L72", &result);
+    let message = match result {
+        Err(loco_orm::Error::Configuration(message)) => message,
+        _ => String::new(),
+    };
+    check("L76", &message);
+}

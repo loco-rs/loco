@@ -184,3 +184,34 @@ async fn finder__test_find_by_raises_recordnotfound_if_the_record_is_missing() {
     check_err("L1991", &missing);
     check("L1995", &missing.err().map(|e| e.to_string()));
 }
+
+#[loco_orm::projection(loco_orm_conformance::ar::assoc::r3::RAuthor)]
+struct AuthorPostTotal {
+    id: Id<loco_orm_conformance::ar::assoc::r3::RAuthor>,
+    #[select(loco_orm::sql::raw_expr::<i64>("COUNT(*)"))]
+    total_posts: Option<i64>,
+}
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_with_having_referencing_aliased_select() {
+    use loco_orm_conformance::ar::assoc::r3::RAuthor;
+    let cx = Cx::new(&["authors", "posts"]).await;
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let tx = cx.tx().await;
+    // `Author.select("COUNT(*) as total_posts", "authors.*").joins(:posts).group(:id)
+    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field.
+    let totals = RAuthor::query()
+        .join(RAuthor::posts)
+        .group_by(RAuthor::id)
+        .having(condition("total_posts > 2"))
+        .select_as::<AuthorPostTotal>()
+        .all(&tx)
+        .await
+        .unwrap();
+    let bob = totals.iter().any(|t| t.id == Id::new(3));
+    let mary = totals.iter().any(|t| t.id == Id::new(2));
+    check("L524", &bob);
+    check("L525", &mary);
+}
