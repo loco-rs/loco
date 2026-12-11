@@ -231,8 +231,8 @@ area = "querying"
 ruby = "test_merging_with_order_with_binds"
 class = "RelationMergingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D401"
+status = "port"
+decision = "D2525"
 tags = ["spec-gap:11:merge", "was:port"]
 
 [[test]]
@@ -242,8 +242,8 @@ area = "querying"
 ruby = "test_merging_with_order_without_binds"
 class = "RelationMergingTest"
 kind = "def"
-status = "na(R03)"
-decision = "D401"
+status = "port"
+decision = "D2525"
 tags = ["spec-gap:11:merge", "was:port"]
 
 [[test]]
