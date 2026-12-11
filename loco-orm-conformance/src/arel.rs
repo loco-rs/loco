@@ -28,6 +28,15 @@ pub struct User {
 }
 crate::ser_model!(User);
 
+/// `users` read through `nickname` and `name` (`homogeneous_in_test.rb` custom attribute node).
+#[model(table = "users")]
+pub struct UserNick {
+    pub id: Id<UserNick>,
+    pub name: Option<String>,
+    pub nickname: Option<String>,
+}
+crate::ser_model!(UserNick);
+
 /// `users` read through `created_at` as an instant. Rails' `Time.now` / `DateTime.now`
 /// literals (`insert_manager_test.rb`, `to_sql_test.rb`) carry a time of day, which the
 /// `Date` of [`User`] cannot bind; the table is the same, so the SQL is too.
@@ -191,3 +200,24 @@ pub struct Rate {
     pub rate: Option<Decimal>,
 }
 crate::ser_model!(Rate);
+
+loco_orm::alias!(
+    /// `users` read as `foo` (`table_alias_test.rb`: `TableAlias.new(table, :foo)`).
+    pub UsersFoo = User as "foo"
+);
+loco_orm::alias!(
+    /// `users` read as `bar`.
+    pub UsersBar = User as "bar"
+);
+loco_orm::alias!(
+    /// `users` read as `two` (`factory_methods_test.rb`: `create_table_alias(table, :two)`).
+    pub UsersTwo = User as "two"
+);
+
+/// `users` with an `active` flag (`factory_methods_test.rb` `coalesce` / `cast`); `User` has none.
+#[model(table = "users")]
+pub struct UsersActive {
+    pub id: Id<UsersActive>,
+    pub active: Option<bool>,
+}
+crate::ser_model!(UsersActive);

@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `anonymous` found for struct `Base` in the current scope
+ --> tests/ui/adapters_connection_pool__test_anonymous_class_exception.rs:5:29
+  |
+5 |     let _ = loco_orm::Base::anonymous();
+  |                             ^^^^^^^^^ associated function or constant not found in `Base`

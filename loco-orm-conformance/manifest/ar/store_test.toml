@@ -426,8 +426,7 @@ ruby = "test_stored_attributes_are_tracked_per_subclass"
 class = "StoreTest"
 kind = "test"
 status = "port"
-decision = "D3631"
-tags = ["was:na"]
+decision = "D2740"
 
 [[test]]
 id = "store__test_yaml_coder_initializes_the_store_when_a_nil_value_is_given"

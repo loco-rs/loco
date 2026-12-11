@@ -22,7 +22,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::DeleteStatementTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]
 
 [[test]]
@@ -32,5 +32,5 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::DeleteStatementTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:na(R12)", "recon:was:na(R09)"]

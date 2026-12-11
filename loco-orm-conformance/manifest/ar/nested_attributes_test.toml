@@ -395,8 +395,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2539"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]
@@ -659,8 +659,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2539"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]
@@ -934,8 +934,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_composite_id_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2539"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]

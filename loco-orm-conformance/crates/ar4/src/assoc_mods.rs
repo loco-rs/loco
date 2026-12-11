@@ -97,3 +97,7 @@ pub mod xc;
 /// Unit XF: a graph that refers to a sibling attachment (`src/ar/assoc/xf2.rs`).
 #[path = "../../../src/ar/assoc/xf2.rs"]
 pub mod xf2;
+
+/// Unit XC (D2227): module-nested reflection targets (`src/ar/assoc/xc_reflection.rs`).
+#[path = "../../../src/ar/assoc/xc_reflection.rs"]
+pub mod xc_reflection;

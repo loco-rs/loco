@@ -252,6 +252,9 @@ pub trait ThroughJoin: Relation {
     /// The name of the relation that leads to the join model (`categorizations`).
     #[doc(hidden)]
     const JOIN_NAME: &'static str;
+    /// The name of the `source` relation on the join model (`category`); empty for a polymorphic `source_type` through.
+    #[doc(hidden)]
+    const SOURCE_NAME: &'static str = "";
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
     /// The owner's count column (`counter_cache = col` on the relation): an unlink with a
@@ -2540,7 +2543,7 @@ where
         let hops = (to_join, to_target);
         let key = self.key();
         let counted = Keyed::key(self.owner);
-        in_tx!(db, run::<R, _>; self.owner, &hops, &key, &counted, targets)
+        in_tx_nested!(db, run::<R, _>; self.owner, &hops, &key, &counted, targets)
     }
 
     /// `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
@@ -2809,6 +2812,13 @@ where
         }
         out.extend(rest);
         self.rows = Some(out);
+    }
+
+    /// Rails `stale_target?` of a collection through a `belongs_to`: the target was loaded for an owner whose link key has
+    /// since changed (`book.order = Order.new`), so what is held no longer belongs to the owner as it is now.
+    #[must_use]
+    pub fn stale_target(&self, owner: &R::Source) -> bool {
+        self.is_loaded() && R::source_key(owner).as_ref() != Some(&self.key)
     }
 
     /// Whether the rows are in memory (`loaded?`).
@@ -3267,6 +3277,36 @@ where
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; self.owner, &key, how)
+    }
+}
+
+impl<R> ThroughManyOf<'_, R>
+where
+    R: ThroughJoin,
+    R::Source: Keyed,
+    R::Target: Keyed + Writable,
+    R::Join: Keyed,
+{
+    /// A create shape for a target of a `through` over one singular link (`organization.posts.build`, the organization's
+    /// `has_one :author` and the author's `has_many :posts`): the link's record is read, and the shape starts with the
+    /// columns that tie the target to it (`author_id`). With no such record the columns stay empty. Nothing is written.
+    pub async fn build_through<E: Executor, N: PartialRow<R::Target>>(
+        &self,
+        new: N,
+        db: &E,
+    ) -> Result<Built<R::Target>> {
+        let (_, to_target) = through_hops::<R>(db.dialect())?;
+        let mut values = new.__partial();
+        let key = <R::JoinRel as Relation>::source_key(self.owner).expect("an owner has a key");
+        let middle = related_query::<R::JoinRel>(&key).first(db).await?;
+        if let Some(middle) = middle {
+            for (from, to) in to_target.source_cols().into_iter().zip(to_target.to_cols()) {
+                if let Some(bind) = super::tracked::read_attribute::<R::Join>(&middle, from) {
+                    values.push((to, bind));
+                }
+            }
+        }
+        Ok(Built::new(values))
     }
 }
 

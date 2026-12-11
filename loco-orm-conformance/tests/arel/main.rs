@@ -45,6 +45,7 @@ mod arel__nodes__and {}
 mod arel__nodes__as {}
 mod xc_nodes;
 mod xc_nodes2;
+mod xc_nodes3;
 /// `arel/nodes/ascending_test.rb`: 7 manifest rows, 0 `port`.
 mod arel__nodes__ascending {}
 /// `arel/nodes/bin_test.rb`: 5 manifest rows, 0 `port`.
@@ -56,7 +57,7 @@ mod arel__nodes__bind_param {}
 /// `arel/nodes/bound_sql_literal_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__nodes__bound_sql_literal {}
 /// `arel/nodes/case_test.rb`: 6 manifest rows, 0 `port`.
-mod arel__nodes__case {}
+mod arel__nodes__case;
 /// `arel/nodes/casted_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__nodes__casted {}
 /// `arel/nodes/comment_test.rb`: 2 manifest rows, 0 `port`.

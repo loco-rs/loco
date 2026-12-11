@@ -279,18 +279,18 @@ pub struct StoreSecond {
     pub data: Option<Json<Settings>>,
 }
 
-/// `Class.new(first_model) { store_accessor :data, :width, :height }`: a child lists its parent's keys first.
+/// `Class.new(first_model) { store_accessor :data, :width, :height }`: the parent's keys, then its own.
 #[model(table = "admin_users")]
-pub struct StoreSubSecond {
-    pub id: Id<StoreSubSecond>,
-    #[column(max_len = 1024, stored(color, width, height))]
+pub struct StoreSub2 {
+    pub id: Id<StoreSub2>,
+    #[column(max_len = 1024, stored(..StoreFirst, width, height))]
     pub data: Option<Json<Settings>>,
 }
 
 /// `Class.new(first_model) { store_accessor :data, :area, :volume }`.
 #[model(table = "admin_users")]
-pub struct StoreSubThird {
-    pub id: Id<StoreSubThird>,
-    #[column(max_len = 1024, stored(color, area, volume))]
+pub struct StoreSub3 {
+    pub id: Id<StoreSub3>,
+    #[column(max_len = 1024, stored(..StoreFirst, area, volume))]
     pub data: Option<Json<Settings>>,
 }

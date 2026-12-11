@@ -679,20 +679,13 @@ async fn store__test_prefix_suffix_do_not_affect_stored_attributes() {
 
 #[tokio::test]
 async fn store__test_stored_attributes_are_tracked_per_subclass() {
-    let _cx = Cx::new(&[]).await;
-    // `first_model`, its two children, and `first_model` again: each lists its own keys, a child after its parent's.
+    let _cx = Cx::new(FIXTURES).await;
     check(
         "L339",
         &stored_keys(StoreFirst::stored_attributes(), "data"),
     );
-    check(
-        "L340",
-        &stored_keys(StoreSubSecond::stored_attributes(), "data"),
-    );
-    check(
-        "L341",
-        &stored_keys(StoreSubThird::stored_attributes(), "data"),
-    );
+    check("L340", &stored_keys(StoreSub2::stored_attributes(), "data"));
+    check("L341", &stored_keys(StoreSub3::stored_attributes(), "data"));
     check(
         "L342",
         &stored_keys(StoreFirst::stored_attributes(), "data"),

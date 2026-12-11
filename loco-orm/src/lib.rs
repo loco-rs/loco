@@ -189,7 +189,7 @@ pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
     InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
-    Owner, Sibling,
+    Owner, Shared, Sibling,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -265,6 +265,7 @@ pub mod sql {
         seconds_between, sum, sum_distinct, together, trim, typed_as, unqualified_column, upper,
         val, Bound, Frame, GroupingElement, Window,
     };
+    pub use crate::query::compose::{Cte, TableName};
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
 }
@@ -313,8 +314,9 @@ pub mod __private {
         related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };
     pub use crate::model::{
-        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
-        Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
+        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
+        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
+        Writable,
     };
     pub use crate::password::{ResetsPassword, SecurePassword};
     pub use crate::query::LazyReads;

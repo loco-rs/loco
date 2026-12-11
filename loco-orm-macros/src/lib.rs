@@ -1916,6 +1916,9 @@ struct FieldInfo {
     /// `#[column(stored(color, size))]` (Rails `store_accessor` / `store accessors:`): the keys of a
     /// store column, listed by `Model::stored_attributes()` (D2115).
     stored: Vec<String>,
+    /// `#[column(stored(..Parent, width))]`: the keys the parent model's store column already lists (Rails: a
+    /// subclass's `stored_attributes` start with its parent's).
+    stored_from: Option<syn::Path>,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2958,6 +2961,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut has_default = false;
     let mut default_function = false;
     let mut stored: Vec<String> = Vec::new();
+    let mut stored_from: Option<syn::Path> = None;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2998,8 +3002,19 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         default_function = true;
                     }
                     ("stored", Meta::List(list)) => {
-                        let keys =
-                            list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
+                        let (parent, keys) = list.parse_args_with(|input: ParseStream| {
+                            let parent = if input.peek(Token![..]) {
+                                input.parse::<Token![..]>()?;
+                                let path: syn::Path = input.parse()?;
+                                let _ = input.parse::<Option<Token![,]>>()?;
+                                Some(path)
+                            } else {
+                                None
+                            };
+                            let keys = Punctuated::<Ident, Token![,]>::parse_terminated(input)?;
+                            Ok((parent, keys))
+                        })?;
+                        stored_from = stored_from.or(parent);
                         stored.extend(keys.iter().map(std::string::ToString::to_string));
                     }
                     ("readonly", Meta::Path(_)) => readonly = true,
@@ -3460,6 +3475,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         has_default: has_default || lock_version || gen_col,
         default_function,
         stored,
+        stored_from,
         managed,
         stamp,
         lock_version,
@@ -7743,6 +7759,21 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let source_const =
+                            if relation.source_type.is_some() {
+                                quote! {}
+                            } else {
+                                let source_name = relation.source.clone().unwrap_or_else(|| {
+                                    match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    }
+                                });
+                                let text = source_name.unraw().to_string();
+                                quote! { const SOURCE_NAME: &'static str = #text; }
+                            };
                         let via = if relation.source_type.is_some() {
                             quote!(#p::MorphVia)
                         } else {
@@ -7769,6 +7800,7 @@ impl<'a> Generator<'a> {
                                 type Join = <#through as #p::Relation>::Target;
                                 type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
+                                #source_const
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }
@@ -9369,11 +9401,27 @@ impl<'a> Generator<'a> {
         let stored_attrs = self
             .fields
             .iter()
-            .filter(|f| !f.stored.is_empty())
+            .filter(|f| !f.stored.is_empty() || f.stored_from.is_some())
             .map(|f| {
                 let name = f.ident.to_string();
                 let keys = &f.stored;
-                quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
+                match &f.stored_from {
+                    None => quote! { (#name, &[#(#keys),*] as &'static [&'static str]) },
+                    // A model that extends another's store: the parent's keys first, then its own.
+                    Some(parent) => quote! {{
+                        static KEYS: ::std::sync::OnceLock<::std::vec::Vec<&'static str>> = ::std::sync::OnceLock::new();
+                        let all = KEYS.get_or_init(|| {
+                            let mut all: ::std::vec::Vec<&'static str> = <#parent>::stored_attributes()
+                                .into_iter()
+                                .find(|(column, _)| *column == #name)
+                                .map(|(_, parent_keys)| parent_keys.to_vec())
+                                .unwrap_or_default();
+                            all.extend([#(#keys),*]);
+                            all
+                        });
+                        (#name, all.as_slice())
+                    }},
+                }
             });
         let store_checks = self
             .fields
@@ -9787,6 +9835,12 @@ impl<'a> Generator<'a> {
                 impl #p::Blank for #model {
                     type Shape = #new_shape<(#(#state,)*)>;
                     fn blank() -> Self::Shape {
+                        #model::new()
+                    }
+                }
+                impl #p::Instantiable for #model {
+                    type Shape = #new_shape<(#(#state,)*)>;
+                    fn instantiate() -> Self::Shape {
                         #model::new()
                     }
                 }
