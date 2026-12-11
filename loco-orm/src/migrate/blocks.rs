@@ -118,6 +118,7 @@ impl Schema {
     /// down (a backfill of a column the same migration adds).
     pub fn up_only(&mut self, f: impl FnOnce(&mut Self)) {
         let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = self.compat;
         f(&mut inner);
         let up = self.absorb(&inner);
         let up_rec = recorded(&up);
@@ -140,6 +141,7 @@ impl Schema {
     /// `drop_table(name)`) is recorded as one `Reversible` of its `down` and `up`.
     pub fn revert_migration<M: Change + ?Sized>(&mut self, migration: &M) {
         let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = migration.compat();
         migration.down(&mut inner);
         let down = self.absorb(&inner);
         if down
@@ -152,6 +154,7 @@ impl Schema {
             return;
         }
         let mut inner = Self::with_probe(self.probe.clone());
+        inner.compat = migration.compat();
         migration.up(&mut inner);
         let up = self.absorb(&inner);
         let (up_rec, down_rec) = (recorded(&up), recorded(&down));
