@@ -66,7 +66,9 @@ area = "querying"
 ruby = "test_empty_where_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_where_values_hash_with_in_clause"
@@ -84,7 +86,9 @@ area = "querying"
 ruby = "test_has_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_values_wrong_table"
@@ -93,7 +97,9 @@ area = "querying"
 ruby = "test_values_wrong_table"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_tree_is_not_traversed"
@@ -102,7 +108,9 @@ area = "querying"
 ruby = "test_tree_is_not_traversed"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_scope_for_create"
@@ -163,7 +171,9 @@ area = "querying"
 ruby = "test_empty_eager_loading?"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_eager_load_values"
@@ -172,7 +182,9 @@ area = "querying"
 ruby = "test_eager_load_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D3519"
+tags = ["d3519:was:na(R12)"]
 
 [[test]]
 id = "relation__test_references_values"
