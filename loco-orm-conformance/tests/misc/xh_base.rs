@@ -32,3 +32,16 @@ async fn base__test_attribute_names_on_abstract_class() {
             .await,
     );
 }
+
+#[tokio::test]
+async fn base__test_columns_hash_raises_an_error_if_the_record_has_an_empty_table_name() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let result = loco_orm::exec::Base("FirstAbstractClass")
+        .columns_hash(cx.db())
+        .await;
+    loco_orm_conformance::oracle::check_err("L1806", &result);
+    check("L1809", &result.err().map(|e| e.to_string()));
+}

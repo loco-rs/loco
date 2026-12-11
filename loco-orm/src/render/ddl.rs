@@ -1415,8 +1415,12 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::CreateEnum { name, values } if pg => {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
+            // Rails' `create_enum` creates the type only when it is not there (a guarded `DO` block).
+            let (schema, bare) = split_table_name(name);
+            let schema = schema.map_or_else(|| "current_schema()".to_owned(), |s| text_literal(&s));
             vec![format!(
-                "CREATE TYPE {} AS ENUM ({})",
+                "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = {}\n        AND n.nspname = {schema}\n    ) THEN\n        CREATE TYPE {} AS ENUM ({});\n    END IF;\nEND\n$$;",
+                text_literal(&bare),
                 quote_table(name),
                 list.join(", ")
             )]

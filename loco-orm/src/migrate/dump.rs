@@ -1243,6 +1243,21 @@ impl SchemaDump {
                 *name = format!("{schema}.{name}");
             }
         };
+        // A column of an enum type of this schema is typed by the qualified name too.
+        let local: Vec<String> = self
+            .enums
+            .iter()
+            .map(|e| e.name.clone())
+            .filter(|n| !n.contains('.'))
+            .collect();
+        for t in &mut self.tables {
+            for c in &mut t.columns {
+                let bare = c.sql_type.trim_matches('"').to_owned();
+                if local.contains(&bare) {
+                    c.sql_type = format!("{schema}.{bare}");
+                }
+            }
+        }
         for e in &mut self.enums {
             q(&mut e.name);
         }
