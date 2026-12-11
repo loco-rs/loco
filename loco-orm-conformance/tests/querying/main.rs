@@ -115,6 +115,7 @@ mod relation__with;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_cw;
+mod relations_order_xc;
 mod relations_p03;
 mod relations_q3;
 mod relations_r03;
