@@ -189,7 +189,7 @@ pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
     InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
-    Owner, Sibling,
+    Owner, Shared, Sibling,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -327,10 +327,10 @@ pub mod __private {
     pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_nullable_strict, decode_required, named_nullable,
-        named_required, unknown_enum_is_null, ArrayItem, Bind, CompositeKey, DbEnum, DbFloatEnum,
-        DbIntEnum, Element, EnumHolds, EnumLabels, LogicalType, NotNull, Nullability, Nullable,
-        SqlType,
+        decode_key_at, decode_nullable, decode_nullable_lenient, decode_nullable_strict,
+        decode_required, named_nullable, named_required, unknown_enum_is_null, ArrayItem, Bind,
+        CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumHolds, EnumLabels, LogicalType,
+        NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{

@@ -1364,6 +1364,21 @@ pub fn decode_nullable<T: SqlType>(
     T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
 }
 
+/// [`decode_nullable`] for a `select_star` model: a column the result no longer has (it was removed after
+/// the model was declared) reads as NULL, as Rails' cached column does.
+#[doc(hidden)]
+pub fn decode_nullable_lenient<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
+    if index >= row.len() {
+        return Ok(None);
+    }
+    decode_nullable::<T>(row, index, model, column)
+}
+
 /// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
 /// error (Rails `SubclassNotFound`), not NULL.
 #[doc(hidden)]
