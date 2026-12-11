@@ -31,6 +31,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3510 | XP | R03 audit: finder having-on-select-alias ported (#[projection] #[select] fields selected AS the field name), unscope_with_unknown_column compile-fail; 4 rows left for a ruling | decisions/D3510.md |
 | D3612 | XQ | dup_test `dup_timestamps_are_cleared`, `dup_record_not_persisted_after_rollback_transaction` ported; `dup_validity_is_independent` stays na(R09) | decisions/D3612.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
+| D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
+| D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
 | D3611 | XQ | `TableBuilder::table_name`; change_table table_name_set + inverse reciprocal-name load ported; 4 loaded-relation rows compile-fail (E0382); 2 -> R02, 2 -> R03; 119 Ruby-protocol rows stay na(R09); migrator lock-id divergence flagged | decisions/D3611.md |
 | D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
@@ -2906,6 +2908,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3039 | XK | Nested test runs record into the outer test; fixtures_test database_env_variable re-recorded (2 assertions) | decisions/D3039.md |
 | D3040 | XK | pg array test_mutate_array ported (trace existed; was na(R17)) | decisions/D3040.md |
 | D3041 | XK | Arel recorder records value assertions (`assertions`); table_test literal SQL + sql_literal_test kind_of | decisions/D3041.md |
+| D3042 | XK | WhereClause assertion values recorded as SQL (`__where_clause`), 6 files, sqlite+pg | decisions/D3042.md |
 | D2940 | XJ | Registry::disconnect_all; disconnect_all row ported; end of the global-connection pass with per-row reasons | decisions/D2940.md |
 | D2941 | XJ | Role::Named, Registry::connect_named / with_default_roles / setup_shared_connection_pool; 7 role rows ported | decisions/D2941.md |
 | D2150 | XB | delete_all_with_unpermitted_relation: distinct refused, CTE delete_all is an intentional superset; row stays | decisions/D2150.md |
@@ -2924,3 +2927,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2944 | XJ | Model-level `database = ..`, Registry::route_model, Error::connection_pool; multiple_db_test 5 ported, 1 compile-fail | decisions/D2944.md |
 | D3306 | XN | multidb-typed: 9 multi_db/sharding_db rows ported on Registry/Scope, connected_to() without arguments is a compile-fail probe | decisions/D3306.md |
 | D3612 | XL | adapters/sqlite3 set-aside rows: SQLite index reader follows Rails' regexp, virtual tables honour ignore, quoting/virtual table/collation dump rows ported; 14 kept na with reasons | decisions/D3612.md |
+| D2313 | XD | Preload scheduling: `distinct` on the last hop of a through stays hop-by-hop; hop-mode includes expect their stages so sibling branches merge (ping_pong 4/12 -> 8 statements); scope-with-preload and scope inversing follow | decisions/D2313.md |

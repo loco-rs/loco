@@ -2073,10 +2073,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"author_id\" NOT IN (?, ?) AND \"posts\".\"title\" != ?"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"author_id\" NOT IN (?, ?) AND \"posts\".\"title\" != ?"
           },
           "inner": [
             {
@@ -2085,7 +2085,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -3438,10 +3437,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" = ? AND \"posts\".\"title\" != ?"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" = ? AND \"posts\".\"title\" != ?"
           },
           "inner": [
             {
@@ -3450,7 +3449,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -3478,10 +3476,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != ? AND \"posts\".\"title\" = ?"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != ? AND \"posts\".\"title\" = ?"
           },
           "inner": [
             {
@@ -3490,7 +3488,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -3518,10 +3515,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != ?"
           },
           "value": {
-            "__opaque": "ActiveRecord::Relation::WhereClause"
+            "__where_clause": "\"posts\".\"title\" != ?"
           },
           "inner": [
             {
@@ -3530,7 +3527,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
