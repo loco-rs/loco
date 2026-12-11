@@ -1248,7 +1248,7 @@ area = "fixtures"
 ruby = "test_fixture_class_names_returns_nil_for_unregistered_identifier"
 class = "FixtureClassNamesTest"
 kind = "test"
-status = "na(R14)"
+status = "port"
 decision = "D2137"
 
 [[test]]

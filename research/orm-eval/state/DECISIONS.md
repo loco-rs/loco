@@ -2841,3 +2841,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3031 | XK | relations find_all_with_join: assert_includes checks compared as sets (reverse-order fix) | decisions/D3031.md |
 | D2143 | XB | na(R17) audit batch 3: 4 attribute/validation rows that need no connection -> port | decisions/D2143.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
+| D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |
