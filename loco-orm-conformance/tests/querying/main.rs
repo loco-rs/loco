@@ -155,3 +155,4 @@ mod unsafe_raw_sql;
 mod up;
 mod xq_batches;
 mod xq_relation_inspect;
+mod xq_scoping;

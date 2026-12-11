@@ -170,7 +170,9 @@ area = "persistence"
 ruby = "test_id_column_that_is_not_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "primary_keys__test_find_with_more_than_one_string_key"
@@ -339,9 +341,9 @@ area = "persistence"
 ruby = "test_primary_key_values_present"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"]
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)", "was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_serial_with_quoted_sequence_name"
@@ -551,9 +553,9 @@ area = "persistence"
 ruby = "test_primary_key_values_present_for_a_composite_pk_model"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"]
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)", "was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_integer_with_default_nil"

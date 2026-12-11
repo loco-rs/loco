@@ -140,6 +140,15 @@ impl<M: Model> Unsaved<M> {
     }
 }
 
+impl<M: Model> Unsaved<M> {
+    /// Rails `primary_key_values_present?`: every part of the key is set (`Topic.new(id: 1)`, not
+    /// `Topic.new` or `Cpk::Book.new(id: [nil, 1])`).
+    #[must_use]
+    pub fn primary_key_values_present(&self) -> bool {
+        self.full_key().is_some()
+    }
+}
+
 impl<M: Model> PartialEq for Unsaved<M> {
     fn eq(&self, other: &Self) -> bool {
         if self.instance == other.instance {

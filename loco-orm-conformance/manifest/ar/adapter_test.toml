@@ -12,6 +12,7 @@ ruby = "test_type_map_is_ractor_shareable"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3610"
 
 [[test]]
 id = "adapter__test_update_prepared_statement"

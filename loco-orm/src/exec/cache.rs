@@ -444,6 +444,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.transaction_uuid()
     }
 
+    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+        self.inner.transaction_isolation()
+    }
+
     fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
         self.inner.__tx_ref()
     }
