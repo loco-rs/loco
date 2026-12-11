@@ -185,3 +185,31 @@ async fn fixture_set__file__test_render_context_helper() {
         .collect();
     check("L92", &rows);
 }
+
+#[tokio::test]
+async fn fixture_set__file__test_independent_render_contexts() {
+    if oracle::rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // The first file defines `leaked_method` in its own render context; each `Fixtures` (each file) renders with a context of its own, so the
+    // second file, rendered with a context that does not define the name, cannot see it.
+    let defines = |expr: &str| match expr {
+        "leaked_method" => Ok("leak".to_owned()),
+        other => Err(loco_orm::Error::Configuration(format!(
+            "undefined local variable or method `{other}'"
+        ))),
+    };
+    let first = Fixtures::new()
+        .with_template(defines)
+        .table::<Account>("one:\n  name: <%= leaked_method %>\n");
+    let second = Fixtures::new()
+        .with_template(|expr| {
+            Err(loco_orm::Error::Configuration(format!(
+                "undefined local variable or method `{expr}'"
+            )))
+        })
+        .table::<Account>("one:\n  name: <%= leaked_method %>\n");
+    first.unwrap();
+    check_err("L130", &second.map(|_| ()));
+}
