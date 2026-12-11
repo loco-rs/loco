@@ -409,6 +409,16 @@ where
     fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
         let include = self.__into_include();
         crate::load::Load::eager_joins(&include, ast, None);
+        if crate::load::Load::eager_many(&include) {
+            // The join repeats each parent: a counted select reads distinct keys (Rails counts `DISTINCT` primary keys
+            // of an eager-loading relation).
+            let mut keys = <<E::Rel as Relation>::Source as Model>::COLUMNS
+                .iter()
+                .filter(|c| c.primary_key);
+            if let (Some(key), None) = (keys.next(), keys.next()) {
+                ast.eager_key = Some(key.name);
+            }
+        }
         (include, loads)
     }
 }
@@ -3355,6 +3365,23 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
+    /// its alias, a SQL fragment by its text, anything else by `"?"`.
+    pub fn select_values(&self) -> Vec<String> {
+        fn name(node: &crate::ast::Node) -> String {
+            match node {
+                crate::ast::Node::Column { column, .. } => (*column).to_string(),
+                crate::ast::Node::Aliased(_, alias) => (*alias).to_string(),
+                crate::ast::Node::Fragment { text, .. } => text.clone(),
+                crate::ast::Node::Keyed(inner, _) => name(inner),
+                _ => "?".to_string(),
+            }
+        }
+        self.ast.columns.iter().map(name).collect()
+    }
+}
+
+impl<S, T> Select<S, T> {
     /// `LEFT JOIN` the target of a relation under a projection (Rails
     /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
     /// record to hold the loaded target, so the join only joins: the target's columns join the
@@ -3504,13 +3531,39 @@ impl<S, T> Select<S, T> {
 
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        count_rows::<E>(self.ast, db).await
+        let mut ast = self.ast;
+        if let Some(key) = ast.eager_key {
+            // The eager-load join repeats each parent: count its distinct keys.
+            let plain = ast.limit.is_none()
+                && ast.offset.is_none()
+                && ast.set_ops.is_empty()
+                && ast.group_by.is_empty()
+                && ast.having.is_none();
+            if plain {
+                ast.columns = vec![Node::Func(
+                    crate::ast::Func::CountDistinct,
+                    vec![Node::column(ast.table, key)],
+                )];
+                ast.distinct = false;
+                ast.order.clear();
+                ast.kind = crate::ast::StatementKind::Count;
+                let statement =
+                    crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+                let rows = db.__fetch(statement).await?;
+                return match rows.first() {
+                    Some(row) => <i64 as SqlType>::decode(row, 0)?
+                        .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+                    None => Ok(0),
+                };
+            }
+        }
+        count_rows::<E>(ast, db).await
     }
 
     /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
     /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
     pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
-        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+        Ok(usize::try_from(self.count(db).await?).unwrap_or(0))
     }
 
     /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
