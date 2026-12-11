@@ -1381,6 +1381,8 @@ pub enum StatementKind {
     Schema,
     /// An `EXPLAIN` the ORM issues (Rails leaves these out of query logs).
     Explain,
+    /// A raw statement the caller named (`select_rows(sql, "foo")`): the label's `model` is the whole name.
+    Raw,
 }
 
 /// A statement's model and verb: Rails' `payload[:name]`.
