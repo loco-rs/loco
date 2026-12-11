@@ -125,3 +125,11 @@ pub struct CodedArrayTags {
     pub id: Id<CodedArrayTags>,
     pub tags: Option<Coded<Yaml<Vec<String>>>>,
 }
+
+/// `model.serialize :group, coder: JSON` on `topics.group`.
+#[model(table = "topics")]
+pub struct GroupTopic {
+    pub id: Id<GroupTopic>,
+    #[column(name = "group")]
+    pub group_: Option<Coded<Yaml<serde_json::Value>>>,
+}

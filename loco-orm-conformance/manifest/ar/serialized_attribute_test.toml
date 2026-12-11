@@ -502,7 +502,7 @@ area = "attributes"
 ruby = "test_serialized_attribute_works_under_concurrent_initial_access"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]

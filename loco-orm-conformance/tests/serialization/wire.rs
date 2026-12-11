@@ -305,3 +305,19 @@ async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_ro
         serde_yaml::from_str(&serde_yaml::to_string(&(author, posts_count)).unwrap()).unwrap();
     check("L90", &dumped.1);
 }
+
+#[tokio::test]
+async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_initial_access() {
+    use loco_orm_conformance::ar::assoc::xg::GroupTopic;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = GroupTopic::new()
+        .group_(Coded(serde_json::json!(1)))
+        .create(&tx)
+        .await
+        .unwrap();
+    // Four readers at once: each one decodes the column the same way.
+    let read = || async { topic.clone().reload(&tx).await.unwrap().group_.map(|g| g.0) };
+    let (a, b, c, d) = tokio::join!(read(), read(), read(), read());
+    check("L592", &vec![a, b, c, d]);
+}
