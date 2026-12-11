@@ -39,7 +39,6 @@ mod inheritance;
 /// `inheritance_test.rb`, the rows D116 deferred (D165).
 mod inheritance_i2;
 mod inheritance_xb;
-mod normalize_once;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
 mod insert_all_i3;
@@ -48,6 +47,7 @@ mod insert_all_in;
 mod insert_all_q3;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
+mod normalize_once;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
