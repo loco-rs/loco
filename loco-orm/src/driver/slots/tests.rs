@@ -298,3 +298,29 @@ async fn jitter_shortens_each_slots_durations() {
     assert!((0.0..=1.0).contains(&jitter));
     drop(a);
 }
+
+#[tokio::test]
+async fn disconnect_waits_for_leases_and_times_out() {
+    let (pool, world) = pool(small());
+    let a = pool.checkout().await.unwrap();
+    let b = pool.checkout().await.unwrap();
+    drop(b);
+    // `a` never returns: the plain form fails and leaves the pool as it was.
+    let err = pool.disconnect_all(false, false).await.unwrap_err();
+    assert!(matches!(err, Error::ExclusiveConnectionTimeout { .. }));
+    assert_eq!(pool.stat().connections, 2);
+    assert_eq!(world.closed.load(Ordering::SeqCst), 0);
+    // A lease returned meanwhile lets it finish.
+    let p = pool.clone();
+    let waiter = tokio::spawn(async move { p.disconnect_all(false, false).await });
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    drop(a);
+    waiter.await.unwrap().unwrap();
+    assert_eq!(pool.stat().connections, 0);
+    assert_eq!(world.closed.load(Ordering::SeqCst), 2);
+    // The bang form takes a lease that stays out.
+    let held = pool.checkout().await.unwrap();
+    pool.disconnect_all(true, false).await.unwrap();
+    assert_eq!(pool.stat().connections, 0);
+    drop(held);
+}
