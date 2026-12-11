@@ -3,9 +3,9 @@
 //! text and binds, so a count of distinct statements is the observation.
 
 use loco_orm::raw;
-use loco_orm::sql::{count_of, raw_expr};
+use loco_orm::sql::{count_of, raw_expr, sum};
 use loco_orm_conformance::arel::{Named, User};
-use loco_orm_conformance::oracle::check_node_sql;
+use loco_orm_conformance::oracle::{check_holds, check_node_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
 
@@ -102,6 +102,22 @@ uniq_rows! {
         User::query().select(User::id).distinct(), User::query().select(User::id).distinct();
     arel__nodes__distinct__test_equality_is_not_equal_with_other_nodes, "L16", 2,
         User::query().select(User::id).distinct(), User::query().select(User::id);
+    arel__nodes__sum__test_equality_is_equal_with_equal_ivars, "L18", 1,
+        User::query().select(sum(raw_expr::<i64>("foo"))), User::query().select(sum(raw_expr::<i64>("foo")));
+    arel__nodes__sum__test_equality_is_not_equal_with_different_ivars, "L23", 2,
+        User::query().select(sum(raw_expr::<i64>("foo"))), User::query().select(sum(raw_expr::<i64>("foo!")));
+    arel__nodes__unary_operation__test_equality_with_same_ivars, "L32", 1,
+        select_raw("- 1"), select_raw("- 1");
+    arel__nodes__unary_operation__test_inequality_with_different_ivars, "L37", 2,
+        select_raw("- 1"), select_raw("- 2");
+    arel__nodes__sql_literal__test_equality_is_equal_with_equal_contents, "L44", 1,
+        select_raw("foo"), select_raw("foo");
+    arel__nodes__sql_literal__test_equality_is_not_equal_with_different_contents, "L49", 2,
+        select_raw("foo"), select_raw("bar");
+    arel__nodes__or__test_equality_is_equal_with_equal_ivars, "L26", 1,
+        filter_raw("foo OR bar"), filter_raw("foo OR bar");
+    arel__nodes__or__test_equality_is_not_equal_with_different_ivars, "L31", 2,
+        filter_raw("foo OR bar"), filter_raw("foo OR baz");
     arel__nodes__comment__test_equality_is_equal_with_equal_contents, "L12", 1,
         User::query().select(User::id).annotate("foo"), User::query().select(User::id).annotate("foo");
     arel__nodes__comment__test_equality_is_not_equal_with_different_contents, "L17", 2,
@@ -142,6 +158,56 @@ async fn arel__nodes__equality__test_and_makes_and_and_node() {
         "L47",
         &Sql::of(
             &User::filter(User::id.eq(Id::new(11))).select(User::id),
+            pg(),
+        ),
+    );
+}
+
+/// `left.or(right)` is a grouping of the two; `node.or(right)` groups again.
+#[tokio::test]
+async fn arel__nodes__or__test_or_makes_an_or_node() {
+    let _cx = Cx::arel().await;
+    let left = || User::id.eq(Id::new(10));
+    let right = || User::id.eq(Id::new(11));
+    check_node_sql(
+        "L14",
+        &Sql::of(&User::filter(left()).select(User::id), pg()),
+    );
+    check_node_sql(
+        "L15",
+        &Sql::of(&User::filter(right()).select(User::id), pg()),
+    );
+    check_node_sql(
+        "L18",
+        &Sql::of(
+            &User::filter(Cond::any_of([left(), right()])).select(User::id),
+            pg(),
+        ),
+    );
+    check_node_sql(
+        "L19",
+        &Sql::of(&User::filter(right()).select(User::id), pg()),
+    );
+}
+
+/// `expr.not` is a `Not` over the expression.
+#[tokio::test]
+async fn arel__nodes__not__test_not_makes_a_not_node() {
+    let _cx = Cx::arel().await;
+    let negated = Sql::of(
+        &User::filter(!User::id.eq(Id::new(10))).select(User::id),
+        pg(),
+    );
+    check_holds(
+        "L13",
+        negated.only().contains("NOT")
+            || negated.only().contains("!=")
+            || negated.only().contains("<>"),
+    );
+    check_node_sql(
+        "L14",
+        &Sql::of(
+            &User::filter(User::id.eq(Id::new(10))).select(User::id),
             pg(),
         ),
     );
