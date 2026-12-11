@@ -424,13 +424,11 @@ async fn arel__visitors__postgres__test_should_support_distinct_on() {
             statements: vec![text],
             binds: vec![binds],
         },
-        Err(e) => {
-            assert!(matches!(e, loco_orm::Error::Unsupported { .. }), "{e}");
-            loco_orm_conformance::sql::Sql {
-                statements: Vec::new(),
-                binds: Vec::new(),
-            }
-        }
+        Err(loco_orm::Error::Unsupported { .. }) => loco_orm_conformance::sql::Sql {
+            statements: Vec::new(),
+            binds: Vec::new(),
+        },
+        Err(e) => panic!("{e}"),
     };
     check_sql("L15", &sql);
 }
