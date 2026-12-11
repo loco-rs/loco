@@ -14,6 +14,7 @@
 )]
 
 mod arel__attributes;
+mod xk_arel_rows;
 /// `arel/attributes/attribute_test.rb`: 128 manifest rows, 82 `port`.
 mod arel__attributes__attribute;
 /// `arel/attributes/math_test.rb`: 10 manifest rows, 10 `port`.

@@ -96,7 +96,9 @@ area = "arel"
 ruby = "test_set chains"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_table_generates_an_update_statement"
@@ -160,7 +162,9 @@ area = "arel"
 ruby = "test_key can be set"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3057"
+tags = ["was:na(R12)"]
 
 [[test]]
 id = "arel__update_manager__test_key_can_be_accessed"
@@ -169,4 +173,7 @@ area = "arel"
 ruby = "test_key can be accessed"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+decision = "D3057"
+tags = ["was:na(R12)"]
+
