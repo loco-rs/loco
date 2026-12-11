@@ -217,8 +217,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Equality should handle false"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil"
@@ -237,8 +236,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Grouping wraps nested groupings in brackets only once"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false"
@@ -247,8 +245,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::NotEqual should handle false"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil"
@@ -348,8 +345,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should contain a single space before ORDER BY"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -359,8 +355,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should quote LIMIT without column type coercion"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -408,8 +403,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_As"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer"
@@ -493,8 +487,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Arel_SelectManager, which is a subquery"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and"
@@ -521,8 +514,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Arel_Nodes_Assignment"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
@@ -531,8 +523,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_TrueClass"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R17)"
-decision = "D83"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit"
@@ -757,8 +748,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
+status = "compile-fail"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
 
@@ -769,8 +759,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
+status = "compile-fail"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
 
@@ -801,8 +790,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R17)"
-decision = "D79"
+status = "port"
 tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
@@ -832,8 +820,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle arbitrary operators"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot"
@@ -852,8 +839,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle arbitrary operators"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions"
@@ -862,8 +848,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Union squashes parenthesis on multiple unions"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses"
@@ -872,8 +857,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Union encloses SELECT statements with parentheses"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
+status = "port"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
@@ -883,8 +867,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnionAll squashes parenthesis on multiple union alls"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
@@ -893,8 +876,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnionAll encloses SELECT statements with parentheses"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D83"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:na(R12)"]
 
 [[test]]
@@ -1104,8 +1086,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Table should compile node names"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R17)"
-decision = "D83"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql"
@@ -1136,8 +1117,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Table should compile nodes with bind params"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_tablealias_should_use_the_underlying_table_for_checking_columns"
@@ -1146,8 +1126,7 @@ area = "arel"
 ruby = "test_the to_sql visitor TableAlias should use the underlying table for checking columns"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R17)"
-decision = "D83"
+status = "compile-fail"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_distinct_on_raises_not_implemented_error"
