@@ -59,3 +59,4 @@ ruby = "test_#to_cte returns a Cte node using the LHS's name and the RHS as the 
 class = "Arel::Nodes::AsTest"
 kind = "it"
 status = "na(R12)"
+decision = "D2226"

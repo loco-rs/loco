@@ -471,3 +471,41 @@ async fn arel__nodes__homogeneous_in__test_custom_attribute_node() {
     .select(UserNick::id);
     check_node_sql("L26", &Sql::of(&q, pg()));
 }
+
+/// The middle token of a rendered `a <op> b` select term.
+fn terms(sql: &Sql) -> Vec<String> {
+    let text = sql.only();
+    let body = text.strip_prefix("SELECT ").unwrap_or(text);
+    let body = body.split(" FROM ").next().unwrap_or(body);
+    body.split_whitespace().map(str::to_owned).collect()
+}
+
+/// `InfixOperation.new(:+, 1, 2)`: the operator and both operands as written.
+#[tokio::test]
+async fn arel__nodes__infix_operation__test_construct() {
+    let _cx = Cx::arel().await;
+    let t = terms(&Sql::of(&select_raw("1 + 2"), pg()));
+    check("L10", &t[1]);
+    check("L11", &t[0].parse::<i64>().unwrap());
+    check("L12", &t[2].parse::<i64>().unwrap());
+}
+
+/// `UnaryOperation.new(:-, 1)`: the operator and its operand.
+#[tokio::test]
+async fn arel__nodes__unary_operation__test_construct() {
+    let _cx = Cx::arel().await;
+    let t = terms(&Sql::of(&select_raw("- 1"), pg()));
+    check("L10", &t[0]);
+    check("L11", &t[1].parse::<i64>().unwrap());
+}
+
+/// `NamedFunction.new("omg", "zomg")`: the function name and its argument.
+#[tokio::test]
+async fn arel__nodes__named_function__test_construct() {
+    let _cx = Cx::arel().await;
+    let sql = Sql::of(&select_raw("omg(zomg)"), pg());
+    let text = terms(&sql).join(" ");
+    let (name, rest) = text.split_once('(').unwrap();
+    check("L10", &name);
+    check("L11", &rest.trim_end_matches(')'));
+}

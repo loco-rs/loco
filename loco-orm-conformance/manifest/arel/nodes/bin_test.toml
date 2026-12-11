@@ -12,6 +12,7 @@ ruby = "test_new"
 class = "Arel::Nodes::TestBin"
 kind = "def"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__bin__test_default_to_sql"
@@ -21,6 +22,7 @@ ruby = "test_default_to_sql"
 class = "Arel::Nodes::TestBin"
 kind = "def"
 status = "na(R12)"
+decision = "D2226"
 
 [[test]]
 id = "arel__nodes__bin__test_mysql_to_sql"
