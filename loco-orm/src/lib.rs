@@ -293,18 +293,19 @@ pub mod __private {
     pub use crate::load::Frozen;
     pub use crate::load::{
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
-        check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
-        first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
-        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CollectionMark, CountName,
-        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
-        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
-        Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded,
-        MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith,
-        NoInverse, One, OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached,
-        Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard,
-        StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        check_through_morph, column_name, counter_column, database_of, decode_key,
+        default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of,
+        link_scope_ast, load_by_column, load_by_keys, load_by_keys_scoped, morph_hop,
+        morph_id_column, morph_source_hop, morph_type_column, owner_only_last, same_str,
+        scope_last, scope_link, through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead,
+        Cardinality, CollectionMark, CountName, Counted, CountedAs, Declared, DeclaredStrict,
+        Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyComponent,
+        KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many,
+        MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed,
+        MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One, OptionalOne,
+        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
+        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
+        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
