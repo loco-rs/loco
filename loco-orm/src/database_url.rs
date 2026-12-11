@@ -13,6 +13,10 @@ use crate::exec::Dialect;
 pub struct DatabaseUrl {
     /// The adapter named by the scheme (`postgres`, `postgresql` or `sqlite`, `sqlite3`).
     pub dialect: Option<Dialect>,
+    /// The adapter name Rails' `protocol_adapters` gives the scheme (`mysql2`, `postgresql`, or the
+    /// scheme itself when nothing maps it); set by [`DatabaseUrl::parse_any`], which also reads URLs
+    /// of adapters this crate does not have.
+    pub adapter: Option<String>,
     /// Host (`None` when the URL has no authority, as `sqlite:foo`).
     pub host: Option<String>,
     /// Port.
@@ -38,6 +42,7 @@ impl std::fmt::Debug for DatabaseUrl {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DatabaseUrl")
             .field("dialect", &self.dialect)
+            .field("adapter", &self.adapter)
             .field("host", &self.host)
             .field("port", &self.port)
             .field("user", &self.user)
@@ -130,12 +135,43 @@ impl DatabaseUrl {
                 }
             }
         };
+        Self::parse_parts(rest, Some(dialect))
+    }
+
+    /// [`DatabaseUrl::parse_with`] for configuration: the adapter is named, not required to exist.
+    /// `mysql://` is `mysql2`, an unmapped scheme (`unknown://`) stays what it says, and the parts of
+    /// the URL are read the way a server URL is (Rails resolves the URL into a hash first and fails
+    /// to find an adapter only when it connects).
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a missing scheme or a bad port.
+    pub fn parse_any(url: &str, adapters: &Adapters) -> Result<Self> {
+        let Some((scheme, rest)) = url.split_once(':').filter(|(s, _)| {
+            !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        }) else {
+            return Self::parse_with(url, adapters);
+        };
+        let name = adapters.adapter_name(scheme);
+        let known = matches!(
+            scheme.to_ascii_lowercase().as_str(),
+            "postgres" | "postgresql" | "sqlite" | "sqlite3"
+        ) || adapters.get(scheme).is_some();
+        let mut parsed = if known {
+            Self::parse_with(url, adapters)?
+        } else {
+            Self::parse_parts(rest, None)?
+        };
+        parsed.adapter = Some(name);
+        Ok(parsed)
+    }
+
+    fn parse_parts(rest: &str, dialect: Option<Dialect>) -> Result<Self> {
         let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));
         let mut out = Self {
-            dialect: Some(dialect),
+            dialect,
             ..Self::default()
         };
-        if dialect == Dialect::Sqlite {
+        if dialect == Some(Dialect::Sqlite) {
             if let Some(after) = rest.strip_prefix("//") {
                 // `sqlite3://host/path`: an authority is host only; the path keeps its slash.
                 let (authority, path) = after.find('/').map_or((after, ""), |i| after.split_at(i));
@@ -269,6 +305,27 @@ impl Adapters {
         self
     }
 
+    /// `ActiveRecord.protocol_adapters[scheme.tr("-", "_")] || scheme`: `sqlite` is `sqlite3`, `mysql` is
+    /// `mysql2`, `postgres` is `postgresql`, an alias answers its dialect's adapter, and any other scheme
+    /// is its own adapter name.
+    #[must_use]
+    pub fn adapter_name(&self, scheme: &str) -> String {
+        if let Some(dialect) = self.get(scheme) {
+            return match dialect {
+                Dialect::Sqlite => "sqlite3",
+                _ => "postgresql",
+            }
+            .to_owned();
+        }
+        let underscored = scheme.replace('-', "_");
+        match underscored.to_ascii_lowercase().as_str() {
+            "sqlite" => "sqlite3".to_owned(),
+            "mysql" => "mysql2".to_owned(),
+            "postgres" => "postgresql".to_owned(),
+            _ => underscored,
+        }
+    }
+
     fn get(&self, scheme: &str) -> Option<Dialect> {
         self.aliases
             .iter()
@@ -282,11 +339,12 @@ impl Adapters {
 ///
 /// The environment variable is not read here (no ambient state): the caller passes the URL it
 /// found, as a value, to `resolve`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct DatabaseConfigs {
     envs: Vec<(String, DatabaseUrl, bool)>,
     /// The other named configurations of an environment (Rails' `primary`, `replica`, `animals`, ..).
     named: Vec<EnvConfig>,
+    handlers: Vec<ConfigHandler>,
 }
 
 /// One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`).
@@ -302,7 +360,37 @@ pub struct EnvConfig {
     pub replica: bool,
     /// Whether database tasks (create, migrate, ..) run on it (Rails `database_tasks`, default `true`).
     pub database_tasks: bool,
+    /// Keys of the Rails hash this crate has no field for (`custom_config: { sharded: 1 }`).
+    pub extra: Vec<(String, serde_json::Value)>,
+    /// The object a registered config handler made for it (Rails `register_db_config_handler`).
+    pub custom: Option<CustomConfig>,
 }
+
+/// What a config handler made for a configuration; read it back with [`CustomConfig::get`].
+#[derive(Clone)]
+pub struct CustomConfig(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl CustomConfig {
+    /// Wrap a handler's object.
+    pub fn new<T: std::any::Any + Send + Sync>(value: T) -> Self {
+        Self(std::sync::Arc::new(value))
+    }
+
+    /// The object, when it is a `T`.
+    #[must_use]
+    pub fn get<T: std::any::Any>(&self) -> Option<&T> {
+        self.0.downcast_ref::<T>()
+    }
+}
+
+impl std::fmt::Debug for CustomConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CustomConfig(..)")
+    }
+}
+
+/// A config handler: given a configuration, make its custom object or decline (`next` in Rails).
+type ConfigHandler = std::sync::Arc<dyn Fn(&EnvConfig) -> Option<CustomConfig> + Send + Sync>;
 
 impl EnvConfig {
     /// A replica or a configuration without database tasks is hidden from `configs_for` unless asked for.
@@ -330,6 +418,18 @@ pub struct ConfigsFor<'a> {
     pub include_hidden: bool,
     /// The current environment.
     pub current_env: Option<&'a str>,
+    /// Only configurations that carry this key (Rails `config_key: :custom_config`).
+    pub config_key: Option<&'a str>,
+}
+
+impl std::fmt::Debug for DatabaseConfigs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DatabaseConfigs")
+            .field("envs", &self.envs)
+            .field("named", &self.named)
+            .field("handlers", &self.handlers.len())
+            .finish()
+    }
 }
 
 impl DatabaseConfigs {
@@ -356,7 +456,44 @@ impl DatabaseConfigs {
             url,
             replica: false,
             database_tasks: true,
+            extra: Vec::new(),
+            custom: None,
         });
+        self
+    }
+
+    /// [`DatabaseConfigs::named_hidden`] with the keys the hash has beyond the connection settings
+    /// (`custom_config: { sharded: 1 }`), for a config handler to read.
+    #[must_use]
+    pub fn named_with(
+        mut self,
+        env: &str,
+        name: &str,
+        url: DatabaseUrl,
+        replica: bool,
+        extra: Vec<(String, serde_json::Value)>,
+    ) -> Self {
+        self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
+            replica,
+            database_tasks: true,
+            extra,
+            custom: None,
+        });
+        self
+    }
+
+    /// Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler`
+    /// may make a custom object (read it with [`CustomConfig::get`]); the first handler that answers
+    /// wins, and a configuration none answers keeps the plain settings.
+    #[must_use]
+    pub fn register_handler(
+        mut self,
+        handler: impl Fn(&EnvConfig) -> Option<CustomConfig> + Send + Sync + 'static,
+    ) -> Self {
+        self.handlers.push(std::sync::Arc::new(handler));
         self
     }
 
@@ -376,6 +513,8 @@ impl DatabaseConfigs {
             url,
             replica,
             database_tasks,
+            extra: Vec::new(),
+            custom: None,
         });
         self
     }
@@ -398,9 +537,14 @@ impl DatabaseConfigs {
                 url: url.clone(),
                 replica: false,
                 database_tasks: true,
+                extra: Vec::new(),
+                custom: None,
             })
             .collect();
         out.extend(self.named.iter().cloned());
+        for config in &mut out {
+            config.custom = self.handlers.iter().find_map(|h| h(config));
+        }
         out
     }
 
@@ -417,6 +561,11 @@ impl DatabaseConfigs {
             .filter(|c| env.is_none_or(|e| c.env_name == e))
             .filter(|c| query.name.is_none_or(|n| c.name == n))
             .filter(|c| query.include_hidden || !c.hidden())
+            .filter(|c| {
+                query
+                    .config_key
+                    .is_none_or(|key| c.extra.iter().any(|(k, _)| k == key))
+            })
             .collect()
     }
 
@@ -511,5 +660,328 @@ impl DatabaseConfigs {
                 "no database configuration for environment `{name}`"
             ))),
         }
+    }
+}
+
+/// The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /
+/// `resolve`): a name and the class that implements it.
+#[derive(Clone, Debug)]
+pub struct AdapterRegistry {
+    adapters: Vec<(String, String)>,
+}
+
+impl Default for AdapterRegistry {
+    /// The adapters Rails ships.
+    fn default() -> Self {
+        Self {
+            adapters: [
+                ("abstract", "AbstractAdapter"),
+                ("mysql2", "Mysql2Adapter"),
+                ("postgresql", "PostgreSQLAdapter"),
+                ("sqlite3", "SQLite3Adapter"),
+                ("trilogy", "TrilogyAdapter"),
+            ]
+            .map(|(n, c)| (n.to_owned(), c.to_owned()))
+            .to_vec(),
+        }
+    }
+}
+
+impl AdapterRegistry {
+    /// `register(name, class_name)`: a later registration of a name replaces the earlier.
+    pub fn register(&mut self, name: &str, class_name: &str) {
+        self.adapters.retain(|(n, _)| n != name);
+        self.adapters.push((name.to_owned(), class_name.to_owned()));
+        self.adapters.sort();
+    }
+
+    /// `resolve(name)`: the class of the adapter, or the `AdapterNotFound` message Rails gives.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when no adapter is registered under `name`.
+    pub fn resolve(&self, name: &str) -> Result<&str> {
+        self.adapters
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, class)| class.as_str())
+            .ok_or_else(|| {
+                let available: Vec<&str> = self.adapters.iter().map(|(n, _)| n.as_str()).collect();
+                bad(format!(
+                    "Database configuration specifies nonexistent '{name}' adapter. Available adapters are: {}. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+                    available.join(", ")
+                ))
+            })
+    }
+}
+
+#[cfg(test)]
+mod adapter_tests {
+    use super::*;
+
+    #[test]
+    fn protocol_names_map_like_rails_and_fall_through() {
+        let a = Adapters::new().alias("potato", Dialect::Postgres);
+        assert_eq!(a.adapter_name("mysql"), "mysql2");
+        assert_eq!(a.adapter_name("postgres"), "postgresql");
+        assert_eq!(a.adapter_name("sqlite"), "sqlite3");
+        assert_eq!(a.adapter_name("potato"), "postgresql");
+        assert_eq!(a.adapter_name("some-thing"), "some_thing");
+        let url = DatabaseUrl::parse_any("mysql://u:p@h:3306/db", &a).unwrap();
+        assert_eq!(url.adapter.as_deref(), Some("mysql2"));
+        assert_eq!(
+            (url.host.as_deref(), url.port, url.database.as_deref()),
+            (Some("h"), Some(3306), Some("db"))
+        );
+    }
+
+    #[test]
+    fn registry_lists_adapters_in_the_error() {
+        let mut r = AdapterRegistry::default();
+        let e = r.resolve("fake").unwrap_err().to_string();
+        assert!(
+            e.contains("Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy."),
+            "{e}"
+        );
+        r.register("fake", "FakeActiveRecordAdapter");
+        assert_eq!(r.resolve("fake").unwrap(), "FakeActiveRecordAdapter");
+        assert!(r
+            .resolve("x")
+            .unwrap_err()
+            .to_string()
+            .contains("abstract, fake, mysql2"));
+    }
+}
+
+/// The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
+/// `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbConsoleCommand {
+    /// The command line program (`psql`, `sqlite3`, or the configured alternative such as `pgcli`).
+    pub program: String,
+    /// Its arguments.
+    pub args: Vec<String>,
+    /// The environment variables it needs (`PGUSER`, `PGHOST`, ..), in the order Rails sets them.
+    pub env: Vec<(String, String)>,
+}
+
+impl DbConsoleCommand {
+    /// The value of environment variable `name`.
+    #[must_use]
+    pub fn env(&self, name: &str) -> Option<&str> {
+        self.env
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// What `dbconsole(config, options)` takes.
+#[derive(Clone, Debug, Default)]
+pub struct DbConsoleOptions {
+    /// `include_password: true`: put the password in `PGPASSWORD`.
+    pub include_password: bool,
+    /// SQLite `mode: "html"`: `-html`.
+    pub mode: Option<String>,
+    /// SQLite `header: true`: `-header`.
+    pub header: bool,
+    /// The root a relative SQLite path is taken from (Rails `Rails.root`; the working directory without one).
+    pub root: Option<std::path::PathBuf>,
+    /// `ActiveRecord.database_cli[adapter]` / the config's `database_cli`: the program to run.
+    pub cli: Option<String>,
+}
+
+fn expand_path(path: &str, root: Option<&std::path::Path>) -> String {
+    use std::path::{Component, PathBuf};
+    let joined = if std::path::Path::new(path).is_absolute() {
+        PathBuf::from(path)
+    } else {
+        root.map(PathBuf::from)
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_default()
+            .join(path)
+    };
+    let mut out = PathBuf::new();
+    for part in joined.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out.to_string_lossy().into_owned()
+}
+
+impl EnvConfig {
+    /// The command `rails dbconsole` would run for this configuration.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the configuration names no database, or an adapter without a console.
+    pub fn dbconsole(&self, options: &DbConsoleOptions) -> Result<DbConsoleCommand> {
+        let database = self
+            .database()
+            .ok_or_else(|| bad("the configuration names no database"))?
+            .to_owned();
+        match self.url.dialect {
+            Some(Dialect::Postgres) => {
+                let param = |key: &str| self.url.param(key).map(str::to_owned);
+                let mut env: Vec<(String, String)> = Vec::new();
+                let mut set = |name: &str, value: Option<String>| {
+                    if let Some(value) = value {
+                        env.push((name.to_owned(), value));
+                    }
+                };
+                set("PGUSER", self.url.user.clone());
+                set("PGHOST", self.url.host.clone());
+                set("PGPORT", self.url.port.map(|p| p.to_string()));
+                set(
+                    "PGPASSWORD",
+                    self.url
+                        .password
+                        .clone()
+                        .filter(|_| options.include_password),
+                );
+                set("PGSSLMODE", param("sslmode"));
+                set("PGSSLCERT", param("sslcert"));
+                set("PGSSLKEY", param("sslkey"));
+                set("PGSSLROOTCERT", param("sslrootcert"));
+                if let Some((_, serde_json::Value::Object(variables))) =
+                    self.extra.iter().find(|(k, _)| k == "variables")
+                {
+                    let flags: Vec<String> = variables
+                        .iter()
+                        .filter_map(|(name, value)| {
+                            let text = match value {
+                                serde_json::Value::String(s) => s.clone(),
+                                other => other.to_string(),
+                            };
+                            (text != ":default").then(|| {
+                                let escaped: String = text
+                                    .chars()
+                                    .flat_map(|c| {
+                                        if c == ' ' || c == '\\' {
+                                            vec!['\\', c]
+                                        } else {
+                                            vec![c]
+                                        }
+                                    })
+                                    .collect();
+                                format!("-c {name}={escaped}")
+                            })
+                        })
+                        .collect();
+                    set("PGOPTIONS", Some(flags.join(" ")));
+                }
+                Ok(DbConsoleCommand {
+                    program: options.cli.clone().unwrap_or_else(|| "psql".to_owned()),
+                    args: vec![database],
+                    env,
+                })
+            }
+            Some(Dialect::Sqlite) => {
+                let mut args = Vec::new();
+                if let Some(mode) = &options.mode {
+                    args.push(format!("-{mode}"));
+                }
+                if options.header {
+                    args.push("-header".to_owned());
+                }
+                args.push(expand_path(&database, options.root.as_deref()));
+                Ok(DbConsoleCommand {
+                    program: options.cli.clone().unwrap_or_else(|| "sqlite3".to_owned()),
+                    args,
+                    env: Vec::new(),
+                })
+            }
+            None => Err(bad("this adapter has no database console")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod dbconsole_tests {
+    use super::*;
+
+    fn pg(url: &str) -> EnvConfig {
+        DatabaseConfigs::new()
+            .named("test", "primary", DatabaseUrl::parse(url).unwrap())
+            .configurations()
+            .remove(0)
+    }
+
+    #[test]
+    fn postgres_command_and_environment() {
+        let c = pg("postgres://user:q1w2e3@host:5432/db?sslmode=verify-full&sslrootcert=root.crt");
+        let cmd = c.dbconsole(&DbConsoleOptions::default()).unwrap();
+        assert_eq!(
+            (cmd.program.as_str(), cmd.args.as_slice()),
+            ("psql", ["db".to_owned()].as_slice())
+        );
+        assert_eq!(cmd.env("PGUSER"), Some("user"));
+        assert_eq!(cmd.env("PGHOST"), Some("host"));
+        assert_eq!(cmd.env("PGPORT"), Some("5432"));
+        assert_eq!(cmd.env("PGPASSWORD"), None);
+        assert_eq!(cmd.env("PGSSLMODE"), Some("verify-full"));
+        assert_eq!(cmd.env("PGSSLROOTCERT"), Some("root.crt"));
+        let with = c
+            .dbconsole(&DbConsoleOptions {
+                include_password: true,
+                ..DbConsoleOptions::default()
+            })
+            .unwrap();
+        assert_eq!(with.env("PGPASSWORD"), Some("q1w2e3"));
+    }
+
+    #[test]
+    fn postgres_variables_become_pgoptions() {
+        let mut c = pg("postgres:///db");
+        c.extra.push((
+            "variables".into(),
+            serde_json::json!({ "search_path": "my_schema, default, \\my_schema", "statement_timeout": 5000, "lock_timeout": ":default" }),
+        ));
+        let cmd = c.dbconsole(&DbConsoleOptions::default()).unwrap();
+        assert_eq!(
+            cmd.env("PGOPTIONS"),
+            Some("-c search_path=my_schema,\\ default,\\ \\\\my_schema -c statement_timeout=5000")
+        );
+    }
+
+    #[test]
+    fn sqlite_arguments() {
+        let c = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:/tmp/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
+        let o = DbConsoleOptions {
+            mode: Some("html".into()),
+            header: true,
+            ..DbConsoleOptions::default()
+        };
+        let cmd = c.dbconsole(&o).unwrap();
+        assert_eq!(cmd.program, "sqlite3");
+        assert_eq!(cmd.args, ["-html", "-header", "/tmp/db.sqlite3"]);
+        let rel = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:config/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
+        let o = DbConsoleOptions {
+            root: Some("/app/x/../y".into()),
+            cli: Some("sqlitecli".into()),
+            ..DbConsoleOptions::default()
+        };
+        let cmd = rel.dbconsole(&o).unwrap();
+        assert_eq!(
+            (cmd.program.as_str(), cmd.args),
+            ("sqlitecli", vec!["/app/y/config/db.sqlite3".to_owned()])
+        );
     }
 }

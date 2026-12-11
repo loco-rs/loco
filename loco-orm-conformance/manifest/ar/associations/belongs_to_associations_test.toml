@@ -311,7 +311,7 @@ area = "associations"
 ruby = "test_building_the_belonging_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
@@ -1347,7 +1347,7 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_save"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
@@ -1358,7 +1358,7 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_save!"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
@@ -1761,7 +1761,7 @@ area = "associations"
 ruby = "test_<association>_changed?"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "na(R17)"
+status = "port"
 decision = "D131"
 tags = ["was:na(R18)", "t1e:was:deferred(dirty-tracking)"]
 
@@ -1772,7 +1772,7 @@ area = "associations"
 ruby = "test_<association>_previously_changed?"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "na(R17)"
+status = "port"
 decision = "D131"
 tags = ["was:na(R18)", "t1e:was:deferred(dirty-tracking)"]
 

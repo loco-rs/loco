@@ -12,6 +12,7 @@
 
 mod adapter;
 mod adapter_connection;
+mod adapter_reflection;
 mod connection_pool;
 mod database_statements;
 mod pg_adapter_exec;
@@ -61,6 +62,7 @@ mod sqlite3_adapter_reflect;
 mod sqlite3_collation;
 mod sqlite3_copy_table;
 mod sqlite3_quoting;
+mod type_lookup;
 
 // unit XM (D3203..)
 mod adapter_explain;

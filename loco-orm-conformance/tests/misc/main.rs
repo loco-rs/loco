@@ -12,6 +12,7 @@
 
 mod adapter_truncate;
 mod base_attribute_methods;
+mod base_connected_to;
 mod base_r04;
 mod base_r17;
 mod base_test;
